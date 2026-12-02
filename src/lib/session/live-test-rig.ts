@@ -93,13 +93,13 @@ export function createTestStage(svg: SVGSVGElement): { stage: Stage; real: Stage
 export const liveClock = () => createFakeClock({ "alpha/ar-standard.mp3": 5000, "alpha/checkpoint/ar-ask.mp3": 3000, "intro/ar.mp3": 3000 }, 1000);
 
 /** نواة حقيقية بمسرح حقيقي، بالعربية (اتجاه المسرح من لغة الشرح). */
-export async function createLiveRig(): Promise<LiveRig> {
+export async function createLiveRig(liveAnswers?: { cap: number | null; used: number }): Promise<LiveRig> {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   document.body.appendChild(svg);
   const { stage, real, applied } = createTestStage(svg);
   const loader = createMemoryLoader(chapterFiles());
   const clock = liveClock();
-  const session = createSession({ stage, clock, loader, chapter: await loadChapter(loader), lang: "ar", pace: "standard", resume: null });
+  const session = createSession({ stage, clock, loader, chapter: await loadChapter(loader), lang: "ar", pace: "standard", resume: null, liveAnswers });
   const events: SessionEvent[] = [];
   session.onEvent((event) => events.push(event));
   return {

@@ -424,6 +424,9 @@ function Playing({
               ref={svg}
               aria-hidden="true"
               onClick={(event) => {
+                /* بلا إجابات حيّة (W8) النقر على جزء لا يفتح نقاشًا لا يُجاب: يُتجاهل. واختيار إجابة سؤال الفهم يبقى
+                   يعمل (النواة تعدّه نقرًا على المسرح) */
+                if (askState.blocked && !snapshot?.playback?.checkpoint?.awaiting) return;
                 session.current?.handleTap(event.clientX, event.clientY);
               }}
               className={`block aspect-[1000/560] ${STAGE_WIDTH} rounded-lg border border-line`}

@@ -625,4 +625,55 @@ describe("the ask flow", () => {
       expect(flow.state().turns[0]).toMatchObject({ state: "answered", interrupted: true });
     });
   });
+  describe("the Live answer cap", () => {
+    it("is blocked from the core's count of none left, and publishes the change", () => {
+      const seen: (string | null)[] = [];
+      flow.subscribe(() => seen.push(flow.state().blocked));
+      expect(flow.state().blocked).toBeNull();
+      core.set(snapshot({ liveAnswersLeft: 2 }));
+      expect(flow.state().blocked).toBeNull();
+      core.set(snapshot({ liveAnswersLeft: 0 }));
+      expect(flow.state().blocked).toBe("live_answers_used_up");
+      expect(seen).toContain("live_answers_used_up");
+    });
+
+    it("does nothing on focus, send or Ask by voice at the cap", async () => {
+      core.set(snapshot({ liveAnswersLeft: 0 }));
+      flow.focus();
+      expect(flow.send("سؤال")).toBe(false);
+      flow.listen();
+      await flush();
+      expect(core.session.ask).not.toHaveBeenCalled();
+      expect(core.session.send).not.toHaveBeenCalled();
+      expect(core.session.open).not.toHaveBeenCalled();
+      expect(room.published).toEqual([]);
+      expect(flow.state().voice).toEqual({ phase: "idle" });
+    });
+
+    it("cancels a spoken question being listened to when the cap is reached", async () => {
+      flow.listen();
+      await vi.waitFor(() => expect(flow.state().voice.phase).toBe("listening"));
+      core.set(snapshot({ discussion: { opened: "base", turns: 0 }, liveAnswersLeft: 0 }));
+      expect(flow.state().voice).toEqual({ phase: "idle" });
+      expect(core.session.cancel).toHaveBeenCalled();
+      expect(room.published.at(-1)).toEqual({ topic: "ask", message: { type: "cancel", turn: 1 } });
+    });
+
+    it("blocks after a grant_spent or session_closed refusal, which a later count does not lift", async () => {
+      flow.send("سؤال");
+      await flush();
+      room.tutor({ type: "refused", turn: 1, reason: "grant_spent" });
+      expect(flow.state().blocked).toBe("grant_spent");
+      core.set(snapshot({ liveAnswersLeft: 4 }));
+      expect(flow.state().blocked).toBe("grant_spent");
+      expect(flow.send("again")).toBe(false);
+    });
+
+    it("does not block on an unavailable refusal", async () => {
+      flow.send("سؤال");
+      await flush();
+      room.tutor({ type: "refused", turn: 1, reason: "unavailable" });
+      expect(flow.state().blocked).toBeNull();
+    });
+  });
 });

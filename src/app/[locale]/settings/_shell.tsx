@@ -15,7 +15,7 @@ import { SignOut } from "./_sign-out";
    في عمود جانبي ملازم، وعلى الجوال يعود منها برابط رجوع واحد. */
 
 export type SectionId =
-  "account" | "study" | "subscription" | "invoices" | "data";
+  "account" | "subscription" | "invoices" | "data";
 
 export const SETTINGS_SECTIONS: {
   id: SectionId;
@@ -24,10 +24,6 @@ export const SETTINGS_SECTIONS: {
   {
     id: "account",
     href: "/settings/account",
-  },
-  {
-    id: "study",
-    href: "/settings/study",
   },
   {
     id: "subscription",

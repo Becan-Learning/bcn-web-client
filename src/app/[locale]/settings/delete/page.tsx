@@ -25,7 +25,6 @@ const DELETED = [
   "deletedAccount",
   "deletedSessions",
   "deletedEnrollments",
-  "deletedPreferences",
   "deletedAudio",
 ] as const;
 

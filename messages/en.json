@@ -131,8 +131,6 @@
     "sections": "Settings sections",
     "account": "Account",
     "accountHint": "Your name, email and university",
-    "study": "Study preferences",
-    "studyHint": "Explanation speed and test format",
     "subscription": "Plan",
     "subscriptionHint": "Your limits and usage",
     "invoices": "Invoices",
@@ -142,28 +140,6 @@
     "saved": "Saved",
     "signOut": "Sign out of your account",
     "signingOut": "Signing out…",
-    "Study": {
-      "metadataTitle": "Study preferences — Becan",
-      "title": "Study preferences",
-      "lede": "Defaults for each new session — you can change all of them during the explanation.",
-      "slow": "Slow",
-      "normal": "Normal",
-      "fast": "Fast",
-      "mcq": "Multiple choice",
-      "essay": "Essay",
-      "problems": "Problems",
-      "time": "Your study time",
-      "timeEffect": "“In a hurry” gives you a shorter explanation focused on what matters most. “I have time” explains at a steady pace with examples and checks your understanding. Applies from your next session.",
-      "speed": "Default explanation speed — coming soon",
-      "speedEffect": "Explanations currently use one speed. This option will be enabled when sessions support speed changes.",
-      "format": "Default test format",
-      "formatEffect": "Sets the format of questions you answer after each topic. You can choose a different format for each course on its page.",
-      "recordings": "Your voice recordings",
-      "keepAudio": "Keep recordings of my questions",
-      "recordingsEffect": "Off by default: your voice recordings are deleted within 24 hours of the session ending. Turn it on to keep them for 30 days and listen from the session page.",
-      "quick": "In a hurry",
-      "relaxed": "I have time"
-    },
     "Data": {
       "metadataTitle": "Your data — Becan",
       "title": "Your data",
@@ -183,7 +159,6 @@
       "deletedAccount": "Your account, name, email and phone number.",
       "deletedSessions": "All your sessions: what Becan explained, your questions and answers, and where you struggled.",
       "deletedEnrollments": "Your enrollments in your courses.",
-      "deletedPreferences": "Your study preferences.",
       "deletedAudio": "Any voice recordings we still have for you.",
       "keptInvoices": "Your invoices and payment amounts — tax regulations require us to keep them. They contain no study content.",
       "keptStats": "Aggregated statistics that can’t be traced back to you or identify you, such as how many students studied a particular chapter.",
@@ -632,8 +607,7 @@
     "enrollError": "We couldn’t enroll you in this course. Try again.",
     "unenrollError": "We couldn’t un-enroll you. Try again.",
     "enrollmentLoadError": "We couldn’t check your enrollment. Reload the page to try again.",
-    "lessons": "{count, plural, one {{countLabel} lesson} other {{countLabel} lessons}}",
-    "sessionLimit": "Your session time is up. You can start a new one."
+    "lessons": "{count, plural, one {{countLabel} lesson} other {{countLabel} lessons}}"
   },
   "Home": {
     "metadataTitle": "Your courses — Becan",
@@ -746,7 +720,6 @@
     "answer": "Answer",
     "numberInvalid": "Enter a number.",
     "tapAnswer": "Tap your answer on the board.",
-    "stageLabel": "The explanation board",
     "comingSoonTitle": "This chapter’s explanation isn’t ready yet",
     "comingSoonHint": "We haven’t opened a session, so none of your time was used. Go back to the course and try another chapter.",
     "phase": {
@@ -756,24 +729,6 @@
       "paused": "Paused",
       "question": "Question",
       "cut": "Connection lost"
-    }
-  },
-  "SessionRating": {
-    "sent": "Your feedback has arrived. We read every note.",
-    "title": "How was the session?",
-    "ratingLabel": "Session rating",
-    "close": "Close",
-    "cancel": "Cancel",
-    "notes": "What can we improve?",
-    "error": "Your feedback didn’t arrive. Check your connection and try again.",
-    "sending": "Sending…",
-    "submit": "Send feedback",
-    "rating": {
-      "bad": "Bad",
-      "poor": "Poor",
-      "acceptable": "Acceptable",
-      "good": "Good",
-      "excellent": "Excellent"
     }
   },
   "Legal": {
@@ -799,8 +754,7 @@
             "item3": "The audio recording itself is automatically deleted within 24 hours of the session ending.",
             "item4": "The text extracted from it stays linked to your account so Becan knows where you struggled — you can delete it by deleting your account.",
             "item5": "We do not use your voice to train models or share it with anyone other than the audio processing provider we use."
-          },
-          "paragraph2": "If you want Becan to keep your recordings longer so you can review them yourself, you can turn this option on in <study>Study preferences</study> — it is off by default."
+          }
         },
         "what": {
           "title": "Other data we collect",

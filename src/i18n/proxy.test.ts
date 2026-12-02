@@ -142,7 +142,7 @@ describe("Account route gating", () => {
 });
 
 describe("proxy matcher", () => {
-  it.each(["/api", "/api/feedback", "/_next/static/chunk.js", "/_vercel/insights", "/favicon.ico", "/brand/logo.png", "/en/missing.txt"])(
+  it.each(["/api", "/api/feedback", "/cdn/courses/demo-ifrs/ch_18/base/chapter.json", "/stage-fonts/ibm-plex-sans-arabic-latin-400-normal.woff2", "/_next/static/chunk.js", "/_vercel/insights", "/favicon.ico", "/brand/logo.png", "/en/missing.txt"])(
     "excludes %s",
     (url) => expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false),
   );

@@ -37,5 +37,5 @@ export default function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: "/((?!api(?:/|$)|_next(?:/|$)|_vercel(?:/|$)|.*\\..*).*)",
+  matcher: "/((?!api(?:/|$)|cdn(?:/|$)|_next(?:/|$)|_vercel(?:/|$)|.*\\..*).*)",
 };

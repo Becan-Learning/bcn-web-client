@@ -793,7 +793,22 @@
         "session_closed": "This session has ended, so you can't ask in it.",
         "unavailable": "The tutor couldn't answer this time. Try again."
       },
-      "hearAnswer": "Tap to hear the answer"
+      "hearAnswer": "Tap to hear the answer",
+      "voice": {
+        "ask": "Ask by voice",
+        "send": "Send your question",
+        "cancel": "Cancel",
+        "gettingReady": "Getting the tutor and microphone ready. Allow the microphone if your browser asks.",
+        "listening": "Listening now. Say your question, then press \"Send your question\".",
+        "transcribing": "Writing down what you said…",
+        "noTranscript": "Question by voice",
+        "refusedUnheard": "We didn't hear a question. Press \"Ask by voice\" and try again.",
+        "failed": {
+          "denied": "Your browser blocked the microphone. Allow it in the site settings, or type your question.",
+          "no-device": "We couldn't find a microphone on your device (or the browser doesn't allow it here). Type your question.",
+          "busy": "We couldn't open the microphone; another app may be using it. Type your question or try again."
+        }
+      }
     },
     "phase": {
       "idle": "",

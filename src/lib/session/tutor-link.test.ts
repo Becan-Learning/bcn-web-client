@@ -1,23 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DispatchOutcome } from "./tutor-dispatch";
 import { createTutorLink, TutorLinkError, type TutorLink } from "./tutor-link";
-import type { RoomEvents, TutorRoom } from "./tutor-room";
+import { MicError, type MicTrack, type RoomEvents, type TutorRoom } from "./tutor-room";
 
 /** غرفة مزيّفة: الاختبار يتحكّم في وصول الوكيل ومغادرته وانقطاع الاتصال */
 function fakeRooms() {
-  const rooms: { events: RoomEvents; audio?: HTMLMediaElement; agent: boolean; sent: { topic: string; json: string }[]; silenced: boolean; unlocked: number; closed: boolean; join: { serverUrl: string; token: string; audio?: HTMLMediaElement } }[] = [];
+  const rooms: { events: RoomEvents; audio?: HTMLMediaElement; agent: boolean; sent: { topic: string; json: string }[]; silenced: boolean; unlocked: number; closed: boolean; mics: MicTrack[]; unpublished: MicTrack[]; log: string[]; join: { serverUrl: string; token: string; audio?: HTMLMediaElement } }[] = [];
+  /** ما يفعله نشر المايك في الغرفة المزيّفة؛ يبدّله الاختبار ليبطئه أو يُفشله */
+  const mic = { publish: async (): Promise<void> => {} };
   const connect = vi.fn(async (join: { serverUrl: string; token: string; audio?: HTMLMediaElement }, events: RoomEvents): Promise<TutorRoom> => {
-    const state = { events, audio: join.audio, agent: false, sent: [] as { topic: string; json: string }[], silenced: false, unlocked: 0, closed: false, join };
+    const state = { events, audio: join.audio, agent: false, sent: [] as { topic: string; json: string }[], silenced: false, unlocked: 0, closed: false, mics: [] as MicTrack[], unpublished: [] as MicTrack[], log: [] as string[], join };
     rooms.push(state);
     return {
       get agentPresent() { return state.agent; },
       publish: async (topic, json) => { state.sent.push({ topic, json }); },
       unlockAudio: () => { state.unlocked += 1; },
+      publishMic: async (track) => { state.log.push("publish"); state.mics.push(track); await mic.publish(); },
+      unpublishMic: async (track) => { state.log.push("unpublish"); state.unpublished.push(track); },
       setSilenced: (value) => { state.silenced = value; },
       disconnect: () => { state.closed = true; },
     };
   });
-  return { rooms, connect, last: () => rooms[rooms.length - 1]! };
+  return { rooms, connect, mic, last: () => rooms[rooms.length - 1]! };
 }
 const ok: DispatchOutcome = { kind: "ok", token: "t", serverUrl: "wss://lk" };
 
@@ -242,5 +246,183 @@ describe("the tutor link", () => {
     link.close();
     expect(rooms.last().closed).toBe(true);
     await expect(link.ensure()).rejects.toMatchObject({ failure: "closed" });
+  });
+
+  describe("the microphone", () => {
+    /** مسار مزيّف: يسجّل كل ما يُفعل به، ومعه ما إذا كان حيًّا الآن وإن بدأ الالتقاط */
+    function fakeMic() {
+      const mic = {
+        live: true,
+        stopped: false,
+        log: [] as string[],
+        setLive: vi.fn(async (live: boolean) => { mic.live = live; mic.log.push(live ? "live" : "muted"); }),
+        stop: vi.fn(() => { mic.stopped = true; mic.log.push("stop"); }),
+      };
+      return mic;
+    }
+    let mic: ReturnType<typeof fakeMic>;
+    let acquire: ReturnType<typeof vi.fn<() => Promise<MicTrack>>>;
+    let mics: TutorLink;
+    beforeEach(() => {
+      mic = fakeMic();
+      acquire = vi.fn(async () => mic);
+      mics = createTutorLink({ dispatch, connect: rooms.connect, agentWaitMs: 5_000, acquireMic: acquire });
+    });
+    const arrive = () => {
+      rooms.last().agent = true;
+      rooms.last().events.onAgentJoined();
+    };
+
+    it("captures the microphone and calls the tutor together, inside the call, and publishes the track muted once the agent is there", async () => {
+      let liveWhenPublished: boolean | null = null;
+      rooms.mic.publish = async () => { liveWhenPublished = mic.live; };
+      const ready = mics.prepareMic();
+      expect(acquire).toHaveBeenCalledOnce();
+      await settle();
+      expect(mics.state()).toEqual({ state: "getting-ready" });
+      expect(rooms.last().mics).toEqual([]);
+      arrive();
+      expect(await ready).toBe(true);
+      expect(rooms.last().mics).toEqual([mic]);
+      /* مكتوم قبل أن يُنشر، ولا فتح إلا بطلب */
+      expect(mic.log).toEqual(["muted"]);
+      expect(liveWhenPublished).toBe(false);
+      expect(mic.live).toBe(false);
+      expect(mic.stopped).toBe(false);
+    });
+
+    it("opens and mutes the published track on request, and stops it with the release", async () => {
+      const ready = mics.prepareMic();
+      await settle();
+      arrive();
+      await ready;
+      await mics.setMicLive(true);
+      expect(mic.live).toBe(true);
+      await mics.setMicLive(false);
+      expect(mic.live).toBe(false);
+      mics.releaseMic();
+      expect(mic.stopped).toBe(true);
+      expect(rooms.last().unpublished).toEqual([mic]);
+      /* بلا مسار لا أثر ولا خطأ */
+      await mics.setMicLive(true);
+      mics.releaseMic();
+      expect(mic.log).toEqual(["muted", "live", "muted", "stop"]);
+    });
+
+    it("takes a new capture every time: the previous one is stopped before the next", async () => {
+      const first = mics.prepareMic();
+      await settle();
+      arrive();
+      await first;
+      const next = fakeMic();
+      acquire.mockResolvedValueOnce(next);
+      expect(await mics.prepareMic()).toBe(true);
+      expect(mic.stopped).toBe(true);
+      expect(next.stopped).toBe(false);
+      expect(rooms.last().mics).toEqual([mic, next]);
+    });
+
+    it.each([["denied"], ["no-device"], ["busy"]] as const)("fails with a %s microphone at once, while the tutor is still arriving", async (failure) => {
+      acquire.mockRejectedValueOnce(new MicError(failure));
+      const caught = mics.prepareMic().catch((error: unknown) => error);
+      await settle();
+      expect(await caught).toMatchObject({ failure });
+      expect(rooms.last().mics).toEqual([]);
+    });
+
+    it("has no microphone at all without a source", async () => {
+      const bare = createTutorLink({ dispatch, connect: rooms.connect, agentWaitMs: 5_000 });
+      const caught = bare.prepareMic().catch((error: unknown) => error);
+      await settle();
+      expect(await caught).toMatchObject({ failure: "no-device" });
+    });
+
+    it("stops a capture that arrives after the tutor could not be reached, and reports the tutor's failure", async () => {
+      dispatch.mockResolvedValueOnce({ kind: "failed" });
+      const caught = mics.prepareMic().catch((error: unknown) => error);
+      await settle();
+      expect(await caught).toMatchObject({ failure: "unavailable" });
+      expect(mic.stopped).toBe(true);
+      expect(rooms.rooms).toHaveLength(0);
+    });
+
+    it("ends a preparation the student released: the capture stops and nothing is published", async () => {
+      const ready = mics.prepareMic();
+      await settle();
+      mics.releaseMic();
+      arrive();
+      expect(await ready).toBe(false);
+      expect(mic.stopped).toBe(true);
+      expect(rooms.last().mics).toEqual([]);
+    });
+
+    it("withdraws a track the student released while it was being published", async () => {
+      let finish!: () => void;
+      rooms.mic.publish = () => new Promise<void>((resolve) => { finish = resolve; });
+      const ready = mics.prepareMic();
+      await settle();
+      arrive();
+      await settle();
+      expect(rooms.last().mics).toEqual([mic]);
+      mics.releaseMic();
+      finish();
+      expect(await ready).toBe(false);
+      expect(mic.stopped).toBe(true);
+      expect(rooms.last().unpublished).toContain(mic);
+    });
+
+    it("stops the capture and says so when the agent leaves while the microphone is published", async () => {
+      const lost = vi.fn();
+      mics.onMicLost(lost);
+      const ready = mics.prepareMic();
+      await settle();
+      arrive();
+      await ready;
+      await mics.setMicLive(true);
+      rooms.last().events.onAgentLeft();
+      expect(mic.stopped).toBe(true);
+      expect(lost).toHaveBeenCalledOnce();
+    });
+
+    it("stops the capture and says so when the connection drops, and when the Session closes", async () => {
+      const lost = vi.fn();
+      mics.onMicLost(lost);
+      const ready = mics.prepareMic();
+      await settle();
+      arrive();
+      await ready;
+      rooms.last().events.onDisconnected();
+      expect(mic.stopped).toBe(true);
+      expect(lost).toHaveBeenCalledOnce();
+
+      const next = fakeMic();
+      acquire.mockResolvedValueOnce(next);
+      const again = mics.prepareMic();
+      await settle();
+      arrive();
+      await again;
+      mics.close();
+      expect(next.stopped).toBe(true);
+    });
+
+    it("does not report a release the student asked for as a loss", async () => {
+      const lost = vi.fn();
+      mics.onMicLost(lost);
+      const ready = mics.prepareMic();
+      await settle();
+      arrive();
+      await ready;
+      mics.releaseMic();
+      expect(lost).not.toHaveBeenCalled();
+    });
+
+    it("fails the preparation when publishing the track fails, with nothing left capturing", async () => {
+      rooms.mic.publish = async () => { throw new Error("no permission to publish"); };
+      const caught = mics.prepareMic().catch((error: unknown) => error);
+      await settle();
+      arrive();
+      expect(await caught).toMatchObject({ failure: "unavailable" });
+      expect(mic.stopped).toBe(true);
+    });
   });
 });

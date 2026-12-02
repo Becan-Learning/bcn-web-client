@@ -1,3 +1,5 @@
+> **Historical (2026-12-02):** replaced by the room contract (architecture §6.3, web `docs/STATE.md` "اسأل بصوتك"); the RPCs and `lk.chat` below are no longer used.
+
 # Agent contract: student question (push-to-ask)
 
 Status: agreed 2026-10-05. The web side ships first; the agent follows right after.

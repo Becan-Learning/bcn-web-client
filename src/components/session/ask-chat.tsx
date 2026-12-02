@@ -3,16 +3,19 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import type { Lang, SessionSnapshot } from "@becan/player";
-import { CloseIcon } from "@/components/becan/icons";
-import type { AskFlow, AskState, ChatTurn } from "@/lib/session/ask-flow";
+import { CloseIcon, MicIcon } from "@/components/becan/icons";
+import type { AskFlow, AskState, ChatTurn, VoiceFailure } from "@/lib/session/ask-flow";
 import type { TutorLink } from "@/lib/session/tutor-link";
 
 /* صندوق «اسأل» (W4): صندوق كتابة في شريط التحكّم، والشريحة المحدّدة بالنقر على المسرح، ومحادثة النقاش فوق الشريط.
 
+   «اسأل بالصوت» (W6): زرّ مايك بجانب الصندوق؛ يوقف الشرح ويجهّز المدرّس والإذن («نجهّز…») ثم يصير الصفّ «أرسل» و«ألغِ»
+   والمايك حيّ. أخطاء المايك (الإذن، لا جهاز) تُقال في منطقة الحالة والكتابة بديلها دائمًا.
+
    النيّة تأتي من تركيز الصندوق لا من النقر على المسرح (ADR 0003): التركيز يوقف الشرح ويطلب المدرّس. ما يكتبه الطالب
    بأي لغة (`dir="auto"`)، وما يقوله المدرّس بلغة الحصة. لا نصّ ثابت هنا: كله من `messages/`. */
 
-const EMPTY: AskState = { turns: [] };
+const EMPTY: AskState = { turns: [], voice: { phase: "idle" } };
 const never = () => () => {};
 
 /** حالة المحادثة من الإطار؛ قبل أن يُنشأ الإطار (يُحمَّل عقد الغرفة أولًا) محادثة فارغة */
@@ -22,6 +25,10 @@ export function useAskState(flow: AskFlow | null): AskState {
 
 const PRIMARY =
   "inline-flex min-h-12 items-center justify-center rounded-pill bg-pressable px-6 font-semibold text-on-pressable disabled:opacity-60";
+const SECONDARY =
+  "inline-flex min-h-12 items-center justify-center rounded-pill border border-line bg-surface px-5 font-semibold text-ink hover:bg-surface-2";
+
+const MIC_FAILURES = new Set<VoiceFailure>(["denied", "no-device", "busy"]);
 
 export function AskComposer({
   flow,
@@ -60,6 +67,24 @@ export function AskComposer({
   const intent = () => {
     regained.current = false;
   };
+  const { voice } = useAskState(flow);
+  const voiceBusy = voice.phase === "getting-ready" || voice.phase === "listening";
+  /* الفتح والإغلاق يبدّلان الأزرار فيزول ما عليه التركيز: يُنقل إلى الزرّ الذي يخلفه (لا يسقط إلى `body`) */
+  const micButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const sendVoiceButton = useRef<HTMLButtonElement>(null);
+  const was = useRef(voice.phase);
+  useEffect(() => {
+    const before = was.current;
+    was.current = voice.phase;
+    if (before === voice.phase) return;
+    /* التركيز على غير `body` وغير زرّ الإلغاء الذي نقلناه إليه مقصود (زرّ آخر): لا يُسحب */
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== cancelButton.current) return;
+    if (voice.phase === "getting-ready") cancelButton.current?.focus();
+    else if (voice.phase === "listening") sendVoiceButton.current?.focus();
+    else micButton.current?.focus();
+  }, [voice.phase]);
   const chip = snapshot.chip;
   const canSend = text.trim() !== "" || chip !== null;
   const chipLabel = chip ? chip.text.trim() || chip.meaning || t("chipFallback") : "";
@@ -90,30 +115,58 @@ export function AskComposer({
           </span>
         </div>
       ) : null}
-      <div className="flex items-center gap-2">
-        <label className="min-w-0 flex-1">
-          <span className="sr-only">{t("label")}</span>
-          <input
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value);
-              flow.typing();
-            }}
-            onPointerDown={intent}
-            onTouchStart={intent}
-            onKeyDown={intent}
-            onFocus={() => {
-              if (!regained.current) flow.focus();
-            }}
-            dir="auto"
-            autoComplete="off"
-            enterKeyHint="send"
-            placeholder={chip ? t("placeholderChip") : t("placeholder")}
-            className="h-12 w-full min-w-0 rounded-pill border border-line bg-ground px-4 text-ink placeholder:text-ink-2"
+      {voiceBusy ? (
+        <div key="voice" className="flex flex-wrap items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={`h-3 w-3 shrink-0 rounded-pill bg-live ${voice.phase === "listening" ? "motion-safe:animate-pulse" : "opacity-40"}`}
           />
-        </label>
-        <button type="submit" disabled={!canSend} className={PRIMARY}>{t("send")}</button>
-      </div>
+          <button type="button" ref={cancelButton} onClick={() => flow.cancelVoice()} className={SECONDARY}>
+            {t("voice.cancel")}
+          </button>
+          {voice.phase === "listening" ? (
+            <button type="button" ref={sendVoiceButton} onClick={() => flow.sendVoice()} className={`${PRIMARY} gap-2`}>
+              <MicIcon className="h-5 w-5 shrink-0" />
+              {t("voice.send")}
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <div key="typed" className="flex items-center gap-2">
+          <label className="min-w-0 flex-1">
+            <span className="sr-only">{t("label")}</span>
+            <input
+              value={text}
+              onChange={(event) => {
+                setText(event.target.value);
+                flow.typing();
+              }}
+              onPointerDown={intent}
+              onTouchStart={intent}
+              onKeyDown={intent}
+              onFocus={() => {
+                if (!regained.current) flow.focus();
+              }}
+              dir="auto"
+              autoComplete="off"
+              enterKeyHint="send"
+              placeholder={chip ? t("placeholderChip") : t("placeholder")}
+              className="h-12 w-full min-w-0 rounded-pill border border-line bg-ground px-4 text-ink placeholder:text-ink-2"
+            />
+          </label>
+          <button
+            type="button"
+            ref={micButton}
+            onClick={() => flow.listen()}
+            title={t("voice.ask")}
+            className={`${SECONDARY} shrink-0 gap-2 px-3 sm:px-5`}
+          >
+            <MicIcon className="h-5 w-5 shrink-0" />
+            <span className="sr-only sm:not-sr-only">{t("voice.ask")}</span>
+          </button>
+          <button type="submit" disabled={!canSend} className={PRIMARY}>{t("send")}</button>
+        </div>
+      )}
       {audioBlocked ? (
         <button
           type="button"
@@ -124,11 +177,19 @@ export function AskComposer({
         </button>
       ) : null}
       <p role="status" className="min-h-0 text-sm text-ink-2 empty:hidden">
-        {linkState.state === "getting-ready"
-          ? t("gettingReady")
-          : linkState.state === "failed"
-            ? t(`failed.${linkState.failure}`)
-            : null}
+        {voice.phase === "getting-ready"
+          ? t("voice.gettingReady")
+          : voice.phase === "listening"
+            ? t("voice.listening")
+            : voice.phase === "failed"
+              ? MIC_FAILURES.has(voice.failure)
+                ? t(`voice.failed.${voice.failure as "denied" | "no-device" | "busy"}`)
+                : t(`failed.${voice.failure as "closed" | "unavailable" | "timeout" | "signed-out"}`)
+              : linkState.state === "getting-ready"
+                ? t("gettingReady")
+                : linkState.state === "failed"
+                  ? t(`failed.${linkState.failure}`)
+                  : null}
       </p>
     </form>
   );
@@ -172,7 +233,18 @@ export function AskTranscript({
                   {turn.chip.text.trim() || turn.chip.meaning || t("chipFallback")}
                 </span>
               ) : null}
-              <span dir="auto" className="whitespace-pre-wrap break-words">{turn.text}</span>
+              {turn.spoken ? (
+                <span className="flex items-start gap-2">
+                  <MicIcon className="mt-1 h-4 w-4 shrink-0 text-ink-2" />
+                  {turn.text ? (
+                    <span dir="auto" className="whitespace-pre-wrap break-words">{turn.text}</span>
+                  ) : (
+                    <span className="text-ink-2">{turn.state === "waiting" ? t("voice.transcribing") : t("voice.noTranscript")}</span>
+                  )}
+                </span>
+              ) : (
+                <span dir="auto" className="whitespace-pre-wrap break-words">{turn.text}</span>
+              )}
             </div>
             {turn.state === "handled" ? null : (
               <div className="max-w-[85%] self-end rounded-lg border border-line bg-surface px-3 py-2 text-ink">
@@ -194,7 +266,7 @@ function TutorLine({ turn, lang, dir, onRetry }: { turn: ChatTurn; lang: Lang; d
   if (turn.state === "refused" && turn.refusal) {
     return (
       <span className="flex flex-wrap items-center gap-3">
-        <span>{t(`refused.${turn.refusal}`)}</span>
+        <span>{turn.spoken && !turn.text && turn.refusal === "unavailable" ? t("voice.refusedUnheard") : t(`refused.${turn.refusal}`)}</span>
         {turn.refusal === "unavailable" && turn.retryable ? <RetryButton turn={turn.turn} onRetry={onRetry} /> : null}
       </span>
     );

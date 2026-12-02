@@ -4,6 +4,7 @@ import type { AskSend, Chip } from "@becan/stage";
 import { createAskFlow, type AskFlow } from "./ask-flow";
 import { loadRoomContract, type RoomContract } from "./room-contract";
 import { TutorLinkError, type TutorLink } from "./tutor-link";
+import { MicError } from "./tutor-room";
 
 const chip: Chip = { id: "cp/choice-b", chain: ["cp", "cp/choice-b"], meaning: "choice", text: "Accrual basis" };
 
@@ -26,15 +27,29 @@ const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
 function fakeSession() {
   let current = snapshot();
   let turn = 0;
+  /** الدور المنطوق بين `open` و`send` أو `cancel`، كما تحفظه النواة */
+  let listening: number | null = null;
   const subscribers = new Set<(s: SessionSnapshot) => void>();
   const eventListeners = new Set<(e: SessionEvent) => void>();
   const set = (s: SessionSnapshot) => { current = s; for (const l of [...subscribers]) l(s); };
   const session = {
     ask: vi.fn(() => { set({ ...current, discussion: current.discussion ?? { opened: "base", turns: 0 } }); return true; }),
+    open: vi.fn(() => {
+      listening ??= ++turn;
+      set({ ...current, discussion: current.discussion ?? { opened: "base", turns: 0 } });
+      return { type: "open" as const, turn: listening };
+    }),
     send: vi.fn((text?: string) => {
-      turn += 1;
-      set({ ...current, discussion: { opened: "base", turns: turn }, chip: null });
-      return sendMessage(turn, text, session.sentChip);
+      const mine = listening ?? ++turn;
+      listening = null;
+      set({ ...current, discussion: { opened: "base", turns: mine }, chip: null });
+      return sendMessage(mine, text, session.sentChip);
+    }),
+    cancel: vi.fn(() => {
+      if (listening === null) return null;
+      const mine = listening;
+      listening = null;
+      return { type: "cancel" as const, turn: mine };
     }),
     sentChip: null as Chip | null,
     removeChip: vi.fn(() => true),
@@ -56,6 +71,7 @@ function fakeSession() {
 function fakeLink() {
   let tutor: (raw: unknown) => void = () => {};
   let stage: (raw: unknown) => void = () => {};
+  let lost: () => void = () => {};
   const published: { topic: string; message: unknown }[] = [];
   const link = {
     state: vi.fn(() => ({ state: "idle" as const })),
@@ -65,9 +81,13 @@ function fakeLink() {
     onTutor: vi.fn((l: (raw: unknown) => void) => { tutor = l; return () => {}; }),
     onStage: vi.fn((l: (raw: unknown) => void) => { stage = l; return () => {}; }),
     setSilenced: vi.fn(),
+    prepareMic: vi.fn(async () => true),
+    setMicLive: vi.fn<(live: boolean) => Promise<void>>(async () => {}),
+    releaseMic: vi.fn(),
+    onMicLost: vi.fn((l: () => void) => { lost = l; return () => {}; }),
     close: vi.fn(),
   };
-  return { link: link as unknown as TutorLink & typeof link, published, tutor: (raw: unknown) => tutor(raw), stage: (raw: unknown) => stage(raw) };
+  return { link: link as unknown as TutorLink & typeof link, published, tutor: (raw: unknown) => tutor(raw), stage: (raw: unknown) => stage(raw), lose: () => lost() };
 }
 
 describe("the ask flow", () => {
@@ -90,10 +110,14 @@ describe("the ask flow", () => {
       stop: vi.fn(),
     };
     room.link.publish.mockImplementation(async (topic: string, message: unknown) => { order.push(`publish ${topic}`); room.published.push({ topic, message }); });
+    room.link.prepareMic.mockImplementation(async () => { order.push("mic ready"); return true; });
+    room.link.setMicLive.mockImplementation(async (live: boolean) => { order.push(live ? "mic live" : "mic muted"); });
+    room.link.releaseMic.mockImplementation(() => { order.push("mic stop"); });
     flow = createAskFlow({
       session: core.session, link: room.link, contract, ack, lang: "ar",
       explainThis: { ar: "اشرح لي هذا الجزء.", en: "Explain this part to me." },
       replyTimeoutMs: 20_000,
+      listenCapMs: 60_000,
     });
   });
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -325,5 +349,252 @@ describe("the ask flow", () => {
     flow.dispose();
     core.emit({ type: "ask", message: { type: "cancel", turn: 1 } });
     expect(room.published).toEqual([]);
+  });
+
+  describe("asking by voice", () => {
+    /** يترك الوعود (التجهيز، النشر، فتح المايك) تجري */
+    const listening = async () => {
+      flow.listen();
+      await flush();
+    };
+
+    it("pauses at once, silences the agent's voice, and goes getting-ready, then listening once the mic is live after open", async () => {
+      flow.listen();
+      expect(core.session.open).toHaveBeenCalledOnce();
+      expect(room.link.setSilenced.mock.calls).toEqual([[true]]);
+      expect(ack.stop).toHaveBeenCalled();
+      expect(flow.state().voice).toEqual({ phase: "getting-ready" });
+      await flush();
+      expect(flow.state().voice).toEqual({ phase: "listening" });
+      /* the mic is prepared muted, open goes out, and only then does the mic go live */
+      expect(order).toEqual(["mic ready", "publish ask", "mic live"]);
+      expect(room.published).toEqual([{ topic: "ask", message: { type: "open", turn: 1 } }]);
+    });
+
+    it("keeps the mic shut while getting ready: not live before the agent has the open", async () => {
+      let ready: (value: boolean) => void = () => {};
+      room.link.prepareMic.mockImplementationOnce(() => new Promise<boolean>((resolve) => { ready = resolve; }));
+      flow.listen();
+      await flush();
+      expect(flow.state().voice).toEqual({ phase: "getting-ready" });
+      expect(room.link.setMicLive).not.toHaveBeenCalled();
+      expect(room.published).toEqual([]);
+      ready(true);
+      await flush();
+      expect(order).toEqual(["publish ask", "mic live"]);
+    });
+
+    it("does nothing while a spoken question is already in progress", async () => {
+      await listening();
+      flow.listen();
+      expect(core.session.open).toHaveBeenCalledOnce();
+    });
+
+    it("sends: mutes the mic, plays the Acknowledgement, publishes send with no text, then stops the capture, in that order", async () => {
+      await listening();
+      order.length = 0;
+      expect(flow.sendVoice()).toBe(true);
+      expect(core.session.send).toHaveBeenCalledWith();
+      await flush();
+      expect(order).toEqual(["ack", "mic muted", "publish ask", "mic stop"]);
+      const sent = room.published[1]!.message as Record<string, unknown>;
+      expect(sent).toMatchObject({ type: "send", turn: 1, moment: "base" });
+      expect("text" in sent).toBe(false);
+      expect(flow.state().voice).toEqual({ phase: "idle" });
+      expect(flow.state().turns).toEqual([expect.objectContaining({ turn: 1, text: "", spoken: true, state: "waiting", retryable: false })]);
+    });
+
+    it("keeps the agent muted from Send until the Acknowledgement ends", async () => {
+      await listening();
+      flow.sendVoice();
+      expect(room.link.setSilenced.mock.calls).toEqual([[true], [true]]);
+      endAck();
+      await flush();
+      expect(room.link.setSilenced.mock.calls.at(-1)).toEqual([false]);
+    });
+
+    it("shows what was heard as the student's turn, and does not unmute after the cancelled press's pending Acknowledgement", async () => {
+      await listening();
+      flow.sendVoice();
+      await flush();
+      room.tutor({ type: "heard", turn: 1, text: "ما هو أساس الاستحقاق؟" });
+      expect(core.session.tutor).toHaveBeenCalledWith({ type: "heard", turn: 1, text: "ما هو أساس الاستحقاق؟" });
+      expect(flow.state().turns[0]).toMatchObject({ text: "ما هو أساس الاستحقاق؟", spoken: true });
+      room.tutor({ type: "answer_started", turn: 1, answer: "a1", left: 3 });
+      room.tutor({ type: "answer_ended", answer: "a1", text: "الجواب", interrupted: false });
+      expect(flow.state().turns[0]).toMatchObject({ state: "answered", answer: "الجواب" });
+    });
+
+    it("cancel while listening stops the capture and publishes cancel for the same turn", async () => {
+      await listening();
+      order.length = 0;
+      flow.cancelVoice();
+      await flush();
+      expect(flow.state().voice).toEqual({ phase: "idle" });
+      expect(order).toEqual(["mic stop", "publish ask"]);
+      expect(room.published.at(-1)).toEqual({ topic: "ask", message: { type: "cancel", turn: 1 } });
+      expect(ack.play).not.toHaveBeenCalled();
+      expect(flow.state().turns).toEqual([]);
+    });
+
+    it("cancel while getting ready ends the preparation, and a cancel follows an open that was already on its way", async () => {
+      let ready: (value: boolean) => void = () => {};
+      room.link.prepareMic.mockImplementationOnce(() => new Promise<boolean>((resolve) => { ready = resolve; }));
+      flow.listen();
+      flow.cancelVoice();
+      expect(flow.state().voice).toEqual({ phase: "idle" });
+      expect(room.link.releaseMic).toHaveBeenCalled();
+      ready(false);
+      await flush();
+      expect(room.link.setMicLive).not.toHaveBeenCalled();
+
+      /* cancelled during the publish of open: the open went out, so a second cancel closes the worker's window */
+      let release: () => void = () => {};
+      room.link.publish.mockImplementationOnce(() => new Promise<void>((resolve) => { release = resolve; }));
+      room.published.length = 0;
+      flow.listen();
+      await flush();
+      flow.cancelVoice();
+      release();
+      await flush();
+      expect(room.link.setMicLive).not.toHaveBeenCalled();
+      expect(room.published.at(-1)).toEqual({ topic: "ask", message: { type: "cancel", turn: 2 } });
+    });
+
+    it.each([
+      [new MicError("denied"), "denied"],
+      [new MicError("no-device"), "no-device"],
+      [new MicError("busy"), "busy"],
+      [new TutorLinkError("timeout"), "timeout"],
+      [new TutorLinkError("closed"), "closed"],
+    ] as const)("fails with %s and leaves typing available: the capture stopped and the core's open is cancelled", async (error, failure) => {
+      room.link.prepareMic.mockRejectedValueOnce(error);
+      await listening();
+      expect(flow.state().voice).toEqual({ phase: "failed", failure });
+      expect(room.link.releaseMic).toHaveBeenCalled();
+      expect(room.link.setMicLive).not.toHaveBeenCalled();
+      expect(core.session.cancel).toHaveBeenCalledOnce();
+      /* a typed question still goes, and the failure goes away with it */
+      expect(flow.send("سؤال")).toBe(true);
+      expect(flow.state().voice).toEqual({ phase: "idle" });
+    });
+
+    it("lets the student press Ask again after a failure, with a new turn", async () => {
+      room.link.prepareMic.mockRejectedValueOnce(new MicError("denied"));
+      await listening();
+      await listening();
+      expect(flow.state().voice).toEqual({ phase: "listening" });
+      expect(room.published).toEqual([{ topic: "ask", message: { type: "open", turn: 2 } }]);
+    });
+
+    it("clears the failure when the student focuses or types in the box", async () => {
+      room.link.prepareMic.mockRejectedValueOnce(new MicError("denied"));
+      await listening();
+      flow.focus();
+      expect(flow.state().voice).toEqual({ phase: "idle" });
+    });
+
+    it("fails when the open cannot be published", async () => {
+      room.link.publish.mockRejectedValueOnce(new TutorLinkError("unavailable"));
+      await listening();
+      expect(flow.state().voice).toEqual({ phase: "failed", failure: "unavailable" });
+      expect(room.link.setMicLive).not.toHaveBeenCalled();
+      expect(room.link.releaseMic).toHaveBeenCalled();
+    });
+
+    it("does not take a typed send while a spoken question is in progress", async () => {
+      await listening();
+      expect(flow.send("نصّ")).toBe(false);
+      expect(core.session.send).not.toHaveBeenCalled();
+    });
+
+    it("ends the question and stops the mic when the Discussion ends under it (Continue): the core's cancel arrives as an event", async () => {
+      await listening();
+      core.emit({ type: "ask", message: { type: "cancel", turn: 1 } });
+      expect(flow.state().voice).toEqual({ phase: "idle" });
+      expect(room.link.releaseMic).toHaveBeenCalled();
+    });
+
+    it("says so when the room is lost while listening", async () => {
+      await listening();
+      room.lose();
+      expect(flow.state().voice).toEqual({ phase: "failed", failure: "unavailable" });
+      expect(core.session.cancel).toHaveBeenCalled();
+    });
+
+    it("sends by itself at the length cap", async () => {
+      vi.useFakeTimers();
+      try {
+        flow.listen();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(flow.state().voice).toEqual({ phase: "listening" });
+        await vi.advanceTimersByTimeAsync(59_000);
+        expect(core.session.send).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1_500);
+        expect(core.session.send).toHaveBeenCalledOnce();
+        expect(flow.state().voice).toEqual({ phase: "idle" });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("marks a spoken question failed when its send cannot be published, with no retry (the recording is gone)", async () => {
+      await listening();
+      room.link.publish.mockRejectedValueOnce(new TutorLinkError("unavailable"));
+      flow.sendVoice();
+      await flush();
+      expect(flow.state().turns[0]).toMatchObject({ state: "failed", failure: "unavailable", retryable: false, spoken: true });
+      expect(room.link.releaseMic).toHaveBeenCalled();
+      expect(flow.retry(1)).toBe(false);
+    });
+
+    it("keeps the first reply timer running for a spoken question, and restarts it when heard arrives", async () => {
+      vi.useFakeTimers();
+      try {
+        flow.listen();
+        await vi.advanceTimersByTimeAsync(0);
+        flow.sendVoice();
+        await vi.advanceTimersByTimeAsync(15_000);
+        room.tutor({ type: "heard", turn: 1, text: "سؤال" });
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(flow.state().turns[0]!.state).toBe("waiting");
+        await vi.advanceTimersByTimeAsync(6_000);
+        expect(flow.state().turns[0]).toMatchObject({ state: "failed", failure: "no-reply" });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("shows a refusal with no transcript on the spoken turn", async () => {
+      await listening();
+      flow.sendVoice();
+      await flush();
+      room.tutor({ type: "refused", turn: 1, reason: "unavailable" });
+      expect(flow.state().turns[0]).toMatchObject({ state: "refused", refusal: "unavailable", text: "", spoken: true });
+    });
+
+    it("stops the capture when disposed", async () => {
+      await listening();
+      room.link.releaseMic.mockClear();
+      flow.dispose();
+      expect(room.link.releaseMic).toHaveBeenCalled();
+    });
+
+    it("an Ask pressed during a Live answer silences it at once and leaves the drawing to the core", async () => {
+      flow.send("سؤال");
+      await flush();
+      room.tutor({ type: "answer_started", turn: 1, answer: "a1", left: 3 });
+      room.link.setSilenced.mockClear();
+      core.session.liveOp.mockClear();
+      flow.listen();
+      expect(room.link.setSilenced).toHaveBeenCalledWith(true);
+      /* the old Acknowledgement ending later must not unmute the cut answer */
+      endAck();
+      await flush();
+      expect(room.link.setSilenced).not.toHaveBeenCalledWith(false);
+      /* the cut answer reports itself interrupted; what was released stays */
+      room.tutor({ type: "answer_ended", answer: "a1", text: "نصف الجواب", interrupted: true });
+      expect(flow.state().turns[0]).toMatchObject({ state: "answered", interrupted: true });
+    });
   });
 });

@@ -4,7 +4,8 @@
 
    العقد (architecture §6.3): غرفة واحدة `ss_<sessionId>`؛ رسائل نصية JSON على ثلاثة مواضيع: `ask` (من الجهاز)،
    `tutor` (من الوكيل)، و`stage` في الاتجاهين (عمليات الإجابة الحيّة من الوكيل، وتقرير التخطيط من الجهاز).
-   صوت الوكيل مسار صوت واحد. */
+   صوت الوكيل مسار صوت واحد. ومايك الطالب مسار صوت واحد ينشره الجهاز مكتومًا ويفتحه بين `open` و`send` أو `cancel` فقط
+   (W6، web ADR 0003). */
 
 import { SILENT_WAV } from "@/components/session/silent-wav";
 
@@ -36,6 +37,24 @@ export function createAgentAudio(): HTMLAudioElement {
   return element;
 }
 
+/** لماذا لم يُفتح المايك: الإذن مرفوض، لا جهاز (أو لا `getUserMedia` في سياق غير آمن)، أو المايك مشغول أو تعذّر فتحه. */
+export type MicFailure = "denied" | "no-device" | "busy";
+
+export class MicError extends Error {
+  constructor(readonly failure: MicFailure) {
+    super(`The microphone failed: ${failure}`);
+  }
+}
+
+/** مسار المايك كما يراه الرابط. `setLive(false)` يكتمه (لا صوت يخرج)، و`stop()` ينهي الالتقاط فيطفأ مؤشّر المتصفح. */
+export interface MicTrack {
+  setLive(live: boolean): Promise<void>;
+  stop(): void;
+}
+
+/** يلتقط المايك؛ يُنادى **متزامنًا داخل ضغطة الطالب** (سفاري) ويرفض بـ`MicError`. */
+export type MicSource = () => Promise<MicTrack>;
+
 export interface TutorRoom {
   /** هل الوكيل في الغرفة الآن؟ */
   readonly agentPresent: boolean;
@@ -43,6 +62,10 @@ export interface TutorRoom {
   publish(topic: PublishTopic, json: string): Promise<void>;
   /** يفتح الصوت إن حجبته سياسة التشغيل التلقائي: يُنادى من ضغطة الطالب مباشرةً (تركيز الصندوق، الإرسال، زرّ «اضغط لتسمع»). */
   unlockAudio(): void;
+  /** ينشر مسار المايك (مكتومًا) في الغرفة، ويعود حين يصير العامل مشتركًا فيه أو بعد مهلة قصيرة. */
+  publishMic(mic: MicTrack): Promise<void>;
+  /** يسحب المسار من الغرفة؛ آمن إن لم يُنشر أو سُحب قبلًا. */
+  unpublishMic(mic: MicTrack): Promise<void>;
   /** يكتم صوت الوكيل أو يعيده (بعد «كمّل» يُكتم ما بقي من إجابة قيد النطق). */
   setSilenced(silenced: boolean): void;
   disconnect(): void;
@@ -61,9 +84,63 @@ const parse = (text: string): unknown => {
   }
 };
 
+const MIC_CONSTRAINTS: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+/** أطول انتظار لاشتراك العامل في المسار المنشور: لو بدأ الكلام قبله ضاع أوله */
+const MIC_SUBSCRIBE_GRACE_MS = 1500;
+
+/** خطأ `getUserMedia` إلى سبب يفهمه الطالب */
+export function micFailureOf(error: unknown): MicFailure {
+  const name = error instanceof Error ? error.name : "";
+  if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") return "denied";
+  if (name === "NotFoundError" || name === "OverconstrainedError" || name === "DevicesNotFoundError") return "no-device";
+  return "busy";
+}
+
+type LivekitMic = MicTrack & { native: import("livekit-client").LocalAudioTrack };
+
+/**
+ * يلتقط المايك بـ`getUserMedia` مباشرةً (نداؤه متزامن داخل الضغطة، قبل تحميل `livekit-client`) ثم يلفّه بمسار LiveKit.
+ * مكتوم عند التسليم؛ و`stop()` ينهي الالتقاط فلا يبقى مؤشّر المتصفح.
+ */
+export const acquireLivekitMic: MicSource = () => {
+  const devices = typeof navigator === "undefined" ? undefined : navigator.mediaDevices;
+  if (!devices?.getUserMedia) return Promise.reject(new MicError("no-device"));
+  return devices.getUserMedia({ audio: MIC_CONSTRAINTS }).then(
+    async (stream) => {
+      const stop = () => {
+        for (const track of stream.getTracks()) track.stop();
+      };
+      try {
+        const [media] = stream.getAudioTracks();
+        if (!media) throw new MicError("no-device");
+        const { LocalAudioTrack } = await import("livekit-client");
+        const native = new LocalAudioTrack(media, MIC_CONSTRAINTS, true);
+        const mic: LivekitMic = {
+          native,
+          setLive: async (live) => {
+            await (live ? native.unmute() : native.mute());
+          },
+          stop: () => {
+            native.stop();
+            stop();
+          },
+        };
+        await mic.setLive(false);
+        return mic;
+      } catch (error) {
+        stop();
+        throw error instanceof MicError ? error : new MicError("busy");
+      }
+    },
+    (error: unknown) => {
+      throw new MicError(micFailureOf(error));
+    },
+  );
+};
+
 /** المحوّل الحقيقي على `livekit-client`. */
 export const connectLivekitRoom: RoomConnector = async ({ serverUrl, token, audio }, events) => {
-  const { Room, RoomEvent, ParticipantKind, Track } = await import("livekit-client");
+  const { Room, RoomEvent, ParticipantEvent, ParticipantKind, Track } = await import("livekit-client");
   const room = new Room({ adaptiveStream: false, dynacast: false });
   /** عناصر أنشأها المحوّل بنفسه (تُزال معه)؛ والعنصر المُعدّ في الضغطة يملكه الرابط */
   const own = new Set<HTMLMediaElement>();
@@ -128,6 +205,34 @@ export const connectLivekitRoom: RoomConnector = async ({ serverUrl, token, audi
     unlockAudio() {
       for (const element of elements()) element.play().catch(() => undefined);
       room.startAudio().then(() => events.onAudioBlocked(!room.canPlaybackAudio), () => undefined);
+    },
+    async publishMic(mic) {
+      const { native } = mic as LivekitMic;
+      const { localParticipant } = room;
+      let finish = () => {};
+      const subscribed = new Promise<void>((resolve) => {
+        const timer = setTimeout(finish, MIC_SUBSCRIBE_GRACE_MS);
+        const on = (publication: { track?: unknown }) => {
+          if (publication.track === native) finish();
+        };
+        finish = () => {
+          clearTimeout(timer);
+          localParticipant.off(ParticipantEvent.LocalTrackSubscribed, on);
+          resolve();
+        };
+        localParticipant.on(ParticipantEvent.LocalTrackSubscribed, on);
+      });
+      try {
+        await localParticipant.publishTrack(native, { source: Track.Source.Microphone });
+      } catch (error) {
+        finish();
+        throw error;
+      }
+      await subscribed;
+    },
+    async unpublishMic(mic) {
+      const { native } = mic as LivekitMic;
+      await room.localParticipant.unpublishTrack(native, false).catch(() => undefined);
     },
     setSilenced(value) {
       silenced = value;

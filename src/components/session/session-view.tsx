@@ -14,7 +14,7 @@ import { createAskFlow, type AskFlow } from "@/lib/session/ask-flow";
 import { loadRoomContract } from "@/lib/session/room-contract";
 import { callTutor } from "@/lib/session/tutor-dispatch";
 import { createTutorLink, type TutorLink } from "@/lib/session/tutor-link";
-import { connectLivekitRoom, createAgentAudio } from "@/lib/session/tutor-room";
+import { acquireLivekitMic, connectLivekitRoom, createAgentAudio } from "@/lib/session/tutor-room";
 import { useSessionTime } from "@/lib/session/use-session-time";
 import {
   getExplanationLanguage,
@@ -308,6 +308,7 @@ function Playing({
       },
       connect: connectLivekitRoom,
       prepareAudio: createAgentAudio,
+      acquireMic: acquireLivekitMic,
     });
     const ack = createAckPlayer({
       urlFor: (n) => {

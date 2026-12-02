@@ -680,3 +680,25 @@
     transform: none !important;
   }
 }
+
+/* لوح فهرس الحصة: على الجوال يصعد من الأسفل، ومن `md` ينزلق من حافة النهاية (الاتجاه متغيّر كما في القائمة).
+   `prefers-reduced-motion` يُصفّر الحركة عامًّا. */
+.bcn-sheet {
+  --bcn-sheet-from: translateY(100%);
+}
+@media (min-width: 768px) {
+  .bcn-sheet {
+    --bcn-sheet-from: translateX(100%);
+  }
+  .bcn-sheet[dir="rtl"] {
+    --bcn-sheet-from: translateX(-100%);
+  }
+}
+.bcn-sheet[data-state="open"] {
+  animation: bcn-sheet-in var(--bcn-motion-base) ease-out;
+}
+@keyframes bcn-sheet-in {
+  from {
+    transform: var(--bcn-sheet-from);
+  }
+}

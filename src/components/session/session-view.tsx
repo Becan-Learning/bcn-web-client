@@ -27,6 +27,7 @@ import { isPausable, SessionControls, type SessionActions } from "./session-cont
 import { LanguageChoice, RotateNotice } from "./session-parts";
 import { TopBar, type Phase } from "./top-bar";
 import { usePortraitPhone } from "./use-portrait-phone";
+import type { OutlineSource } from "./use-lesson-topics";
 import { useReducedMotion } from "./use-reduced-motion";
 import { useSupportHint } from "./use-support-hint";
 
@@ -291,6 +292,20 @@ function Playing({
       startOver: () => run((s) => s.startOver()),
       togglePause: () => run((s) => (s.snapshot().playback?.playing ? s.pause() : s.resume())),
       skip: () => run((s) => s.skip()),
+      jump: async (to) => {
+        const s = session.current;
+        if (!s) return false;
+        try {
+          await s.jump(to);
+          return true;
+        } catch (error) {
+          console.error("Session jump failed:", error);
+          return false;
+        }
+      },
+      back: () => run((s) => s.back()),
+      setPace: (pace) => run((s) => s.setPace(pace)),
+      restartTopic: () => run((s) => s.restartTopic()),
       answerChoice: (key) => run((s) => s.answerChoice(key)),
       answerNumber: (value, text) => run((s) => s.answerNumber(value, text)),
       retry: () => {
@@ -300,6 +315,12 @@ function Playing({
       backToCourse: onExit,
     };
   }, [onExit]);
+
+  /* فهرس الفصل: دروسه من `chapter.json`، ومواضيع غير الجاري من `lesson.json` بالمحمِّل نفسه الذي تقرأ به النواة */
+  const outline = useMemo<OutlineSource>(() => ({
+    chapter: loaded.chapter,
+    loadLesson: (lesson) => loaded.player.loadLesson(loaded.player.releaseLoader(loaded.loader, lesson.slug, lesson.release)),
+  }), [loaded]);
 
   /* ما يُقال في الشريط العلوي */
   let phase: Phase = "connecting";
@@ -357,7 +378,7 @@ function Playing({
         {snapshot?.ended ? (
           <SessionEnded reason={snapshot.ended} onBack={onExit} />
         ) : snapshot ? (
-          <SessionControls snapshot={snapshot} lang={lang} actions={actions} />
+          <SessionControls snapshot={snapshot} lang={lang} actions={actions} outline={outline} />
         ) : null}
       </main>
     </Shell>

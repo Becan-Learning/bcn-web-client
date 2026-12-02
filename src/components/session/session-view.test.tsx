@@ -43,6 +43,10 @@ function fakeSession() {
     continue: vi.fn(async () => true),
     startOver: vi.fn(async () => true),
     skip: vi.fn(() => true),
+    jump: vi.fn(async () => {}),
+    back: vi.fn(async () => true),
+    setPace: vi.fn(),
+    restartTopic: vi.fn(async () => true),
     answerChoice: vi.fn(() => true),
     answerNumber: vi.fn(() => true),
     pause: vi.fn(), resume: vi.fn(async () => {}),
@@ -67,7 +71,22 @@ function mount(locale: "ar" | "en" = "ar", minutesRemaining: number | null = nul
 
 const playback = { audio: {}, clock: {} } as never;
 
-const loaded = { fake: "chapter" } as never;
+const lessonFile = (slug: string, topics: string[]) => ({
+  format: 0, lesson: slug, release: `R-${slug}`, title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, voice_key: "v", stage: "0.3.0", images: [],
+  topics: topics.map((t) => ({ slug: t, title: { ar: `موضوع ${t}`, en: `Topic ${t}` }, checkpoint: false, duration_ms: {} })),
+});
+/** فصل من درسين؛ مواضيع الدرس الثاني من `lesson.json` عبر محمِّل إصداره كما تقرؤه النواة */
+const loaded = {
+  chapter: { format: 0, course_id: "calc", chapter_id: "ch_3", lessons: [
+    { slug: "one", release: "R-one", title: { ar: "درس one", en: "Lesson one" } },
+    { slug: "two", release: "R-two", title: { ar: "درس two", en: "Lesson two" } },
+  ] },
+  loader: { id: "chapter-loader" },
+  player: {
+    releaseLoader: vi.fn((_parent: unknown, lesson: string, release: string) => ({ lesson, release })),
+    loadLesson: vi.fn(async (loader: { lesson: string }) => lessonFile(loader.lesson, ["x", "y"])),
+  },
+} as never;
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -178,6 +197,71 @@ describe("opening a Session", () => {
     emit(choiceSnapshot());
     await userEvent.click(await screen.findByRole("button", { name: "A" }));
     expect(session.answerChoice).toHaveBeenCalledWith("a");
+  });
+
+  it("reads the Resume point and Pace back from POST /sessions: the Greeting offers Continue and the Pace selector shows the stored Pace", async () => {
+    vi.mocked(openSession).mockResolvedValue({
+      kind: "opened",
+      session: { ...opened, resume: { lesson: "one", topic: "y", finished: false }, pace: "revision" },
+    });
+    const { session, emit } = fakeSession();
+    /* النواة المزيّفة تعيد من لقطتها ما أُعطيته عند الإنشاء، كما تفعل الحقيقية */
+    vi.mocked(startPlayback).mockImplementation(((_loaded: unknown, options: { opened: { pace: SessionSnapshot["pace"]; resume: SessionSnapshot["resume"] } }) => {
+      session.snapshot.mockReturnValue(snapshot({ resume: options.opened.resume, pace: options.opened.pace }));
+      return session;
+    }) as never);
+    mount("en");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
+    await waitFor(() => expect(session.greet).toHaveBeenCalled());
+    emit(session.snapshot());
+
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.continueFrom }));
+    expect(session.continue).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: en.Session.begin })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
+    expect(screen.getByRole("radio", { name: "Revision" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("says so when a Jump from the outline fails in the core", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { session, emit } = fakeSession();
+    session.jump.mockRejectedValueOnce(new Error("NotInChapter"));
+    vi.mocked(startPlayback).mockReturnValue(session);
+    mount("en");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
+    await waitFor(() => expect(session.greet).toHaveBeenCalled());
+    emit(snapshot({ phase: "topic", lesson: "one", manifest: lessonFile("one", ["a"]) as never, topic: "a" }));
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
+    await userEvent.click(await screen.findByRole("button", { name: "Topic a" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(en.Session.jumpFailed);
+    consoleError.mockRestore();
+  });
+
+  it("moves around the Chapter through the core: the outline's Jumps, Back, a Pace change and the Topic restart", async () => {
+    const { session, emit } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    mount("en");
+    await userEvent.click(screen.getByRole("button", { name: "English" }));
+    await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
+    await waitFor(() => expect(session.greet).toHaveBeenCalled());
+    const manifest = lessonFile("one", ["a", "b"]) as never;
+    emit(snapshot({ phase: "topic", lesson: "one", manifest, topic: "a", pace: "revision", topicPace: "standard", back: { lesson: "one", topic: "a" } }));
+
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
+    /* مواضيع الدرس الثاني جُلبت بمحمِّل إصداره، ومواضيع الجاري من اللقطة بلا جلب */
+    await userEvent.click(await screen.findByRole("button", { name: "Topic y" }));
+    const player = (loaded as unknown as { player: { releaseLoader: ReturnType<typeof vi.fn>; loadLesson: ReturnType<typeof vi.fn> } }).player;
+    expect(player.releaseLoader).toHaveBeenCalledExactlyOnceWith({ id: "chapter-loader" }, "two", "R-two");
+    expect(session.jump).toHaveBeenCalledExactlyOnceWith({ lesson: "two", topic: "y" });
+
+    await userEvent.click(screen.getByRole("button", { name: en.Session.backToPlace }));
+    expect(session.back).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: en.Session.restartTopic }));
+    expect(session.restartTopic).toHaveBeenCalledOnce();
+
+    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
+    await userEvent.click(await screen.findByRole("radio", { name: "Detailed" }));
+    await waitFor(() => expect(session.setPace).toHaveBeenCalledExactlyOnceWith("detailed"));
   });
 
   it("disposes the Session and releases the audio when the student leaves", async () => {

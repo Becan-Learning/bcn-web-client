@@ -1,14 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { parseNumber, type Lang, type SessionSnapshot } from "@becan/player";
+import { parseNumber, type Lang, type Pace, type SessionSnapshot } from "@becan/player";
+import { ListIcon } from "@/components/becan/icons";
+import { canRestartAtNewPace, OutlineDrawer } from "./outline-drawer";
+import type { OutlineSource } from "./use-lesson-topics";
 
 /* شريط التحكّم أسفل المسرح — الفعل في الثلث السفلي (النمط ١٠). زرّ كهرماني واحد في كل لحظة (النمط ٨):
    ما يتقدّم به الطالب الآن. الباقي محدّد الإطار.
 
    ما يُعرض مشتقّ من لقطة الجلسة وحدها: التحية تنتظر البدء أو المتابعة، ونهاية الدرس تنتظر
-   المتابعة، وسؤال الفهم ينتظر نقرة على المسرح أو رقمًا في الحقل أسفله، ونهاية الفصل تعيد إلى المقرر. */
+   المتابعة، وسؤال الفهم ينتظر نقرة على المسرح أو رقمًا في الحقل أسفله، ونهاية الفصل تعيد إلى المقرر.
+
+   التنقّل: زرّ الفهرس (يفتح لوح الدروس والمواضيع والوتيرة)، و«ارجع لمكانك» ما دامت النواة تعرضه بعد قفزة،
+   و«أعد هذا الموضوع بالوتيرة الجديدة» حين تختلف وتيرة الموضوع الجاري عن وتيرة الجلسة. وفصل مُنهى يعرض
+   «اختر درسًا» زرًّا أساسيًا يفتح الفهرس. الأزرار العابرة (الرجوع، الإعادة) بعد الثابتة كي لا تزيح ما تحتها. */
 
 const PRIMARY =
   "inline-flex min-h-12 items-center justify-center rounded-pill bg-pressable px-6 font-semibold text-on-pressable";
@@ -26,6 +33,13 @@ export type SessionActions = {
   /** يعيد إنشاء الجلسة في مكانها بعد فشل في النواة (بلا `POST /sessions` جديد) */
   retry: () => void;
   backToCourse: () => void;
+  /** قفزة إلى بداية درس (بمقدّمته) أو موضوع (بلا مقدّمة) */
+  jump: (to: { lesson: string; topic?: string }) => Promise<boolean>;
+  /** «ارجع لمكانك»: يُعرض بعد قفزة وتسحبه النواة بعد عشر ثوانٍ */
+  back: () => void;
+  /** وتيرة الجلسة من الموضوع التالي */
+  setPace: (pace: Pace) => void;
+  restartTopic: () => void;
 };
 
 /** هل الصوت يُشغَّل الآن أو أُوقف في منتصف مقطع؟ بعد انتهاء المقطع وانتظار الزرّ لا شيء يُوقَف. */
@@ -39,15 +53,40 @@ export function SessionControls({
   snapshot,
   lang,
   actions,
+  outline,
 }: {
   snapshot: SessionSnapshot;
   /** لغة الشرح — تسمية حقل الرقم محتوى بلغتها لا بلغة الواجهة */
   lang: Lang;
   actions: SessionActions;
+  /** دروس الفصل لفهرس الحصة؛ بدونه لا فهرس ولا تنقّل */
+  outline?: OutlineSource;
 }) {
   const t = useTranslations("Session");
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const outlineButton = useRef<HTMLButtonElement>(null);
+  /* من فتح اللوح يستعيد التركيز عند إغلاقه؛ فإن زال (القفزة غيّرت الشاشة) رجع التركيز إلى زرّ الفهرس */
+  const opener = useRef<HTMLElement | null>(null);
+  const pauseButton = useRef<HTMLButtonElement>(null);
+  /* قفزة رفضتها النواة (مثلًا موضوع حُذف بعد إعادة النشر): تُقال في الشريط ما دام الموضع لم يتغيّر */
+  const place = `${snapshot.lesson}/${snapshot.topic}`;
+  const [jumpFailedAt, setJumpFailedAt] = useState<string | null>(null);
+  const jump = (to: { lesson: string; topic?: string }) => {
+    setJumpFailedAt(null);
+    void actions.jump(to).then((ok) => {
+      if (!ok) setJumpFailedAt(place);
+    });
+  };
+  /* زرّ عابر يزول وهو على التركيز (انتهت مهلة الرجوع، أو لحقت الوتيرة): التركيز إلى زرّ ثابت لا إلى `body` */
+  const keepFocus = () => (pauseButton.current ?? outlineButton.current)?.focus();
+  const openOutline = (event: React.MouseEvent<HTMLElement>) => {
+    opener.current = event.currentTarget;
+    setOutlineOpen(true);
+  };
 
   if (snapshot.error) {
+    /* لا يعود اللوح مفتوحًا فوق الشريط بعد «جرّب مرة ثانية» */
+    if (outlineOpen) setOutlineOpen(false);
     return (
       <Bar>
         <p role="alert" className="min-w-0 flex-1 leading-base text-ink-2">{t("connectionFailed")}</p>
@@ -61,17 +100,35 @@ export function SessionControls({
   const checkpoint = playback?.checkpoint ?? null;
   const awaiting = phase === "checkpoint" && checkpoint?.awaiting === true;
   const pausable = isPausable(snapshot);
+  const chapterFinished = phase === "greeting" && snapshot.resume?.finished === true;
+  /* بعد نهاية الحصة (وقت أو خمول) ترفض النواة كل أمر */
+  const navigable = outline !== undefined && snapshot.ended === null && phase !== "time-up";
 
   return (
     <Bar>
+      {navigable && !chapterFinished ? (
+        <button ref={outlineButton} type="button" onClick={openOutline} className={`${SECONDARY} gap-2`}>
+          <ListIcon className="h-5 w-5 shrink-0" />
+          {t("outline")}
+        </button>
+      ) : null}
+
       {pausable ? (
-        <button type="button" onClick={actions.togglePause} className={SECONDARY}>
+        <button ref={pauseButton} type="button" onClick={actions.togglePause} className={SECONDARY}>
           {playback?.playing ? t("pause") : t("play")}
         </button>
       ) : null}
 
-      {/* التحية: لا استئناف فـ«ابدأ»؛ استئناف فـ«كمّل» أو إعادة الدرس؛ وفصل مُنهى لا يبقى فيه
-          إلا إعادة الدرس (القائمة والقفزات تأتي مع التنقّل في الفصل) */}
+      {canRestartAtNewPace(snapshot) ? (
+        <TransientButton onLost={keepFocus} onClick={actions.restartTopic} className={SECONDARY}>{t("restartTopic")}</TransientButton>
+      ) : null}
+
+      {snapshot.back ? (
+        <TransientButton onLost={keepFocus} onClick={actions.back} className={SECONDARY}>{t("backToPlace")}</TransientButton>
+      ) : null}
+
+      {/* التحية: لا استئناف فـ«ابدأ»؛ استئناف فـ«كمّل» أو إعادة الدرس؛ وفصل مُنهى «اختر درسًا» من الفهرس
+          أو إعادة الدرس */}
       {phase === "greeting" && !snapshot.resume ? (
         <button type="button" onClick={actions.start} className={`${PRIMARY} ms-auto`}>{t("begin")}</button>
       ) : null}
@@ -81,7 +138,13 @@ export function SessionControls({
           <button type="button" onClick={actions.continue} className={`${PRIMARY} ms-auto`}>{t("continueFrom")}</button>
         </>
       ) : null}
-      {phase === "greeting" && snapshot.resume?.finished ? (
+      {chapterFinished && navigable ? (
+        <>
+          <button type="button" onClick={actions.startOver} className={SECONDARY}>{t("startLessonOver")}</button>
+          <button ref={outlineButton} type="button" onClick={openOutline} className={`${PRIMARY} ms-auto`}>{t("chooseLesson")}</button>
+        </>
+      ) : null}
+      {chapterFinished && !navigable ? (
         <button type="button" onClick={actions.startOver} className={`${PRIMARY} ms-auto`}>{t("startLessonOver")}</button>
       ) : null}
 
@@ -118,6 +181,26 @@ export function SessionControls({
           <button type="button" onClick={actions.skip} className={SECONDARY}>{t("skip")}</button>
         </>
       ) : null}
+
+      {navigable ? (
+        <OutlineDrawer
+          open={outlineOpen}
+          onOpenChange={setOutlineOpen}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const target = opener.current?.isConnected ? opener.current : outlineButton.current;
+            target?.focus();
+          }}
+          snapshot={snapshot}
+          lang={lang}
+          outline={outline}
+          actions={{ ...actions, jump }}
+        />
+      ) : null}
+
+      {jumpFailedAt === place ? (
+        <p role="alert" className="basis-full text-sm leading-base text-ink-2">{t("jumpFailed")}</p>
+      ) : null}
     </Bar>
   );
 }
@@ -146,6 +229,19 @@ function ChoiceButtons({
       ))}
     </div>
   );
+}
+
+/** زرّ يظهر ويزول بحسب حالة الجلسة. إن زال وهو على التركيز استُدعي `onLost` قبل إزالته من الشجرة، فينتقل التركيز بدل أن يسقط. */
+function TransientButton({ onLost, ...props }: React.ComponentProps<"button"> & { onLost: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const lost = useRef(onLost);
+  useEffect(() => {
+    lost.current = onLost;
+  });
+  useLayoutEffect(() => () => {
+    if (ref.current && document.activeElement === ref.current) lost.current();
+  }, []);
+  return <button ref={ref} type="button" {...props} />;
 }
 
 function Bar({ children }: { children: React.ReactNode }) {

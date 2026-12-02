@@ -56,7 +56,10 @@ export function createContentLoader(
 ): Loader {
   const roots = (origin: string) => ({ chapter: `${origin}/${chapterBasePath(courseId, chapterNumber)}`, storage: `${origin}/` });
   const notFound: typeof fetch = async (input, init) => {
-    const response = await fetchImpl(input, init);
+    /* `chapter.json` هو الملف الوحيد الذي يُعاد كتابته (كل نشر يوجّه درسًا إلى إصدار جديد)، والشبكة ترسله بـ`max-age` ثلاثين
+       يومًا: بلا `no-cache` يعيد المتصفح نسخته القديمة فتُرفض بصيغة قديمة أو تُفتح إصدارات قديمة. يُسأل الخادم عنه كل مرة،
+       وملفات الإصدارات لا تتغيّر أبدًا فتبقى في ذاكرة المتصفح */
+    const response = await fetchImpl(input, String(input).endsWith("/chapter.json") ? { ...init, cache: "no-cache" } : init);
     if (isMissing(response.status)) throw new ContentNotFoundError(String(input));
     return response;
   };

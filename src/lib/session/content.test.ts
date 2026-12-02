@@ -42,7 +42,7 @@ describe("createContentLoader", () => {
     const fetchImpl = vi.fn(async () => json({}));
     const direct = createContentLoader({ json: "https://cdn.example.com", media: "https://cdn.example.com" }, "demo-ifrs", 18, fetchImpl);
     await direct.json("chapter", "chapter.json");
-    expect(fetchImpl).toHaveBeenCalledWith("https://cdn.example.com/courses/demo-ifrs/ch_18/base/chapter.json", undefined);
+    expect(fetchImpl).toHaveBeenCalledWith("https://cdn.example.com/courses/demo-ifrs/ch_18/base/chapter.json", { cache: "no-cache" });
   });
 
   it.each([404, 403])("rejects a missing file (%i) with ContentNotFoundError, and any other failure with a plain error", async (status) => {
@@ -52,5 +52,20 @@ describe("createContentLoader", () => {
     const error = await broken.json("chapter", "chapter.json").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(ContentNotFoundError);
+  });
+
+  it("asks the server for chapter.json every time, and lets the release files be cached", async () => {
+    const seen: [string, RequestCache | undefined][] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push([String(input), init?.cache]);
+      return new Response(JSON.stringify({ format: 2 }), { status: 200 });
+    });
+    const loader = createContentLoader({ json: "/cdn", media: "https://cdn.example.com" }, "demo-ifrs", 18, fetchImpl);
+    await loader.json("chapter", "chapter.json");
+    await loader.json("chapter", "five-step-model/20261202-1923/lesson.json");
+    expect(seen).toEqual([
+      [new URL("/cdn/courses/demo-ifrs/ch_18/base/chapter.json", location.href).href, "no-cache"],
+      [new URL("/cdn/courses/demo-ifrs/ch_18/base/five-step-model/20261202-1923/lesson.json", location.href).href, undefined],
+    ]);
   });
 });

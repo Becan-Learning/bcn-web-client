@@ -720,6 +720,22 @@
     "answer": "Answer",
     "numberInvalid": "Enter a number.",
     "tapAnswer": "Tap your answer on the board.",
+    "outline": "Outline",
+    "outlineTitle": "Chapter outline",
+    "closeOutline": "Close the outline",
+    "jumpLesson": "Start lesson: {lesson}",
+    "topicsLoading": "Loading topics…",
+    "topicsFailed": "Couldn’t load this lesson’s topics.",
+    "backToPlace": "Back to where you were",
+    "chooseLesson": "Choose a lesson",
+    "pace": "Explanation pace",
+    "paceHint": "A new pace applies from the next topic.",
+    "restartTopic": "Restart this topic at the new pace",
+    "paceOptions": {
+      "detailed": "Detailed",
+      "standard": "Standard",
+      "revision": "Revision"
+    },
     "comingSoonTitle": "This chapter’s explanation isn’t ready yet",
     "comingSoonHint": "We haven’t opened a session, so none of your time was used. Go back to the course and try another chapter.",
     "phase": {

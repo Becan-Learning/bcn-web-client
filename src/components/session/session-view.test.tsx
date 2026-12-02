@@ -1289,15 +1289,112 @@ describe("the classic layout around the Stage", () => {
     expect(screen.getByRole("log", { name: en.Session.ask.transcript })).toBe(log);
   });
 
-  it("gives the whole lower half to the chat on a phone while it is open, and brings the slides back after", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener: () => {}, removeEventListener: () => {} }));
-    const { emit } = await playing();
-    emit(inTopic());
-    await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
-    expect(screen.getByRole("region", { name: en.Session.chat })).toBeTruthy();
-    expect(screen.queryByText(en.Session.Slides.none)).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
-    expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
+  describe("on a phone", () => {
+    beforeEach(() => {
+      vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener: () => {}, removeEventListener: () => {} }));
+    });
+    const stageArea = (view: { container: HTMLElement }) => stageOf(view.container).parentElement!.parentElement!;
+
+    it("starts on the Stage with no slides, and the slides button swaps the Stage for the slides and back while the svg stays mounted", async () => {
+      const { emit, view } = await playing();
+      emit(inTopic());
+      const slides = await screen.findByRole("button", { name: en.Session.slides });
+      const svg = stageOf(view.container);
+      expect(slides.getAttribute("aria-pressed")).toBe("false");
+      expect(screen.queryByText(en.Session.Slides.none)).toBeNull();
+      expect(stageArea(view).classList.contains("hidden")).toBe(false);
+
+      await userEvent.click(slides);
+      expect(slides.getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
+      /* مخفيّ بـCSS لا مُزال: المحرّك يملك الـsvg */
+      expect(stageOf(view.container)).toBe(svg);
+      expect(svg.isConnected).toBe(true);
+      expect(stageArea(view).classList.contains("hidden")).toBe(true);
+
+      await userEvent.click(slides);
+      expect(slides.getAttribute("aria-pressed")).toBe("false");
+      expect(screen.queryByText(en.Session.Slides.none)).toBeNull();
+      expect(stageOf(view.container)).toBe(svg);
+      expect(stageArea(view).classList.contains("hidden")).toBe(false);
+    });
+
+    it("shows the chat between the Stage and the bar with the Stage still visible, never beside it", async () => {
+      const { emit, view } = await playing();
+      emit(inTopic());
+      await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
+      const panel = screen.getByRole("region", { name: en.Session.chat });
+      const bar = screen.getByRole("group", { name: en.Session.controls });
+      expect(stageArea(view).classList.contains("hidden")).toBe(false);
+      expect(view.container.querySelector("aside")).toBeNull();
+      const column = stageArea(view).parentElement!;
+      expect(column.contains(panel)).toBe(true);
+      expect(stageArea(view).compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(panel.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
+      expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
+    });
+
+    it("keeps the Stage visible under an open chat, and the slides button closes the chat to show the slides, keeping focus on itself", async () => {
+      const { emit, view } = await playing();
+      emit(inTopic());
+      const slides = await screen.findByRole("button", { name: en.Session.slides });
+      await userEvent.click(slides);
+      await userEvent.click(screen.getByRole("button", { name: en.Session.ask.open }));
+      expect(screen.getByRole("region", { name: en.Session.chat })).toBeTruthy();
+      expect(screen.queryByText(en.Session.Slides.none)).toBeNull();
+      expect(stageArea(view).classList.contains("hidden")).toBe(false);
+      slides.focus();
+      await userEvent.click(slides);
+      expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
+      expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
+      expect(stageArea(view).classList.contains("hidden")).toBe(true);
+      expect(document.activeElement).toBe(slides);
+    });
+
+    it("brings the Stage back when a Checkpoint waits for a tap while the slides cover it", async () => {
+      const { emit, view } = await playing();
+      emit(inTopic());
+      await userEvent.click(await screen.findByRole("button", { name: en.Session.slides }));
+      expect(stageArea(view).classList.contains("hidden")).toBe(true);
+      emit(inTopic({
+        phase: "checkpoint",
+        playback: {
+          phase: "checkpoint", topic: "a", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
+          checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [{ key: "a", text: "A" }] },
+          greeting: null, generic: null, clipError: null, pace: "standard", error: null, slide: null,
+        },
+      }));
+      expect(stageArea(view).classList.contains("hidden")).toBe(false);
+      expect(screen.queryByText(en.Session.Slides.none)).toBeNull();
+    });
+
+    it("keeps the wide layout's own choice for the slides when the width crosses 768px", async () => {
+      let phone = true;
+      const listeners = new Set<() => void>();
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        get matches() { return query.includes("max-width") ? phone : false; },
+        addEventListener: (_: string, l: () => void) => listeners.add(l),
+        removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+      }));
+      const { emit } = await playing();
+      emit(inTopic());
+      await screen.findByRole("button", { name: en.Session.slides });
+      expect(screen.queryByText(en.Session.Slides.none)).toBeNull();
+      act(() => { phone = false; for (const l of [...listeners]) l(); });
+      expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
+    });
+  });
+
+  it("draws the Stage in its 600 × 900 ratio, with the caption under it at the Stage's width", async () => {
+    const { view } = await playing();
+    const svg = stageOf(view.container);
+    expect(svg.getAttribute("class")).toContain("aspect-[600/900]");
+    const caption = svg.nextElementSibling!;
+    expect(caption.tagName).toBe("P");
+    expect(caption.getAttribute("class")).toContain("h-[var(--caption-h)]");
+    expect(caption.getAttribute("class")).toContain("w-[min(100cqw,calc((100cqh-var(--caption-h)-0.5rem)*600/900))]");
+    expect(svg.getAttribute("class")).toContain("w-[min(100cqw,calc((100cqh-var(--caption-h)-0.5rem)*600/900))]");
   });
 
   it("closes the outline when the width crosses 768px instead of reopening it in the other shape", async () => {
@@ -1445,8 +1542,8 @@ describe("the classic layout around the Stage", () => {
     const main = view.container.querySelector("main")!;
     expect(main.hasAttribute("dir")).toBe(false);
     for (const element of main.querySelectorAll("div, aside, nav, section")) expect(element.hasAttribute("dir")).toBe(false);
-    /* العمود أولًا في الشجرة فيقع على حافة البداية، ثم المسرح، ثم الشرائح */
-    const order = [screen.getByRole("navigation", { name: t.outlineList }), view.container.querySelector("svg[data-tour='stage']")!, screen.getByText(t.Slides.none)];
+    /* العمود أولًا في الشجرة فيقع على حافة البداية، ثم الشرائح، ثم المسرح فيقع على حافة النهاية (ADR 0015) */
+    const order = [screen.getByRole("navigation", { name: t.outlineList }), screen.getByText(t.Slides.none), view.container.querySelector("svg[data-tour='stage']")!];
     expect(order[0]!.compareDocumentPosition(order[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(order[1]!.compareDocumentPosition(order[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

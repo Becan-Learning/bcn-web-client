@@ -6,8 +6,8 @@ import { RotateIcon } from "@/components/becan/icons";
 import type { ExplanationLanguage } from "./explanation-language";
 
 /* ————— تنبيه قلب الشاشة —————
-   نافذة تظهر مرة واحدة قبل البدء وفي الوضع الرأسي وحده — `portrait:`
-   تُخفيها فور القلب بلا جافاسكربت ولا مستمع أحداث. الإغلاق حالة في الشاشة
+   نافذة تظهر مرة واحدة قبل البدء وعلى جوال مقلوب على جنبه وحده (المسرح رأسي، ADR 0015) — `landscape-phone:`
+   تُخفيها فور إعادته رأسيًا بلا جافاسكربت ولا مستمع أحداث. الإغلاق حالة في الشاشة
    (لا هنا) كي تبدأ فقاعة الدعم عدّها بعد زوال ما يغطّيها. */
 
 export function RotateNotice({
@@ -21,7 +21,7 @@ export function RotateNotice({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-40 hidden items-center justify-center p-6 portrait:flex md:portrait:hidden">
+    <div className="fixed inset-0 z-40 hidden items-center justify-center p-6 landscape-phone:flex">
       {/* الخلفية خارج ترتيب التبويب — «تمام» يؤدّي الإغلاق نفسه */}
       <button
         type="button"

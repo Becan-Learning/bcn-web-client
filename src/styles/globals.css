@@ -4,6 +4,9 @@
 /* الوضع الداكن بسمة صريحة لا بتفضيل النظام — الموقع فاتح، الجلسة داكنة. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* جوال على جنبه (تنبيه قلب الشاشة): المسرح رأسي 2:3 (ADR 0015). الشرط نفسه في `use-landscape-phone.ts` — عدّلهما معًا. */
+@custom-variant landscape-phone (@media (orientation: landscape) and (max-height: 30rem) and (pointer: coarse));
+
 /* -------------------------------------------------------------
    ربط Tailwind بالتوكنات.
 

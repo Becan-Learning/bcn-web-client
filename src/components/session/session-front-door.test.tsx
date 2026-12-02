@@ -105,6 +105,7 @@ describe("the front door's controls on the Session screen", () => {
     await userEvent.click(await screen.findByRole("button", { name: ar.Session.begin }));
     await finish();   // intro
     act(() => clock.advance(1200));
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.chat }));
     const box = screen.getByRole("textbox", { name: ar.Session.ask.label });
     await userEvent.click(box);
     await userEvent.type(box, text);

@@ -20,7 +20,7 @@ const sendMessage = (turn: number, text: string | undefined, withChip: Chip | nu
 
 const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   phase: "topic", lesson: "l1", manifest: null, topic: "t1", pace: "standard", topicPace: "standard", resume: null, next: null, back: null,
-  loading: false, playback: null, error: null, discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, ...over,
+  loading: false, playback: null, error: null, discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, slide: null, ...over,
 });
 
 /** نواة مزيّفة بما يحتاجه الإطار: تحفظ المستمعين وترقّم الأسئلة وتفتح النقاش عند السؤال */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { Session, SessionSnapshot } from "@becan/player";
 import { useRouter } from "@/i18n/navigation";
@@ -9,6 +9,8 @@ import { reachedAllowanceQuota, type UsedUpQuota } from "@/lib/allowance/present
 import { ContentNotFoundError, type ContentOrigins } from "@/lib/session/content";
 import { openSession, type OpenedSession } from "@/lib/session/open-session";
 import { createProgressWriter } from "@/lib/session/progress";
+import { shownSlide, slideFileUrl, type SlidePage } from "@/lib/session/slides";
+import { CloseIcon } from "@/components/becan/icons";
 import { createAckPlayer } from "@/lib/session/ack-clip";
 import { createAskFlow, type AskFlow } from "@/lib/session/ask-flow";
 import { loadRoomContract } from "@/lib/session/room-contract";
@@ -25,14 +27,17 @@ import {
   subscribeExplanationLanguage,
   type ExplanationLanguage,
 } from "./explanation-language";
-import { AskComposer, AskTranscript, useAskState } from "./ask-chat";
+import { AskComposer, AskRecorder, AskStatus, AskTranscript, AskVoiceButton, isVoiceBusy, useAskState } from "./ask-chat";
 import { EndSessionDialog } from "./end-session-dialog";
 import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, type LoadedChapter, type Playback } from "./play-session";
 import { RemainingMinutes } from "./remaining-minutes";
 import { SessionEnded, TimeLeftNote } from "./session-ended";
 import { SessionTour } from "./session-tour";
 import { SessionComingSoon, SessionShell as Shell, SessionUsedUp } from "./session-start";
-import { isPausable, isSpeaking, SessionControls, type SessionActions } from "./session-controls";
+import { isPausable, isSpeaking, SessionControls, type SessionActions, type SessionTools } from "./session-controls";
+import { OutlineRail, OutlineSheet, OutlineTrack } from "./session-outline";
+import { SlidesPane } from "./slides-pane";
+import { useIsMobile } from "./use-is-mobile";
 import { LanguageChoice, RotateNotice } from "./session-parts";
 import { TopBar, type Phase } from "./top-bar";
 import { usePortraitPhone } from "./use-portrait-phone";
@@ -61,10 +66,8 @@ type SessionViewProps = {
 
 type Stage = "idle" | "opening" | "playing" | "coming-soon" | "used-up";
 
-/* عرض المسرح: بنسبته (1000 × 560) وبلا تجاوز ارتفاع الشاشة؛ والنصّ المنطوق بالعرض نفسه. ما يحجزه غير المسرح من الارتفاع
-   (الشريط والنص المنطوق) في `--stage-reserve`، ويزيد بشريحة محدّدة (صفّها فوق الحقل) وبمحادثة مفتوحة تحت المسرح
-   (`--chat-h`: على الشاشة العريضة تكون المحادثة لوحًا جانبيًا فلا ارتفاع لها) */
-const STAGE_WIDTH = "w-[min(100%,calc((100dvh-var(--stage-reserve))*1.7857))]";
+/* عرض المسرح: أكبر ما يسعه صندوقه عرضًا، وارتفاعًا بعد سطر النصّ المنطوق تحته (3rem وفجوة 0.5rem) */
+const STAGE_WIDTH = "w-[min(100cqw,calc((100cqh-3.5rem)*1000/560))]";
 
 export function SessionView(props: SessionViewProps) {
   const { courseSlug, chapterNo, origins } = props;
@@ -433,10 +436,91 @@ function Playing({
   const sentence = snapshot?.playback?.sentence?.text ?? "";
   /* النقر على المسرح: اختيار إجابة في سؤال الفهم؛ وعلى أي جزء آخر النواة توقف الشرح وتفتح نقاشًا وتجعل الجزء شريحة
      (`snapshot.chip`) تُرسل مع السؤال. النقر وحده لا يُنادي المدرّس: النيّة تركيز صندوق الكتابة (ADR 0003). */
-  const chatting = askState.turns.length > 0;
-  /* جولة أول حصة: حين يظهر الشريط بما فيه صندوق «اسأل» (بعد بدء التحية، وقبل خطأ أو نهاية) */
+  /* جولة أول حصة: حين يظهر الشريط بما فيه «اسأل» (بعد بدء التحية، وقبل خطأ أو نهاية) */
   const tourReady = snapshot !== null && ask !== null && !snapshot.error && !snapshot.loading && snapshot.ended === null && snapshot.phase !== "time-up";
-  const reserve = `calc(14rem${snapshot?.chip ? " + 3rem" : ""} + var(--chat-h))`;
+
+  /* لوح المحادثة (كلوح الشات القديم، يُفتح من «كتابة» في الشريط): ينفتح وحده حين ينقر الطالب جزءًا من المسرح أو يصل سطر
+     جديد إلى المحادثة، ويُطوى وحده حين ينتهي النقاش. يقف بجانب المسرح لا فوقه: الإجابة الحيّة تُرسم على المسرح (W5). */
+  const [chatOpen, setChatOpen] = useState(false);
+  const chip = snapshot?.chip ?? null;
+  const [seenAsk, setSeenAsk] = useState({ turns: 0, chip: null as typeof chip });
+  if (askState.turns.length !== seenAsk.turns || chip !== seenAsk.chip) {
+    if (askState.turns.length > seenAsk.turns || (chip !== null && chip !== seenAsk.chip)) setChatOpen(true);
+    else if (askState.turns.length === 0 && seenAsk.turns > 0) setChatOpen(false);
+    setSeenAsk({ turns: askState.turns.length, chip });
+  }
+  const chatOpener = useRef<HTMLElement | null>(null);
+  const chatPanel = useRef<HTMLElement>(null);
+  const focusChat = useRef(false);
+  useEffect(() => {
+    if (chatOpen && focusChat.current) chatPanel.current?.focus();
+    focusChat.current = false;
+  }, [chatOpen]);
+  const closeChat = () => {
+    setChatOpen(false);
+    chatOpener.current?.focus();
+  };
+
+  /* الشرائح بجانب المسرح، مفتوحة أول الحصة: صفحة المصدر من النواة، والسابقة تبقى أثناء جلبٍ فلا تومض «لا شرائح» */
+  const [slidesOpen, setSlidesOpen] = useState(true);
+  const [slide, setSlide] = useState<SlidePage | null>(null);
+  const nextSlide = shownSlide(slide, snapshot);
+  if (nextSlide?.file !== slide?.file || nextSlide?.page !== slide?.page) setSlide(nextSlide);
+  const slideUrl = slide ? slideFileUrl(jsonOrigin, courseSlug, chapterNo, slide.file) : null;
+
+  /* الفهرس: من 768px العمود على حافة البداية يمتدّ إلى لوح الفهرس، وعلى الجوال الورقة من الأسفل */
+  const mobile = useIsMobile();
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const outlineOpener = useRef<HTMLElement | null>(null);
+  const toggleOutline = (opener: HTMLElement) => {
+    if (outlineOpen) {
+      setOutlineOpen(false);
+      return;
+    }
+    outlineOpener.current = opener;
+    setOutlineOpen(true);
+  };
+  /* لا يبقى الفهرس مفتوحًا فوق شريط الانقطاع ولا بعد نهاية الحصة */
+  const navigable = snapshot !== null && !snapshot.error && snapshot.ended === null && snapshot.phase !== "time-up";
+  if (outlineOpen && snapshot && !navigable) setOutlineOpen(false);
+  /* قفزة رفضتها النواة (مثلًا موضوع حُذف بعد إعادة النشر): تُقال في الشريط ما دام الموضع لم يتغيّر */
+  const place = `${snapshot?.lesson}/${snapshot?.topic}`;
+  const [jumpFailedAt, setJumpFailedAt] = useState<string | null>(null);
+  const outlineActions = {
+    ...actions,
+    jump: (to: { lesson: string; topic?: string }) => {
+      setJumpFailedAt(null);
+      void actions.jump(to).then((ok) => {
+        if (!ok) setJumpFailedAt(place);
+      });
+    },
+  };
+
+  const tools: SessionTools = {
+    chat: chatOpen,
+    onChat: (opener) => {
+      chatOpener.current = opener;
+      focusChat.current = !chatOpen;
+      setChatOpen(!chatOpen);
+    },
+    slides: slidesOpen,
+    onSlides: () => setSlidesOpen((open) => !open),
+    outline: outlineOpen,
+    onOutline: toggleOutline,
+    onEnd: (opener) => {
+      confirmOpener.current = opener;
+      setConfirmingEnd(true);
+    },
+  };
+
+  const transcript = (
+    <AskTranscript
+      turns={askState.turns}
+      lang={lang}
+      onRetry={(turn) => ask?.flow.retry(turn)}
+      className="min-h-0 flex-1"
+    />
+  );
 
   return (
     <Shell reduce={reduce}>
@@ -448,14 +532,31 @@ function Playing({
         supportHint={supportHint}
         onExit={onExit}
       />
-      <main ref={view} className="flex min-h-0 flex-1 flex-col">
-        <div
-          style={{ "--stage-reserve": reserve } as CSSProperties}
-          className={`flex min-h-0 flex-1 flex-col md:flex-row ${chatting ? "[--chat-h:22dvh] md:[--chat-h:0px]" : "[--chat-h:0px]"}`}
-        >
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 px-2 py-2 md:px-4">
-            {/* الصندوق بنسبة المسرح بالضبط (1000 × 560): النقر يُحسب من حدّه، فلا تجاوز بلا حشو. للنقر بالمؤشر
-                وحده؛ مكافئه لقارئ الشاشة ولوحة المفاتيح أزرار الاختيار في الشريط، والنصّ المنطوق تحته */}
+      {/* مسار الدروس على الجوال — بديل العمود */}
+      {snapshot && navigable ? (
+        <OutlineTrack snapshot={snapshot} lang={lang} outline={outline} actions={outlineActions} open={mobile && outlineOpen} onOpen={toggleOutline} />
+      ) : null}
+      <main ref={view} className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden p-2 md:flex-row md:p-3">
+        {snapshot && navigable ? (
+          <OutlineRail
+            snapshot={snapshot}
+            lang={lang}
+            outline={outline}
+            actions={outlineActions}
+            expanded={!mobile && outlineOpen}
+            onExpand={toggleOutline}
+            onFold={() => setOutlineOpen(false)}
+            returnFocus={() => outlineOpener.current}
+          />
+        ) : null}
+
+        {/* المسرح وشريطه — 3 من 5 (ارتفاعًا على الجوال، وعرضًا بعد العمود على الأعرض)، ولا ينزل عن 20rem */}
+        <div className="flex min-h-0 min-w-0 flex-[3] flex-col md:min-w-[20rem]">
+          {/* المسرح بنسبته (1000 × 560) أكبر ما يسعه صندوقه في المحورين (وحدات الحاوية)، والنصّ المنطوق تحته مباشرةً: الاثنان
+              معًا في وسط المساحة فلا تنفصل الجملة عن السبورة */}
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden [container-type:size]">
+            {/* الصندوق بنسبة المسرح بالضبط: النقر يُحسب من حدّه، فلا تجاوز بلا حشو. للنقر بالمؤشر وحده؛ مكافئه لقارئ الشاشة
+                ولوحة المفاتيح أزرار الاختيار في الشريط، والنصّ المنطوق تحته */}
             <svg
               ref={svg}
               data-tour="stage"
@@ -466,38 +567,93 @@ function Playing({
                 if (askState.blocked && !snapshot?.playback?.checkpoint?.awaiting) return;
                 session.current?.handleTap(event.clientX, event.clientY);
               }}
-              className={`block aspect-[1000/560] ${STAGE_WIDTH} rounded-lg border border-line`}
+              className={`block aspect-[1000/560] shrink-0 rounded-lg border border-line ${STAGE_WIDTH}`}
             />
             {/* النصّ المنطوق: لا سطر قبل نطقه (النمط ٢) */}
             <p
               lang={lang}
               dir={lang === "ar" ? "rtl" : "ltr"}
-              className={`min-h-[3.5rem] ${STAGE_WIDTH} text-center leading-base text-ink-2`}
+              className={`min-h-[3rem] shrink-0 px-2 text-center leading-base text-ink-2 ${STAGE_WIDTH}`}
             >
               {sentence}
             </p>
-            <TimeLeftNote secondsLeft={snapshot?.ended ? null : (snapshot?.secondsLeft ?? null)} className="text-sm text-ink-2" />
           </div>
-          {/* محادثة النقاش: تحت المسرح على الشاشة الضيقة، ولوح جانبي على العريضة */}
-          <AskTranscript
-            turns={askState.turns}
-            lang={lang}
-            onRetry={(turn) => ask?.flow.retry(turn)}
-            className="max-h-[22dvh] shrink-0 border-t border-line px-3 py-2 md:max-h-none md:w-80 md:border-s md:border-t-0"
-          />
+          {snapshot?.ended ? (
+            <SessionEnded reason={snapshot.ended} onBack={onExit} />
+          ) : snapshot ? (
+            <SessionControls
+              snapshot={snapshot}
+              lang={lang}
+              actions={actions}
+              tools={tools}
+              jumpFailed={jumpFailedAt === place}
+              timeLeft={<TimeLeftNote secondsLeft={snapshot.secondsLeft} />}
+              ask={ask ? {
+                button: (primary) => <AskVoiceButton flow={ask.flow} primary={primary} />,
+                recorder: isVoiceBusy(askState) ? <AskRecorder flow={ask.flow} /> : null,
+                status: <AskStatus flow={ask.flow} link={ask.link} />,
+              } : undefined}
+            />
+          ) : null}
         </div>
-        {snapshot?.ended ? (
-          <SessionEnded reason={snapshot.ended} onBack={onExit} />
-        ) : snapshot ? (
-          <SessionControls
-            snapshot={snapshot}
-            lang={lang}
-            actions={actions}
-            outline={outline}
-            ask={ask ? <AskComposer flow={ask.flow} link={ask.link} snapshot={snapshot} /> : undefined}
-          />
+
+        {/* 2 من 5 بعد المسرح: لوح المحادثة فوق الشرائح حين يُفتح، والشرائح تملأ ما بقي. ولا ينزل عن 19rem فتبقى الشريحة مقروءة
+            عند 768px */}
+        {slidesOpen || chatOpen ? (
+          <aside className="flex min-h-0 w-full min-w-0 flex-[2] flex-col gap-2 md:min-w-[19rem]">
+            {chatOpen ? (
+              <section
+                ref={chatPanel}
+                tabIndex={-1}
+                aria-label={t("chat")}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && !event.defaultPrevented) {
+                    event.preventDefault();
+                    closeChat();
+                  }
+                }}
+                className={`flex min-h-0 flex-col gap-2 rounded-xl border border-line bg-surface-2 p-3 animate-board-in focus-visible:outline-offset-[-2px] ${slidesOpen ? "max-h-[60%] shrink-0" : "flex-1"}`}
+              >
+                <div className="flex shrink-0 items-center justify-between gap-2">
+                  <h2 className="ps-1 text-sm font-semibold text-ink-2">{t("ask.form")}</h2>
+                  <button
+                    type="button"
+                    onClick={closeChat}
+                    aria-label={t("closeChat")}
+                    title={t("closeChat")}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-ink-2 transition-colors hover:bg-surface hover:text-ink pointer-fine:md:h-8 pointer-fine:md:w-8"
+                  >
+                    <CloseIcon className="h-4 w-4" />
+                  </button>
+                </div>
+                {transcript}
+                {ask && snapshot && !snapshot.ended ? <AskComposer flow={ask.flow} snapshot={snapshot} /> : null}
+              </section>
+            ) : null}
+            {slidesOpen ? (
+              <div className="flex min-h-0 flex-1 flex-col">
+                <SlidesPane slide={slide} url={slideUrl} />
+              </div>
+            ) : null}
+          </aside>
         ) : null}
+        {/* محادثة النقاش منطقة حيّة دائمة: مطويًّا لوحها تبقى لقارئ الشاشة فيُعلَن ما يصل */}
+        {chatOpen ? null : <div className="sr-only">{transcript}</div>}
       </main>
+      {snapshot && navigable ? (
+        <OutlineSheet
+          open={mobile && outlineOpen}
+          onOpenChange={(open) => setOutlineOpen(open)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            outlineOpener.current?.focus();
+          }}
+          snapshot={snapshot}
+          lang={lang}
+          outline={outline}
+          actions={outlineActions}
+        />
+      ) : null}
       <SessionTour accountId={accountId} root={view} ready={tourReady} />
       <EndSessionDialog
         open={confirmingEnd && !snapshot?.ended}

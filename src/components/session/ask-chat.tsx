@@ -7,10 +7,11 @@ import { CloseIcon, MicIcon } from "@/components/becan/icons";
 import type { AskFlow, AskState, ChatTurn, ControlSummary, VoiceFailure } from "@/lib/session/ask-flow";
 import type { TutorLink } from "@/lib/session/tutor-link";
 
-/* صندوق «اسأل» (W4): صندوق كتابة في شريط التحكّم، والشريحة المحدّدة بالنقر على المسرح، ومحادثة النقاش فوق الشريط.
+/* «اسأل» (W4): صندوق كتابة في لوح المحادثة (يُفتح من زرّ «كتابة» في الشريط، وينفتح وحده حين ينقر الطالب جزءًا من المسرح أو
+   يبدأ نقاش)، والشريحة المحدّدة بالنقر على المسرح، ومحادثة النقاش فوق الصندوق.
 
-   «اسأل بالصوت» (W6): زرّ مايك بجانب الصندوق؛ يوقف الشرح ويجهّز المدرّس والإذن («نجهّز…») ثم يصير الصفّ «أرسل» و«ألغِ»
-   والمايك حيّ. أخطاء المايك (الإذن، لا جهاز) تُقال في منطقة الحالة والكتابة بديلها دائمًا.
+   «اسأل بالصوت» (W6): زرّ «اسأل» في كبسولة الشريط؛ يوقف الشرح ويجهّز المدرّس والإذن («نجهّز…») ثم تصير الكبسولة «أرسل
+   سؤالك» و«ألغِ» والمايك حيّ. أخطاء المايك (الإذن، لا جهاز) تُقال في سطر الحالة فوق الكبسولة والكتابة بديلها دائمًا.
 
    السقف (W8): بنفاد الإجابات الحيّة (أو رفض الوقت والإغلاق، `AskState.blocked`) يُعطَّل الصندوق وزرّا «اسأل» و«أرسل» وتُقال
    السبب في منطقة الحالة، وسقفٌ معروف العدد يظهر عدّه تحت الصندوق («باقي لك…»؛ بلا سقف لا شيء). «كمّل» وأدوات الشريط
@@ -27,8 +28,6 @@ export function useAskState(flow: AskFlow | null): AskState {
   return useSyncExternalStore(flow?.subscribe ?? never, flow?.state ?? (() => EMPTY), () => EMPTY);
 }
 
-const PRIMARY =
-  "inline-flex min-h-12 items-center justify-center rounded-pill bg-pressable px-6 font-semibold text-on-pressable disabled:opacity-60";
 const SECONDARY =
   "inline-flex min-h-12 items-center justify-center rounded-pill border border-line bg-surface px-5 font-semibold text-ink hover:bg-surface-2";
 
@@ -50,20 +49,133 @@ function failureText(t: AskT, failure: VoiceFailure): string {
   }
 }
 
-export function AskComposer({
-  flow,
-  link,
-  snapshot,
-}: {
-  flow: AskFlow;
-  link: TutorLink;
-  snapshot: SessionSnapshot;
-}) {
+/** هل السؤال المنطوق في التجهيز أو الإصغاء؟ حينها يحلّ «ألغِ» و«أرسل سؤالك» محلّ أدوات الكبسولة */
+export function isVoiceBusy(state: AskState): boolean {
+  return state.voice.phase === "getting-ready" || state.voice.phase === "listening";
+}
+
+/** «اسأل» في الكبسولة: السؤال بالصوت (W6). كهرماني حين لا يطلب الموقف زرًّا كهرمانيًا غيره (كالشريط القديم). */
+export function AskVoiceButton({ flow, primary }: { flow: AskFlow; primary: boolean }) {
+  const t = useTranslations("Session.ask");
+  const { blocked } = useAskState(flow);
+  return (
+    <button
+      type="button"
+      data-ask="mic"
+      onClick={() => flow.listen()}
+      disabled={blocked !== null}
+      aria-label={t("voice.ask")}
+      title={t("voice.ask")}
+      className="group/ask flex h-11 shrink-0 items-center justify-center rounded-pill focus-visible:outline-none pointer-fine:md:h-8"
+    >
+      <span
+        className={`inline-flex h-[34px] items-center justify-center gap-1 rounded-pill px-2.5 text-sm font-semibold transition-[transform,background-color] group-focus-visible/ask:outline-2 group-focus-visible/ask:outline-offset-2 group-focus-visible/ask:outline-ring group-disabled/ask:opacity-45 motion-safe:group-enabled/ask:group-active/ask:scale-95 md:h-8 [&_svg]:h-[18px] [&_svg]:w-[18px] md:[&_svg]:h-4 md:[&_svg]:w-4 ${
+          primary ? "bg-pressable text-on-pressable group-enabled/ask:group-hover/ask:bg-pressable/90" : "border border-line text-ink-2 group-enabled/ask:group-hover/ask:text-ink"
+        }`}
+      >
+        <MicIcon />
+        {t("voice.short")}
+      </span>
+    </button>
+  );
+}
+
+/** أثناء السؤال المنطوق تصير الكبسولة: «ألغِ»، ومؤشّر الإصغاء، و«أرسل سؤالك» حين يصغي المدرّس. */
+export function AskRecorder({ flow }: { flow: AskFlow }) {
+  const t = useTranslations("Session.ask");
+  const { voice } = useAskState(flow);
+  const listening = voice.phase === "listening";
+  return (
+    <div className="flex h-11 w-[min(22rem,calc(100vw-2.5rem))] items-center gap-3">
+      <button
+        type="button"
+        data-ask="cancel"
+        onClick={() => flow.cancelVoice()}
+        aria-label={t("voice.cancel")}
+        title={t("voice.cancel")}
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill border border-line text-ink-2 transition-colors hover:border-ink-2 hover:text-ink"
+      >
+        <CloseIcon className="h-4 w-4" />
+      </button>
+      {/* النبضة الخضراء «يحدث الآن» حين يصغي، وخافتة أثناء التجهيز؛ النصّ في سطر الحالة فوق الكبسولة */}
+      <span aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-2">
+        <span className={`h-3 w-3 shrink-0 rounded-pill bg-live ${listening ? "motion-safe:animate-pulse" : "opacity-40"}`} />
+        <span className={`h-[3px] min-w-0 flex-1 rounded-pill ${listening ? "bg-ink-2" : "bg-line"}`} />
+      </span>
+      {listening ? (
+        <button
+          type="button"
+          data-ask="send"
+          onClick={() => flow.sendVoice()}
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-pill bg-pressable px-4 text-sm font-semibold text-on-pressable transition-colors hover:bg-pressable/90"
+        >
+          <MicIcon className="h-4 w-4 shrink-0" />
+          {t("voice.send")}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** سطر حالة «اسأل» فوق الكبسولة (`role="status"`، يُرسم دائمًا ويُخفى فارغًا بـ`sr-only` فيبقى في شجرة الوصول)، وزرّ
+    «اضغط لتسمع الإجابة» حين يحجب المتصفح التشغيل. ومعه نقل التركيز حين تتبدّل الأزرار مع السؤال المنطوق. */
+export function AskStatus({ flow, link }: { flow: AskFlow; link: TutorLink }) {
+  const t = useTranslations("Session.ask");
+  const linkState = useSyncExternalStore(link.subscribe, link.state, link.state);
+  const audioBlocked = useSyncExternalStore(link.subscribe, link.audioBlocked, () => false);
+  const { voice, blocked } = useAskState(flow);
+  const region = useRef<HTMLParagraphElement>(null);
+  /* الفتح والإغلاق يبدّلان أزرار الكبسولة فيزول ما عليه التركيز: يُنقل إلى الزرّ الذي يخلفه (لا يسقط إلى `body`) */
+  const was = useRef(voice.phase);
+  useEffect(() => {
+    const before = was.current;
+    was.current = voice.phase;
+    if (before === voice.phase) return;
+    const bar = region.current?.closest('[data-tour="controls"]') ?? document;
+    const find = (name: string) => bar.querySelector<HTMLElement>(`[data-ask="${name}"]`);
+    /* التركيز على غير `body` وغير زرّ الإلغاء الذي نقلناه إليه مقصود (زرّ آخر): لا يُسحب */
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== find("cancel")) return;
+    if (voice.phase === "getting-ready") find("cancel")?.focus();
+    else if (voice.phase === "listening") find("send")?.focus();
+    else find("mic")?.focus();
+  }, [voice.phase]);
+
+  return (
+    <>
+      <p ref={region} role="status" className="min-h-0 empty:sr-only">
+        {voice.phase === "getting-ready"
+          ? t("voice.gettingReady")
+          : voice.phase === "listening"
+            ? t("voice.listening")
+            : blocked
+              ? t(`blocked.${blocked}`)
+              : voice.phase === "failed"
+              ? failureText(t, voice.failure)
+              : linkState.state === "getting-ready"
+                ? t("gettingReady")
+                : linkState.state === "failed"
+                  ? t(`failed.${linkState.failure}`)
+                  : null}
+      </p>
+      {audioBlocked ? (
+        <button
+          type="button"
+          onClick={() => link.unlockAudio()}
+          className="min-h-11 rounded-pill border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-2"
+        >
+          {t("hearAnswer")}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+/** صندوق الكتابة في لوح المحادثة: الشريحة المحدّدة بالنقر على المسرح، والحقل و«أرسل»، والباقي من الإجابات الحيّة. */
+export function AskComposer({ flow, snapshot }: { flow: AskFlow; snapshot: SessionSnapshot }) {
   const t = useTranslations("Session.ask");
   const format = useFormatter();
   const [text, setText] = useState("");
-  const linkState = useSyncExternalStore(link.subscribe, link.state, link.state);
-  const audioBlocked = useSyncExternalStore(link.subscribe, link.audioBlocked, () => false);
   /* تركيز الصندوق نيّة، لا عودة النافذة أو التبويب إلى التركيز وفيها الصندوق نفسه مركَّز: تلك لا تنادي المدرّس
      ولا تفتح نقاشًا. عودة النافذة تُعلَّم حتى تنتهي دورتها، ونقرة أو لمسة أو مفتاح على الصندوق نيّة دائمًا. */
   const regained = useRef(false);
@@ -88,27 +200,11 @@ export function AskComposer({
   const intent = () => {
     regained.current = false;
   };
-  const { voice, blocked } = useAskState(flow);
+  const state = useAskState(flow);
+  const { blocked } = state;
   /* العدّ من النواة (يطابق عدّ الخادم: مفتتح الحصة ثم كل `answer_started`)؛ بلا سقف أو بعد القفل لا يُعرض */
   const left = snapshot.liveAnswersLeft;
   const showLeft = left !== null && left > 0 && blocked === null;
-  const voiceBusy = voice.phase === "getting-ready" || voice.phase === "listening";
-  /* الفتح والإغلاق يبدّلان الأزرار فيزول ما عليه التركيز: يُنقل إلى الزرّ الذي يخلفه (لا يسقط إلى `body`) */
-  const micButton = useRef<HTMLButtonElement>(null);
-  const cancelButton = useRef<HTMLButtonElement>(null);
-  const sendVoiceButton = useRef<HTMLButtonElement>(null);
-  const was = useRef(voice.phase);
-  useEffect(() => {
-    const before = was.current;
-    was.current = voice.phase;
-    if (before === voice.phase) return;
-    /* التركيز على غير `body` وغير زرّ الإلغاء الذي نقلناه إليه مقصود (زرّ آخر): لا يُسحب */
-    const active = document.activeElement;
-    if (active && active !== document.body && active !== cancelButton.current) return;
-    if (voice.phase === "getting-ready") cancelButton.current?.focus();
-    else if (voice.phase === "listening") sendVoiceButton.current?.focus();
-    else micButton.current?.focus();
-  }, [voice.phase]);
   const chip = snapshot.chip;
   const canSend = blocked === null && (text.trim() !== "" || chip !== null);
   const chipLabel = chip ? chip.text.trim() || chip.meaning || t("chipFallback") : "";
@@ -116,9 +212,8 @@ export function AskComposer({
   return (
     <form
       aria-label={t("form")}
-      data-tour="ask"
       noValidate
-      className="flex min-w-[14rem] flex-1 flex-col gap-2"
+      className="flex shrink-0 flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         if (flow.send(text)) setText("");
@@ -140,24 +235,9 @@ export function AskComposer({
           </span>
         </div>
       ) : null}
-      {voiceBusy ? (
-        <div key="voice" className="flex flex-wrap items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={`h-3 w-3 shrink-0 rounded-pill bg-live ${voice.phase === "listening" ? "motion-safe:animate-pulse" : "opacity-40"}`}
-          />
-          <button type="button" ref={cancelButton} onClick={() => flow.cancelVoice()} className={SECONDARY}>
-            {t("voice.cancel")}
-          </button>
-          {voice.phase === "listening" ? (
-            <button type="button" ref={sendVoiceButton} onClick={() => flow.sendVoice()} className={`${PRIMARY} gap-2`}>
-              <MicIcon className="h-5 w-5 shrink-0" />
-              {t("voice.send")}
-            </button>
-          ) : null}
-        </div>
-      ) : (
-        <div key="typed" className="flex items-center gap-2">
+      {/* أثناء السؤال المنطوق لا كتابة: «ألغِ» و«أرسل سؤالك» في الكبسولة */}
+      {isVoiceBusy(state) ? null : (
+        <div className="flex items-center gap-2">
           <label className="min-w-0 flex-1">
             <span className="sr-only">{t("label")}</span>
             <input
@@ -180,48 +260,15 @@ export function AskComposer({
               className="h-12 w-full min-w-0 rounded-pill border border-line bg-ground px-4 text-ink placeholder:text-ink-2 disabled:opacity-60"
             />
           </label>
-          <button
-            type="button"
-            ref={micButton}
-            onClick={() => flow.listen()}
-            disabled={blocked !== null}
-            className={`${SECONDARY} shrink-0 gap-2 px-3 disabled:opacity-60 sm:px-5`}
-          >
-            <MicIcon className="h-5 w-5 shrink-0" />
-            <span className="sr-only sm:not-sr-only">{t("voice.ask")}</span>
-          </button>
-          <button type="submit" disabled={!canSend} className={PRIMARY}>{t("send")}</button>
+          {/* محدّد الإطار: الكهرماني في الشريط («اسأل» أو «كمّل») */}
+          <button type="submit" disabled={!canSend} className={`${SECONDARY} shrink-0 disabled:opacity-60`}>{t("send")}</button>
         </div>
       )}
-      {audioBlocked ? (
-        <button
-          type="button"
-          onClick={() => link.unlockAudio()}
-          className="min-h-11 self-start rounded-pill border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-2"
-        >
-          {t("hearAnswer")}
-        </button>
-      ) : null}
       {showLeft ? (
         <p className="text-sm text-ink-2">
           {t("left", { count: left, countLabel: format.number(left, { numberingSystem: "latn" }) })}
         </p>
       ) : null}
-      <p role="status" className="min-h-0 text-sm text-ink-2 empty:sr-only">
-        {voice.phase === "getting-ready"
-          ? t("voice.gettingReady")
-          : voice.phase === "listening"
-            ? t("voice.listening")
-            : blocked
-              ? t(`blocked.${blocked}`)
-              : voice.phase === "failed"
-              ? failureText(t, voice.failure)
-              : linkState.state === "getting-ready"
-                ? t("gettingReady")
-                : linkState.state === "failed"
-                  ? t(`failed.${linkState.failure}`)
-                  : null}
-      </p>
     </form>
   );
 }

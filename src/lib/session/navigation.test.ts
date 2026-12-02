@@ -12,19 +12,19 @@ import { createProgressWriter } from "./progress";
 const callout = (id: string, text: string) =>
   ({ op: "add", kind: "callout", id, meaning: id, props: { box: [40, 40, 500], role: "note", text } });
 const track = (lesson: string, topic: string, lang: string, pace: string) => ({
-  format: 0, lesson, topic, lang, pace, audio: `${lang}-${pace}.mp3`, duration_ms: 2000,
+  format: 1, lesson, topic, lang, pace, audio: `${lang}-${pace}.mp3`, duration_ms: 2000,
   sentences: [[0, 1800, `${topic} in ${pace}.`]], ops: [{ t: 0, ...callout(`co-${topic}`, topic) }],
 });
 
 function lessonFiles(slug: string, release: string, topics: string[]) {
   const files: Record<string, unknown> = {
     "lesson.json": {
-      format: 0, lesson: slug, release, title: { ar: slug, en: slug }, voice_key: "v", stage: "0.3.0", images: [],
+      format: 1, lesson: slug, release, title: { ar: slug, en: slug }, voice_key: "v", stage: "0.7.0", images: [],
       topics: topics.map((t) => ({ slug: t, title: { ar: t, en: t }, checkpoint: false, duration_ms: {} })),
     },
   };
   for (const lang of ["ar", "en"]) {
-    files[`intro/${lang}.json`] = { format: 0, lesson: slug, lang, audio: `${lang}.mp3`, duration_ms: 2000, sentences: [[0, 1800, "Intro."]] };
+    files[`intro/${lang}.json`] = { format: 1, lesson: slug, lang, audio: `${lang}.mp3`, duration_ms: 2000, sentences: [[0, 1800, "Intro."]] };
     for (const topic of topics) for (const pace of ["detailed", "standard", "revision"]) files[`${topic}/${lang}-${pace}.json`] = track(slug, topic, lang, pace);
   }
   return files;
@@ -34,7 +34,7 @@ function lessonFiles(slug: string, release: string, topics: string[]) {
 function chapterFiles() {
   const files: Record<string, unknown> = {
     "chapter.json": {
-      format: 0, course_id: "calc", chapter_id: "ch_3",
+      format: 1, course_id: "calc", chapter_id: "ch_3",
       lessons: [{ slug: "one", title: { ar: "one", en: "one" }, release: "R1" }, { slug: "two", title: { ar: "two", en: "two" }, release: "R2" }],
     },
   };

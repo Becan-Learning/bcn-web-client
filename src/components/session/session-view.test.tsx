@@ -114,12 +114,12 @@ const trackToggle = (locale: "ar" | "en" = "en") => {
 const stageOf = (container: HTMLElement) => container.querySelector('svg[class*="aspect-"]') as SVGSVGElement;
 
 const lessonFile = (slug: string, topics: string[]) => ({
-  format: 0, lesson: slug, release: `R-${slug}`, title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, voice_key: "v", stage: "0.3.0", images: [],
+  format: 1, lesson: slug, release: `R-${slug}`, title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, voice_key: "v", stage: "0.7.0", images: [],
   topics: topics.map((t) => ({ slug: t, title: { ar: `موضوع ${t}`, en: `Topic ${t}` }, checkpoint: false, duration_ms: {} })),
 });
 /** فصل من درسين؛ مواضيع الدرس الثاني من `lesson.json` عبر محمِّل إصداره كما تقرؤه النواة */
 const loaded = {
-  chapter: { format: 0, course_id: "calc", chapter_id: "ch_3", lessons: [
+  chapter: { format: 1, course_id: "calc", chapter_id: "ch_3", lessons: [
     { slug: "one", release: "R-one", title: { ar: "درس one", en: "Lesson one" } },
     { slug: "two", release: "R-two", title: { ar: "درس two", en: "Lesson two" } },
   ] },

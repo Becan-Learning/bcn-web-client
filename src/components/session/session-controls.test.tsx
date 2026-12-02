@@ -51,7 +51,7 @@ function mount(snap: SessionSnapshot, a = actions(), locale: "ar" | "en" = "ar",
 }
 
 const topic = (slug: string, title: string) => ({ slug, title: { ar: title, en: title }, checkpoint: false, duration_ms: {} }) as never;
-const lessonOne = { format: 0, lesson: "l1", release: "R1", title: { ar: "الأول", en: "First" }, voice_key: "v", stage: "0.3.0", images: [],
+const lessonOne = { format: 1, lesson: "l1", release: "R1", title: { ar: "الأول", en: "First" }, voice_key: "v", stage: "0.7.0", images: [],
   topics: [topic("a", "Alpha"), topic("b", "Beta")] } as never;
 const inLesson = (over: Partial<SessionSnapshot> = {}) => snapshot({ phase: "topic", lesson: "l1", manifest: lessonOne, topic: "a", ...over });
 

@@ -29,9 +29,9 @@ describe("createContentLoader", () => {
   const origins = { json: "/cdn", media: "https://cdn.example.com" };
 
   it("reads JSON from the JSON origin and points audio straight at the media origin", async () => {
-    const fetchImpl = vi.fn(async () => json({ format: 0 }));
+    const fetchImpl = vi.fn(async () => json({ format: 2 }));
     const loader = createContentLoader(origins, "demo-ifrs", 18, fetchImpl);
-    expect(await loader.json("chapter", "chapter.json")).toEqual({ format: 0 });
+    expect(await loader.json("chapter", "chapter.json")).toEqual({ format: 2 });
     expect(String((fetchImpl.mock.calls[0] as unknown[])[0])).toBe(new URL("/cdn/courses/demo-ifrs/ch_18/base/chapter.json", location.href).href);
     expect(loader.audioUrl("chapter", "five/20261202-0558/intro/ar.mp3"))
       .toBe("https://cdn.example.com/courses/demo-ifrs/ch_18/base/five/20261202-0558/intro/ar.mp3");

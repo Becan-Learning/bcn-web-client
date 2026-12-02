@@ -111,15 +111,15 @@ const trackToggle = (locale: "ar" | "en" = "en") => {
   const t = (locale === "ar" ? ar : en).Session;
   return screen.getAllByRole("button", { name: t.openOutline }).find((b) => !screen.getByRole("navigation", { name: t.outlineList }).contains(b))!;
 };
-const stageOf = (container: HTMLElement) => container.querySelector('svg[class*="aspect-"]') as SVGSVGElement;
+const stageOf = (container: HTMLElement) => container.querySelector('svg[data-tour="stage"]') as SVGSVGElement;
 
 const lessonFile = (slug: string, topics: string[]) => ({
-  format: 0, lesson: slug, release: `R-${slug}`, title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, voice_key: "v", stage: "0.3.0", images: [],
+  format: 2, lesson: slug, release: `R-${slug}`, title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, voice_key: "v", stage: "0.3.0", images: [],
   topics: topics.map((t) => ({ slug: t, title: { ar: `موضوع ${t}`, en: `Topic ${t}` }, checkpoint: false, duration_ms: {} })),
 });
 /** فصل من درسين؛ مواضيع الدرس الثاني من `lesson.json` عبر محمِّل إصداره كما تقرؤه النواة */
 const loaded = {
-  chapter: { format: 0, course_id: "calc", chapter_id: "ch_3", lessons: [
+  chapter: { format: 2, course_id: "calc", chapter_id: "ch_3", lessons: [
     { slug: "one", release: "R-one", title: { ar: "درس one", en: "Lesson one" } },
     { slug: "two", release: "R-two", title: { ar: "درس two", en: "Lesson two" } },
   ] },
@@ -228,6 +228,52 @@ describe("opening a Session", () => {
     emit(choiceSnapshot());
     await userEvent.click(stage);
     expect(session.handleTap).toHaveBeenCalledTimes(2);
+  });
+
+  it("passes a tap on the Stage to the core with the click's client coordinates, wherever the drawing sits in the frame", async () => {
+    const { session, emit } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    const { container } = mount();
+    await open();
+    await waitFor(() => expect(session.greet).toHaveBeenCalled());
+    emit(snapshot({ phase: "topic" }));
+    fireEvent.click(stageOf(container), { clientX: 123, clientY: 77 });
+    expect(session.handleTap).toHaveBeenCalledExactlyOnceWith(123, 77);
+  });
+
+  it("frames the Stage with a wrapper that fills its area, not with a ratio on the svg, which the engine's own class would wipe", async () => {
+    const { session, emit } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    const { container } = mount();
+    await open();
+    await waitFor(() => expect(session.greet).toHaveBeenCalled());
+    emit(snapshot({ phase: "topic" }));
+    const svg = stageOf(container);
+    const frame = svg.parentElement!;
+    /* the frame is the bordered, rounded box; the svg inside is stretched over it and takes the Stage's background colour */
+    expect(frame.className).toContain("rounded-lg");
+    expect(frame.className).toContain("border-line");
+    expect(frame.className).toContain("[&>svg]:bg-[var(--c-bg)]");
+    expect(frame.className).toContain("md:flex-1");
+    expect(frame.className).not.toMatch(/aspect-\[1000\/560\]/);
+    /* the engine overwrites the svg's class at creation: nothing the layout needs lives there */
+    expect(svg.getAttribute("class")).toBeNull();
+    /* the spoken sentence sits right under the frame and keeps two lines */
+    const caption = frame.nextElementSibling as HTMLElement;
+    expect(caption.className).toContain("h-[var(--caption-h)]");
+    expect(frame.parentElement!.className).toContain("calc(2*0.875rem*1.75)");
+  });
+
+  it("takes the Stage's ratio from the engine's viewBox for the phone frame", async () => {
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockImplementation(((_loaded: unknown, options: { svg: SVGSVGElement }) => {
+      options.svg.setAttribute("viewBox", "0 0 1000 750");
+      return session;
+    }) as never);
+    const { container } = mount();
+    await open();
+    await waitFor(() => expect(session.greet).toHaveBeenCalled());
+    expect(stageOf(container).parentElement!.style.getPropertyValue("--stage-ratio")).toBe("1000 / 750");
   });
 
   it("answers a choice Checkpoint from its keyboard button through the core", async () => {

@@ -1,0 +1,52 @@
+import { describe, expect, it, vi } from "vitest";
+import { createProgressWriter } from "./progress";
+
+const ok = () => new Response("{}", { status: 200 });
+
+describe("createProgressWriter", () => {
+  it("writes the Resume point to the Chapter's progress and the Pace to /me/pace", async () => {
+    const fetchImpl = vi.fn(async () => ok());
+    const write = createProgressWriter("demo-ifrs", 18, fetchImpl);
+    write({ type: "resume-point", resume: { lesson: "five-step-model", topic: "five-steps", finished: false } });
+    write({ type: "pace", pace: "revision" });
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(2));
+    expect(fetchImpl).toHaveBeenNthCalledWith(1, "/api/v1/me/progress/demo-ifrs/18", expect.objectContaining({
+      method: "PUT",
+      body: JSON.stringify({ lesson: "five-step-model", topic: "five-steps", finished: false }),
+    }));
+    expect(fetchImpl).toHaveBeenNthCalledWith(2, "/api/v1/me/pace", expect.objectContaining({ method: "PUT", body: JSON.stringify({ pace: "revision" }) }));
+  });
+
+  it("sends writes in order, one at a time, so an old write never lands after a newer one", async () => {
+    const order: string[] = [];
+    let release!: () => void;
+    const first = new Promise<void>((resolve) => { release = resolve; });
+    const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const topic = JSON.parse(String(init?.body)).topic as string;
+      order.push(`start ${topic}`);
+      if (topic === "a") await first;
+      order.push(`end ${topic}`);
+      return ok();
+    });
+    const write = createProgressWriter("demo-ifrs", 18, fetchImpl);
+    write({ type: "resume-point", resume: { lesson: "l", topic: "a", finished: false } });
+    write({ type: "resume-point", resume: { lesson: "l", topic: "b", finished: true } });
+    await vi.waitFor(() => expect(order).toEqual(["start a"]));
+    release();
+    await vi.waitFor(() => expect(order).toEqual(["start a", "end a", "start b", "end b"]));
+  });
+
+  it("keeps going when a write fails: resume state must never stop the explanation", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchImpl = vi.fn()
+      .mockRejectedValueOnce(new TypeError("network"))
+      .mockResolvedValueOnce(new Response("{}", { status: 500 }))
+      .mockResolvedValue(ok());
+    const write = createProgressWriter("demo-ifrs", 18, fetchImpl);
+    write({ type: "pace", pace: "detailed" });
+    write({ type: "pace", pace: "standard" });
+    write({ type: "pace", pace: "revision" });
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(3));
+    consoleError.mockRestore();
+  });
+});

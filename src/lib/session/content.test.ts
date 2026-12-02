@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from "vitest";
+import { chapterBasePath, ContentNotFoundError, createContentLoader, hasBaseContent } from "./content";
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+describe("chapterBasePath", () => {
+  it("is the Chapter's base folder on the CDN (ch_{n})", () => {
+    expect(chapterBasePath("demo-ifrs", 18)).toBe("courses/demo-ifrs/ch_18/base/");
+  });
+});
+
+describe("hasBaseContent", () => {
+  const cdn = "https://cdn.example.com";
+  it("asks the CDN for chapter.json and is false only on 404", async () => {
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 404 }));
+    expect(await hasBaseContent(cdn, "demo-ifrs", 18, fetchImpl)).toBe(false);
+    expect(fetchImpl).toHaveBeenCalledWith(`${cdn}/courses/demo-ifrs/ch_18/base/chapter.json`, expect.objectContaining({ method: "HEAD" }));
+    expect(await hasBaseContent(cdn, "demo-ifrs", 18, async () => new Response(null, { status: 200 }))).toBe(true);
+  });
+  it("lets the session screen deal with a CDN that is down", async () => {
+    expect(await hasBaseContent(cdn, "demo-ifrs", 18, async () => new Response(null, { status: 503 }))).toBe(true);
+    expect(await hasBaseContent(cdn, "demo-ifrs", 18, async () => { throw new TypeError("network"); })).toBe(true);
+  });
+});
+
+describe("createContentLoader", () => {
+  const origins = { json: "/cdn", media: "https://cdn.example.com" };
+
+  it("reads JSON from the JSON origin and points audio straight at the media origin", async () => {
+    const fetchImpl = vi.fn(async () => json({ format: 0 }));
+    const loader = createContentLoader(origins, "demo-ifrs", 18, fetchImpl);
+    expect(await loader.json("chapter", "chapter.json")).toEqual({ format: 0 });
+    expect(String((fetchImpl.mock.calls[0] as unknown[])[0])).toBe(new URL("/cdn/courses/demo-ifrs/ch_18/base/chapter.json", location.href).href);
+    expect(loader.audioUrl("chapter", "five/20261202-0558/intro/ar.mp3"))
+      .toBe("https://cdn.example.com/courses/demo-ifrs/ch_18/base/five/20261202-0558/intro/ar.mp3");
+    expect(loader.audioUrl("storage", "voices/abdullah-v4/ar/welcome.mp3")).toBe("https://cdn.example.com/voices/abdullah-v4/ar/welcome.mp3");
+  });
+
+  it("reads the voices' JSON-free storage root from the same origins, so going direct is config only", async () => {
+    const fetchImpl = vi.fn(async () => json({}));
+    const direct = createContentLoader({ json: "https://cdn.example.com", media: "https://cdn.example.com" }, "demo-ifrs", 18, fetchImpl);
+    await direct.json("chapter", "chapter.json");
+    expect(fetchImpl).toHaveBeenCalledWith("https://cdn.example.com/courses/demo-ifrs/ch_18/base/chapter.json", undefined);
+  });
+
+  it("rejects a missing file with ContentNotFoundError, and any other failure with a plain error", async () => {
+    const missing = createContentLoader(origins, "demo-ifrs", 18, async () => new Response(null, { status: 404 }));
+    await expect(missing.json("chapter", "chapter.json")).rejects.toBeInstanceOf(ContentNotFoundError);
+    const broken = createContentLoader(origins, "demo-ifrs", 18, async () => new Response(null, { status: 502, statusText: "Bad Gateway" }));
+    const error = await broken.json("chapter", "chapter.json").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(ContentNotFoundError);
+  });
+});

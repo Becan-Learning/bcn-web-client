@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { WHATSAPP } from "@/lib/data/support";
-import { TopBar } from "./parts";
+import { TopBar } from "./top-bar";
 
 function render(locale: "ar" | "en", phase: "idle" | "cut" | "live") {
   return renderToStaticMarkup(

@@ -7,13 +7,14 @@ import { notFound } from "next/navigation";
 import { SessionView } from "@/components/session/session-view";
 import { getCourse, getEnrollments } from "@/lib/auth/courses";
 import { redirect } from "@/i18n/navigation";
-import { getLessons } from "@/lib/session/lessons";
+import { contentCdnDirect, contentCdnUrl } from "@/lib/session/cdn-origin";
+import { hasBaseContent } from "@/lib/session/content";
 import { requireAccount } from "@/lib/auth/session";
 import { accountReturnPath } from "@/lib/auth/next-path";
 import { getAllowance } from "@/lib/allowance/server";
 import { minutesLeft, nearlyOut, startDecision } from "@/lib/allowance/rules";
 import { usedUpQuota } from "@/lib/allowance/presentation";
-import { SessionUsedUp } from "@/components/session/session-start";
+import { SessionComingSoon, SessionUsedUp } from "@/components/session/session-start";
 
 export async function generateMetadata(
   props: PageProps<"/[locale]/session/[code]/[n]">,
@@ -65,8 +66,16 @@ export default async function SessionPage(
     }
   }
 
-  const content = { courseId: course.id, chapterId: `ch_${chapter.number}` };
-  const lessons = await getLessons(content);
+  /* فصل منشور بلا محتوى قاعدة على الشبكة: «قريبًا»، ولا تُفتح له حصة (architecture §11) */
+  const cdn = contentCdnUrl();
+  if (!(await hasBaseContent(cdn, course.id, chapter.number))) {
+    return <SessionComingSoon
+      courseName={localize(course.name, locale)}
+      courseSlug={course.id}
+      chapterNo={chapter.number}
+      chapterTitle={localize(chapter.title, locale)}
+    />;
+  }
 
   return (
     <SessionView
@@ -75,9 +84,7 @@ export default async function SessionPage(
       chapterNo={chapter.number}
       chapterTitle={localize(chapter.title, locale)}
       minutes={chapter.minutes}
-      content={content}
-      pdfUrl={`/api/fetch-bunny/courses/${course.id}/${content.chapterId}/slides.pdf`}
-      lessons={lessons}
+      origins={{ json: contentCdnDirect() ? cdn : "/cdn", media: cdn }}
       minutesRemaining={allowance && nearlyOut(allowance) ? minutesLeft(allowance) : null}
     />
   );

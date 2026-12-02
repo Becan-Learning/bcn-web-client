@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backendErrorSchema, chapterSchema, courseSchema, coursesSchema, enrollmentsSchema, tokenSchema } from "./schema";
+import { backendErrorSchema, chapterSchema, courseSchema, coursesSchema, enrollmentsSchema } from "./schema";
 
 const summary = {
   id: "course-101", code: "COURSE 101", name: { ar: "مقرر", en: "Course" },
@@ -35,10 +35,7 @@ describe("courses backend contract", () => {
     expect(enrollmentsSchema.safeParse([{ enrolledAt: "yesterday", course: summary }]).success).toBe(false);
     expect(enrollmentsSchema.safeParse([{ enrolledAt: "2026-10-12T10:00:00Z" }]).success).toBe(false);
   });
-  it("parses tokens and error envelopes without exposing malformed payloads", () => {
-    expect(tokenSchema.parse({ token: "jwt", serverUrl: "wss://session.example.com" }).token).toBe("jwt");
-    expect(tokenSchema.safeParse({ token: "", serverUrl: "not-a-url" }).success).toBe(false);
-    expect(tokenSchema.safeParse({ token: "jwt" }).success).toBe(false);
+  it("parses error envelopes without exposing malformed payloads", () => {
     expect(backendErrorSchema.parse({ error: { message: "Enrollment required", code: "NOT_ENROLLED" } }).error.code).toBe("NOT_ENROLLED");
     expect(backendErrorSchema.safeParse({ message: "Enrollment required" }).success).toBe(false);
   });

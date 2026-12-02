@@ -29,7 +29,6 @@ export const enrollmentSchema = z.object({
   course: courseSummarySchema,
 });
 export const enrollmentsSchema = z.array(enrollmentSchema);
-export const tokenSchema = z.object({ token: z.string().min(1), serverUrl: z.string().url() });
 export const backendErrorSchema = z.object({
   error: z.object({ message: z.string(), code: z.string().optional() }),
 });

@@ -1,0 +1,178 @@
+"use client";
+
+import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { parseNumber, type Lang, type SessionSnapshot } from "@becan/player";
+
+/* شريط التحكّم أسفل المسرح — الفعل في الثلث السفلي (النمط ١٠). زرّ كهرماني واحد في كل لحظة (النمط ٨):
+   ما يتقدّم به الطالب الآن. الباقي محدّد الإطار.
+
+   ما يُعرض مشتقّ من لقطة الجلسة وحدها: التحية تنتظر البدء أو المتابعة، ونهاية الدرس تنتظر
+   المتابعة، وسؤال الفهم ينتظر نقرة على المسرح أو رقمًا في الحقل أسفله، ونهاية الفصل تعيد إلى المقرر. */
+
+const PRIMARY =
+  "inline-flex min-h-12 items-center justify-center rounded-pill bg-pressable px-6 font-semibold text-on-pressable";
+const SECONDARY =
+  "inline-flex min-h-12 items-center justify-center rounded-pill border border-line bg-surface px-6 font-semibold text-ink hover:bg-surface-2";
+
+export type SessionActions = {
+  start: () => void;
+  continue: () => void;
+  startOver: () => void;
+  togglePause: () => void;
+  skip: () => void;
+  answerNumber: (value: number, text: string) => void;
+  backToCourse: () => void;
+};
+
+/** هل الصوت يُشغَّل الآن أو أُوقف في منتصف مقطع؟ بعد انتهاء المقطع وانتظار الزرّ لا شيء يُوقَف. */
+export function isPausable(snapshot: SessionSnapshot): boolean {
+  const p = snapshot.playback;
+  if (!p?.clip || snapshot.loading || p.checkpoint?.awaiting) return false;
+  return p.playing || p.positionMs < p.durationMs - 50;
+}
+
+export function SessionControls({
+  snapshot,
+  lang,
+  actions,
+}: {
+  snapshot: SessionSnapshot;
+  /** لغة الشرح — تسمية حقل الرقم محتوى بلغتها لا بلغة الواجهة */
+  lang: Lang;
+  actions: SessionActions;
+}) {
+  const t = useTranslations("Session");
+
+  if (snapshot.error) {
+    return (
+      <Bar>
+        <p role="alert" className="min-w-0 flex-1 leading-base text-ink-2">{t("connectionFailed")}</p>
+        <button type="button" onClick={() => window.location.reload()} className={PRIMARY}>{t("retry")}</button>
+        <button type="button" onClick={actions.backToCourse} className={SECONDARY}>{t("backCourse")}</button>
+      </Bar>
+    );
+  }
+
+  const { phase, playback } = snapshot;
+  const checkpoint = playback?.checkpoint ?? null;
+  const awaiting = phase === "checkpoint" && checkpoint?.awaiting === true;
+  const pausable = isPausable(snapshot);
+
+  return (
+    <Bar>
+      {pausable ? (
+        <button type="button" onClick={actions.togglePause} aria-pressed={!playback?.playing} className={SECONDARY}>
+          {playback?.playing ? t("pause") : t("play")}
+        </button>
+      ) : null}
+
+      {/* التحية: لا استئناف فـ«ابدأ»؛ استئناف فـ«كمّل» أو إعادة الدرس؛ وفصل مُنهى لا يبقى فيه
+          إلا إعادة الدرس (القائمة والقفزات تأتي مع التنقّل في الفصل) */}
+      {phase === "greeting" && !snapshot.resume ? (
+        <button type="button" onClick={actions.start} className={`${PRIMARY} ms-auto`}>{t("begin")}</button>
+      ) : null}
+      {phase === "greeting" && snapshot.resume && !snapshot.resume.finished ? (
+        <>
+          <button type="button" onClick={actions.startOver} className={SECONDARY}>{t("startLessonOver")}</button>
+          <button type="button" onClick={actions.continue} className={`${PRIMARY} ms-auto`}>{t("continueFrom")}</button>
+        </>
+      ) : null}
+      {phase === "greeting" && snapshot.resume?.finished ? (
+        <button type="button" onClick={actions.startOver} className={`${PRIMARY} ms-auto`}>{t("startLessonOver")}</button>
+      ) : null}
+
+      {phase === "lesson-end" ? (
+        <button type="button" onClick={actions.continue} className={`${PRIMARY} ms-auto`}>
+          {snapshot.next ? t("nextLesson", { lesson: snapshot.next.title[lang] }) : t("continue")}
+        </button>
+      ) : null}
+
+      {phase === "chapter-end" ? (
+        <button type="button" onClick={actions.backToCourse} className={`${PRIMARY} ms-auto`}>{t("backCourse")}</button>
+      ) : null}
+
+      {awaiting && checkpoint ? (
+        <>
+          {checkpoint.type === "number" && checkpoint.field ? (
+            <NumberAnswer
+              key={checkpoint.attempt}
+              lang={lang}
+              label={checkpoint.field.label}
+              unit={checkpoint.field.unit}
+              onAnswer={actions.answerNumber}
+            />
+          ) : (
+            <p className="min-w-0 flex-1 text-sm leading-base text-ink-2">{t("tapAnswer")}</p>
+          )}
+          <button type="button" onClick={actions.skip} className={SECONDARY}>{t("skip")}</button>
+        </>
+      ) : null}
+    </Bar>
+  );
+}
+
+function Bar({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-line bg-surface px-3 py-3 md:px-4">
+      {children}
+    </div>
+  );
+}
+
+/** حقل رقم سؤال الفهم تحت المسرح (ADR 0005): تسميته ووحدته من الدرس بلغة الشرح، والرقم لاتيني دائمًا. */
+function NumberAnswer({
+  lang,
+  label,
+  unit,
+  onAnswer,
+}: {
+  lang: Lang;
+  label: string;
+  unit: string;
+  onAnswer: (value: number, text: string) => void;
+}) {
+  const t = useTranslations("Session");
+  const [text, setText] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const dir = lang === "ar" ? "rtl" : "ltr";
+
+  return (
+    <form
+      noValidate
+      className="flex min-w-0 flex-1 flex-wrap items-center gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const value = parseNumber(text);
+        if (value === null) {
+          setInvalid(true);
+          return;
+        }
+        setInvalid(false);
+        onAnswer(value, text);
+      }}
+    >
+      <label lang={lang} dir={dir} className="flex min-w-0 flex-1 items-center gap-2 text-ink">
+        <span className="shrink-0">{label}</span>
+        <input
+          value={text}
+          onChange={(event) => {
+            setText(event.target.value);
+            setInvalid(false);
+          }}
+          inputMode="decimal"
+          autoComplete="off"
+          dir="ltr"
+          aria-invalid={invalid}
+          aria-describedby={invalid ? "number-answer-error" : undefined}
+          className="h-12 min-w-0 flex-1 rounded-lg border border-line bg-ground px-3 text-ink aria-[invalid=true]:border-error"
+        />
+        {unit ? <span className="shrink-0 text-ink-2">{unit}</span> : null}
+      </label>
+      <button type="submit" className={PRIMARY}>{t("answer")}</button>
+      {invalid ? (
+        <p id="number-answer-error" role="alert" className="basis-full text-sm text-ink-2">{t("numberInvalid")}</p>
+      ) : null}
+    </form>
+  );
+}

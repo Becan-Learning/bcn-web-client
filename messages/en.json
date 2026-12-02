@@ -764,6 +764,13 @@
       "label": "Type your question",
       "placeholder": "Ask anything about the explanation",
       "placeholderChip": "Ask about this part, or send it as it is",
+      "placeholderBlocked": "Questions are closed",
+      "left": "{countLabel} live {count, plural, one {answer} other {answers}} left",
+      "blocked": {
+        "live_answers_used_up": "You've used this session's live answers. The lesson goes on: press Continue.",
+        "grant_spent": "Your session time is up, so questions are closed.",
+        "session_closed": "This session has ended, so questions are closed."
+      },
       "send": "Send",
       "chipAbout": "About the selected part",
       "chipFallback": "Part of the board",

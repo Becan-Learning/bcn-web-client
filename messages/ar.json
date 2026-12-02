@@ -764,6 +764,13 @@
       "label": "اكتب سؤالك",
       "placeholder": "اسأل عن أي شيء في الشرح",
       "placeholderChip": "اكتب سؤالك عن هذا الجزء، أو أرسله كما هو",
+      "placeholderBlocked": "الأسئلة مقفلة",
+      "left": "{count, plural, zero {ما باقي لك إجابات حيّة} one {باقي لك إجابة حيّة واحدة} two {باقي لك إجابتان حيّتان} few {باقي لك {countLabel} إجابات حيّة} many {باقي لك {countLabel} إجابةً حيّة} other {باقي لك {countLabel} إجابة حيّة}}",
+      "blocked": {
+        "live_answers_used_up": "خلصت إجاباتك الحيّة في هذي الحصة. الشرح يكمل: اضغط «كمّل».",
+        "grant_spent": "انتهى وقت حصتك، فالأسئلة مقفلة.",
+        "session_closed": "انتهت هذي الحصة، فالأسئلة مقفلة."
+      },
       "send": "أرسل",
       "chipAbout": "عن الجزء المحدّد",
       "chipFallback": "جزء من السبورة",

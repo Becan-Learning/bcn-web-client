@@ -9,6 +9,7 @@ import { SILENT_WAV } from "./silent-wav";
    النواة لا تعرف الخادم: ما تُصدره من أحداث يمرّ إلى `createProgressWriter`. */
 
 type StageModule = typeof import("@becan/stage");
+type Stage = import("@becan/stage").Stage;
 type PlayerModule = typeof import("@becan/player");
 
 /** خطوط المسرح يخدمها التطبيق من `public/stage-fonts/` (يحدّثها `scripts/update-stage.sh`). فشل التحميل لا يُحفظ في الحزمة: المحاولة التالية تعيد الوجوه الفاشلة. */
@@ -43,6 +44,8 @@ export function startPlayback(
     origins: ContentOrigins;
     courseId: string;
     onEvent: (event: SessionEvent) => void;
+    /** المسرح الذي رُسم في الصفحة، للشاشة تسأله `tapAt` (بلا أثر جانبي) فتُظهر المؤشّر اليدويّ فوق الأجزاء القابلة للنقر */
+    onStage?: (stage: Stage) => void;
   },
 ): Session {
   const { stage: engine, player } = loaded;
@@ -56,6 +59,7 @@ export function startPlayback(
       return image && { w: image.w, h: image.h, url: contentImageUrl(options.origins.media, options.courseId, id) };
     },
   });
+  options.onStage?.(stage);
   session = player.createSession({
     stage,
     clock: options.clock,

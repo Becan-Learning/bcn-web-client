@@ -6,19 +6,23 @@ import type { Lang, SessionSnapshot } from "@becan/player";
 import { CloseIcon, MicIcon } from "@/components/becan/icons";
 import type { AskFlow, AskState, ChatTurn, ControlSummary, VoiceFailure } from "@/lib/session/ask-flow";
 import type { TutorLink } from "@/lib/session/tutor-link";
+import { firstSentence } from "./first-sentence";
 
-/* «اسأل» (W4): صندوق كتابة في لوح المحادثة (يُفتح من زرّ «اكتب» في الشريط، وينفتح وحده حين ينقر الطالب جزءًا من المسرح أو
-   يبدأ نقاش)، والشريحة المحدّدة بالنقر على المسرح، ومحادثة النقاش فوق الصندوق.
+/* «اسأل» (W4، W6): زرّ «اسأل» واحد في كبسولة الشريط يفتح لوح المحادثة ويضع التركيز في صندوق الكتابة (ما يأتي من تركيز الصندوق
+   نيّة تُوقف الشرح وتجهّز المدرّس، ADR 0003)؛ والاختيار بين الكتابة والصوت داخل اللوح: صندوق كتابة، وزرّ مايك «اسأل بالصوت»،
+   و«أرسل». الشريحة المحدّدة بالنقر على المسرح ومحادثة النقاش فوق الصندوق، والصندوق ينفتح مع اللوح وحده حين ينقر الطالب جزءًا من
+   المسرح أو يبدأ نقاش.
 
-   «اسأل بالصوت» (W6): زرّ «اسأل» في كبسولة الشريط؛ يوقف الشرح ويجهّز المدرّس والإذن («نجهّز…») ثم تصير الكبسولة «أرسل
-   سؤالك» و«ألغِ» والمايك حيّ. أخطاء المايك (الإذن، لا جهاز) تُقال في سطر الحالة فوق الكبسولة والكتابة بديلها دائمًا.
+   السؤال المنطوق (W6): زرّ المايك يوقف الشرح ويجهّز المدرّس والإذن («نجهّز…») ثم يحلّ المسجّل («ألغِ»، النبضة، «أرسل سؤالك»
+   والمايك حيّ) محلّ صفّ الكتابة داخل اللوح لا الكبسولة؛ «أرسل سؤالك» حينها الكهرماني الوحيد في الشاشة. أخطاء المايك (الإذن،
+   لا جهاز) تُقال في سطر الحالة فوق الكبسولة والكتابة بديلها دائمًا.
 
-   السقف (W8): بنفاد الإجابات الحيّة (أو رفض الوقت والإغلاق، `AskState.blocked`) يُعطَّل الصندوق وزرّا «اسأل» و«أرسل» وتُقال
+   السقف (W8): بنفاد الإجابات الحيّة (أو رفض الوقت والإغلاق، `AskState.blocked`) يُعطَّل الصندوق وزرّا المايك و«أرسل» ويُقال
    السبب في منطقة الحالة، وسقفٌ معروف العدد يظهر عدّه تحت الصندوق («باقي لك…»؛ بلا سقف لا شيء). «كمّل» وأدوات الشريط
    الأخرى خارج هذا المكوّن فتبقى تعمل.
 
-   النيّة تأتي من تركيز الصندوق لا من النقر على المسرح (ADR 0003): التركيز يوقف الشرح ويطلب المدرّس. ما يكتبه الطالب
-   بأي لغة (`dir="auto"`)، وما يقوله المدرّس بلغة الحصة. لا نصّ ثابت هنا: كله من `messages/`. */
+   ما يكتبه الطالب بأي لغة (`dir="auto"`)، وما يقوله المدرّس بلغة الحصة؛ وفي اللوح لا يظهر من ردّ المدرّس إلا أول جملة منه
+   (`firstSentence`)، ونصّه الكامل في منطقة الإعلان لقارئ الشاشة. لا نصّ ثابت هنا: كله من `messages/`. */
 
 const EMPTY: AskState = { turns: [], voice: { phase: "idle" }, blocked: null };
 const never = () => () => {};
@@ -49,44 +53,36 @@ function failureText(t: AskT, failure: VoiceFailure): string {
   }
 }
 
-/** هل السؤال المنطوق في التجهيز أو الإصغاء؟ حينها يحلّ «ألغِ» و«أرسل سؤالك» محلّ أدوات الكبسولة */
+/** هل السؤال المنطوق في التجهيز أو الإصغاء؟ حينها يحلّ «ألغِ» و«أرسل سؤالك» محلّ صفّ الكتابة في اللوح */
 export function isVoiceBusy(state: AskState): boolean {
   return state.voice.phase === "getting-ready" || state.voice.phase === "listening";
 }
 
-/** «اسأل» في الكبسولة: السؤال بالصوت (W6). كهرماني حين لا يطلب الموقف زرًّا كهرمانيًا غيره (كالشريط القديم). */
-export function AskVoiceButton({ flow, primary }: { flow: AskFlow; primary: boolean }) {
+/** زرّ المايك في صفّ الكتابة: السؤال بالصوت (W6). محدّد الإطار، فالكهرماني في الشريط («اسأل» أو «كمّل»). */
+function AskMicButton({ flow, blocked }: { flow: AskFlow; blocked: boolean }) {
   const t = useTranslations("Session.ask");
-  const { blocked } = useAskState(flow);
   return (
     <button
       type="button"
       data-ask="mic"
       onClick={() => flow.listen()}
-      disabled={blocked !== null}
+      disabled={blocked}
       aria-label={t("voice.ask")}
       title={t("voice.ask")}
-      className="group/ask flex h-11 shrink-0 items-center justify-center rounded-pill focus-visible:outline-none pointer-fine:md:h-8"
+      className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-pill border border-line bg-surface text-ink transition-colors hover:bg-surface-2 disabled:opacity-60"
     >
-      <span
-        className={`inline-flex h-[34px] items-center justify-center gap-1 rounded-pill px-2.5 text-sm font-semibold transition-[transform,background-color] group-focus-visible/ask:outline-2 group-focus-visible/ask:outline-offset-2 group-focus-visible/ask:outline-ring group-disabled/ask:opacity-45 motion-safe:group-enabled/ask:group-active/ask:scale-95 md:h-8 [&_svg]:h-[18px] [&_svg]:w-[18px] md:[&_svg]:h-4 md:[&_svg]:w-4 ${
-          primary ? "bg-pressable text-on-pressable group-enabled/ask:group-hover/ask:bg-pressable/90" : "border border-line text-ink-2 group-enabled/ask:group-hover/ask:text-ink"
-        }`}
-      >
-        <MicIcon />
-        {t("voice.short")}
-      </span>
+      <MicIcon className="h-5 w-5" />
     </button>
   );
 }
 
-/** أثناء السؤال المنطوق تصير الكبسولة: «ألغِ»، ومؤشّر الإصغاء، و«أرسل سؤالك» حين يصغي المدرّس. */
+/** أثناء السؤال المنطوق يحلّ محلّ صفّ الكتابة في اللوح: «ألغِ»، ومؤشّر الإصغاء، و«أرسل سؤالك» حين يصغي المدرّس. */
 export function AskRecorder({ flow }: { flow: AskFlow }) {
   const t = useTranslations("Session.ask");
   const { voice } = useAskState(flow);
   const listening = voice.phase === "listening";
   return (
-    <div className="flex h-11 w-[min(22rem,calc(100vw-2.5rem))] items-center gap-3">
+    <div className="flex h-12 w-full items-center gap-3">
       <button
         type="button"
         data-ask="cancel"
@@ -107,7 +103,7 @@ export function AskRecorder({ flow }: { flow: AskFlow }) {
           type="button"
           data-ask="send"
           onClick={() => flow.sendVoice()}
-          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-pill bg-pressable px-4 text-sm font-semibold text-on-pressable transition-colors hover:bg-pressable/90"
+          className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-pill bg-pressable px-4 text-sm font-semibold text-on-pressable transition-colors hover:bg-pressable/90"
         >
           <MicIcon className="h-4 w-4 shrink-0" />
           {t("voice.send")}
@@ -118,27 +114,27 @@ export function AskRecorder({ flow }: { flow: AskFlow }) {
 }
 
 /** سطر حالة «اسأل» فوق الكبسولة (`role="status"`، يُرسم دائمًا ويُخفى فارغًا بـ`sr-only` فيبقى في شجرة الوصول)، وزرّ
-    «اضغط لتسمع الإجابة» حين يحجب المتصفح التشغيل. ومعه نقل التركيز حين تتبدّل الأزرار مع السؤال المنطوق. */
+    «اضغط لتسمع الإجابة» حين يحجب المتصفح التشغيل. ومعه نقل التركيز حين يتبدّل صفّ اللوح مع السؤال المنطوق. */
 export function AskStatus({ flow, link }: { flow: AskFlow; link: TutorLink }) {
   const t = useTranslations("Session.ask");
   const linkState = useSyncExternalStore(link.subscribe, link.state, link.state);
   const audioBlocked = useSyncExternalStore(link.subscribe, link.audioBlocked, () => false);
   const { voice, blocked } = useAskState(flow);
   const region = useRef<HTMLParagraphElement>(null);
-  /* الفتح والإغلاق يبدّلان أزرار الكبسولة فيزول ما عليه التركيز: يُنقل إلى الزرّ الذي يخلفه (لا يسقط إلى `body`) */
+  /* السؤال المنطوق يبدّل صفّ اللوح (الكتابة والمايك ↔ المسجّل) فيزول ما عليه التركيز: يُنقل إلى الزرّ الذي يخلفه (لا يسقط إلى
+     `body`)، وعند العودة إلى السكون إلى زرّ المايك في اللوح أو إلى الصندوق إن تعطّل المايك */
   const was = useRef(voice.phase);
   useEffect(() => {
     const before = was.current;
     was.current = voice.phase;
     if (before === voice.phase) return;
-    const bar = region.current?.closest('[data-tour="controls"]') ?? document;
-    const find = (name: string) => bar.querySelector<HTMLElement>(`[data-ask="${name}"]`);
+    const find = (name: string) => document.querySelector<HTMLElement>(`[data-ask="${name}"]:not(:disabled)`);
     /* التركيز على غير `body` وغير زرّ الإلغاء الذي نقلناه إليه مقصود (زرّ آخر): لا يُسحب */
     const active = document.activeElement;
     if (active && active !== document.body && active !== find("cancel")) return;
     if (voice.phase === "getting-ready") find("cancel")?.focus();
     else if (voice.phase === "listening") find("send")?.focus();
-    else find("mic")?.focus();
+    else (find("mic") ?? find("input"))?.focus();
   }, [voice.phase]);
 
   return (
@@ -246,12 +242,15 @@ export function AskComposer({
           </span>
         </div>
       ) : null}
-      {/* أثناء السؤال المنطوق لا كتابة: «ألغِ» و«أرسل سؤالك» في الكبسولة */}
-      {isVoiceBusy(state) ? null : (
+      {/* أثناء السؤال المنطوق لا كتابة: «ألغِ» و«أرسل سؤالك» يحلّان محلّ الصفّ */}
+      {isVoiceBusy(state) ? (
+        <AskRecorder flow={flow} />
+      ) : (
         <div className="flex items-center gap-2">
           <label className="min-w-0 flex-1">
             <span className="sr-only">{t("label")}</span>
             <input
+              data-ask="input"
               value={text}
               onChange={(event) => {
                 setText(event.target.value);
@@ -271,6 +270,7 @@ export function AskComposer({
               className="h-12 w-full min-w-0 rounded-pill border border-line bg-ground px-4 text-ink placeholder:text-ink-2 disabled:opacity-60"
             />
           </label>
+          <AskMicButton flow={flow} blocked={blocked !== null} />
           {/* محدّد الإطار: الكهرماني في الشريط («اسأل» أو «كمّل») */}
           <button type="submit" disabled={!canSend} className={`${SECONDARY} shrink-0 disabled:opacity-60`}>{t("send")}</button>
         </div>
@@ -342,7 +342,7 @@ export function AskTranscript({
             </div>
             <div className="max-w-[85%] self-end rounded-lg border border-line bg-surface px-3 py-2 text-ink">
               <span className="sr-only">{t("tutor")}: </span>
-              <TutorLine turn={turn} lang={lang} dir={dir} onRetry={onRetry} />
+              <TutorLine turn={turn} lang={lang} dir={dir} onRetry={onRetry} short={!announce} />
             </div>
           </li>
         ))}
@@ -356,11 +356,14 @@ function TutorLine({
   lang,
   dir,
   onRetry,
+  short,
 }: {
   turn: ChatTurn;
   lang: Lang;
   dir: "rtl" | "ltr";
   onRetry?: (turn: number) => void;
+  /** سطر اللوح: أول جملة من الإجابة فقط؛ منطقة الإعلان تقرأ الإجابة كاملة */
+  short: boolean;
 }) {
   const t = useTranslations("Session.ask");
   /* أمر نفّذه المدرّس بدل أن يجيب (W7): سطر قصير بما حدث، لا إجابة منطوقة تنتظر */
@@ -387,7 +390,12 @@ function TutorLine({
   }
   return (
     <>
-      <span lang={lang} dir={dir} className="whitespace-pre-wrap break-words">{turn.answer}</span>
+      {/* أول جملة فقط في اللوح وسطران كحدّ أقصى؛ النصّ الكامل في منطقة الإعلان */}
+      {short ? (
+        <span lang={lang} dir={dir} className="line-clamp-2 break-words">{firstSentence(turn.answer ?? "")}</span>
+      ) : (
+        <span lang={lang} dir={dir} className="whitespace-pre-wrap break-words">{turn.answer}</span>
+      )}
       {turn.interrupted ? <span className="mt-1 block text-sm text-ink-2">{t("interrupted")}</span> : null}
     </>
   );

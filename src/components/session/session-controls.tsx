@@ -2,21 +2,30 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useTranslations } from "next-intl";
+import { motion } from "motion/react";
 import { parseNumber, type Lang, type Pace, type SessionSnapshot } from "@becan/player";
 import { BecanGlyph } from "@/components/becan/becan-face";
-import { ChatIcon, LeaveIcon, ListIcon, PauseIcon, PlayIcon, SlidesIcon } from "@/components/becan/icons";
+import { ChatIcon, PauseIcon, PlayIcon, SlidesIcon } from "@/components/becan/icons";
 import { canRestartAtNewPace } from "./session-outline";
+import { useReducedMotion } from "./use-reduced-motion";
 
-/* شريط التحكّم تحت المسرح — بشكل شريط الجلسة القديم: كبسولة واحدة في الوسط، في بدايتها «اسأل» والكتابة، وفي وسطها
-   زرّ التشغيل والإيقاف (أو وجه بيكان حين لا شيء يُوقَف)، وفي نهايتها الشرائح والفهرس وإنهاء الحصة. فوقها سطر الحالة
-   (حالة السؤال والباقي من الحصة) وصفّ ما يطلبه الموقف الآن. الفعل في الثلث السفلي (النمط ١٠).
+/* شريط التحكّم تحت المسرح: كبسولة واحدة في الوسط تلتفّ على محتواها وتتّسع وتضيق بحركة (`layout` من Motion، وبلا حركة حين
+   يطلب النظام تقليلها) مع مجيء أزرارها وذهابها. ترتيبها المنطقي (ينعكس في RTL): «اسأل»، ثم زرّ التشغيل والإيقاف (أو وجه بيكان
+   حين لا شيء يُوقَف)، ثم الأزرار التي يطلبها الموقف الآن («ابدأ»، «كمّل»، «الدرس التالي»، «ارجع لمكانك»…) العابرة منها أولًا
+   كي لا تزيح ما بعدها، ثم الشرائح. على 390px تلتفّ أزرار الموقف إلى سطر ثانٍ داخل الكبسولة فتصير مستطيلًا مدوَّرًا لا حبّة،
+   ولا يتجاوز العرض. فوقها سطر الحالة (حالة السؤال والباقي من الحصة)، وصفّ لما ليس زرًّا: حقل رقم سؤال الفهم وتلميح «انقر
+   الإجابة» وأزرار الاختيار لقارئ الشاشة. الفعل في الثلث السفلي (النمط ١٠).
 
-   زرّ كهرماني واحد في كل لحظة (النمط ٨): ما يتقدّم به الطالب الآن («ابدأ»، «كمّل»، «الدرس التالي»…) في صفّ الموقف؛ وحين
-   لا يطلب الموقف شيئًا يصير «اسأل» هو الكهرماني كما كان في الشريط القديم. الباقي محدّد الإطار أو أيقونات على سطح الكبسولة.
+   «اسأل» زرّ واحد: يفتح لوح المحادثة (يطويه إن كان مفتوحًا) ويضع التركيز في صندوق الكتابة داخله؛ والكتابة أو الصوت يُختاران في
+   اللوح (`ask-chat.tsx`). إنهاء الحصة في الشريط العلوي لا هنا، والفهرس من عموده (أو مسار الدروس على الجوال) لا من الكبسولة.
+
+   زرّ كهرماني واحد في كل لحظة (النمط ٨): ما يتقدّم به الطالب الآن («ابدأ»، «كمّل»، «الدرس التالي»…)؛ وحين لا يطلب الموقف
+   شيئًا يصير «اسأل» هو الكهرماني. وأثناء السؤال المنطوق «أرسل سؤالك» في اللوح هو الكهرماني الوحيد فيهبط ما في الشريط إلى
+   محدّد الإطار. الباقي محدّد الإطار أو أيقونات على سطح الكبسولة.
 
    ما يُعرض مشتقّ من لقطة الجلسة وحدها: التحية تنتظر البدء أو المتابعة، ونهاية الدرس تنتظر المتابعة، وسؤال الفهم ينتظر نقرة
-   على المسرح أو رقمًا في الحقل، ونهاية الفصل تعيد إلى المقرر. الأزرار العابرة («ارجع لمكانك»، «أعد الموضوع») قبل الثابتة كي
-   لا تزيح ما بعدها، وإن زالت وهي على التركيز انتقل التركيز إلى «وقّف» أو زرّ الفهرس. */
+   على المسرح أو رقمًا في الحقل، ونهاية الفصل تعيد إلى المقرر. الأزرار العابرة («ارجع لمكانك»، «أعد الموضوع») قبل الثابتة، وإن
+   زالت وهي على التركيز انتقل التركيز إلى «وقّف» أو «اسأل». */
 
 const PRIMARY =
   "inline-flex min-h-11 items-center justify-center rounded-pill bg-pressable px-5 font-semibold text-on-pressable";
@@ -43,24 +52,23 @@ export type SessionActions = {
   restartTopic: () => void;
 };
 
-/** أدوات الكبسولة التي تفتح ما حول المسرح: المحادثة والشرائح والفهرس، وإنهاء الحصة. `opener` يستعيد التركيز عند الإغلاق. */
+/** أدوات الكبسولة: لوح المحادثة («اسأل») والشرائح. `onOutline` يفتح الفهرس لزرّ «اختر درسًا» في نهاية الفصل (بلا فهرس لا زرّ).
+    `opener` يستعيد التركيز عند الإغلاق. */
 export type SessionTools = {
+  /** لوح المحادثة مفتوح */
   chat: boolean;
   onChat: (opener: HTMLElement) => void;
   slides: boolean;
   onSlides: () => void;
-  /** الفهرس مفتوح (العمود ممدود، أو الورقة على الجوال); بلا `onOutline` لا فهرس */
-  outline: boolean;
   onOutline?: (opener: HTMLElement) => void;
-  onEnd: (opener: HTMLElement) => void;
 };
 
-/** «اسأل» في الشريط (W4، W6): زرّ السؤال بالصوت، وما يحلّ محلّ الكبسولة أثناء السؤال المنطوق، وسطر حالته. */
+/** «اسأل» في الشريط (W4، W6): ما يلزم الزرّ من حالة السؤال، وسطر حالته. الكتابة والصوت داخل اللوح لا هنا. */
 export type AskSlot = {
-  /** زرّ «اسأل»؛ `primary` حين لا زرّ كهرماني غيره في الشريط */
-  button: (primary: boolean) => ReactNode;
-  /** أثناء التجهيز والإصغاء يحلّ محلّ أدوات الكبسولة («ألغِ» و«أرسل سؤالك») */
-  recorder: ReactNode | null;
+  /** لا إجابات حيّة (W8): الزرّ يبهت، ويبقى يفتح اللوح ليُرى السبب والمحادثة */
+  blocked: boolean;
+  /** سؤال منطوق في التجهيز أو الإصغاء: «أرسل سؤالك» في اللوح هو الكهرماني الوحيد، فما في الشريط محدّد الإطار */
+  recording: boolean;
   /** منطقة الحالة (`role="status"`) وزرّ «اضغط لتسمع الإجابة» */
   status: ReactNode;
 };
@@ -104,10 +112,15 @@ export function SessionControls({
   jumpFailed?: boolean;
 }) {
   const t = useTranslations("Session");
-  const outlineButton = useRef<HTMLButtonElement>(null);
+  const reduce = useReducedMotion();
+  const askButton = useRef<HTMLButtonElement>(null);
   const pauseButton = useRef<HTMLButtonElement>(null);
+  const slidesButton = useRef<HTMLButtonElement>(null);
   /* زرّ عابر يزول وهو على التركيز (انتهت مهلة الرجوع، أو لحقت الوتيرة): التركيز إلى زرّ ثابت لا إلى `body` */
-  const keepFocus = () => (pauseButton.current ?? outlineButton.current)?.focus();
+  const keepFocus = () => {
+    const stay = [pauseButton.current, askButton.current, slidesButton.current].find((button) => button && !button.disabled);
+    stay?.focus();
+  };
 
   if (snapshot.error) {
     return (
@@ -135,61 +148,62 @@ export function SessionControls({
   const askable = ask !== undefined && live;
   const openOutline = (event: React.MouseEvent<HTMLElement>) => tools?.onOutline?.(event.currentTarget);
 
-  /* أثناء السؤال المنطوق «أرسل سؤالك» في الكبسولة هو الكهرماني الوحيد، فما في صفّ الموقف محدّد الإطار */
-  const recording = askable && ask.recorder !== null;
-  const MAIN = recording ? SECONDARY : PRIMARY;
-  /* صفّ الموقف: ما يطلبه الآن، والزرّ الكهرماني إن وُجد آخره */
-  const context: ReactNode[] = [];
+  /* أثناء السؤال المنطوق «أرسل سؤالك» في اللوح هو الكهرماني الوحيد، فما في الكبسولة محدّد الإطار */
+  const recording = askable && ask.recording;
+  const MAIN: Tone = recording ? "secondary" : "main";
+  /* أزرار الموقف في الكبسولة: ما يطلبه الآن، والزرّ الكهرماني إن وُجد آخرها؛ وما ليس زرًّا في صفّ فوقها */
+  const inside: ReactNode[] = [];
+  const above: ReactNode[] = [];
   let primary = false;
   if (canRestartAtNewPace(snapshot)) {
-    context.push(<TransientButton key="restart" onLost={keepFocus} onClick={actions.restartTopic} className={SECONDARY}>{t("restartTopic")}</TransientButton>);
+    inside.push(<TransientButton key="restart" tone="secondary" onLost={keepFocus} onClick={actions.restartTopic}>{t("restartTopic")}</TransientButton>);
   }
   if (snapshot.back) {
-    context.push(<TransientButton key="back" onLost={keepFocus} onClick={actions.back} className={SECONDARY}>{t("backToPlace")}</TransientButton>);
+    inside.push(<TransientButton key="back" tone="secondary" onLost={keepFocus} onClick={actions.back}>{t("backToPlace")}</TransientButton>);
   }
   /* التحية: لا استئناف فـ«ابدأ»؛ استئناف فـ«كمّل» أو إعادة الدرس؛ وفصل مُنهى «اختر درسًا» من الفهرس أو إعادة الدرس */
   if (phase === "greeting" && !snapshot.resume) {
     primary = true;
-    context.push(<button key="begin" type="button" onClick={actions.start} className={MAIN}>{t("begin")}</button>);
+    inside.push(<Pill key="begin" tone={MAIN} onClick={actions.start}>{t("begin")}</Pill>);
   }
   if (phase === "greeting" && snapshot.resume && !snapshot.resume.finished) {
     primary = true;
-    context.push(
-      <button key="over" type="button" onClick={actions.startOver} className={SECONDARY}>{t("startLessonOver")}</button>,
-      <button key="continue" type="button" onClick={actions.continue} className={MAIN}>{t("continueFrom")}</button>,
+    inside.push(
+      <Pill key="over" tone="secondary" onClick={actions.startOver}>{t("startLessonOver")}</Pill>,
+      <Pill key="continue" tone={MAIN} onClick={actions.continue}>{t("continueFrom")}</Pill>,
     );
   }
   if (chapterFinished) {
     primary = true;
     if (navigable) {
-      context.push(
-        <button key="over" type="button" onClick={actions.startOver} className={SECONDARY}>{t("startLessonOver")}</button>,
-        <button key="choose" type="button" onClick={openOutline} className={MAIN}>{t("chooseLesson")}</button>,
+      inside.push(
+        <Pill key="over" tone="secondary" onClick={actions.startOver}>{t("startLessonOver")}</Pill>,
+        <Pill key="choose" tone={MAIN} onClick={openOutline}>{t("chooseLesson")}</Pill>,
       );
     } else {
-      context.push(<button key="over" type="button" onClick={actions.startOver} className={MAIN}>{t("startLessonOver")}</button>);
+      inside.push(<Pill key="over" tone={MAIN} onClick={actions.startOver}>{t("startLessonOver")}</Pill>);
     }
   }
   if (phase === "lesson-end") {
     primary = true;
-    context.push(
-      <button key="next" type="button" onClick={actions.continue} className={MAIN}>
+    inside.push(
+      <Pill key="next" tone={MAIN} onClick={actions.continue}>
         {snapshot.next ? t("nextLesson", { lesson: snapshot.next.title[lang] }) : t("continue")}
-      </button>,
+      </Pill>,
     );
   }
   if (phase === "chapter-end") {
     primary = true;
-    context.push(<button key="course" type="button" onClick={actions.backToCourse} className={MAIN}>{t("backCourse")}</button>);
+    inside.push(<Pill key="course" tone={MAIN} onClick={actions.backToCourse}>{t("backCourse")}</Pill>);
   }
   if (discussing && !awaiting) {
     primary = true;
-    context.push(<TransientButton key="go-on" onLost={keepFocus} onClick={actions.continue} className={MAIN}>{t("continue")}</TransientButton>);
+    inside.push(<TransientButton key="go-on" tone={MAIN} onLost={keepFocus} onClick={actions.continue}>{t("continue")}</TransientButton>);
   }
   if (awaiting && checkpoint) {
     if (checkpoint.type === "number" && checkpoint.field) {
       primary = true;
-      context.push(
+      above.push(
         <NumberAnswer
           key={`number-${checkpoint.attempt}`}
           lang={lang}
@@ -200,7 +214,7 @@ export function SessionControls({
         />,
       );
     } else {
-      context.push(
+      above.push(
         <p key="tap" className="text-sm leading-base text-ink-2">{t("tapAnswer")}</p>,
         /* مكافئ النقر لمن لا يملك مؤشرًا (لوحة مفاتيح، قارئ شاشة): مخفي بصريًا ويظهر حين يأخذ أحدُ أزراره التركيز،
            فلا يكرّر للجميع ما يرونه على المسرح */
@@ -209,10 +223,10 @@ export function SessionControls({
         </div>,
       );
     }
-    context.push(<button key="skip" type="button" onClick={actions.skip} className={SECONDARY}>{t("skip")}</button>);
+    inside.push(<Pill key="skip" tone="secondary" onClick={actions.skip}>{t("skip")}</Pill>);
     if (discussing) {
       primary = true;
-      context.push(<TransientButton key="go-on" onLost={keepFocus} onClick={actions.continue} className={MAIN}>{t("continue")}</TransientButton>);
+      inside.push(<TransientButton key="go-on" tone={MAIN} onLost={keepFocus} onClick={actions.continue}>{t("continue")}</TransientButton>);
     }
   }
 
@@ -227,22 +241,38 @@ export function SessionControls({
         {timeLeft}
       </div>
 
-      {context.length > 0 ? <Row>{context}</Row> : null}
+      {above.length > 0 ? <Row>{above}</Row> : null}
 
-      {tools ? (
-        <div className="relative max-w-full rounded-pill border border-line bg-panel px-1 py-0.5 shadow-lift md:px-1.5 md:py-1">
-          {askable && ask.recorder ? (
-            ask.recorder
-          ) : (
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
-              <div data-tour="ask" className="flex items-center justify-start gap-1">
-                {askable ? ask.button(!primary) : null}
-                <IconBtn tool="chat" label={t("typeQuestion")} text={t("chatShort")} onClick={(event) => tools.onChat(event.currentTarget)} active={tools.chat}>
-                  <ChatIcon />
-                </IconBtn>
-              </div>
+      {tools || inside.length > 0 ? (
+        /* الكبسولة تلتفّ على محتواها وتتّسع وتضيق مع أزرارها؛ نصف القطر ثابت بالبكسل (28 ≥ نصف ارتفاع الصفّ) كي يصحّحه
+           Motion أثناء الحركة: حبّة بصفّ واحد، ومستطيل مدوَّر إن التفّت الأزرار */
+        <Lay
+          reduce={reduce}
+          className="relative flex max-w-full flex-wrap items-center justify-center gap-1 border border-line bg-panel px-1 py-0.5 shadow-lift md:px-1.5 md:py-1"
+          style={{ borderRadius: 28 }}
+          capsule
+        >
+          {tools ? (
+            <Lay reduce={reduce} data-tour="ask" className="flex items-center">
+              <IconBtn
+                ref={askButton}
+                tool="ask"
+                label={t("ask.open")}
+                text={t("ask.open")}
+                onClick={(event) => tools.onChat(event.currentTarget)}
+                active={tools.chat}
+                disabled={!askable}
+                dim={askable && ask.blocked}
+                variant={askable && !recording && !primary && !tools.chat ? "primary" : "outlined"}
+              >
+                <ChatIcon />
+              </IconBtn>
+            </Lay>
+          ) : null}
 
-              {showPause ? (
+          {tools ? (
+            showPause ? (
+              <Lay reduce={reduce} className="flex items-center">
                 <button
                   ref={pauseButton}
                   data-session-pause
@@ -255,33 +285,48 @@ export function SessionControls({
                 >
                   {speaking ? <PauseIcon className="h-5 w-5 md:h-4 md:w-4" /> : <PlayIcon className="h-5 w-5 md:h-4 md:w-4" />}
                 </button>
-              ) : (
-                /* لا شيء يُوقَف: وجه بيكان كما في الشريط القديم، يتكلّم ما دام مقطع يُسمع */
+              </Lay>
+            ) : (
+              /* لا شيء يُوقَف: وجه بيكان كما في الشريط القديم، يتكلّم ما دام مقطع يُسمع */
+              <Lay reduce={reduce} className="flex items-center">
                 <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-2">
                   <BecanGlyph speaking={speaking} className="h-6 w-8" />
                 </span>
-              )}
+              </Lay>
+            )
+          ) : null}
 
-              <div className="flex items-center justify-end gap-1">
-                <IconBtn label={t("slides")} onClick={tools.onSlides} active={tools.slides}>
-                  <SlidesIcon />
-                </IconBtn>
-                {navigable ? (
-                  <IconBtn ref={outlineButton} label={t("outline")} onClick={openOutline} active={tools.outline}>
-                    <ListIcon />
-                  </IconBtn>
-                ) : null}
-                <IconBtn label={t("end")} onClick={(event) => tools.onEnd(event.currentTarget)} disabled={!live}>
-                  <LeaveIcon />
-                </IconBtn>
-              </div>
-            </div>
-          )}
-        </div>
+          {inside.map((item) => (
+            <Lay key={(item as { key: string }).key} reduce={reduce} className="flex max-w-full items-center">{item}</Lay>
+          ))}
+
+          {tools ? (
+            <Lay reduce={reduce} className="flex items-center">
+              <IconBtn ref={slidesButton} label={t("slides")} onClick={tools.onSlides} active={tools.slides}>
+                <SlidesIcon />
+              </IconBtn>
+            </Lay>
+          ) : null}
+        </Lay>
       ) : null}
 
       {jumpFailed ? <p role="alert" className="text-center text-sm leading-base text-ink-2">{t("jumpFailed")}</p> : null}
     </Bar>
+  );
+}
+
+/** عنصر في الكبسولة بحركة موضعه (أو مقاسه للكبسولة نفسها) حين يتغيّر ما حوله؛ بلا حركة حين يطلب النظام تقليلها */
+function Lay({
+  reduce,
+  capsule = false,
+  children,
+  ...props
+}: Omit<React.ComponentProps<"div">, "onDrag" | "onDragStart" | "onDragEnd" | "onAnimationStart"> & { reduce: boolean; capsule?: boolean }) {
+  if (reduce) return <div {...props}>{children}</div>;
+  return (
+    <motion.div layout={capsule ? true : "position"} transition={{ duration: 0.2, ease: "easeOut" }} {...props}>
+      {children}
+    </motion.div>
   );
 }
 
@@ -292,6 +337,8 @@ export function IconBtn({
   onClick,
   active,
   disabled,
+  dim,
+  variant,
   ref,
   tool,
   children,
@@ -304,6 +351,10 @@ export function IconBtn({
   onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   active?: boolean;
   disabled?: boolean;
+  /** يبهت كالمعطَّل وهو يعمل (الزرّ يفتح لوحًا يُقرأ فيه السبب) */
+  dim?: boolean;
+  /** `primary` كهرماني (مرة واحدة في الشاشة)، و`outlined` محدّد الإطار */
+  variant?: "primary" | "outlined";
   ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 }) {
@@ -311,7 +362,11 @@ export function IconBtn({
     ? "bg-surface text-ink-2 opacity-45"
     : active
       ? "bg-ink text-ground"
-      : "bg-surface text-ink-2 hover:text-ink";
+      : variant === "primary"
+        ? "bg-pressable text-on-pressable group-hover/btn:bg-pressable/90"
+        : variant === "outlined"
+          ? "border border-line text-ink-2 group-hover/btn:text-ink"
+          : "bg-surface text-ink-2 hover:text-ink";
   return (
     <button
       ref={ref}
@@ -325,10 +380,34 @@ export function IconBtn({
       className={`group/btn flex h-11 shrink-0 items-center justify-center rounded-pill pointer-fine:md:h-8 ${text ? "focus-visible:outline-none" : "w-11 pointer-fine:md:w-8"}`}
     >
       <span
-        className={`inline-flex h-[34px] items-center justify-center rounded-pill transition-colors md:h-8 [&_svg]:h-[18px] [&_svg]:w-[18px] md:[&_svg]:h-4 md:[&_svg]:w-4 ${text ? "gap-1 px-2.5 text-sm font-semibold group-focus-visible/btn:outline-2 group-focus-visible/btn:outline-offset-2 group-focus-visible/btn:outline-ring" : "w-[34px] md:w-8"} ${skin}`}
+        className={`inline-flex h-[34px] items-center justify-center rounded-pill transition-colors md:h-8 [&_svg]:h-[18px] [&_svg]:w-[18px] md:[&_svg]:h-4 md:[&_svg]:w-4 ${text ? "gap-1 px-2.5 text-sm font-semibold group-focus-visible/btn:outline-2 group-focus-visible/btn:outline-offset-2 group-focus-visible/btn:outline-ring" : "w-[34px] md:w-8"} ${dim ? "opacity-45" : ""} ${skin}`}
       >
         {children}
         {text}
+      </span>
+    </button>
+  );
+}
+
+type Tone = "main" | "secondary";
+
+/** زرّ موقف داخل الكبسولة: بارتفاع أزرارها (44px للّمس، 32px للفأرة)، كهرماني للأساسي ومحدّد الإطار لغيره. يلتفّ نصّه الطويل. */
+function Pill({ tone, ref, className, children, ...props }: React.ComponentProps<"button"> & { tone: Tone }) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      {...props}
+      className={`group/pill flex min-h-11 max-w-full shrink-0 items-center justify-center rounded-pill focus-visible:outline-none pointer-fine:md:min-h-8 ${className ?? ""}`}
+    >
+      <span
+        className={`inline-flex min-h-[34px] max-w-full items-center justify-center rounded-pill px-4 py-1 text-center text-sm font-semibold leading-tight transition-colors group-focus-visible/pill:outline-2 group-focus-visible/pill:outline-offset-2 group-focus-visible/pill:outline-ring md:min-h-8 ${
+          tone === "main"
+            ? "bg-pressable text-on-pressable group-hover/pill:bg-pressable/90"
+            : "border border-line text-ink group-hover/pill:bg-surface-2"
+        }`}
+      >
+        {children}
       </span>
     </button>
   );
@@ -361,7 +440,7 @@ function ChoiceButtons({
 }
 
 /** زرّ يظهر ويزول بحسب حالة الجلسة. إن زال وهو على التركيز استُدعي `onLost` قبل إزالته من الشجرة، فينتقل التركيز بدل أن يسقط. */
-function TransientButton({ onLost, ...props }: React.ComponentProps<"button"> & { onLost: () => void }) {
+function TransientButton({ onLost, ...props }: React.ComponentProps<typeof Pill> & { onLost: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
   const lost = useRef(onLost);
   useEffect(() => {
@@ -370,7 +449,7 @@ function TransientButton({ onLost, ...props }: React.ComponentProps<"button"> & 
   useLayoutEffect(() => () => {
     if (ref.current && document.activeElement === ref.current) lost.current();
   }, []);
-  return <button ref={ref} type="button" {...props} />;
+  return <Pill ref={ref} {...props} />;
 }
 
 function Bar({ children }: { children: ReactNode }) {

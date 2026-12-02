@@ -105,7 +105,7 @@ describe("the front door's controls on the Session screen", () => {
     await userEvent.click(await screen.findByRole("button", { name: ar.Session.begin }));
     await finish();   // intro
     act(() => clock.advance(1200));
-    await userEvent.click(screen.getByRole("button", { name: ar.Session.typeQuestion }));
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.ask.open }));
     const box = screen.getByRole("textbox", { name: ar.Session.ask.label });
     await userEvent.click(box);
     await userEvent.type(box, text);
@@ -235,7 +235,7 @@ describe("the front door's controls on the Session screen", () => {
       await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/v1/me/pace")).toBe(true));
       expect(JSON.parse(vi.mocked(fetch).mock.calls.find(([url]) => url === "/api/v1/me/pace")![1]!.body as string)).toEqual({ pace: "revision" });
       expect(await screen.findByRole("button", { name: ar.Session.restartTopic })).toBeTruthy();
-      await userEvent.click(screen.getByRole("button", { name: ar.Session.outline }));
+      await userEvent.click(within(screen.getByRole("navigation", { name: ar.Session.outlineList })).getByRole("button", { name: ar.Session.openOutline }));
       expect(await screen.findByRole("radio", { name: ar.Session.paceOptions.revision, checked: true })).toBeTruthy();
     });
 

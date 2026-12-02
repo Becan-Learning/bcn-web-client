@@ -3,12 +3,19 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import type { Snapshot as PlaybackSnapshot, SessionSnapshot } from "@becan/player";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
-import { SessionControls, isPausable, isSpeaking, type SessionActions, type SessionTools } from "./session-controls";
+import { SessionControls, isPausable, isSpeaking, type AskSlot, type SessionActions, type SessionTools } from "./session-controls";
 
-afterEach(cleanup);
+/* الشريط يقرأ تفضيل تقليل الحركة: jsdom بلا `matchMedia` */
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const playback = (over: Partial<PlaybackSnapshot> = {}): PlaybackSnapshot => ({
   phase: "topic", topic: "t1", playing: false, loading: false,
@@ -27,16 +34,16 @@ const actions = (): SessionActions => ({
   retry: vi.fn(), backToCourse: vi.fn(), jump: vi.fn(async () => true), back: vi.fn(), setPace: vi.fn(), restartTopic: vi.fn(),
 });
 
-const tools = (over: Partial<SessionTools> = {}): SessionTools & { [K in "onChat" | "onSlides" | "onEnd"]: ReturnType<typeof vi.fn> } & { onOutline: ReturnType<typeof vi.fn> } => ({
-  chat: false, onChat: vi.fn(), slides: false, onSlides: vi.fn(), outline: false, onOutline: vi.fn(), onEnd: vi.fn(), ...over,
+const tools = (over: Partial<SessionTools> = {}): SessionTools & { [K in "onChat" | "onSlides"]: ReturnType<typeof vi.fn> } & { onOutline: ReturnType<typeof vi.fn> } => ({
+  chat: false, onChat: vi.fn(), slides: false, onSlides: vi.fn(), onOutline: vi.fn(), ...over,
 }) as never;
 
-function mount(snap: SessionSnapshot, a = actions(), locale: "ar" | "en" = "ar", tl: SessionTools = tools()) {
+function mount(snap: SessionSnapshot, a = actions(), locale: "ar" | "en" = "ar", tl: SessionTools = tools(), askOver: Partial<AskSlot> = {}) {
   const messages = locale === "ar" ? ar : en;
   const tree = (current: SessionSnapshot, jumpFailed = false) => (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
       <SessionControls snapshot={current} lang={locale} actions={a} tools={tl} jumpFailed={jumpFailed}
-        ask={{ button: (primary) => <button type="button" aria-label={messages.Session.ask.voice.ask} className={primary ? "bg-pressable" : ""}>{messages.Session.ask.voice.short}</button>, recorder: null, status: <p role="status" /> }} />
+        ask={{ blocked: false, recording: false, status: <p role="status" />, ...askOver }} />
     </NextIntlClientProvider>
   );
   const view = render(tree(snap));
@@ -197,67 +204,103 @@ describe("Failure", () => {
   });
 });
 
-describe("the bar, in the old toolbar's shape", () => {
-  it("carries Ask and Type at its start, Play or Pause in its middle, and Slides, Outline and End at its end, labelled for assistive technology", () => {
+describe("the bar, one capsule", () => {
+  const bar = () => screen.getByRole("group", { name: en.Session.controls });
+  const capsule = () => within(bar()).getByRole("button", { name: en.Session.slides }).parentElement!.parentElement!;
+
+  it("carries one Ask button at its start, Play or Pause after it, and Slides at its end, with no Type, Outline or End button", () => {
     mount(inLesson({ playback: playback({ playing: true, positionMs: 2000 }) }), actions(), "en");
-    const bar = screen.getByRole("group", { name: en.Session.controls });
-    const names = within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
-    expect(names).toEqual([en.Session.ask.voice.ask, en.Session.typeQuestion, en.Session.pause, en.Session.slides, en.Session.outline, en.Session.end]);
+    const names = within(bar()).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual([en.Session.ask.open, en.Session.pause, en.Session.slides]);
     /* الكلمة الظاهرة جزء من الاسم (WCAG 2.5.3) */
-    expect(within(bar).getByRole("button", { name: en.Session.ask.voice.ask }).textContent).toBe(en.Session.ask.voice.short);
-    expect(within(bar).getByRole("button", { name: en.Session.typeQuestion }).textContent).toBe(en.Session.chatShort);
+    expect(within(bar()).getByRole("button", { name: en.Session.ask.open }).textContent).toBe(en.Session.ask.open);
+    expect(within(bar()).getByRole("button", { name: en.Session.ask.open }).closest("[data-tour='ask']")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: en.Session.outline })).toBeNull();
+    expect(screen.queryByRole("button", { name: en.Session.end })).toBeNull();
   });
 
-  it("presses the tools: Type, Slides and Outline say whether their panel is open, and End asks first", async () => {
+  it("presses the tools: Ask and Slides say whether their panel is open", async () => {
     const tl = tools({ slides: true });
     mount(inLesson(), actions(), "en", tl);
     expect(screen.getByRole("button", { name: en.Session.slides }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: en.Session.typeQuestion }).getAttribute("aria-pressed")).toBe("false");
-    await userEvent.click(screen.getByRole("button", { name: en.Session.typeQuestion }));
+    expect(screen.getByRole("button", { name: en.Session.ask.open }).getAttribute("aria-pressed")).toBe("false");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.ask.open }));
     await userEvent.click(screen.getByRole("button", { name: en.Session.slides }));
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    await userEvent.click(screen.getByRole("button", { name: en.Session.end }));
-    expect(tl.onChat).toHaveBeenCalledWith(screen.getByRole("button", { name: en.Session.typeQuestion }));
+    expect(tl.onChat).toHaveBeenCalledWith(screen.getByRole("button", { name: en.Session.ask.open }));
     expect(tl.onSlides).toHaveBeenCalledOnce();
-    expect(tl.onOutline).toHaveBeenCalledWith(screen.getByRole("button", { name: en.Session.outline }));
-    expect(tl.onEnd).toHaveBeenCalledWith(screen.getByRole("button", { name: en.Session.end }));
   });
 
   it("makes Ask the one amber button only while nothing else moves the student on", () => {
     const view = mount(inLesson({ playback: playback({ playing: true, positionMs: 2000 }) }), actions(), "en");
     const amber = () => [...document.querySelectorAll(".bg-pressable")];
     expect(amber()).toHaveLength(1);
-    expect(screen.getByRole("button", { name: en.Session.ask.voice.ask }).contains(amber()[0]!)).toBe(true);
+    expect(screen.getByRole("button", { name: en.Session.ask.open }).contains(amber()[0]!)).toBe(true);
     view.rerender(snapshot());
     expect(amber()).toHaveLength(1);
     expect(amber()[0]!.textContent).toBe(en.Session.begin);
   });
 
-  it("puts the recorder in place of the tools while a spoken question is open, and the status line above", () => {
-    const a = actions();
-    render(
-      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-        <SessionControls snapshot={inLesson()} lang="en" actions={a} tools={tools()}
-          ask={{ button: () => <button type="button">ask</button>, recorder: <button type="button">recorder</button>, status: <p role="status">listening</p> }} />
-      </NextIntlClientProvider>,
-    );
-    expect(screen.getByRole("button", { name: "recorder" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "ask" })).toBeNull();
-    expect(screen.queryByRole("button", { name: en.Session.slides })).toBeNull();
-    expect(within(screen.getByRole("group", { name: en.Session.controls })).getByRole("status").textContent).toBe("listening");
+  it("drops every amber button in the bar while a spoken question is open, since Send your question in the panel is the one", () => {
+    const view = mount(snapshot(), actions(), "en", tools(), { recording: true });
+    expect(document.querySelectorAll(".bg-pressable")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: en.Session.begin })).toBeTruthy();
+    view.rerender(inLesson({ playback: playback({ playing: true, positionMs: 2000 }) }));
+    expect(document.querySelectorAll(".bg-pressable")).toHaveLength(0);
   });
 
-  it("shows the Becan face, not a button, when nothing can be paused, and offers no Outline or End once the Session has ended", () => {
+  it("dims Ask where live answers are blocked but still lets it open the panel", async () => {
+    const tl = tools();
+    mount(inLesson(), actions(), "en", tl, { blocked: true });
+    const ask = screen.getByRole("button", { name: en.Session.ask.open }) as HTMLButtonElement;
+    expect(ask.disabled).toBe(false);
+    expect(ask.querySelector(".opacity-45")).toBeTruthy();
+    await userEvent.click(ask);
+    expect(tl.onChat).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the status line above the capsule", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <SessionControls snapshot={inLesson()} lang="en" actions={actions()} tools={tools()}
+          ask={{ blocked: false, recording: true, status: <p role="status">listening</p> }} />
+      </NextIntlClientProvider>,
+    );
+    const status = within(bar()).getByRole("status");
+    expect(status.textContent).toBe("listening");
+    expect(status.compareDocumentPosition(capsule()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts the situational buttons inside the capsule, between Play and Slides, and the checkpoint field and hint above it", async () => {
+    const a = actions();
+    mount(inLesson({ back: { lesson: "l1", topic: "a" }, playback: playback({ playing: true, positionMs: 2000 }) }), a, "en");
+    const names = within(capsule()).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
+    expect(names).toEqual([en.Session.ask.open, en.Session.pause, en.Session.backToPlace, en.Session.slides]);
+    cleanup();
+    const awaiting = snapshot({
+      phase: "checkpoint",
+      playback: playback({ phase: "checkpoint", checkpoint: { type: "number", attempt: 1, awaiting: true, disabled: [], field: { label: "x", unit: "" }, typed: [], question: "?", choices: [] } as never }),
+    });
+    mount(awaiting, a, "en");
+    expect(capsule().contains(screen.getByRole("textbox"))).toBe(false);
+    expect(capsule().contains(screen.getByRole("button", { name: en.Session.answer }))).toBe(false);
+    expect(capsule().contains(screen.getByRole("button", { name: en.Session.skip }))).toBe(true);
+  });
+
+  it("lets the capsule hug its content and wrap its buttons inside it, never wider than the screen", () => {
+    mount(inLesson({ back: { lesson: "l1", topic: "a" } }), actions(), "en");
+    const classes = capsule().className.split(" ");
+    expect(classes).toContain("max-w-full");
+    expect(classes).toContain("flex-wrap");
+    expect(classes).not.toContain("w-full");
+  });
+
+  it("shows the Becan face, not a button, when nothing can be paused, and dims Ask once the Session has ended", () => {
     mount(inLesson(), actions(), "en");
     expect(screen.queryByRole("button", { name: en.Session.play })).toBeNull();
     expect(screen.queryByRole("button", { name: en.Session.pause })).toBeNull();
     cleanup();
     mount(inLesson({ phase: "time-up" }), actions(), "en");
-    expect(screen.queryByRole("button", { name: en.Session.outline })).toBeNull();
-    expect((screen.getByRole("button", { name: en.Session.end }) as HTMLButtonElement).disabled).toBe(true);
-    cleanup();
-    mount(inLesson(), actions(), "en", tools({ onOutline: undefined }));
-    expect(screen.queryByRole("button", { name: en.Session.outline })).toBeNull();
+    expect((screen.getByRole("button", { name: en.Session.ask.open }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
@@ -325,16 +368,16 @@ describe("Focus when a transient button goes away", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.pause }));
   });
 
-  it("falls back to the Outline button when nothing can be paused, and leaves focus alone when it was elsewhere", () => {
+  it("falls back to the Ask button when nothing can be paused, and leaves focus alone when it was elsewhere", () => {
     const view = mount(inLesson({ back: { lesson: "l1", topic: "a" } }), actions(), "en");
     screen.getByRole("button", { name: en.Session.backToPlace }).focus();
     view.rerender(inLesson({ back: null }));
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.outline }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.ask.open }));
     cleanup();
     const other = mount(paused({ back: { lesson: "l1", topic: "a" } }), actions(), "en");
-    screen.getByRole("button", { name: en.Session.outline }).focus();
+    screen.getByRole("button", { name: en.Session.slides }).focus();
     other.rerender(paused({ back: null }));
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.outline }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.slides }));
   });
 });
 

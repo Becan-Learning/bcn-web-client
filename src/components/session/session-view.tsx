@@ -30,6 +30,7 @@ import { EndSessionDialog } from "./end-session-dialog";
 import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, type LoadedChapter, type Playback } from "./play-session";
 import { RemainingMinutes } from "./remaining-minutes";
 import { SessionEnded, TimeLeftNote } from "./session-ended";
+import { SessionTour } from "./session-tour";
 import { SessionComingSoon, SessionShell as Shell, SessionUsedUp } from "./session-start";
 import { isPausable, isSpeaking, SessionControls, type SessionActions } from "./session-controls";
 import { LanguageChoice, RotateNotice } from "./session-parts";
@@ -46,6 +47,8 @@ import { useSupportHint } from "./use-support-hint";
    (نقطة الاستئناف والإيقاع) عبر `progress.ts`. */
 
 type SessionViewProps = {
+  /** حساب الطالب: مفتاح «رأى جولة أول حصة» على هذا الجهاز */
+  accountId: string;
   courseName: string;
   courseSlug: string;
   chapterNo: number;
@@ -215,6 +218,7 @@ export function SessionView(props: SessionViewProps) {
 
 /** الحصة المفتوحة: المسرح والنواة والأزرار. تُنشأ النواة عند تركيب المسرح وتُتلف عند الخروج. */
 function Playing({
+  accountId,
   courseName,
   courseSlug,
   chapterNo,
@@ -238,6 +242,7 @@ function Playing({
   const number = (value: number) => format.number(value, { numberingSystem: "latn" });
   const reduce = useReducedMotion();
   const svg = useRef<SVGSVGElement>(null);
+  const view = useRef<HTMLElement>(null);
   const session = useRef<Session | null>(null);
   const [snapshot, setSnapshot] = useState<SessionSnapshot | null>(null);
   /* تُنشأ النواة من جديد في مكانها بعد فشل (بلا `POST /sessions` ثانية) من حيث بلغت لا من نقطة الفتح */
@@ -429,6 +434,8 @@ function Playing({
   /* النقر على المسرح: اختيار إجابة في سؤال الفهم؛ وعلى أي جزء آخر النواة توقف الشرح وتفتح نقاشًا وتجعل الجزء شريحة
      (`snapshot.chip`) تُرسل مع السؤال. النقر وحده لا يُنادي المدرّس: النيّة تركيز صندوق الكتابة (ADR 0003). */
   const chatting = askState.turns.length > 0;
+  /* جولة أول حصة: حين يظهر الشريط بما فيه صندوق «اسأل» (بعد بدء التحية، وقبل خطأ أو نهاية) */
+  const tourReady = snapshot !== null && ask !== null && !snapshot.error && !snapshot.loading && snapshot.ended === null && snapshot.phase !== "time-up";
   const reserve = `calc(14rem${snapshot?.chip ? " + 3rem" : ""} + var(--chat-h))`;
 
   return (
@@ -441,7 +448,7 @@ function Playing({
         supportHint={supportHint}
         onExit={onExit}
       />
-      <main className="flex min-h-0 flex-1 flex-col">
+      <main ref={view} className="flex min-h-0 flex-1 flex-col">
         <div
           style={{ "--stage-reserve": reserve } as CSSProperties}
           className={`flex min-h-0 flex-1 flex-col md:flex-row ${chatting ? "[--chat-h:22dvh] md:[--chat-h:0px]" : "[--chat-h:0px]"}`}
@@ -451,6 +458,7 @@ function Playing({
                 وحده؛ مكافئه لقارئ الشاشة ولوحة المفاتيح أزرار الاختيار في الشريط، والنصّ المنطوق تحته */}
             <svg
               ref={svg}
+              data-tour="stage"
               aria-hidden="true"
               onClick={(event) => {
                 /* بلا إجابات حيّة (W8) النقر على جزء لا يفتح نقاشًا لا يُجاب: يُتجاهل. واختيار إجابة سؤال الفهم يبقى
@@ -490,6 +498,7 @@ function Playing({
           />
         ) : null}
       </main>
+      <SessionTour accountId={accountId} root={view} ready={tourReady} />
       <EndSessionDialog
         open={confirmingEnd && !snapshot?.ended}
         onCancel={() => setConfirmingEnd(false)}

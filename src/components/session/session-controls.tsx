@@ -130,7 +130,7 @@ export function SessionControls({
       ) : null}
 
       {pausable && snapshot.discussion === null ? (
-        <button ref={pauseButton} data-session-pause type="button" onClick={actions.togglePause} className={SECONDARY}>
+        <button ref={pauseButton} data-session-pause data-tour="pause" type="button" onClick={actions.togglePause} className={SECONDARY}>
           {isSpeaking(snapshot) ? t("pause") : t("play")}
         </button>
       ) : null}
@@ -269,7 +269,7 @@ function TransientButton({ onLost, ...props }: React.ComponentProps<"button"> & 
 
 function Bar({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-line bg-surface px-3 py-3 md:px-4">
+    <div data-tour="controls" className="flex shrink-0 flex-wrap items-center gap-3 border-t border-line bg-surface px-3 py-3 md:px-4">
       {children}
     </div>
   );

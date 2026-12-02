@@ -48,6 +48,7 @@ beforeEach(() => {
   backend.enrollments.mockResolvedValue({ ok: true, data: [{ course }] });
   backend.allowance.mockResolvedValue({ ok: true, data: allowance });
   backend.base.mockResolvedValue(true);
+  backend.account.mockResolvedValue({ user: { id: "acc1" } });
 });
 
 async function render(locale: "ar" | "en" = "ar") {
@@ -105,6 +106,11 @@ describe("Session page allowance gate", () => {
     expect(html).not.toContain(ar.Quota.usedUp.limit);
     expect(html).not.toContain("باقي لك");
     expect(vi.mocked(SessionView).mock.calls[0][0]).toMatchObject({ minutesRemaining: null });
+  });
+
+  it("hands the session view the Account id, which keys the first-time tour", async () => {
+    await render();
+    expect(vi.mocked(SessionView).mock.calls[0][0]).toMatchObject({ accountId: "acc1" });
   });
 
   it("keeps starting available without a zero-minute notice when the remaining seconds round down", async () => {

@@ -759,6 +759,24 @@
         "hint": "The session was closed. Go back to the course and open it again."
       }
     },
+    "tour": {
+      "close": "Close the tour",
+      "progress": "Step {number} of {total}",
+      "next": "Next",
+      "done": "Got it",
+      "ask": {
+        "title": "Ask whenever you like",
+        "body": "Type your question here or tap Ask by voice. The explanation stops and the tutor answers; press Continue to go back to it."
+      },
+      "stage": {
+        "title": "Tap the board",
+        "body": "Tap any part of it. The explanation stops there and you can ask about that part."
+      },
+      "pause": {
+        "title": "Pause whenever you need",
+        "body": "This button stops the explanation for a moment; play it and it carries on from the same place."
+      }
+    },
     "ask": {
       "form": "Ask the tutor",
       "label": "Type your question",

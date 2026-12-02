@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import stream from "@/lib/session/fixtures/live_stream_ar.json";
 import { chapterFiles, createTestStage, flush, liveClock } from "@/lib/session/live-test-rig";
+import { markTourSeen } from "@/lib/session/tour";
 import { SessionView } from "./session-view";
 import { createPlayback, loadChapterFiles, startPlayback } from "./play-session";
 
@@ -50,6 +51,7 @@ describe("the Live answer on the Session screen", () => {
   let session: player.Session;
 
   beforeEach(() => {
+    markTourSeen("acc1");
     vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
     vi.stubGlobal("Audio", class { src = ""; onended: (() => void) | null = null; play = vi.fn(async () => {}); pause = vi.fn(); });
@@ -101,7 +103,7 @@ describe("the Live answer on the Session screen", () => {
   it("draws the answer over a waiting Checkpoint, and Continue brings back the Scene with the Checkpoint still waiting", async () => {
     render(
       <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
-        <SessionView courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30}
+        <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30}
           origins={{ json: "/cdn", media: "https://cdn.example.com" }} minutesRemaining={null} />
       </NextIntlClientProvider>,
     );

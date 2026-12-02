@@ -702,3 +702,8 @@
     transform: var(--bcn-sheet-from);
   }
 }
+
+/* جولة أول حصة: تظهر بتلاشٍ قصير؛ `prefers-reduced-motion` يُصفّر الحركة عامًّا. */
+.bcn-tour[data-state="open"] {
+  animation: bcn-menu-fade var(--bcn-motion-base) ease-out;
+}

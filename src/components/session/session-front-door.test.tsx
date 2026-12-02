@@ -12,6 +12,7 @@ import en from "../../../messages/en.json";
 import type { ChatTurn } from "@/lib/session/ask-flow";
 import { AskTranscript } from "./ask-chat";
 import { chapterFiles, createTestStage, flush, liveClock } from "@/lib/session/live-test-rig";
+import { markTourSeen } from "@/lib/session/tour";
 import { SessionView } from "./session-view";
 import { createPlayback, loadChapterFiles, startPlayback } from "./play-session";
 
@@ -46,8 +47,8 @@ describe("the front door's controls on the Session screen", () => {
   let sent: { topic: string; message: Record<string, unknown> }[];
   let session: player.Session;
   let disconnected: ReturnType<typeof vi.fn>;
-
   beforeEach(() => {
+    markTourSeen("acc1");
     vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
     vi.stubGlobal("Audio", class { src = ""; onended: (() => void) | null = null; play = vi.fn(async () => {}); pause = vi.fn(); });
@@ -96,7 +97,7 @@ describe("the front door's controls on the Session screen", () => {
   async function askSomething(text = "غيّر الوتيرة") {
     render(
       <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
-        <SessionView courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30}
+        <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30}
           origins={{ json: "/cdn", media: "https://cdn.example.com" }} minutesRemaining={null} />
       </NextIntlClientProvider>,
     );
@@ -166,7 +167,7 @@ describe("the front door's controls on the Session screen", () => {
   it("returns focus to Pause when the element that was focused is gone by the time the dialog closes", async () => {
     render(
       <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
-        <SessionView courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30}
+        <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30}
           origins={{ json: "/cdn", media: "https://cdn.example.com" }} minutesRemaining={null} />
       </NextIntlClientProvider>,
     );
@@ -352,7 +353,7 @@ describe("the front door's controls on the Session screen", () => {
     it("shows Pause (not Play) while a Pace confirmation plays over Base content, and Play again once the audio is held", async () => {
       render(
         <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
-          <SessionView courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30}
+          <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30}
             origins={{ json: "/cdn", media: "https://cdn.example.com" }} minutesRemaining={null} />
         </NextIntlClientProvider>,
       );

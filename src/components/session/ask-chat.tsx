@@ -116,6 +116,7 @@ export function AskComposer({
   return (
     <form
       aria-label={t("form")}
+      data-tour="ask"
       noValidate
       className="flex min-w-[14rem] flex-1 flex-col gap-2"
       onSubmit={(event) => {

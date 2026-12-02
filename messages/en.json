@@ -759,6 +759,39 @@
         "hint": "The session was closed. Go back to the course and open it again."
       }
     },
+    "ask": {
+      "form": "Ask the tutor",
+      "label": "Type your question",
+      "placeholder": "Ask anything about the explanation",
+      "placeholderChip": "Ask about this part, or send it as it is",
+      "send": "Send",
+      "chipAbout": "About the selected part",
+      "chipFallback": "Part of the board",
+      "removeChip": "Remove the selected part: {text}",
+      "explainThis": {
+        "ar": "اشرح لي هذا الجزء.",
+        "en": "Explain this part to me."
+      },
+      "transcript": "Question chat",
+      "you": "Your question",
+      "tutor": "Becan's answer",
+      "waiting": "Thinking about your question…",
+      "answering": "Explaining now…",
+      "interrupted": "The explanation stopped before it finished.",
+      "gettingReady": "Getting the tutor ready…",
+      "retry": "Send again",
+      "failed": {
+        "closed": "This session is no longer open, so we can't reach the tutor.",
+        "unavailable": "We couldn't reach the tutor. Try again.",
+        "timeout": "The tutor took too long to arrive. Try again.",
+        "signed-out": "Your sign-in expired. Sign in again."
+      },
+      "refused": {
+        "live_answers_used_up": "You've used all the questions this session allows.",
+        "grant_spent": "Your session time is up.",
+        "session_closed": "The tutor couldn't answer just now. Try again."
+      }
+    },
     "phase": {
       "idle": "",
       "connecting": "Preparing the session",

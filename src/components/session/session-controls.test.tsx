@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { SessionControls, isPausable, type SessionActions } from "./session-controls";
+import { PACE_SETTLE_MS } from "./outline-drawer";
 import type { OutlineSource } from "./use-lesson-topics";
 
 afterEach(cleanup);
@@ -25,7 +26,7 @@ const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
 });
 const actions = (): SessionActions => ({
   start: vi.fn(), continue: vi.fn(), startOver: vi.fn(), togglePause: vi.fn(), skip: vi.fn(), answerChoice: vi.fn(), answerNumber: vi.fn(),
-  retry: vi.fn(), backToCourse: vi.fn(), jump: vi.fn(), back: vi.fn(), setPace: vi.fn(), restartTopic: vi.fn(),
+  retry: vi.fn(), backToCourse: vi.fn(), jump: vi.fn(async () => true), back: vi.fn(), setPace: vi.fn(), restartTopic: vi.fn(),
 });
 
 function mount(snap: SessionSnapshot, a = actions(), locale: "ar" | "en" = "ar", outline?: OutlineSource) {
@@ -327,7 +328,7 @@ describe("Pace", () => {
     expect(within(group).getByRole("radio", { name: "Standard" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByText(en.Session.paceHint)).toBeTruthy();
     await userEvent.click(within(group).getByRole("radio", { name: "Revision" }));
-    expect(a.setPace).toHaveBeenCalledExactlyOnceWith("revision");
+    await waitFor(() => expect(a.setPace).toHaveBeenCalledExactlyOnceWith("revision"));
     /* لا إعادة موضوع ما دامت وتيرته هي وتيرة الجلسة، ولا إغلاق للوح عند تغيير الوتيرة */
     expect(screen.queryByRole("button", { name: en.Session.restartTopic })).toBeNull();
     expect(screen.getByRole("dialog")).toBeTruthy();
@@ -340,7 +341,49 @@ describe("Pace", () => {
     await userEvent.keyboard("{ArrowRight}");
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Revision" })));
     await userEvent.keyboard(" ");
-    expect(a.setPace).toHaveBeenCalledExactlyOnceWith("revision");
+    await waitFor(() => expect(a.setPace).toHaveBeenCalledExactlyOnceWith("revision"));
+  });
+
+  it("changes the Pace once when the choice moves across the options (Radix selects on focus), with the last stop's value", async () => {
+    const { a } = mount(inLesson({ pace: "standard", topicPace: "standard" }), actions(), "en", outline());
+    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
+    await userEvent.click(screen.getByRole("radio", { name: "Detailed" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Revision" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Detailed" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Revision" }));
+    /* الاختيار يظهر فورًا في الراديو، والجلسة لم تُغيَّر بعد */
+    expect(screen.getByRole("radio", { name: "Revision" }).getAttribute("aria-checked")).toBe("true");
+    expect(a.setPace).not.toHaveBeenCalled();
+    await waitFor(() => expect(a.setPace).toHaveBeenCalledOnce());
+    expect(a.setPace).toHaveBeenCalledWith("revision");
+    await new Promise((resolve) => setTimeout(resolve, PACE_SETTLE_MS + 100));
+    expect(a.setPace).toHaveBeenCalledOnce();
+  });
+
+  it("writes nothing when the choice settles back on the Session's own Pace", async () => {
+    const { a } = mount(inLesson({ pace: "standard", topicPace: "standard" }), actions(), "en", outline());
+    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
+    await userEvent.click(screen.getByRole("radio", { name: "Revision" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Standard" }));
+    await new Promise((resolve) => setTimeout(resolve, PACE_SETTLE_MS + 100));
+    expect(a.setPace).not.toHaveBeenCalled();
+  });
+
+  it("takes an unsettled choice as the decision when the drawer closes", async () => {
+    const { a } = mount(inLesson({ pace: "standard", topicPace: "standard" }), actions(), "en", outline());
+    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
+    await userEvent.click(screen.getByRole("radio", { name: "Detailed" }));
+    await userEvent.keyboard("{Escape}");
+    expect(a.setPace).toHaveBeenCalledExactlyOnceWith("detailed");
+  });
+
+  it("keeps 44px touch targets on the Pace options at every width", async () => {
+    mount(inLesson(), actions(), "en", outline());
+    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
+    for (const radio of screen.getAllByRole("radio")) {
+      expect(radio.className).toContain("h-11");
+      expect(radio.className).not.toMatch(/md:h-/);
+    }
   });
 
   it("offers to restart the Topic only when the playing Topic's Pace differs from the Session's, in the bar and in the drawer", async () => {
@@ -390,5 +433,81 @@ describe("A finished Chapter", () => {
     mount(finished(), actions(), "en");
     expect(screen.queryByRole("button", { name: en.Session.chooseLesson })).toBeNull();
     expect(screen.getAllByRole("button", { name: en.Session.startLessonOver })).toHaveLength(1);
+  });
+});
+
+describe("Focus when a transient button goes away", () => {
+  const paused = (over: Partial<SessionSnapshot> = {}) => inLesson({ playback: playback({ playing: true, positionMs: 2000 }), ...over });
+
+  it("moves focus to Pause when the focused Back button expires", () => {
+    const view = mount(paused({ back: { lesson: "l1", topic: "a" } }), actions(), "en", outline());
+    const back = screen.getByRole("button", { name: en.Session.backToPlace });
+    back.focus();
+    expect(document.activeElement).toBe(back);
+    view.rerender(paused({ back: null }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.pause }));
+  });
+
+  it("moves focus to Pause when the focused restart button goes away as the Pace catches up", () => {
+    const view = mount(paused({ pace: "revision", topicPace: "standard" }), actions(), "en", outline());
+    screen.getByRole("button", { name: en.Session.restartTopic }).focus();
+    view.rerender(paused({ pace: "revision", topicPace: "revision" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.pause }));
+  });
+
+  it("falls back to the Outline button when nothing can be paused, and leaves focus alone when it was elsewhere", () => {
+    const view = mount(inLesson({ back: { lesson: "l1", topic: "a" } }), actions(), "en", outline());
+    screen.getByRole("button", { name: en.Session.backToPlace }).focus();
+    view.rerender(inLesson({ back: null }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.outline }));
+    cleanup();
+    const other = mount(paused({ back: { lesson: "l1", topic: "a" } }), actions(), "en", outline());
+    screen.getByRole("button", { name: en.Session.outline }).focus();
+    other.rerender(paused({ back: null }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.outline }));
+  });
+});
+
+describe("A Jump the core refuses", () => {
+  it("says so in the bar, in an alert, while the place has not changed, and clears on the next try", async () => {
+    const a = actions();
+    vi.mocked(a.jump).mockResolvedValueOnce(false);
+    const view = mount(inLesson(), a, "en", outline());
+    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
+    await userEvent.click(await screen.findByRole("button", { name: "Gamma" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(en.Session.jumpFailed);
+    /* جرّب ثانية فنجحت: تزول الرسالة */
+    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
+    await userEvent.click(await screen.findByRole("button", { name: "Gamma" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(a.jump).toHaveBeenCalledTimes(2);
+    view.rerender(inLesson());
+  });
+
+  it("drops the message once the Session has moved on", async () => {
+    const a = actions();
+    vi.mocked(a.jump).mockResolvedValueOnce(false);
+    const view = mount(inLesson(), a, "en", outline());
+    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
+    await userEvent.click(await screen.findByRole("button", { name: "Alpha" }));
+    await screen.findByRole("alert");
+    view.rerender(inLesson({ topic: "b" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("Drawer accessibility", () => {
+  it("labels the list landmark differently from the dialog, and announces the loading of Topics politely", async () => {
+    let finish!: (m: never) => void;
+    const loadLesson = vi.fn(() => new Promise<never>((resolve) => { finish = resolve; }));
+    mount(inLesson(), actions(), "en", outline(loadLesson as never));
+    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
+    const dialog = screen.getByRole("dialog", { name: en.Session.outlineTitle });
+    expect(within(dialog).getByRole("navigation", { name: en.Session.outlineList })).toBeTruthy();
+    expect(en.Session.outlineList).not.toBe(en.Session.outlineTitle);
+    const live = dialog.querySelector('[aria-live="polite"]');
+    expect(live?.textContent).toBe(en.Session.topicsLoading);
+    finish(lessonTwo);
+    await waitFor(() => expect(dialog.querySelector('[aria-live="polite"]')?.textContent).toBe(""));
   });
 });

@@ -292,7 +292,17 @@ function Playing({
       startOver: () => run((s) => s.startOver()),
       togglePause: () => run((s) => (s.snapshot().playback?.playing ? s.pause() : s.resume())),
       skip: () => run((s) => s.skip()),
-      jump: (to) => run((s) => s.jump(to)),
+      jump: async (to) => {
+        const s = session.current;
+        if (!s) return false;
+        try {
+          await s.jump(to);
+          return true;
+        } catch (error) {
+          console.error("Session jump failed:", error);
+          return false;
+        }
+      },
       back: () => run((s) => s.back()),
       setPace: (pace) => run((s) => s.setPace(pace)),
       restartTopic: () => run((s) => s.restartTopic()),

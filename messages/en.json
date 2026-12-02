@@ -722,6 +722,8 @@
     "tapAnswer": "Tap your answer on the board.",
     "outline": "Outline",
     "outlineTitle": "Chapter outline",
+    "outlineList": "Lessons and topics",
+    "jumpFailed": "We couldn’t go there. Choose another place, or try again.",
     "closeOutline": "Close the outline",
     "jumpLesson": "Start lesson: {lesson}",
     "topicsLoading": "Loading topics…",

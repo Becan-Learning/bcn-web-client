@@ -199,6 +199,44 @@ describe("opening a Session", () => {
     expect(session.answerChoice).toHaveBeenCalledWith("a");
   });
 
+  it("reads the Resume point and Pace back from POST /sessions: the Greeting offers Continue and the Pace selector shows the stored Pace", async () => {
+    vi.mocked(openSession).mockResolvedValue({
+      kind: "opened",
+      session: { ...opened, resume: { lesson: "one", topic: "y", finished: false }, pace: "revision" },
+    });
+    const { session, emit } = fakeSession();
+    /* النواة المزيّفة تعيد من لقطتها ما أُعطيته عند الإنشاء، كما تفعل الحقيقية */
+    vi.mocked(startPlayback).mockImplementation(((_loaded: unknown, options: { opened: { pace: SessionSnapshot["pace"]; resume: SessionSnapshot["resume"] } }) => {
+      session.snapshot.mockReturnValue(snapshot({ resume: options.opened.resume, pace: options.opened.pace }));
+      return session;
+    }) as never);
+    mount("en");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
+    await waitFor(() => expect(session.greet).toHaveBeenCalled());
+    emit(session.snapshot());
+
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.continueFrom }));
+    expect(session.continue).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: en.Session.begin })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
+    expect(screen.getByRole("radio", { name: "Revision" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("says so when a Jump from the outline fails in the core", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { session, emit } = fakeSession();
+    session.jump.mockRejectedValueOnce(new Error("NotInChapter"));
+    vi.mocked(startPlayback).mockReturnValue(session);
+    mount("en");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
+    await waitFor(() => expect(session.greet).toHaveBeenCalled());
+    emit(snapshot({ phase: "topic", lesson: "one", manifest: lessonFile("one", ["a"]) as never, topic: "a" }));
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
+    await userEvent.click(await screen.findByRole("button", { name: "Topic a" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(en.Session.jumpFailed);
+    consoleError.mockRestore();
+  });
+
   it("moves around the Chapter through the core: the outline's Jumps, Back, a Pace change and the Topic restart", async () => {
     const { session, emit } = fakeSession();
     vi.mocked(startPlayback).mockReturnValue(session);
@@ -223,7 +261,7 @@ describe("opening a Session", () => {
 
     await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
     await userEvent.click(await screen.findByRole("radio", { name: "Detailed" }));
-    expect(session.setPace).toHaveBeenCalledExactlyOnceWith("detailed");
+    await waitFor(() => expect(session.setPace).toHaveBeenCalledExactlyOnceWith("detailed"));
   });
 
   it("disposes the Session and releases the audio when the student leaves", async () => {

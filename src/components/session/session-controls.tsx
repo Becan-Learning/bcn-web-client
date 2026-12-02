@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { parseNumber, type Lang, type Pace, type SessionSnapshot } from "@becan/player";
 import { ListIcon } from "@/components/becan/icons";
@@ -34,7 +34,7 @@ export type SessionActions = {
   retry: () => void;
   backToCourse: () => void;
   /** قفزة إلى بداية درس (بمقدّمته) أو موضوع (بلا مقدّمة) */
-  jump: (to: { lesson: string; topic?: string }) => void;
+  jump: (to: { lesson: string; topic?: string }) => Promise<boolean>;
   /** «ارجع لمكانك»: يُعرض بعد قفزة وتسحبه النواة بعد عشر ثوانٍ */
   back: () => void;
   /** وتيرة الجلسة من الموضوع التالي */
@@ -67,6 +67,18 @@ export function SessionControls({
   const outlineButton = useRef<HTMLButtonElement>(null);
   /* من فتح اللوح يستعيد التركيز عند إغلاقه؛ فإن زال (القفزة غيّرت الشاشة) رجع التركيز إلى زرّ الفهرس */
   const opener = useRef<HTMLElement | null>(null);
+  const pauseButton = useRef<HTMLButtonElement>(null);
+  /* قفزة رفضتها النواة (مثلًا موضوع حُذف بعد إعادة النشر): تُقال في الشريط ما دام الموضع لم يتغيّر */
+  const place = `${snapshot.lesson}/${snapshot.topic}`;
+  const [jumpFailedAt, setJumpFailedAt] = useState<string | null>(null);
+  const jump = (to: { lesson: string; topic?: string }) => {
+    setJumpFailedAt(null);
+    void actions.jump(to).then((ok) => {
+      if (!ok) setJumpFailedAt(place);
+    });
+  };
+  /* زرّ عابر يزول وهو على التركيز (انتهت مهلة الرجوع، أو لحقت الوتيرة): التركيز إلى زرّ ثابت لا إلى `body` */
+  const keepFocus = () => (pauseButton.current ?? outlineButton.current)?.focus();
   const openOutline = (event: React.MouseEvent<HTMLElement>) => {
     opener.current = event.currentTarget;
     setOutlineOpen(true);
@@ -102,17 +114,17 @@ export function SessionControls({
       ) : null}
 
       {pausable ? (
-        <button type="button" onClick={actions.togglePause} className={SECONDARY}>
+        <button ref={pauseButton} type="button" onClick={actions.togglePause} className={SECONDARY}>
           {playback?.playing ? t("pause") : t("play")}
         </button>
       ) : null}
 
       {canRestartAtNewPace(snapshot) ? (
-        <button type="button" onClick={actions.restartTopic} className={SECONDARY}>{t("restartTopic")}</button>
+        <TransientButton onLost={keepFocus} onClick={actions.restartTopic} className={SECONDARY}>{t("restartTopic")}</TransientButton>
       ) : null}
 
       {snapshot.back ? (
-        <button type="button" onClick={actions.back} className={SECONDARY}>{t("backToPlace")}</button>
+        <TransientButton onLost={keepFocus} onClick={actions.back} className={SECONDARY}>{t("backToPlace")}</TransientButton>
       ) : null}
 
       {/* التحية: لا استئناف فـ«ابدأ»؛ استئناف فـ«كمّل» أو إعادة الدرس؛ وفصل مُنهى «اختر درسًا» من الفهرس
@@ -182,8 +194,12 @@ export function SessionControls({
           snapshot={snapshot}
           lang={lang}
           outline={outline}
-          actions={actions}
+          actions={{ ...actions, jump }}
         />
+      ) : null}
+
+      {jumpFailedAt === place ? (
+        <p role="alert" className="basis-full text-sm leading-base text-ink-2">{t("jumpFailed")}</p>
       ) : null}
     </Bar>
   );
@@ -213,6 +229,19 @@ function ChoiceButtons({
       ))}
     </div>
   );
+}
+
+/** زرّ يظهر ويزول بحسب حالة الجلسة. إن زال وهو على التركيز استُدعي `onLost` قبل إزالته من الشجرة، فينتقل التركيز بدل أن يسقط. */
+function TransientButton({ onLost, ...props }: React.ComponentProps<"button"> & { onLost: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const lost = useRef(onLost);
+  useEffect(() => {
+    lost.current = onLost;
+  });
+  useLayoutEffect(() => () => {
+    if (ref.current && document.activeElement === ref.current) lost.current();
+  }, []);
+  return <button ref={ref} type="button" {...props} />;
 }
 
 function Bar({ children }: { children: React.ReactNode }) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Dialog, RadioGroup } from "radix-ui";
 import type { Lang, Pace, SessionSnapshot } from "@becan/player";
@@ -18,6 +18,10 @@ export type OutlineActions = {
   setPace: (pace: Pace) => void;
   restartTopic: () => void;
 };
+
+/** كم ننتظر استقرار الاختيار قبل أن تأخذ الجلسة الوتيرة: Radix يختار الراديو عند التركيز بالسهم، فالتنقّل بين
+    ثلاثة خيارات لا يكتب `PUT /me/pace` عند كل محطة بل مرة واحدة عند القرار. */
+export const PACE_SETTLE_MS = 400;
 
 const PACES = ["detailed", "standard", "revision"] as const satisfies readonly Pace[];
 
@@ -54,12 +58,44 @@ export function OutlineDrawer({
   const format = useFormatter();
   const number = (value: number) => format.number(value, { numberingSystem: "latn" });
   const paceLabelId = useId();
+  const [chosenPace, setChosenPace] = useState<Pace | null>(null);
+  const pendingPace = useRef<Pace | null>(null);
+  const paceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const currentPace = useRef(snapshot.pace);
+  const commitTo = useRef(actions.setPace);
+  useEffect(() => {
+    currentPace.current = snapshot.pace;
+    commitTo.current = actions.setPace;
+  });
+  /* الاختيار المستقر وحده يغيّر وتيرة الجلسة؛ وما لم يتغيّر عمّا في الجلسة لا يُرسَل */
+  const settlePace = useCallback(() => {
+    clearTimeout(paceTimer.current);
+    const pace = pendingPace.current;
+    pendingPace.current = null;
+    setChosenPace(null);
+    if (pace !== null && pace !== currentPace.current) commitTo.current(pace);
+  }, []);
+  const choosePace = (pace: Pace) => {
+    pendingPace.current = pace;
+    setChosenPace(pace);
+    clearTimeout(paceTimer.current);
+    paceTimer.current = setTimeout(settlePace, PACE_SETTLE_MS);
+  };
+  useEffect(() => () => clearTimeout(paceTimer.current), []);
   const { topicsOf, retry } = useLessonTopics(outline, open, snapshot.manifest);
+  const loadingTopics = outline.chapter.lessons.some((lesson) => topicsOf(lesson.slug) === undefined);
   const uiDir = locale === "ar" ? "rtl" : "ltr";
   const contentDir = lang === "ar" ? "rtl" : "ltr";
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={(next) => {
+        /* إغلاق اللوح قرار: ما اختاره الطالب ولم يستقر بعد يُعتمد الآن */
+        if (!next) settlePace();
+        onOpenChange(next);
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Overlay
           data-theme="dark"
@@ -87,11 +123,14 @@ export function OutlineDrawer({
             </Dialog.Close>
           </div>
 
+          {/* منطقة حيّة دائمة: يُعلَن «يجهّز المواضيع…» لقارئ الشاشة مرة واحدة، والنصّ المرئي تحت كل درس مخفي عنه */}
+          <p aria-live="polite" className="sr-only">{loadingTopics ? t("topicsLoading") : ""}</p>
+
           <section aria-labelledby={paceLabelId} className="flex flex-col gap-3">
             <h3 id={paceLabelId} className="ps-2 text-sm font-semibold text-ink-2">{t("pace")}</h3>
             <RadioGroup.Root
-              value={snapshot.pace}
-              onValueChange={(value) => actions.setPace(value as Pace)}
+              value={chosenPace ?? snapshot.pace}
+              onValueChange={(value) => choosePace(value as Pace)}
               aria-labelledby={paceLabelId}
               dir={uiDir}
               className="flex items-center gap-0.5 self-start rounded-pill bg-surface p-0.5"
@@ -100,7 +139,7 @@ export function OutlineDrawer({
                 <RadioGroup.Item
                   key={pace}
                   value={pace}
-                  className="inline-flex h-11 items-center rounded-pill px-4 text-sm font-semibold text-ink-2 transition-colors hover:text-ink aria-checked:bg-ink aria-checked:text-ground md:h-9"
+                  className="inline-flex h-11 items-center rounded-pill px-4 text-sm font-semibold text-ink-2 transition-colors hover:text-ink aria-checked:bg-ink aria-checked:text-ground"
                 >
                   {t(`paceOptions.${pace}`)}
                 </RadioGroup.Item>
@@ -109,14 +148,21 @@ export function OutlineDrawer({
             <p className="ps-2 text-sm leading-base text-ink-2">{t("paceHint")}</p>
             {canRestartAtNewPace(snapshot) ? (
               <Dialog.Close asChild>
-                <button type="button" onClick={actions.restartTopic} className={`${SECONDARY} self-start`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    settlePace();
+                    actions.restartTopic();
+                  }}
+                  className={`${SECONDARY} self-start`}
+                >
                   {t("restartTopic")}
                 </button>
               </Dialog.Close>
             ) : null}
           </section>
 
-          <nav aria-label={t("outlineTitle")}>
+          <nav aria-label={t("outlineList")}>
             <ol className="flex flex-col gap-3">
               {outline.chapter.lessons.map((lesson, lessonIndex) => {
                 const here = snapshot.lesson === lesson.slug;
@@ -138,7 +184,7 @@ export function OutlineDrawer({
                     </Dialog.Close>
 
                     {entry === undefined ? (
-                      <p className="ms-6 px-3 text-sm text-ink-2">{t("topicsLoading")}</p>
+                      <p aria-hidden="true" className="ms-6 px-3 text-sm text-ink-2">{t("topicsLoading")}</p>
                     ) : entry.status === "error" ? (
                       <div className="ms-6 flex flex-wrap items-center gap-2 px-3 text-sm text-ink-2">
                         <p role="alert">{t("topicsFailed")}</p>

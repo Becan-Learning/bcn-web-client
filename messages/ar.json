@@ -722,6 +722,8 @@
     "tapAnswer": "اضغط على إجابتك في السبورة.",
     "outline": "الفهرس",
     "outlineTitle": "فهرس الفصل",
+    "outlineList": "الدروس والمواضيع",
+    "jumpFailed": "ما قدرنا ننتقل هناك. اختر مكانًا ثانيًا أو جرّب مرة ثانية.",
     "closeOutline": "أغلق الفهرس",
     "jumpLesson": "ابدأ الدرس: {lesson}",
     "topicsLoading": "يجهّز المواضيع…",

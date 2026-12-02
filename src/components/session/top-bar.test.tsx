@@ -6,10 +6,10 @@ import en from "../../../messages/en.json";
 import { WHATSAPP } from "@/lib/data/support";
 import { TopBar } from "./top-bar";
 
-function render(locale: "ar" | "en", phase: "idle" | "cut" | "live") {
+function render(locale: "ar" | "en", phase: "idle" | "cut" | "live", exit?: "leave" | "end") {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="UTC">
-      <TopBar phase={phase} courseName="Calculus" chapterNo={3} onExit={() => {}} />
+      <TopBar phase={phase} courseName="Calculus" chapterNo={3} exit={exit} onExit={() => {}} />
     </NextIntlClientProvider>,
   );
 }
@@ -35,6 +35,20 @@ describe("TopBar support link", () => {
 
   it("uses the same ghost sizing as the exit button", () => {
     const html = render("ar", "idle");
+    const ghost = "h-11 w-11 shrink-0 items-center justify-center rounded-pill text-ink-2 hover:bg-panel pointer-fine:md:h-8 pointer-fine:md:w-8";
+    expect(html.split(ghost).length - 1).toBe(2);
+  });
+
+  it("renders the × labelled Exit by default (before a session is open)", () => {
+    const html = render("en", "idle");
+    expect(html).toContain(`aria-label="${en.Session.exit}"`);
+    expect(html).not.toContain(`aria-label="${en.Session.end}"`);
+  });
+
+  it("renders the End-session button instead of the × when it ends a running session, with the same sizing", () => {
+    const html = render("en", "live", "end");
+    expect(html).toContain(`aria-label="${en.Session.end}"`);
+    expect(html).not.toContain(`aria-label="${en.Session.exit}"`);
     const ghost = "h-11 w-11 shrink-0 items-center justify-center rounded-pill text-ink-2 hover:bg-panel pointer-fine:md:h-8 pointer-fine:md:w-8";
     expect(html.split(ghost).length - 1).toBe(2);
   });

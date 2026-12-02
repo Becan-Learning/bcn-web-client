@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { Session, SessionSnapshot } from "@becan/player";
+import type { Stage as StageEngine } from "@becan/stage";
 import { useRouter } from "@/i18n/navigation";
 import { readSessionAllowance } from "@/lib/allowance/client";
 import { reachedAllowanceQuota, type UsedUpQuota } from "@/lib/allowance/presentation";
@@ -27,7 +28,7 @@ import {
   subscribeExplanationLanguage,
   type ExplanationLanguage,
 } from "./explanation-language";
-import { AskComposer, AskRecorder, AskStatus, AskTranscript, AskVoiceButton, isVoiceBusy, useAskState } from "./ask-chat";
+import { AskComposer, AskStatus, AskTranscript, isVoiceBusy, useAskState } from "./ask-chat";
 import { EndSessionDialog } from "./end-session-dialog";
 import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, type LoadedChapter, type Playback } from "./play-session";
 import { RemainingMinutes } from "./remaining-minutes";
@@ -248,6 +249,8 @@ function Playing({
   const svg = useRef<SVGSVGElement>(null);
   const view = useRef<HTMLElement>(null);
   const session = useRef<Session | null>(null);
+  /* مسرح الصفحة الحيّ: يُسأل `tapAt` لمؤشّر اليد فوق الأجزاء القابلة للنقر */
+  const engine = useRef<StageEngine | null>(null);
   const [snapshot, setSnapshot] = useState<SessionSnapshot | null>(null);
   /* تُنشأ النواة من جديد في مكانها بعد فشل (بلا `POST /sessions` ثانية) من حيث بلغت لا من نقطة الفتح */
   const [attempt, setAttempt] = useState(0);
@@ -300,6 +303,9 @@ function Playing({
       opened: latest.current,
       origins: { json: jsonOrigin, media: mediaOrigin },
       courseId: courseSlug,
+      onStage: (made) => {
+        engine.current = made;
+      },
       onEvent: (event) => {
         if (event.type === "resume-point") latest.current = { ...latest.current, resume: event.resume };
         else if (event.type === "pace") latest.current = { ...latest.current, pace: event.pace };
@@ -365,6 +371,7 @@ function Playing({
     );
     return () => {
       cancelled = true;
+      engine.current = null;
       setConfirmingEnd(false);
       flow?.dispose();
       link.close();
@@ -440,7 +447,7 @@ function Playing({
   /* جولة أول حصة: حين يظهر الشريط بما فيه «اسأل» (بعد بدء التحية، وقبل خطأ أو نهاية) */
   const tourReady = snapshot !== null && ask !== null && !snapshot.error && !snapshot.loading && snapshot.ended === null && snapshot.phase !== "time-up";
 
-  /* لوح المحادثة (كلوح الشات القديم، يُفتح من «اكتب» في الشريط): ينفتح وحده حين ينقر الطالب جزءًا من المسرح أو يصل سطر
+  /* لوح المحادثة (كلوح الشات القديم، يُفتح من «اسأل» في الشريط): ينفتح وحده حين ينقر الطالب جزءًا من المسرح أو يصل سطر
      جديد إلى المحادثة، ويُطوى وحده حين ينتهي النقاش. يقف بجانب المسرح لا فوقه: الإجابة الحيّة تُرسم على المسرح (W5). */
   const [chatOpen, setChatOpen] = useState(false);
   const chip = snapshot?.chip ?? null;
@@ -451,23 +458,31 @@ function Playing({
     else if ((seenAsk.discussing && !discussing) || (askState.turns.length === 0 && seenAsk.turns > 0)) setChatOpen(false);
     setSeenAsk({ turns: askState.turns.length, chip, discussing });
   }
+  /* السؤال المنطوق يعيش في اللوح (مسجّله يحلّ محلّ صفّ الكتابة): ما دام مفتوحًا لا يُطوى اللوح من تحته */
+  const voiceBusy = isVoiceBusy(askState);
+  const chatShown = chatOpen || voiceBusy;
   const chatOpener = useRef<HTMLElement | null>(null);
   const chatPanel = useRef<HTMLElement>(null);
   const focusChat = useRef(false);
   useEffect(() => {
-    if (chatOpen && focusChat.current) chatPanel.current?.focus();
+    /* فتح اللوح من «اسأل» نيّة سؤال: التركيز إلى صندوق الكتابة (وهو ما يوقف الشرح ويجهّز المدرّس)؛ وإن تعطّل الصندوق (سقف) إلى اللوح */
+    if (chatShown && focusChat.current) {
+      const input = chatPanel.current?.querySelector<HTMLElement>('[data-ask="input"]:not(:disabled)');
+      (input ?? chatPanel.current)?.focus();
+    }
     focusChat.current = false;
-  }, [chatOpen]);
+  }, [chatShown]);
   /* المسوّدة في الشاشة لا في الصندوق: تبقى إن أُغلق اللوح وفُتح */
   const [draft, setDraft] = useState("");
-  /* إغلاق اللوح باليد (×، Escape، «اكتب»): الشريحة المحدّدة تُزال، فلا تُرسل وهي لا تُرى مع سؤال بالصوت لاحق. والتركيز إلى من
-     فتحه، وإلا (فُتح وحده بنقرة على المسرح) إلى «اكتب» في الشريط، وإلا «وقّف» */
+  /* إغلاق اللوح باليد (×، Escape، «اسأل»): الشريحة المحدّدة تُزال، فلا تُرسل وهي لا تُرى مع سؤال بالصوت لاحق، وسؤال منطوق مفتوح
+     يُلغى لأن مسجّله يزول معه. والتركيز إلى من فتحه، وإلا (فُتح وحده بنقرة على المسرح) إلى «اسأل» في الشريط، وإلا «وقّف» */
   const closeChat = () => {
     if (snapshot?.chip) ask?.flow.removeChip();
+    if (voiceBusy) ask?.flow.cancelVoice();
     setChatOpen(false);
     const opener = chatOpener.current;
     chatOpener.current = null;
-    const target = opener?.isConnected ? opener : document.querySelector<HTMLElement>('[data-tool="chat"]') ?? document.querySelector<HTMLElement>("[data-session-pause]");
+    const target = opener?.isConnected ? opener : document.querySelector<HTMLElement>('[data-tool="ask"]') ?? document.querySelector<HTMLElement>("[data-session-pause]");
     target?.focus();
   };
 
@@ -513,9 +528,9 @@ function Playing({
   };
 
   const tools: SessionTools = {
-    chat: chatOpen,
+    chat: chatShown,
     onChat: (opener) => {
-      if (chatOpen) {
+      if (chatShown) {
         closeChat();
         return;
       }
@@ -525,17 +540,37 @@ function Playing({
     },
     slides: slidesOpen,
     onSlides: () => setSlidesOpen((open) => !open),
-    outline: outlineOpen,
     onOutline: toggleOutline,
-    onEnd: (opener) => {
-      confirmOpener.current = opener;
-      setConfirmingEnd(true);
-    },
+  };
+
+  /* إنهاء الحصة من الشريط العلوي: نافذة التأكيد، والتركيز يعود إلى زرّ الشريط حين تُغلق. بعد أن انتهت الحصة (وقت أو خمول) لا شيء
+     يُؤكَّد فيُترك الشاشة مباشرة */
+  const over = snapshot !== null && (snapshot.ended !== null || snapshot.phase === "time-up");
+  const requestExit = (opener: HTMLElement) => {
+    if (over) {
+      onExit();
+      return;
+    }
+    confirmOpener.current = opener;
+    setConfirmingEnd(true);
+  };
+
+  /* مؤشّر اليد فوق أجزاء المسرح القابلة للنقر: بالفأرة وحدها (لا مؤشّر على اللمس)، بإطار واحد في كل رسم، والنمط على العنصر مباشرةً
+     فلا يُعاد رسم الشاشة مع كل حركة. القاعدة نفسها قاعدة النقر: بلا إجابات حيّة لا يفعل النقر شيئًا إلا اختيار جواب سؤال الفهم */
+  const hover = useRef<{ x: number; y: number; allowed: boolean } | null>(null);
+  const hoverFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(hoverFrame.current), []);
+  const paintCursor = () => {
+    hoverFrame.current = 0;
+    const point = hover.current;
+    const element = svg.current;
+    if (!point || !element) return;
+    element.style.cursor = point.allowed && engine.current?.tapAt(point.x, point.y) ? "pointer" : "";
   };
 
   /* على الجوال لا يتّسع العمود السفلي للمحادثة والشرائح معًا: المحادثة تأخذه كله ما دامت مفتوحة، ويتقاسم المسرح والعمود
      الارتفاع نصفين؛ والشرائح تعود حين تُغلق */
-  const chatOnPhone = mobile && chatOpen;
+  const chatOnPhone = mobile && chatShown;
   const slidesShown = slidesOpen && !chatOnPhone;
 
   return (
@@ -546,7 +581,8 @@ function Playing({
         chapterNo={chapterNo}
         detail={detail}
         supportHint={supportHint}
-        onExit={onExit}
+        exit={over ? "leave" : "end"}
+        onExit={requestExit}
       />
       {/* مسار الدروس على الجوال — بديل العمود */}
       {snapshot && navigable ? (
@@ -577,6 +613,17 @@ function Playing({
               ref={svg}
               data-tour="stage"
               aria-hidden="true"
+              onPointerMove={(event) => {
+                if (event.pointerType !== "mouse") return;
+                hover.current = { x: event.clientX, y: event.clientY, allowed: !(askState.blocked && !snapshot?.playback?.checkpoint?.awaiting) };
+                if (!hoverFrame.current) hoverFrame.current = requestAnimationFrame(paintCursor);
+              }}
+              onPointerLeave={() => {
+                hover.current = null;
+                cancelAnimationFrame(hoverFrame.current);
+                hoverFrame.current = 0;
+                if (svg.current) svg.current.style.cursor = "";
+              }}
               onClick={(event) => {
                 /* بلا إجابات حيّة (W8) النقر على جزء لا يفتح نقاشًا لا يُجاب: يُتجاهل. واختيار إجابة سؤال الفهم يبقى
                    يعمل (النواة تعدّه نقرًا على المسرح) */
@@ -605,8 +652,8 @@ function Playing({
               jumpFailed={jumpFailedAt === place}
               timeLeft={<TimeLeftNote secondsLeft={snapshot.secondsLeft} />}
               ask={ask ? {
-                button: (primary) => <AskVoiceButton flow={ask.flow} primary={primary} />,
-                recorder: isVoiceBusy(askState) ? <AskRecorder flow={ask.flow} /> : null,
+                blocked: askState.blocked !== null,
+                recording: voiceBusy,
                 status: <AskStatus flow={ask.flow} link={ask.link} />,
               } : undefined}
             />
@@ -615,9 +662,9 @@ function Playing({
 
         {/* 2 من 5 بعد المسرح: لوح المحادثة فوق الشرائح حين يُفتح، والشرائح تملأ ما بقي. ولا ينزل عن 19rem فتبقى الشريحة مقروءة
             عند 768px */}
-        {slidesShown || chatOpen ? (
+        {slidesShown || chatShown ? (
           <aside className={`flex min-h-0 w-full min-w-0 flex-col gap-2 md:min-w-[19rem] ${chatOnPhone ? "flex-1" : "flex-[2]"}`}>
-            {chatOpen ? (
+            {chatShown ? (
               <section
                 ref={chatPanel}
                 tabIndex={-1}

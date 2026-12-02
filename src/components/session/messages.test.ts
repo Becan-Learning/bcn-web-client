@@ -13,4 +13,16 @@ describe("session messages", () => {
     expect(t("nextLesson", { lesson: "Control السيطرة" })).toContain("Control السيطرة");
     expect(t("topicOf", { number: "2", total: "5" })).toMatch(/2.*5/);
   });
+
+  it("keeps the Session keys the same in both languages, with no key left from the two-button bar", () => {
+    const keys = (value: unknown, prefix = ""): string[] =>
+      value !== null && typeof value === "object"
+        ? Object.entries(value).flatMap(([key, child]) => keys(child, `${prefix}${key}.`))
+        : [prefix.slice(0, -1)];
+    const [arKeys, enKeys] = [keys(ar.Session), keys(en.Session)];
+    expect(arKeys.filter((k) => !enKeys.includes(k))).toEqual([]);
+    expect(enKeys.filter((k) => !arKeys.includes(k))).toEqual([]);
+    for (const gone of ["typeQuestion", "chatShort", "ask.voice.short"]) expect(arKeys).not.toContain(gone);
+    expect(arKeys).toContain("ask.open");
+  });
 });

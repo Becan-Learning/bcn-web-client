@@ -1,10 +1,14 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { CloseIcon, Waveform, WhatsappIcon } from "@/components/becan/icons";
+import { CloseIcon, LeaveIcon, Waveform, WhatsappIcon } from "@/components/becan/icons";
 import { whatsappHref } from "@/lib/data/support";
 
-/* الشريط العلوي لشاشة الجلسة — رفيع، معلوماتي، ولا يتفاعل عدا الدعم والخروج. */
+/* الشريط العلوي لشاشة الجلسة — رفيع، معلوماتي، ولا يتفاعل عدا الدعم والخروج. زرّ الخروج نوعان: × يعود إلى المقرر فورًا
+   (قبل أن تُفتح حصة، أو بعد أن انتهت)، و«إنهاء الحصة» (`exit="end"`) الذي يمرّ بنافذة التأكيد في الحصة الجارية. */
+
+/** ما يفعله زرّ الخروج: `leave` يترك الشاشة فورًا (×)، و`end` يطلب إنهاء حصة جارية (أيقونة الخروج) */
+export type ExitKind = "leave" | "end";
 
 /** ما يُقال في الشريط: `idle` بلا نصّ (انتظار زرّ)، و`live` الشرح الصوتي، و`paused` وقّفه الطالب،
     و`question` سؤال الفهم ينتظر إجابة، و`connecting` تجهيز، و`cut` تعذّر المتابعة. */
@@ -41,6 +45,7 @@ export function TopBar({
   chapterNo,
   detail,
   supportHint,
+  exit = "leave",
   onExit,
 }: {
   phase: Phase;
@@ -50,7 +55,10 @@ export function TopBar({
   detail?: string;
   /** فقاعة تشير إلى أيقونة الدعم — تظهر حين لا تكون بطاقة الدعم في لوحة الدروس ظاهرة */
   supportHint?: boolean;
-  onExit: () => void;
+  /** أيّ الزرّين يُرسم؛ `end` للحصة الجارية فقط */
+  exit?: ExitKind;
+  /** `opener` هو الزرّ نفسه: يعود إليه التركيز حين تُغلق نافذة التأكيد */
+  onExit: (opener: HTMLElement) => void;
 }) {
   const t = useTranslations("Session");
   const format = useFormatter();
@@ -114,12 +122,13 @@ export function TopBar({
         </span>
         <button
           type="button"
-          onClick={onExit}
-          aria-label={t("exit")}
-          title={t("exit")}
+          data-tool="exit"
+          onClick={(event) => onExit(event.currentTarget)}
+          aria-label={exit === "end" ? t("end") : t("exit")}
+          title={exit === "end" ? t("end") : t("exit")}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-ink-2 hover:bg-panel pointer-fine:md:h-8 pointer-fine:md:w-8"
         >
-          <CloseIcon className="h-4 w-4" />
+          {exit === "end" ? <LeaveIcon className="h-4 w-4" /> : <CloseIcon className="h-4 w-4" />}
         </button>
       </div>
     </header>

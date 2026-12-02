@@ -19,7 +19,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-/** الشاشة بمراسيها: صندوق «اسأل» ومسرح وزرّ إيقاف (تُحذف الأخيرة بـ`pause={false}`) */
+/** الشاشة بمراسيها: زرّ «اسأل» الواحد ومسرح وزرّ إيقاف (تُحذف الأخيرة بـ`pause={false}`) */
 function Screen({ accountId = "acc1", ready = true, pause = true, locale = "ar" }: { accountId?: string; ready?: boolean; pause?: boolean; locale?: "ar" | "en" }) {
   const root = useRef<HTMLElement>(null);
   return (
@@ -27,7 +27,8 @@ function Screen({ accountId = "acc1", ready = true, pause = true, locale = "ar" 
       <main ref={root}>
         <svg data-tour="stage" />
         <div data-tour="controls">
-          <form data-tour="ask"><input aria-label="box" /></form>
+          <div data-tour="ask"><button type="button">ask</button></div>
+          <input aria-label="box" />
           {pause ? <button data-tour="pause" type="button">pause</button> : null}
         </div>
       </main>
@@ -126,5 +127,13 @@ describe("the first-time tour", () => {
     await userEvent.click(screen.getByRole("button", { name: en.Session.tour.next }));
     expect(screen.getByRole("heading", { name: en.Session.tour.pause.title })).toBeTruthy();
     expect(screen.getByText("Step 3 of 3")).toBeTruthy();
+  });
+
+  it("describes the one Ask button, not two, and anchors the step to it", () => {
+    render(<Screen />);
+    expect(ar.Session.tour.ask.body).not.toContain("اكتب»");
+    expect(en.Session.tour.ask.body).not.toContain("Type to");
+    expect(screen.getByRole("heading", { name: t.ask.title })).toBeTruthy();
+    expect(document.querySelector('[data-tour="ask"]')).not.toBeNull();
   });
 });

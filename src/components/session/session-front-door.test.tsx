@@ -152,7 +152,41 @@ describe("the front door's controls on the Session screen", () => {
     expect(session.snapshot().ended).toBeNull();
   });
 
-  it("ends the Session as the student leaving on Yes: last heartbeat, end student, the room closed, back to the Course", async () => {
+  it("returns focus to the element that was focused when the dialog opened, and to Pause when that is gone", async () => {
+    const turn = await askSomething("خلّصنا");
+    const box = screen.getByRole("textbox", { name: ar.Session.ask.label });
+    box.focus();
+    await deliver(turn, { action: "end_session" });
+    await screen.findByRole("alertdialog");
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.endSession.cancel }));
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("returns focus to Pause when the element that was focused is gone by the time the dialog closes", async () => {
+    render(
+      <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
+        <SessionView courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30}
+          origins={{ json: "/cdn", media: "https://cdn.example.com" }} minutesRemaining={null} />
+      </NextIntlClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.open }));
+    await userEvent.click(await screen.findByRole("button", { name: ar.Session.begin }));
+    await finish();   // intro
+    act(() => clock.advance(1200));
+    const pause = await screen.findByRole("button", { name: ar.Session.pause });
+    const gone = document.createElement("button");
+    document.body.appendChild(gone);
+    gone.focus();
+    await act(async () => { void session.tutor({ type: "control", turn: 1, via: "front_door", action: "end_session" }); await flush(); });
+    await screen.findByRole("alertdialog");
+    gone.remove();
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.endSession.cancel }));
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(document.activeElement).toBe(pause);
+  });
+
+  it("ends the Session as the student leaving on Yes: last heartbeat, end student, back to the Course, and the room closes as the screen goes", async () => {
     const turn = await askSomething("خلّصنا");
     await deliver(turn, { action: "end_session" });
     await userEvent.click(await screen.findByRole("button", { name: ar.Session.endSession.confirm }));
@@ -160,8 +194,11 @@ describe("the front door's controls on the Session screen", () => {
     await waitFor(() => expect(timeClient.end).toHaveBeenCalledExactlyOnceWith("s1", "student"));
     expect(timeClient.heartbeat).toHaveBeenLastCalledWith("s1", expect.any(Number), { keepalive: true });
     expect(router.push).toHaveBeenCalledWith("/c/calc");
-    await waitFor(() => expect(disconnected).toHaveBeenCalled());
     expect(dialog()).toBeNull();
+    /* الرابط يُغلق بتفكيك الشاشة وهي تغادر إلى المقرر (لا إغلاق ثانٍ هنا) */
+    expect(disconnected).not.toHaveBeenCalled();
+    cleanup();
+    expect(disconnected).toHaveBeenCalled();
   });
 
   it("shows no dialog for any other control, and a second end_session while it is open leaves one dialog", async () => {
@@ -205,14 +242,14 @@ describe("the front door's controls on the Session screen", () => {
       [{ action: "unsupported", what: "speed" }, ar.Session.ask.control.unsupported.speed],
       [{ action: "unsupported", what: "language" }, ar.Session.ask.control.unsupported.language],
       [{ action: "unsupported", what: "weather" }, ar.Session.ask.control.unsupported.other],
-      [{ action: "set_pace", pace: "standard" }, ar.Session.ask.control.set_pace.standard],
+      [{ action: "set_pace", pace: "standard" }, ar.Session.ask.control.pace_same.standard],
     ])("says what happened for %j", async (control, line) => {
       const turn = await askSomething();
       await deliver(turn, control);
       expect(within(log()).getByText(line)).toBeTruthy();
     });
 
-    it("names the Pace's edge when it is already the most detailed or the briefest", async () => {
+    it("says the Pace is already what was asked when the core left it as it was", async () => {
       const turn = await askSomething();
       await deliver(turn, { action: "set_pace", pace: "revision" });
       await userEvent.click(screen.getByRole("textbox", { name: ar.Session.ask.label }));
@@ -221,7 +258,7 @@ describe("the front door's controls on the Session screen", () => {
       await waitFor(() => expect(sent.filter((m) => m.topic === "ask")).toHaveLength(2));
       const second = (sent.filter((m) => m.topic === "ask")[1]!.message as { turn: number }).turn;
       await deliver(second, { action: "set_pace", pace: "revision" });
-      expect(within(log()).getByText(ar.Session.ask.control.pace_least)).toBeTruthy();
+      expect(within(log()).getByText(ar.Session.ask.control.pace_same.revision)).toBeTruthy();
     });
 
     it("ends the Discussion with a jump's move: the chat is emptied and the Stage goes to the lesson", async () => {
@@ -236,12 +273,11 @@ describe("the front door's controls on the Session screen", () => {
     const turns = (control: ChatTurn["control"]): ChatTurn[] => [{
       turn: 1, text: "روح", spoken: false, chip: null, state: "handled", answer: null, interrupted: false, refusal: null, failure: null, control, retryable: true,
     }];
-    const place = (lesson: string, topic: string | null) => (lesson === "l2" ? (topic ? "Topic Two" : "الدرس الثاني") : null);
 
     it.each([["ar", ar], ["en", en]] as const)("names the place in the explanation's own direction inside the %s interface sentence", (locale, messages) => {
       const { container } = render(
         <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
-          <AskTranscript turns={turns({ action: "jump", lesson: "l2", topic: "t" })} lang="en" onRetry={() => {}} placeOf={place} />
+          <AskTranscript turns={turns({ action: "jump", place: "Topic Two" })} lang="en" onRetry={() => {}} />
         </NextIntlClientProvider>,
       );
       const name = container.querySelector("bdi")!;
@@ -252,7 +288,7 @@ describe("the front door's controls on the Session screen", () => {
     });
 
     it("shows the heard words of a spoken question, then the control's line", () => {
-      const spoken: ChatTurn[] = [{ ...turns({ action: "set_pace", pace: "revision", edge: null })[0]!, text: "خلّ الشرح أسرع", spoken: true }];
+      const spoken: ChatTurn[] = [{ ...turns({ action: "set_pace", pace: "revision", unchanged: false })[0]!, text: "خلّ الشرح أسرع", spoken: true }];
       render(
         <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
           <AskTranscript turns={spoken} lang="ar" onRetry={() => {}} />
@@ -269,7 +305,7 @@ describe("the front door's controls on the Session screen", () => {
     it("says it plainly when the place has no title yet", () => {
       render(
         <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
-          <AskTranscript turns={turns({ action: "jump", lesson: "gone", topic: null })} lang="ar" onRetry={() => {}} placeOf={place} />
+          <AskTranscript turns={turns({ action: "jump", place: null })} lang="ar" onRetry={() => {}} />
         </NextIntlClientProvider>,
       );
       expect(screen.getByText(ar.Session.ask.control.jumpSomewhere)).toBeTruthy();

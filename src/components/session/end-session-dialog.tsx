@@ -18,10 +18,13 @@ const SECONDARY =
 export function EndSessionDialog({
   open,
   onCancel,
+  onCloseAutoFocus,
   onConfirm,
 }: {
   open: boolean;
   onCancel: () => void;
+  /** من يستعيد التركيز عند الإغلاق (لا زرّ يفتح النافذة، فالقرار لمن فتحها) */
+  onCloseAutoFocus: (event: Event) => void;
   onConfirm: () => void;
 }) {
   const t = useTranslations("Session.endSession");
@@ -34,6 +37,7 @@ export function EndSessionDialog({
           dir={locale === "ar" ? "rtl" : "ltr"}
           data-theme="dark"
           data-surface="session"
+          onCloseAutoFocus={onCloseAutoFocus}
           className="fixed inset-x-0 bottom-0 z-50 flex flex-col gap-4 rounded-t-xl border-t border-line bg-surface-3 p-5 text-ink shadow-lift md:inset-0 md:m-auto md:h-fit md:w-[26rem] md:rounded-xl md:border"
         >
           <AlertDialog.Title className="text-xl font-bold text-ink">{t("title")}</AlertDialog.Title>

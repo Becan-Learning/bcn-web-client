@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { Lang, SessionSnapshot } from "@becan/player";
 import { CloseIcon, MicIcon } from "@/components/becan/icons";
 import type { AskFlow, AskState, ChatTurn, ControlSummary, VoiceFailure } from "@/lib/session/ask-flow";
@@ -12,10 +12,14 @@ import type { TutorLink } from "@/lib/session/tutor-link";
    «اسأل بالصوت» (W6): زرّ مايك بجانب الصندوق؛ يوقف الشرح ويجهّز المدرّس والإذن («نجهّز…») ثم يصير الصفّ «أرسل» و«ألغِ»
    والمايك حيّ. أخطاء المايك (الإذن، لا جهاز) تُقال في منطقة الحالة والكتابة بديلها دائمًا.
 
+   السقف (W8): بنفاد الإجابات الحيّة (أو رفض الوقت والإغلاق، `AskState.blocked`) يُعطَّل الصندوق وزرّا «اسأل» و«أرسل» وتُقال
+   السبب في منطقة الحالة، وسقفٌ معروف العدد يظهر عدّه تحت الصندوق («باقي لك…»؛ بلا سقف لا شيء). «كمّل» وأدوات الشريط
+   الأخرى خارج هذا المكوّن فتبقى تعمل.
+
    النيّة تأتي من تركيز الصندوق لا من النقر على المسرح (ADR 0003): التركيز يوقف الشرح ويطلب المدرّس. ما يكتبه الطالب
    بأي لغة (`dir="auto"`)، وما يقوله المدرّس بلغة الحصة. لا نصّ ثابت هنا: كله من `messages/`. */
 
-const EMPTY: AskState = { turns: [], voice: { phase: "idle" } };
+const EMPTY: AskState = { turns: [], voice: { phase: "idle" }, blocked: null };
 const never = () => () => {};
 
 /** حالة المحادثة من الإطار؛ قبل أن يُنشأ الإطار (يُحمَّل عقد الغرفة أولًا) محادثة فارغة */
@@ -56,6 +60,7 @@ export function AskComposer({
   snapshot: SessionSnapshot;
 }) {
   const t = useTranslations("Session.ask");
+  const format = useFormatter();
   const [text, setText] = useState("");
   const linkState = useSyncExternalStore(link.subscribe, link.state, link.state);
   const audioBlocked = useSyncExternalStore(link.subscribe, link.audioBlocked, () => false);
@@ -83,7 +88,10 @@ export function AskComposer({
   const intent = () => {
     regained.current = false;
   };
-  const { voice } = useAskState(flow);
+  const { voice, blocked } = useAskState(flow);
+  /* العدّ من النواة (يطابق عدّ الخادم: مفتتح الحصة ثم كل `answer_started`)؛ بلا سقف أو بعد القفل لا يُعرض */
+  const left = snapshot.liveAnswersLeft;
+  const showLeft = left !== null && left > 0 && blocked === null;
   const voiceBusy = voice.phase === "getting-ready" || voice.phase === "listening";
   /* الفتح والإغلاق يبدّلان الأزرار فيزول ما عليه التركيز: يُنقل إلى الزرّ الذي يخلفه (لا يسقط إلى `body`) */
   const micButton = useRef<HTMLButtonElement>(null);
@@ -102,7 +110,7 @@ export function AskComposer({
     else micButton.current?.focus();
   }, [voice.phase]);
   const chip = snapshot.chip;
-  const canSend = text.trim() !== "" || chip !== null;
+  const canSend = blocked === null && (text.trim() !== "" || chip !== null);
   const chipLabel = chip ? chip.text.trim() || chip.meaning || t("chipFallback") : "";
 
   return (
@@ -163,18 +171,20 @@ export function AskComposer({
               onFocus={() => {
                 if (!regained.current) flow.focus();
               }}
+              disabled={blocked !== null}
               dir="auto"
               autoComplete="off"
               enterKeyHint="send"
-              placeholder={chip ? t("placeholderChip") : t("placeholder")}
-              className="h-12 w-full min-w-0 rounded-pill border border-line bg-ground px-4 text-ink placeholder:text-ink-2"
+              placeholder={blocked ? t("placeholderBlocked") : chip ? t("placeholderChip") : t("placeholder")}
+              className="h-12 w-full min-w-0 rounded-pill border border-line bg-ground px-4 text-ink placeholder:text-ink-2 disabled:opacity-60"
             />
           </label>
           <button
             type="button"
             ref={micButton}
             onClick={() => flow.listen()}
-            className={`${SECONDARY} shrink-0 gap-2 px-3 sm:px-5`}
+            disabled={blocked !== null}
+            className={`${SECONDARY} shrink-0 gap-2 px-3 disabled:opacity-60 sm:px-5`}
           >
             <MicIcon className="h-5 w-5 shrink-0" />
             <span className="sr-only sm:not-sr-only">{t("voice.ask")}</span>
@@ -191,12 +201,19 @@ export function AskComposer({
           {t("hearAnswer")}
         </button>
       ) : null}
-      <p role="status" className="min-h-0 text-sm text-ink-2 empty:hidden">
+      {showLeft ? (
+        <p className="text-sm text-ink-2">
+          {t("left", { count: left, countLabel: format.number(left, { numberingSystem: "latn" }) })}
+        </p>
+      ) : null}
+      <p role="status" className="min-h-0 text-sm text-ink-2 empty:sr-only">
         {voice.phase === "getting-ready"
           ? t("voice.gettingReady")
           : voice.phase === "listening"
             ? t("voice.listening")
-            : voice.phase === "failed"
+            : blocked
+              ? t(`blocked.${blocked}`)
+              : voice.phase === "failed"
               ? failureText(t, voice.failure)
               : linkState.state === "getting-ready"
                 ? t("gettingReady")
@@ -212,14 +229,11 @@ export function AskTranscript({
   turns,
   lang,
   onRetry,
-  placeOf,
   className,
 }: {
   turns: ChatTurn[];
   lang: Lang;
   onRetry: (turn: number) => void;
-  /** عنوان الدرس أو الموضوع الذي قفز إليه الأمر (محتوى بلغة الشرح)؛ null إن لم يُعرف */
-  placeOf?: (lesson: string, topic: string | null) => string | null;
   className?: string;
 }) {
   const t = useTranslations("Session.ask");
@@ -268,7 +282,7 @@ export function AskTranscript({
             </div>
             <div className="max-w-[85%] self-end rounded-lg border border-line bg-surface px-3 py-2 text-ink">
               <span className="sr-only">{t("tutor")}: </span>
-              <TutorLine turn={turn} lang={lang} dir={dir} onRetry={onRetry} placeOf={placeOf} />
+              <TutorLine turn={turn} lang={lang} dir={dir} onRetry={onRetry} />
             </div>
           </li>
         ))}
@@ -282,18 +296,15 @@ function TutorLine({
   lang,
   dir,
   onRetry,
-  placeOf,
 }: {
   turn: ChatTurn;
   lang: Lang;
   dir: "rtl" | "ltr";
   onRetry: (turn: number) => void;
-  placeOf?: (lesson: string, topic: string | null) => string | null;
 }) {
   const t = useTranslations("Session.ask");
   /* أمر نفّذه المدرّس بدل أن يجيب (W7): سطر قصير بما حدث، لا إجابة منطوقة تنتظر */
-  if (turn.state === "handled" && turn.control) return <ControlLine control={turn.control} lang={lang} dir={dir} placeOf={placeOf} />;
-  if (turn.state === "handled") return <span className="text-ink-2">{t("control.pause")}</span>;
+  if (turn.state === "handled") return turn.control ? <ControlLine control={turn.control} lang={lang} dir={dir} /> : null;
   if (turn.state === "waiting") return <span className="text-ink-2">{t("waiting")}</span>;
   if (turn.state === "answering") return <span className="text-ink-2">{t("answering")}</span>;
   if (turn.state === "refused" && turn.refusal) {
@@ -337,32 +348,18 @@ function RetryButton({ turn, onRetry }: { turn: number; onRetry: (turn: number) 
   );
 }
 
-function ControlLine({
-  control,
-  lang,
-  dir,
-  placeOf,
-}: {
-  control: ControlSummary;
-  lang: Lang;
-  dir: "rtl" | "ltr";
-  placeOf?: (lesson: string, topic: string | null) => string | null;
-}) {
+function ControlLine({ control, lang, dir }: { control: ControlSummary; lang: Lang; dir: "rtl" | "ltr" }) {
   const t = useTranslations("Session.ask.control");
   switch (control.action) {
-    case "jump": {
-      const place = placeOf?.(control.lesson, control.topic) ?? null;
+    case "jump":
       /* عنوان الدرس أو الموضوع محتوى بلغة الشرح، ملفوف باتجاهها داخل جملة الواجهة */
-      return place ? (
-        <span>
-          {t.rich("jump", { place, tag: (chunks) => <bdi lang={lang} dir={dir}>{chunks}</bdi> })}
-        </span>
+      return control.place ? (
+        <span>{t.rich("jump", { place: control.place, tag: (chunks) => <bdi lang={lang} dir={dir}>{chunks}</bdi> })}</span>
       ) : (
         <span>{t("jumpSomewhere")}</span>
       );
-    }
     case "set_pace":
-      return <span>{control.edge === "most" ? t("pace_most") : control.edge === "least" ? t("pace_least") : t(`set_pace.${control.pace}`)}</span>;
+      return <span>{control.unchanged ? t(`pace_same.${control.pace}`) : t(`set_pace.${control.pace}`)}</span>;
     case "unsupported":
       return <span>{t(`unsupported.${control.what}`)}</span>;
     case "repeat_topic":

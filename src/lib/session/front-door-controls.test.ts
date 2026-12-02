@@ -35,8 +35,8 @@ describe("the front door's controls, through the web client's room path", () => 
   const clips = () => rig.clock.loaded.filter((url) => url.includes("voices/"));
   const lastClip = () => clips().at(-1) ?? "";
 
-  async function setup(moment: Moment) {
-    rig = await createLiveRig(moment === "chapterEnd" ? ["lesson-one"] : ["lesson-one", "lesson-two"]);
+  async function setup(moment: Moment, liveAnswers?: { cap: number | null; used: number }) {
+    rig = await createLiveRig(liveAnswers, moment === "chapterEnd" ? ["lesson-one"] : ["lesson-one", "lesson-two"]);
     sent = [];
     link = createTutorLink({
       dispatch: async () => ({ kind: "ok", token: "t", serverUrl: "wss://lk" }),
@@ -155,7 +155,7 @@ describe("the front door's controls, through the web client's room path", () => 
       expect(snap().discussion !== null).toBe(moment === "discussion");
     });
 
-    it("set_pace to the Pace the Session has says 'already the most/least detailed' at the edges", async () => {
+    it("set_pace to the Pace the Session already has plays its clip (the core picks the 'already' clip at the edges)", async () => {
       await send({ action: "set_pace", pace: "standard" });
       expect(lastClip()).toContain("pace-standard");
       await send({ action: "set_pace", pace: "detailed" });
@@ -217,21 +217,21 @@ describe("the front door's controls, through the web client's room path", () => 
       expect(turnOf().state).toBe("waiting");
       events.onTutor({ type: "control", turn: n, via: "front_door", action: "set_pace", pace: "revision" });
       await flush();
-      expect(turnOf()).toMatchObject({ state: "handled", control: { action: "set_pace", pace: "revision", edge: null } });
+      expect(turnOf()).toMatchObject({ state: "handled", control: { action: "set_pace", pace: "revision", unchanged: false } });
       await new Promise((resolve) => setTimeout(resolve, 300));
       expect(turnOf().state).toBe("handled");
       expect(snap().pace).toBe("revision");
       expect(snap().discussion).not.toBeNull();
     });
 
-    it("says 'already the most detailed' for the Pace the Session already has at an edge", async () => {
+    it("reads from the core whether the Pace changed: asking for the Pace the Session already has says so", async () => {
       const n = await ask("فصّل أكثر");
       events.onTutor({ type: "control", turn: n, via: "front_door", action: "set_pace", pace: "detailed" });
       await flush();
       await ask("فصّل أكثر");
       events.onTutor({ type: "control", turn: turnOf().turn, via: "front_door", action: "set_pace", pace: "detailed" });
       await flush();
-      expect(turnOf().control).toEqual({ action: "set_pace", pace: "detailed", edge: "most" });
+      expect(turnOf().control).toEqual({ action: "set_pace", pace: "detailed", unchanged: true });
     });
 
     it("keeps the Discussion's chat for pause and unsupported, and ends it with the move for jump, repeat and resume", async () => {
@@ -262,6 +262,20 @@ describe("the front door's controls, through the web client's room path", () => 
       expect(rig.events.some((e) => e.type === "confirm-end")).toBe(true);
       expect(snap().discussion).not.toBeNull();
       expect(snap().ended).toBeNull();
+    });
+  });
+
+  describe("at the Live answer cap", () => {
+    it("still carries out every control: they never spend an answer, and the cap stays", async () => {
+      await setup("topic", { cap: 3, used: 3 });
+      expect(snap().liveAnswersLeft).toBe(0);
+      await send({ action: "set_pace", pace: "revision" });
+      expect(snap().pace).toBe("revision");
+      await send({ action: "jump", target: { lesson: "lesson-one", topic: "beta" } });
+      expect(snap().topic).toBe("beta");
+      await send({ action: "end_session" });
+      expect(rig.events.some((e) => e.type === "confirm-end")).toBe(true);
+      expect(snap().liveAnswersLeft).toBe(0);
     });
   });
 

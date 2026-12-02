@@ -21,6 +21,9 @@ import { MicError, type MicFailure } from "./tutor-room";
      لسؤال منطوق (العامل رمى تسجيله): يضغط الطالب «اسأل» ثانية. سقف الطول 110 ثوانٍ فيُرسل وحده (العامل يحتفظ بـ120).
    - الوارد: `tutor` إلى `session.tutor()` و`stage` إلى `session.liveOp()`، وما تصدره النواة بنفسها (إلغاء سؤال مسموع، تقرير
      التخطيط) يُنشر على موضوعه.
+   - السقف (W8): `blocked` في الحالة. من `liveAnswersLeft === 0` في لقطة النواة (تحدّثه `answer_started.left` ورفض
+     `live_answers_used_up`) أو من رفض `grant_spent`/`session_closed` (يبقى لآخر الحصة). عندها `focus` و`send` و`listen` لا
+     تفعل شيئًا، وسؤال منطوق جارٍ يُلغى؛ والمحادثة الجارية وزرّ «كمّل» وبقية الشاشة كما هي.
    - المحادثة التي يعرضها الصندوق (سؤال، نصّ الإجابة، علامة المقاطعة، الرفض) تحفظها هذه الوحدة لنقاش واحد؛ بانتهاء النقاش
      (كمّل، قفزة، نهاية الحصة) تُفرَّغ ويُكتم صوت الوكيل. */
 
@@ -28,26 +31,31 @@ export type TurnState = "waiting" | "answering" | "answered" | "handled" | "refu
 
 export type TurnFailure = LinkFailure | "no-reply";
 
-/** ما فعله أمر الباب الأمامي (W7)، كما يُقال للطالب في المحادثة. القفزة لا تحمل غير الهدف: العنوان يحلّه العارض. */
+/** ما فعله أمر الباب الأمامي (W7)، كما يُقال للطالب في المحادثة. يُحفظ كاملًا لحظة وصول الأمر (عنوان القفزة ومصير الوتيرة)
+    فلا يتغيّر سطرٌ قديم بما يأتي بعده من تنقّل. */
 export type ControlSummary =
-  | { action: "jump"; lesson: string; topic: string | null }
+  /** `place`: عنوان الهدف بلغة الشرح كما كان عند وصول الأمر، أو null إن لم يُعرف */
+  | { action: "jump"; place: string | null }
   | { action: "repeat_topic" }
   | { action: "resume" }
   | { action: "pause" }
-  /** `edge`: الوتيرة المطلوبة هي وتيرة الجلسة أصلًا وهي أقصى التفصيل (`most`) أو أوجز وتيرة (`least`) — كما تختار النواة مقطعها */
-  | { action: "set_pace"; pace: Pace; edge: "most" | "least" | null }
+  /** `unchanged`: وتيرة الجلسة بعد الأمر هي التي قبله (طُلبت الوتيرة التي هي عليها أصلًا) */
+  | { action: "set_pace"; pace: Pace; unchanged: boolean }
   | { action: "end_session" }
   | { action: "unsupported"; what: "speed" | "language" | "other" };
 
-/** `paceBefore`: وتيرة الجلسة قبل أن تنفّذ النواة الأمر */
-export function summarizeControl(control: Control, paceBefore: Pace): ControlSummary {
+/** `paceBefore`: وتيرة الجلسة قبل أن تنفّذ النواة الأمر؛ `place`: يحلّ عنوان هدف القفزة. الوتيرة تُقرأ مما فعلته النواة
+    (`paceAfter`) لا من قاعدة تكرّر قاعدتها. */
+export function summarizeControl(
+  control: Control,
+  state: { paceBefore: Pace; paceAfter: Pace },
+  place: (lesson: string, topic: string | null) => string | null,
+): ControlSummary {
   switch (control.action) {
     case "jump":
-      return { action: "jump", lesson: control.target.lesson, topic: control.target.topic ?? null };
-    case "set_pace": {
-      const same = control.pace === paceBefore;
-      return { action: "set_pace", pace: control.pace, edge: same && control.pace === "detailed" ? "most" : same && control.pace === "revision" ? "least" : null };
-    }
+      return { action: "jump", place: place(control.target.lesson, control.target.topic ?? null) };
+    case "set_pace":
+      return { action: "set_pace", pace: control.pace, unchanged: state.paceBefore === state.paceAfter };
     case "unsupported":
       return { action: "unsupported", what: control.what === "speed" || control.what === "language" ? control.what : "other" };
     case "repeat_topic":
@@ -87,7 +95,11 @@ export type VoiceState =
   | { phase: "listening" }
   | { phase: "failed"; failure: VoiceFailure };
 
-export type AskState = { turns: ChatTurn[]; voice: VoiceState };
+/** لماذا لا سؤال بعد الآن (W8): سقف الإجابات الحيّة (من العدّ أو من رفض العامل)، أو رفض العامل لوقت الحصة (`grant_spent`) أو
+    لإغلاقها (`session_closed`). نهاية الحصة نفسها تعرضها W3 من النبضة؛ هنا يُعطَّل السؤال وحده ولا تُنهى الحصة. */
+export type AskBlock = Exclude<Refused["reason"], "unavailable">;
+
+export type AskState = { turns: ChatTurn[]; voice: VoiceState; blocked: AskBlock | null };
 
 export type AskFlow = {
   state(): AskState;
@@ -119,6 +131,8 @@ export type AskFlowOptions = {
   lang: Lang;
   /** سؤال الشريحة بلا كلمات، بلغة الحصة */
   explainThis: Record<Lang, string>;
+  /** عنوان الدرس أو الموضوع الذي تقفز إليه القفزة، بلغة الشرح (للسطر الذي يُقال في المحادثة)؛ null إن لم يُعرف */
+  placeOf?: (lesson: string, topic: string | null) => string | null;
   /** أطول انتظار لأول ردّ من الوكيل بعد النشر (افتراضيًا 20 ثانية) */
   replyTimeoutMs?: number;
   /** أطول إصغاء قبل أن يُرسل السؤال المنطوق وحده (افتراضيًا 110 ثوانٍ) */
@@ -127,7 +141,7 @@ export type AskFlowOptions = {
 
 const IDLE: VoiceState = { phase: "idle" };
 
-export function createAskFlow({ session, link, contract, ack, lang, explainThis, replyTimeoutMs = 20_000, listenCapMs = 110_000 }: AskFlowOptions): AskFlow {
+export function createAskFlow({ session, link, contract, ack, lang, explainThis, placeOf, replyTimeoutMs = 20_000, listenCapMs = 110_000 }: AskFlowOptions): AskFlow {
   let turns: ChatTurn[] = [];
   let voice: VoiceState = IDLE;
   /** يزيد مع كل بدء أو إنهاء لسؤال منطوق: ما تأخّر من تجهيز قديم لا يفتح المايك */
@@ -136,7 +150,11 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
   /** نُشر `open` للدور الجاري أو بدأ نشره: وإلا فلا عامل يحتاج `cancel` */
   let openAttempted = false;
   let capTimer: ReturnType<typeof setTimeout> | undefined;
-  let state: AskState = { turns, voice };
+  /** رفض العامل لوقت الحصة أو إغلاقها: لا سؤال بعده */
+  let refusedBy: Exclude<AskBlock, "live_answers_used_up"> | null = null;
+  const blockedNow = (): AskBlock | null => refusedBy ?? (session.snapshot().liveAnswersLeft === 0 ? "live_answers_used_up" : null);
+  let lastBlocked = blockedNow();
+  let state: AskState = { turns, voice, blocked: lastBlocked };
   const listeners = new Set<() => void>();
   /** `answer_started` يربط معرّف الإجابة بالسؤال، و`answer_ended` لا يحمل غيره */
   const answers = new Map<string, number>();
@@ -148,7 +166,8 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
   let epoch = 0;
 
   const publish = () => {
-    state = { turns, voice };
+    lastBlocked = blockedNow();
+    state = { turns, voice, blocked: lastBlocked };
     for (const listener of [...listeners]) listener();
   };
   const patch = (turn: number, change: Partial<ChatTurn>) => {
@@ -222,8 +241,11 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
   const onTutor = (raw: unknown) => {
     const message = contract.tutor(raw);
     if (!message) return;
+    /* ما يُقال في السطر يُحسب قبل أن تتحرّك النواة (عنوان الهدف من اللقطة قبل القفزة، والوتيرة قبل الأمر وبعده) */
     const paceBefore = session.snapshot().pace;
+    const place = message.type === "control" && message.action === "jump" ? (placeOf?.(message.target.lesson, message.target.topic ?? null) ?? null) : null;
     session.tutor(message);
+    const paceAfter = session.snapshot().pace;
     switch (message.type) {
       case "answer_started":
         clearReply(message.turn);
@@ -237,12 +259,14 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       }
       case "refused":
         clearReply(message.turn);
+        if (message.reason === "grant_spent" || message.reason === "session_closed") refusedBy = message.reason;
         patch(message.turn, { state: "refused", refusal: message.reason });
+        cancelVoiceIfBlocked();
         return;
       case "control":
         /* الأمر تنفّذه النواة (clip أو انتقال)؛ هنا السؤال انتهى بلا إجابة منطوقة */
         clearReply(message.turn);
-        patch(message.turn, { state: "handled", control: summarizeControl(message, paceBefore) });
+        patch(message.turn, { state: "handled", control: summarizeControl(message, { paceBefore, paceAfter }, () => place) });
         return;
       case "heard":
         /* نصّ الكلام يصير سؤال الطالب في المحادثة؛ والعامل حيّ فتبدأ مهلة الردّ من جديد */
@@ -291,6 +315,11 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
     }
     wasOpen = open;
     if (snapshot.ended) link.close();
+    /* السقف بلغه العدّ (`answer_started.left` صفر): الصندوق يُعطَّل، وسؤال منطوق جارٍ يُلغى */
+    if (blockedNow() !== lastBlocked) {
+      cancelVoiceIfBlocked();
+      publish();
+    }
   });
 
   /* -- السؤال المنطوق (W6) ------------------------------------------------------------------------------ */
@@ -343,7 +372,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
   };
 
   const listen = () => {
-    if (voice.phase === "getting-ready" || voice.phase === "listening") return;
+    if (voice.phase === "getting-ready" || voice.phase === "listening" || blockedNow()) return;
     const open = session.open();
     if (!open) {
       setVoice({ phase: "failed", failure: "not-ready" });
@@ -416,6 +445,11 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
     return true;
   }
 
+  /* بلغ السقف والطالب في تجهيز المايك أو الإصغاء: سؤاله لن يُجاب، فيُلغى بدل أن يُرسل */
+  function cancelVoiceIfBlocked() {
+    if (blockedNow()) cancelVoice();
+  }
+
   const cancelVoice = () => {
     if (voice.phase !== "getting-ready" && voice.phase !== "listening") return;
     const sent = openAttempted;
@@ -449,6 +483,8 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       return () => listeners.delete(listener);
     },
     focus() {
+      /* السقف: لا نقاش يُفتح لسؤال لن يُجاب (الصندوق معطَّل أصلًا) */
+      if (blockedNow()) return;
       if (voice.phase === "failed") setVoice(IDLE);
       if (!session.ask()) return;
       link.ensure().catch(() => undefined);
@@ -460,7 +496,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
     removeChip: () => session.removeChip(),
     send(text) {
       /* بين الإصغاء والإرسال المنطوق لا نصّ: الإرسال بالزرّ المنطوق */
-      if (voice.phase === "getting-ready" || voice.phase === "listening") return false;
+      if (voice.phase === "getting-ready" || voice.phase === "listening" || blockedNow()) return false;
       if (voice.phase === "failed") setVoice(IDLE);
       const words = text.trim();
       const question = words || (session.snapshot().chip ? explainThis[lang] : "");

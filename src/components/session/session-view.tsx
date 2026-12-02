@@ -252,6 +252,7 @@ function Playing({
   const askState = useAskState(ask?.flow ?? null);
   /* «أنهِ الحصة؟» (W7): المدرّس سمع أمر الإنهاء والنواة تسأل الشاشة (`confirm-end`)؛ لا شيء يتغيّر حتى يؤكّد الطالب */
   const [confirmingEnd, setConfirmingEnd] = useState(false);
+  const confirmOpener = useRef<HTMLElement | null>(null);
   const [write] = useState(() => createProgressWriter(courseSlug, chapterNo));
   /* زمن الحصة (W3): نبضة كل 30 ثانية ونهاية الحصة؛ خروج الطالب بأي زرّ يرسل نبضته الأخيرة ثم `end` */
   const router = useRouter();
@@ -293,7 +294,11 @@ function Playing({
       onEvent: (event) => {
         if (event.type === "resume-point") latest.current = { ...latest.current, resume: event.resume };
         else if (event.type === "pace") latest.current = { ...latest.current, pace: event.pace };
-        else if (event.type === "confirm-end") setConfirmingEnd(true);
+        else if (event.type === "confirm-end") {
+          /* من كان عليه التركيز حين فُتحت النافذة يعود إليه التركيز حين تُغلق */
+          if (!confirmOpener.current) confirmOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          setConfirmingEnd(true);
+        }
         write(event);
         time.handleEvent(event);
       },
@@ -325,7 +330,18 @@ function Playing({
     loadRoomContract().then(
       (contract) => {
         if (cancelled) return;
-        flow = createAskFlow({ session: s, link, contract, ack, lang, explainThis: { get ar() { return explain.current.ar; }, get en() { return explain.current.en; } } });
+        flow = createAskFlow({
+          session: s, link, contract, ack, lang, explainThis: { get ar() { return explain.current.ar; }, get en() { return explain.current.en; } },
+          /* عنوان هدف القفزة لسطر المحادثة: الدرس من `chapter.json`، والموضوع من قائمة الدرس الجاري إن كان هو الهدف */
+          placeOf: (lesson, topic) => {
+            const snap = s.snapshot();
+            if (topic && snap.lesson === lesson) {
+              const found = snap.manifest?.topics.find((x) => x.slug === topic);
+              if (found) return found.title[lang];
+            }
+            return loaded.chapter.lessons.find((l) => l.slug === lesson)?.title[lang] ?? null;
+          },
+        });
         setAsk({ flow, link });
       },
       (error) => console.error("Failed to load the room contract:", error),
@@ -402,15 +418,6 @@ function Playing({
   }
 
   const sentence = snapshot?.playback?.sentence?.text ?? "";
-  /* عنوان ما قفز إليه الأمر في سطر المحادثة: الدرس من `chapter.json`، والموضوع من قائمة الدرس الجاري إن كان هو الهدف */
-  const placeOf = (lesson: string, topic: string | null) => {
-    const entry = loaded.chapter.lessons.find((l) => l.slug === lesson);
-    if (topic && snapshot?.lesson === lesson) {
-      const found = snapshot.manifest?.topics.find((x) => x.slug === topic);
-      if (found) return found.title[lang];
-    }
-    return entry ? entry.title[lang] : null;
-  };
   /* النقر على المسرح: اختيار إجابة في سؤال الفهم؛ وعلى أي جزء آخر النواة توقف الشرح وتفتح نقاشًا وتجعل الجزء شريحة
      (`snapshot.chip`) تُرسل مع السؤال. النقر وحده لا يُنادي المدرّس: النيّة تركيز صندوق الكتابة (ADR 0003). */
   const chatting = askState.turns.length > 0;
@@ -438,6 +445,9 @@ function Playing({
               ref={svg}
               aria-hidden="true"
               onClick={(event) => {
+                /* بلا إجابات حيّة (W8) النقر على جزء لا يفتح نقاشًا لا يُجاب: يُتجاهل. واختيار إجابة سؤال الفهم يبقى
+                   يعمل (النواة تعدّه نقرًا على المسرح) */
+                if (askState.blocked && !snapshot?.playback?.checkpoint?.awaiting) return;
                 session.current?.handleTap(event.clientX, event.clientY);
               }}
               className={`block aspect-[1000/560] ${STAGE_WIDTH} rounded-lg border border-line`}
@@ -457,7 +467,6 @@ function Playing({
             turns={askState.turns}
             lang={lang}
             onRetry={(turn) => ask?.flow.retry(turn)}
-            placeOf={placeOf}
             className="max-h-[22dvh] shrink-0 border-t border-line px-3 py-2 md:max-h-none md:w-80 md:border-s md:border-t-0"
           />
         </div>
@@ -476,10 +485,17 @@ function Playing({
       <EndSessionDialog
         open={confirmingEnd && !snapshot?.ended}
         onCancel={() => setConfirmingEnd(false)}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          /* العنصر الذي كان عليه التركيز إن بقي، وإلا زرّ «وقّف» (زال مع تغيّر الشاشة) */
+          const opener = confirmOpener.current;
+          confirmOpener.current = null;
+          const target = opener?.isConnected && opener !== document.body ? opener : document.querySelector<HTMLElement>("[data-session-pause]");
+          target?.focus();
+        }}
         onConfirm={() => {
-          /* خروج الطالب نفسه: آخر نبضة ثم `end` بسبب `student` (`onExit`)، وغرفة المدرّس تُغلق */
+          /* خروج الطالب نفسه: آخر نبضة ثم `end` بسبب `student` (`onExit`)؛ غرفة المدرّس تُغلق بتفكيك الشاشة */
           setConfirmingEnd(false);
-          ask?.link.close();
           onExit();
         }}
       />

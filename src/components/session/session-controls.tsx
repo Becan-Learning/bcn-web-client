@@ -129,7 +129,7 @@ export function SessionControls({
       ) : null}
 
       {pausable && snapshot.discussion === null ? (
-        <button ref={pauseButton} type="button" onClick={actions.togglePause} className={SECONDARY}>
+        <button ref={pauseButton} data-session-pause type="button" onClick={actions.togglePause} className={SECONDARY}>
           {isSpeaking(snapshot) ? t("pause") : t("play")}
         </button>
       ) : null}

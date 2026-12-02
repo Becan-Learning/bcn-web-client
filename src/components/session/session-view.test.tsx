@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ComponentProps } from "react";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import type { Session, SessionEvent, SessionSnapshot } from "@becan/player";
@@ -9,6 +9,7 @@ import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { ContentNotFoundError } from "@/lib/session/content";
 import { openSession } from "@/lib/session/open-session";
+import { MicError } from "@/lib/session/tutor-room";
 import { SessionView } from "./session-view";
 import { createPlayback, loadChapterFiles, releasePlayback, startPlayback } from "./play-session";
 
@@ -20,8 +21,8 @@ const tutor = vi.hoisted(() => ({
   dispatch: vi.fn(async (): Promise<unknown> => ({ kind: "ok", token: "jwt", serverUrl: "wss://lk.example.com" })),
 }));
 vi.mock("@/lib/session/tutor-dispatch", () => ({ callTutor: tutor.dispatch }));
-const rooms = vi.hoisted(() => ({ connect: vi.fn(), audio: vi.fn(() => ({ pause() {}, removeAttribute() {}, remove() {} })), made: [] as unknown[] }));
-vi.mock("@/lib/session/tutor-room", () => ({ connectLivekitRoom: rooms.connect, createAgentAudio: rooms.audio }));
+const rooms = vi.hoisted(() => ({ connect: vi.fn(), mic: vi.fn(), audio: vi.fn(() => ({ pause() {}, removeAttribute() {}, remove() {} })), made: [] as unknown[] }));
+vi.mock("@/lib/session/tutor-room", () => ({ connectLivekitRoom: rooms.connect, createAgentAudio: rooms.audio, acquireLivekitMic: rooms.mic, MicError: class MicError extends Error { constructor(readonly failure: string) { super(failure); } } }));
 const timeClient = vi.hoisted(() => ({
   heartbeat: vi.fn(async (): Promise<unknown> => ({ kind: "reply", reply: { state: "open", secondsLeft: 1000 } })),
   end: vi.fn(async () => true),
@@ -51,6 +52,7 @@ const askSend = (text?: string) => ({
 /** نواة مزيّفة: تحفظ مستمع اللقطة، ويُرسل الاختبار لقطاتها. */
 function fakeSession() {
   const listeners = new Set<(s: SessionSnapshot) => void>();
+  const eventListeners = new Set<(e: SessionEvent) => void>();
   let current = snapshot();
   const session = {
     subscribe: vi.fn((l: (s: SessionSnapshot) => void) => { listeners.add(l); return () => listeners.delete(l); }),
@@ -68,18 +70,20 @@ function fakeSession() {
     pause: vi.fn(), resume: vi.fn(async () => {}),
     handleTap: vi.fn(() => null),
     ask: vi.fn(() => true),
+    open: vi.fn(() => ({ type: "open" as const, turn: 1 })),
+    cancel: vi.fn(() => ({ type: "cancel" as const, turn: 1 })),
     send: vi.fn((text?: string) => askSend(text)),
     noteInput: vi.fn(),
     removeChip: vi.fn(() => true),
     tutor: vi.fn(),
     liveOp: vi.fn(),
-    onEvent: vi.fn(() => () => {}),
+    onEvent: vi.fn((l: (e: SessionEvent) => void) => { eventListeners.add(l); return () => eventListeners.delete(l); }),
     snapshot: vi.fn(() => current),
     dispose: vi.fn(),
     takeCountedSeconds: vi.fn(() => 0),
     reportHeartbeat: vi.fn(),
   };
-  return { session: session as unknown as Session & typeof session, emit: (s: SessionSnapshot) => act(() => { current = s; for (const l of [...listeners]) l(s); }) };
+  return { session: session as unknown as Session & typeof session, emitEvent: (e: SessionEvent) => act(() => { for (const l of [...eventListeners]) l(e); }), emit: (s: SessionSnapshot) => act(() => { current = s; for (const l of [...listeners]) l(s); }) };
 }
 
 const tree = (locale: "ar" | "en", minutesRemaining: number | null, origins = { json: "/cdn", media: "https://cdn.example.com" }) => (
@@ -385,6 +389,8 @@ describe("asking by typing", () => {
         agentPresent: true, sent: [], silenced: false, closed: false, unlocked: 0, events, join,
         publish: async (topic: string, json: string) => { order.push(`publish ${topic}`); room.sent.push({ topic, message: JSON.parse(json) }); },
         unlockAudio: () => { room.unlocked += 1; },
+        publishMic: async () => { order.push("publish mic"); },
+        unpublishMic: async () => { order.push("unpublish mic"); },
         setSilenced: (value: boolean) => { room.silenced = value; },
         disconnect: () => { room.closed = true; },
       };
@@ -562,6 +568,189 @@ describe("asking by typing", () => {
     await waitFor(() => expect(made).toHaveLength(1));
     view.unmount();
     expect(made[0]!.closed).toBe(true);
+  });
+
+  describe("asking by voice", () => {
+    /** مسار مايك مزيّف يسجّل متى صار حيًّا ومتى أُوقف */
+    const track = { live: false, stopped: false, setLive: vi.fn(async (live: boolean) => { track.live = live; order.push(live ? "mic live" : "mic muted"); }), stop: vi.fn(() => { track.stopped = true; order.push("mic stop"); }) };
+    beforeEach(() => {
+      track.live = false;
+      track.stopped = false;
+      rooms.mic.mockReset().mockImplementation(async () => { order.push("mic captured"); return track; });
+    });
+    const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask });
+    /** منطقة حالة الصندوق (الشريط العلوي له منطقة حالة أخرى) */
+    const status = () => within(screen.getByRole("form", { name: ar.Session.ask.form })).getByRole("status");
+
+    it("captures the mic and calls the tutor inside the press, shows getting ready, and opens the mic only after open", async () => {
+      const { session } = await openTopic();
+      await userEvent.click(micButton());
+
+      expect(session.open).toHaveBeenCalledOnce();
+      expect(rooms.mic).toHaveBeenCalledOnce();
+      expect(tutor.dispatch).toHaveBeenCalledExactlyOnceWith("s1", "Arabic");
+      const listening = await screen.findByRole("button", { name: ar.Session.ask.voice.send });
+      expect(status().textContent).toBe(ar.Session.ask.voice.listening);
+      expect(screen.getByRole("button", { name: ar.Session.ask.voice.cancel })).toBeTruthy();
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(document.activeElement).toBe(listening);
+      /* مكتوم قبل أن يُنشر، وحيّ بعد `open` فقط */
+      expect(order).toEqual(["mic captured", "mic muted", "publish mic", "publish ask", "mic live"]);
+      expect(made[0]!.sent).toEqual([{ topic: "ask", message: { type: "open", turn: 1 } }]);
+      expect(track.live).toBe(true);
+    });
+
+    it("shows getting ready until the agent is in the room, with only Cancel offered", async () => {
+      rooms.connect.mockImplementationOnce(async (join: FakeRoom["join"], events: FakeRoom["events"]) => {
+        const room = { agentPresent: false, sent: [], silenced: false, closed: false, unlocked: 0, events, join,
+          publish: async () => {}, unlockAudio: () => {}, publishMic: async () => { order.push("publish mic"); }, unpublishMic: async () => {},
+          setSilenced: () => {}, disconnect: () => {} } as unknown as FakeRoom;
+        made.push(room);
+        return room;
+      });
+      await openTopic();
+      await userEvent.click(micButton());
+      await waitFor(() => expect(made).toHaveLength(1));
+      expect(status().textContent).toBe(ar.Session.ask.voice.gettingReady);
+      expect(screen.getByRole("button", { name: ar.Session.ask.voice.cancel })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: ar.Session.ask.voice.send })).toBeNull();
+      expect(track.live).toBe(false);
+      expect(order).not.toContain("publish mic");
+      made[0]!.agentPresent = true;
+      act(() => made[0]!.events.onAgentJoined());
+      expect(await screen.findByRole("button", { name: ar.Session.ask.voice.send })).toBeTruthy();
+    });
+
+    it("sends: plays the Acknowledgement, shows the transcript as the student's turn, stops the mic and returns focus to the mic button", async () => {
+      const { session } = await openTopic();
+      await userEvent.click(micButton());
+      await userEvent.click(await screen.findByRole("button", { name: ar.Session.ask.voice.send }));
+
+      expect(session.send).toHaveBeenCalledExactlyOnceWith();
+      await waitFor(() => expect(made[0]!.sent).toHaveLength(2));
+      expect(made[0]!.sent[1]!.message).toMatchObject({ type: "send", turn: 1 });
+      expect("text" in made[0]!.sent[1]!.message).toBe(false);
+      expect(order.slice(order.indexOf("mic live") + 1)).toEqual(["ack", "mic muted", "publish ask", "mic stop", "unpublish mic"]);
+      expect(played).toEqual(["https://cdn.example.com/voices/v/ar/ack-1.mp3"]);
+      expect(track.stopped).toBe(true);
+      expect(document.activeElement).toBe(micButton());
+      expect(screen.getByRole("textbox", { name: ar.Session.ask.label })).toBeTruthy();
+
+      const log = screen.getByRole("log", { name: ar.Session.ask.transcript });
+      expect(log.textContent).toContain(ar.Session.ask.voice.transcribing);
+      act(() => made[0]!.events.onTutor({ type: "heard", turn: 1, text: "ما هو أساس الاستحقاق؟" }));
+      expect(log.textContent).toContain("ما هو أساس الاستحقاق؟");
+      expect(log.textContent).not.toContain(ar.Session.ask.voice.transcribing);
+      act(() => made[0]!.events.onTutor({ type: "answer_started", turn: 1, answer: "a1", left: 8 }));
+      act(() => made[0]!.events.onTutor({ type: "answer_ended", answer: "a1", text: "الجواب", interrupted: false }));
+      expect(await screen.findByText("الجواب")).toBeTruthy();
+    });
+
+    it("announces the transcript as a new item in the log, and sends a spoken refusal after heard back to the mic", async () => {
+      await openTopic();
+      await userEvent.click(micButton());
+      await userEvent.click(await screen.findByRole("button", { name: ar.Session.ask.voice.send }));
+      await waitFor(() => expect(made[0]!.sent).toHaveLength(2));
+      const pending = screen.getByText(ar.Session.ask.voice.transcribing);
+      act(() => made[0]!.events.onTutor({ type: "heard", turn: 1, text: "ما هو أساس الاستحقاق؟" }));
+      expect(pending.isConnected).toBe(false);
+      const log = screen.getByRole("log", { name: ar.Session.ask.transcript });
+      expect(log.getAttribute("aria-live")).toBe("polite");
+      expect(log.textContent).toContain(`${ar.Session.ask.voice.heard} ما هو أساس الاستحقاق؟`);
+      act(() => made[0]!.events.onTutor({ type: "refused", turn: 1, reason: "unavailable" }));
+      expect(await screen.findByText(ar.Session.ask.voice.refusedHeard)).toBeTruthy();
+    });
+
+    it("says what an unheard question needs when it is refused with no transcript", async () => {
+      await openTopic();
+      await userEvent.click(micButton());
+      await userEvent.click(await screen.findByRole("button", { name: ar.Session.ask.voice.send }));
+      await waitFor(() => expect(made[0]!.sent).toHaveLength(2));
+      act(() => made[0]!.events.onTutor({ type: "refused", turn: 1, reason: "unavailable" }));
+      expect(await screen.findByText(ar.Session.ask.voice.refusedUnheard)).toBeTruthy();
+    });
+
+    it("says so, instead of doing nothing, when the core will not take a question yet", async () => {
+      const { session } = await openTopic();
+      session.open.mockReturnValueOnce(null as never);
+      await userEvent.click(micButton());
+      expect(status().textContent).toBe(ar.Session.ask.voice.failed["not-ready"]);
+      expect(rooms.mic).not.toHaveBeenCalled();
+    });
+
+    it("cancels: stops the mic, publishes cancel, plays nothing", async () => {
+      const { session } = await openTopic();
+      await userEvent.click(micButton());
+      await userEvent.click(await screen.findByRole("button", { name: ar.Session.ask.voice.cancel }));
+
+      expect(session.cancel).toHaveBeenCalledOnce();
+      expect(track.stopped).toBe(true);
+      await waitFor(() => expect(made[0]!.sent.at(-1)!.message).toEqual({ type: "cancel", turn: 1 }));
+      expect(played).toEqual([]);
+      expect(document.activeElement).toBe(micButton());
+      expect(screen.queryByRole("log", { name: ar.Session.ask.transcript })?.textContent).toBe("");
+    });
+
+    it.each([
+      ["denied", ar.Session.ask.voice.failed.denied],
+      ["no-device", ar.Session.ask.voice.failed["no-device"]],
+      ["busy", ar.Session.ask.voice.failed.busy],
+    ] as const)("tells the student the mic is %s and keeps the typed box and the mic button", async (failure, message) => {
+      rooms.mic.mockImplementation(async () => { throw new MicError(failure); });
+      await openTopic();
+      await userEvent.click(micButton());
+
+      await waitFor(() => expect(status().textContent).toBe(message));
+      expect(screen.getByRole("textbox", { name: ar.Session.ask.label })).toBeTruthy();
+      expect(micButton()).toBeTruthy();
+      expect(track.live).toBe(false);
+      expect(made[0]?.sent ?? []).toEqual([]);
+      /* the failure goes once the student starts typing; a typed question still works */
+      await userEvent.type(screen.getByRole("textbox", { name: ar.Session.ask.label }), "سؤال");
+      expect(status().textContent).not.toBe(message);
+      await userEvent.click(screen.getByRole("button", { name: ar.Session.ask.send }));
+      await waitFor(() => expect(made[0]!.sent).toHaveLength(1));
+      expect(made[0]!.sent[0]!.message).toMatchObject({ type: "send", text: "سؤال" });
+    });
+
+    it("shows the link's failure when the tutor cannot be reached, and stops the capture", async () => {
+      tutor.dispatch.mockResolvedValueOnce({ kind: "closed" });
+      await openTopic();
+      await userEvent.click(micButton());
+      await waitFor(() => expect(status().textContent).toBe(ar.Session.ask.failed.closed));
+      expect(track.stopped).toBe(true);
+    });
+
+    it("stops the mic and ends the question when the student goes on with Continue", async () => {
+      const fake = await openTopic();
+      await userEvent.click(micButton());
+      await screen.findByRole("button", { name: ar.Session.ask.voice.send });
+      fake.emit(topicSnapshot());
+      /* the core's own cancel arrives as an event */
+      fake.emitEvent({ type: "ask", message: { type: "cancel", turn: 1 } });
+      await waitFor(() => expect(screen.getByRole("textbox", { name: ar.Session.ask.label })).toBeTruthy());
+      expect(track.stopped).toBe(true);
+    });
+
+    it("stops the capture when the student leaves", async () => {
+      const { view } = await openTopic();
+      await userEvent.click(micButton());
+      await screen.findByRole("button", { name: ar.Session.ask.voice.send });
+      view.unmount();
+      expect(track.stopped).toBe(true);
+    });
+
+    it("mutes the agent's answer at once on the press during an answer", async () => {
+      await openTopic();
+      await userEvent.type(screen.getByRole("textbox", { name: ar.Session.ask.label }), "سؤال");
+      await userEvent.click(screen.getByRole("button", { name: ar.Session.ask.send }));
+      await waitFor(() => expect(made[0]!.sent).toHaveLength(1));
+      act(() => made[0]!.events.onTutor({ type: "answer_started", turn: 1, answer: "a1", left: 8 }));
+      act(() => audios[0]!.onended?.());
+      await waitFor(() => expect(made[0]!.silenced).toBe(false));
+      await userEvent.click(micButton());
+      expect(made[0]!.silenced).toBe(true);
+    });
   });
 });
 

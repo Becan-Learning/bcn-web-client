@@ -29,7 +29,7 @@ vi.mock("@/lib/session/open-session", () => ({
 }));
 vi.mock("@/lib/session/tutor-dispatch", () => ({ callTutor: vi.fn(async () => ({ kind: "ok", token: "jwt", serverUrl: "wss://lk.example.com" })) }));
 const rooms = vi.hoisted(() => ({ connect: vi.fn(), audio: vi.fn(() => ({ pause() {}, removeAttribute() {}, remove() {} })) }));
-vi.mock("@/lib/session/tutor-room", () => ({ connectLivekitRoom: rooms.connect, createAgentAudio: rooms.audio }));
+vi.mock("@/lib/session/tutor-room", () => ({ connectLivekitRoom: rooms.connect, createAgentAudio: rooms.audio, acquireLivekitMic: vi.fn() }));
 vi.mock("@/lib/session/session-time-client", () => ({
   createSessionTimeClient: () => ({ heartbeat: vi.fn(async () => ({ kind: "reply", reply: { state: "open", secondsLeft: 1000 } })), end: vi.fn(async () => true) }),
 }));

@@ -905,7 +905,8 @@
       "previous": "Previous slide",
       "next": "Next slide",
       "pageOf": "{number} of {total}"
-    }
+    },
+    "typeQuestion": "Type a question"
   },
   "Legal": {
     "Privacy": {

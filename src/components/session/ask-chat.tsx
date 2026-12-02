@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { Lang, SessionSnapshot } from "@becan/player";
 import { CloseIcon, MicIcon } from "@/components/becan/icons";
 import type { AskFlow, AskState, ChatTurn, ControlSummary, VoiceFailure } from "@/lib/session/ask-flow";
 import type { TutorLink } from "@/lib/session/tutor-link";
 
-/* «اسأل» (W4): صندوق كتابة في لوح المحادثة (يُفتح من زرّ «كتابة» في الشريط، وينفتح وحده حين ينقر الطالب جزءًا من المسرح أو
+/* «اسأل» (W4): صندوق كتابة في لوح المحادثة (يُفتح من زرّ «اكتب» في الشريط، وينفتح وحده حين ينقر الطالب جزءًا من المسرح أو
    يبدأ نقاش)، والشريحة المحدّدة بالنقر على المسرح، ومحادثة النقاش فوق الصندوق.
 
    «اسأل بالصوت» (W6): زرّ «اسأل» في كبسولة الشريط؛ يوقف الشرح ويجهّز المدرّس والإذن («نجهّز…») ثم تصير الكبسولة «أرسل
@@ -172,10 +172,21 @@ export function AskStatus({ flow, link }: { flow: AskFlow; link: TutorLink }) {
 }
 
 /** صندوق الكتابة في لوح المحادثة: الشريحة المحدّدة بالنقر على المسرح، والحقل و«أرسل»، والباقي من الإجابات الحيّة. */
-export function AskComposer({ flow, snapshot }: { flow: AskFlow; snapshot: SessionSnapshot }) {
+export function AskComposer({
+  flow,
+  snapshot,
+  text,
+  onText,
+}: {
+  flow: AskFlow;
+  snapshot: SessionSnapshot;
+  /** المسوّدة في الشاشة لا هنا: تبقى إن أُغلق اللوح وفُتح (Escape، ×، أو انطواؤه بانتهاء النقاش) */
+  text: string;
+  onText: (text: string) => void;
+}) {
   const t = useTranslations("Session.ask");
   const format = useFormatter();
-  const [text, setText] = useState("");
+  const setText = onText;
   /* تركيز الصندوق نيّة، لا عودة النافذة أو التبويب إلى التركيز وفيها الصندوق نفسه مركَّز: تلك لا تنادي المدرّس
      ولا تفتح نقاشًا. عودة النافذة تُعلَّم حتى تنتهي دورتها، ونقرة أو لمسة أو مفتاح على الصندوق نيّة دائمًا. */
   const regained = useRef(false);
@@ -277,28 +288,29 @@ export function AskTranscript({
   turns,
   lang,
   onRetry,
+  announce = false,
   className,
 }: {
   turns: ChatTurn[];
   lang: Lang;
-  onRetry: (turn: number) => void;
+  /** زرّ «أعد الإرسال» على سؤال فشل؛ بدونه لا زرّ (منطقة الإعلان) */
+  onRetry?: (turn: number) => void;
+  /** منطقة الإعلان الدائمة (`role="log"`، مخفية بصريًا) خارج لوح المحادثة: تبقى مرسومة طوال الحصة فيُعلَن كل سطر جديد،
+      ولو انفتح اللوح أو انطوى. المحادثة الظاهرة في اللوح بلا `aria-live` فلا يُعلَن السطر مرتين. */
+  announce?: boolean;
   className?: string;
 }) {
   const t = useTranslations("Session.ask");
   const region = useRef<HTMLDivElement>(null);
   /* الأحدث ظاهر: المحادثة تنزل إلى آخرها مع كل ردّ */
   useEffect(() => {
-    if (region.current) region.current.scrollTop = region.current.scrollHeight;
-  }, [turns]);
+    if (!announce && region.current) region.current.scrollTop = region.current.scrollHeight;
+  }, [turns, announce]);
   const dir = lang === "ar" ? "rtl" : "ltr";
-  /* منطقة الإعلان تُرسم دائمًا (فارغة أولًا): قارئ الشاشة لا يعلن ما يُضاف إلى منطقة تظهر مع محتواها. فارغةً تختفي بصريًا. */
   return (
     <div
       ref={region}
-      role="log"
-      aria-label={t("transcript")}
-      aria-live="polite"
-      className={turns.length === 0 ? "sr-only" : `overflow-y-auto ${className ?? ""}`}
+      {...(announce ? { role: "log", "aria-label": t("transcript"), "aria-live": "polite" as const, className: "sr-only" } : { className: `overflow-y-auto ${className ?? ""}` })}
     >
       <ol className="flex flex-col gap-2">
         {turns.map((turn) => (
@@ -348,7 +360,7 @@ function TutorLine({
   turn: ChatTurn;
   lang: Lang;
   dir: "rtl" | "ltr";
-  onRetry: (turn: number) => void;
+  onRetry?: (turn: number) => void;
 }) {
   const t = useTranslations("Session.ask");
   /* أمر نفّذه المدرّس بدل أن يجيب (W7): سطر قصير بما حدث، لا إجابة منطوقة تنتظر */
@@ -359,7 +371,7 @@ function TutorLine({
     return (
       <span className="flex flex-wrap items-center gap-3">
         <span>{refusalText(t, turn, turn.refusal)}</span>
-        {turn.refusal === "unavailable" && turn.retryable ? <RetryButton turn={turn.turn} onRetry={onRetry} /> : null}
+        {onRetry && turn.refusal === "unavailable" && turn.retryable ? <RetryButton turn={turn.turn} onRetry={onRetry} /> : null}
       </span>
     );
   }
@@ -367,7 +379,7 @@ function TutorLine({
     return (
       <span className="flex flex-wrap items-center gap-3">
         <span>{t(`failed.${turn.failure ?? "unavailable"}`)}</span>
-        {turn.failure !== "closed" && turn.failure !== "signed-out" && turn.retryable ? (
+        {onRetry && turn.failure !== "closed" && turn.failure !== "signed-out" && turn.retryable ? (
           <RetryButton turn={turn.turn} onRetry={onRetry} />
         ) : null}
       </span>

@@ -237,7 +237,7 @@ export function SessionControls({
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
               <div data-tour="ask" className="flex items-center justify-start gap-1">
                 {askable ? ask.button(!primary) : null}
-                <IconBtn label={t("chat")} text={t("chatShort")} onClick={(event) => tools.onChat(event.currentTarget)} active={tools.chat}>
+                <IconBtn tool="chat" label={t("typeQuestion")} text={t("chatShort")} onClick={(event) => tools.onChat(event.currentTarget)} active={tools.chat}>
                   <ChatIcon />
                 </IconBtn>
               </div>
@@ -293,8 +293,11 @@ export function IconBtn({
   active,
   disabled,
   ref,
+  tool,
   children,
 }: {
+  /** `data-tool`: مرساة يعود إليها التركيز حين يزول ما فتحه الزرّ */
+  tool?: string;
   label: string;
   /** كلمة ظاهرة بجانب الأيقونة؛ بدونها يبقى الزرّ أيقونة وحدها. */
   text?: string;
@@ -313,6 +316,7 @@ export function IconBtn({
     <button
       ref={ref}
       type="button"
+      data-tool={tool}
       onClick={onClick}
       aria-label={label}
       title={label}

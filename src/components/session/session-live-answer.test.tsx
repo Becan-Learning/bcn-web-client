@@ -122,7 +122,7 @@ describe("the Live answer on the Session screen", () => {
     expect(choice("a").disabled).toBe(true);
 
     /* the question: the chat panel opens from the bar; a click or key on the box is intent; Send publishes it */
-    await userEvent.click(screen.getByRole("button", { name: ar.Session.chat }));
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.typeQuestion }));
     const box = screen.getByRole("textbox", { name: ar.Session.ask.label });
     await userEvent.click(box);
     await userEvent.type(box, question);

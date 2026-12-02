@@ -199,6 +199,25 @@ export function SlidesPdf({
               <div
                 className={`relative overflow-hidden rounded-lg bg-panel transition-[opacity,border-color] motion-reduce:transition-none ${MARK_CLASS[mark]}`}
               >
+                {/* سطر رفيع فوق الصفحة: وسم «الآن» في البداية، ورقم الصفحة وزرّ التكبير في النهاية — لا شيء فوق محتوى الشريحة */}
+                <div className="flex min-h-8 items-center gap-2 ps-2.5">
+                  {mark === "now" ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                      <span aria-hidden className="h-1.5 w-1.5 rounded-pill bg-live" />
+                      {t("Slides.now")}
+                    </span>
+                  ) : null}
+                  <span aria-hidden="true" className="ms-auto text-xs font-semibold text-ink-2">{number(p)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setZoom(p)}
+                    aria-label={t("Slides.enlargeSlide", { number: number(p) })}
+                    title={t("Slides.enlarge")}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-ink-2 transition-colors hover:bg-surface hover:text-ink pointer-fine:h-8 pointer-fine:w-8"
+                  >
+                    <ExpandIcon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => setPicked({ page: p, agentPage })}
@@ -226,31 +245,6 @@ export function SlidesPdf({
                     ) : null}
                   </span>
                 </button>
-
-                {mark === "now" ? (
-                  <span className="pointer-events-none absolute top-1 start-1 inline-flex items-center gap-1.5 rounded-pill bg-ground/85 px-2 py-0.5 text-xs font-semibold text-ink">
-                    <span aria-hidden className="h-1.5 w-1.5 rounded-pill bg-live" />
-                    {t("Slides.now")}
-                  </span>
-                ) : null}
-
-                <div className="absolute top-1 end-1 flex items-center gap-1">
-                  <span className="rounded-pill bg-ground/85 px-1.5 text-[10px] font-semibold text-ink">
-                    {p}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setZoom(p)}
-                    aria-label={t("Slides.enlargeSlide", { number: number(p) })}
-                    title={t("Slides.enlarge")}
-                    className="group/zoom flex h-11 w-11 items-center justify-center pointer-fine:md:h-8 pointer-fine:md:w-8"
-                  >
-                    <span className="flex h-7 w-7 items-center justify-center rounded-pill bg-ground/85 text-ink-2 transition-colors group-hover/zoom:text-ink">
-                      <ExpandIcon className="h-3.5 w-3.5" />
-                    </span>
-                  </button>
-                </div>
-
               </div>
             </li>
           );

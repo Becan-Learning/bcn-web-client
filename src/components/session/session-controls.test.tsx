@@ -202,22 +202,22 @@ describe("the bar, in the old toolbar's shape", () => {
     mount(inLesson({ playback: playback({ playing: true, positionMs: 2000 }) }), actions(), "en");
     const bar = screen.getByRole("group", { name: en.Session.controls });
     const names = within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
-    expect(names).toEqual([en.Session.ask.voice.ask, en.Session.chat, en.Session.pause, en.Session.slides, en.Session.outline, en.Session.end]);
+    expect(names).toEqual([en.Session.ask.voice.ask, en.Session.typeQuestion, en.Session.pause, en.Session.slides, en.Session.outline, en.Session.end]);
     /* الكلمة الظاهرة جزء من الاسم (WCAG 2.5.3) */
     expect(within(bar).getByRole("button", { name: en.Session.ask.voice.ask }).textContent).toBe(en.Session.ask.voice.short);
-    expect(within(bar).getByRole("button", { name: en.Session.chat }).textContent).toBe(en.Session.chatShort);
+    expect(within(bar).getByRole("button", { name: en.Session.typeQuestion }).textContent).toBe(en.Session.chatShort);
   });
 
   it("presses the tools: Type, Slides and Outline say whether their panel is open, and End asks first", async () => {
     const tl = tools({ slides: true });
     mount(inLesson(), actions(), "en", tl);
     expect(screen.getByRole("button", { name: en.Session.slides }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: en.Session.chat }).getAttribute("aria-pressed")).toBe("false");
-    await userEvent.click(screen.getByRole("button", { name: en.Session.chat }));
+    expect(screen.getByRole("button", { name: en.Session.typeQuestion }).getAttribute("aria-pressed")).toBe("false");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.typeQuestion }));
     await userEvent.click(screen.getByRole("button", { name: en.Session.slides }));
     await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
     await userEvent.click(screen.getByRole("button", { name: en.Session.end }));
-    expect(tl.onChat).toHaveBeenCalledWith(screen.getByRole("button", { name: en.Session.chat }));
+    expect(tl.onChat).toHaveBeenCalledWith(screen.getByRole("button", { name: en.Session.typeQuestion }));
     expect(tl.onSlides).toHaveBeenCalledOnce();
     expect(tl.onOutline).toHaveBeenCalledWith(screen.getByRole("button", { name: en.Session.outline }));
     expect(tl.onEnd).toHaveBeenCalledWith(screen.getByRole("button", { name: en.Session.end }));

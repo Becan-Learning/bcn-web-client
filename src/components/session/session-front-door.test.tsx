@@ -105,7 +105,7 @@ describe("the front door's controls on the Session screen", () => {
     await userEvent.click(await screen.findByRole("button", { name: ar.Session.begin }));
     await finish();   // intro
     act(() => clock.advance(1200));
-    await userEvent.click(screen.getByRole("button", { name: ar.Session.chat }));
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.typeQuestion }));
     const box = screen.getByRole("textbox", { name: ar.Session.ask.label });
     await userEvent.click(box);
     await userEvent.type(box, text);
@@ -128,7 +128,7 @@ describe("the front door's controls on the Session screen", () => {
 
     const confirm = await screen.findByRole("alertdialog", { name: ar.Session.endSession.title });
     expect(confirm.getAttribute("aria-describedby")).toBeTruthy();
-    expect(screen.getByText(ar.Session.ask.control.end_session)).toBeTruthy();
+    expect(within(screen.getByRole("log", { name: ar.Session.ask.transcript })).getByText(ar.Session.ask.control.end_session)).toBeTruthy();
     /* التركيز الأول على «كمّل الحصة»: ضغطة عارضة لا تنهي الحصة */
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: ar.Session.endSession.cancel })));
     expect(timeClient.end).not.toHaveBeenCalled();

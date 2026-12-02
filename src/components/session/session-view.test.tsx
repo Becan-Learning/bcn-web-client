@@ -415,7 +415,7 @@ describe("asking by typing", () => {
     await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
     fake.emit(topicSnapshot());
     /* لوح المحادثة يُفتح من «كتابة» في الشريط؛ فتحه لا ينادي المدرّس (النيّة تركيز الصندوق) */
-    await userEvent.click(await screen.findByRole("button", { name: ar.Session.chat }));
+    await userEvent.click(await screen.findByRole("button", { name: ar.Session.typeQuestion }));
     const box = await screen.findByRole("textbox", { name: ar.Session.ask.label });
     return { ...fake, box, view };
   }
@@ -459,11 +459,11 @@ describe("asking by typing", () => {
 
     const room = made[0]!;
     act(() => room.events.onTutor({ type: "answer_started", turn: 1, answer: "a1", left: 8 }));
-    expect(await screen.findByText(ar.Session.ask.answering)).toBeTruthy();
+    expect(await within(screen.getByRole("log", { name: ar.Session.ask.transcript })).findByText(ar.Session.ask.answering)).toBeTruthy();
     act(() => room.events.onStage({ seq: 0, answer: "a1", op: { op: "remove", target: "a1-x" } }));
     act(() => room.events.onTutor({ type: "answer_ended", answer: "a1", text: "يعني تسجيل الإيراد عند كسبه.", interrupted: true }));
-    expect(await screen.findByText("يعني تسجيل الإيراد عند كسبه.")).toBeTruthy();
-    expect(screen.getByText(ar.Session.ask.interrupted)).toBeTruthy();
+    expect(await within(screen.getByRole("log", { name: ar.Session.ask.transcript })).findByText("يعني تسجيل الإيراد عند كسبه.")).toBeTruthy();
+    expect(within(screen.getByRole("log", { name: ar.Session.ask.transcript })).getByText(ar.Session.ask.interrupted)).toBeTruthy();
     expect(session.tutor).toHaveBeenCalledTimes(2);
     expect(session.liveOp).toHaveBeenCalledOnce();
   });
@@ -576,7 +576,7 @@ describe("asking by typing", () => {
       await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
       await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
       fake.emit(topicSnapshot({ liveAnswersLeft: 0 }));
-      await userEvent.click(await screen.findByRole("button", { name: en.Session.chat }));
+      await userEvent.click(await screen.findByRole("button", { name: en.Session.typeQuestion }));
       const box = await screen.findByRole("textbox", { name: en.Session.ask.label });
       expect((box as HTMLInputElement).disabled).toBe(true);
       expect(within(screen.getByRole("group", { name: en.Session.controls })).getByRole("status").textContent).toBe(en.Session.ask.blocked.live_answers_used_up);
@@ -737,7 +737,7 @@ describe("asking by typing", () => {
       expect(log.textContent).not.toContain(ar.Session.ask.voice.transcribing);
       act(() => made[0]!.events.onTutor({ type: "answer_started", turn: 1, answer: "a1", left: 8 }));
       act(() => made[0]!.events.onTutor({ type: "answer_ended", answer: "a1", text: "الجواب", interrupted: false }));
-      expect(await screen.findByText("الجواب")).toBeTruthy();
+      expect(await within(screen.getByRole("log", { name: ar.Session.ask.transcript })).findByText("الجواب")).toBeTruthy();
     });
 
     it("announces the transcript as a new item in the log, and sends a spoken refusal after heard back to the mic", async () => {
@@ -745,14 +745,14 @@ describe("asking by typing", () => {
       await userEvent.click(micButton());
       await userEvent.click(await screen.findByRole("button", { name: ar.Session.ask.voice.send }));
       await waitFor(() => expect(made[0]!.sent).toHaveLength(2));
-      const pending = screen.getByText(ar.Session.ask.voice.transcribing);
+      const pending = within(screen.getByRole("log", { name: ar.Session.ask.transcript })).getByText(ar.Session.ask.voice.transcribing);
       act(() => made[0]!.events.onTutor({ type: "heard", turn: 1, text: "ما هو أساس الاستحقاق؟" }));
       expect(pending.isConnected).toBe(false);
       const log = screen.getByRole("log", { name: ar.Session.ask.transcript });
       expect(log.getAttribute("aria-live")).toBe("polite");
       expect(log.textContent).toContain(`${ar.Session.ask.voice.heard} ما هو أساس الاستحقاق؟`);
       act(() => made[0]!.events.onTutor({ type: "refused", turn: 1, reason: "unavailable" }));
-      expect(await screen.findByText(ar.Session.ask.voice.refusedHeard)).toBeTruthy();
+      expect(await within(screen.getByRole("log", { name: ar.Session.ask.transcript })).findByText(ar.Session.ask.voice.refusedHeard)).toBeTruthy();
     });
 
     it("says what an unheard question needs when it is refused with no transcript", async () => {
@@ -761,7 +761,7 @@ describe("asking by typing", () => {
       await userEvent.click(await screen.findByRole("button", { name: ar.Session.ask.voice.send }));
       await waitFor(() => expect(made[0]!.sent).toHaveLength(2));
       act(() => made[0]!.events.onTutor({ type: "refused", turn: 1, reason: "unavailable" }));
-      expect(await screen.findByText(ar.Session.ask.voice.refusedUnheard)).toBeTruthy();
+      expect(await within(screen.getByRole("log", { name: ar.Session.ask.transcript })).findByText(ar.Session.ask.voice.refusedUnheard)).toBeTruthy();
     });
 
     it("says so, instead of doing nothing, when the core will not take a question yet", async () => {
@@ -1133,7 +1133,7 @@ describe("the classic layout around the Stage", () => {
   it("opens the chat beside the Stage from the bar without calling the tutor, and Escape closes it back to its button", async () => {
     const { session, emit } = await playing();
     emit(inTopic());
-    const chat = await screen.findByRole("button", { name: en.Session.chat });
+    const chat = await screen.findByRole("button", { name: en.Session.typeQuestion });
     expect(screen.queryByRole("textbox")).toBeNull();
     await userEvent.click(chat);
     const panel = screen.getByRole("region", { name: en.Session.chat });
@@ -1151,12 +1151,86 @@ describe("the classic layout around the Stage", () => {
   it("opens the chat by itself when the student taps a part of the Stage, and folds it when the Discussion ends", async () => {
     const { emit } = await playing();
     emit(inTopic());
-    await screen.findByRole("button", { name: en.Session.chat });
+    await screen.findByRole("button", { name: en.Session.typeQuestion });
     const chip = { id: "cp/b", chain: ["cp", "cp/b"], meaning: "choice", text: "Accrual basis" };
     emit(inTopic({ discussion: { opened: "base", turns: 0 }, chip }));
     const panel = await screen.findByRole("region", { name: en.Session.chat });
     expect(within(panel).getByText("Accrual basis")).toBeTruthy();
-    expect(screen.getByRole("button", { name: en.Session.chat }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: en.Session.typeQuestion }).getAttribute("aria-pressed")).toBe("true");
+    /* «كمّل»: انتهى النقاش فينطوي اللوح */
+    emit(inTopic({ discussion: null, chip: null }));
+    expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
+    expect(screen.getByRole("button", { name: en.Session.typeQuestion }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("gives focus to the bar's Type button when a chat that opened by itself is closed, and drops the hidden chip", async () => {
+    const { session, emit } = await playing();
+    emit(inTopic());
+    await screen.findByRole("button", { name: en.Session.typeQuestion });
+    const chip = { id: "cp/b", chain: ["cp", "cp/b"], meaning: "choice", text: "Accrual basis" };
+    emit(inTopic({ discussion: { opened: "base", turns: 0 }, chip }));
+    const panel = await screen.findByRole("region", { name: en.Session.chat });
+    within(panel).getByRole("button", { name: en.Session.closeChat }).focus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.typeQuestion }));
+    /* شريحة لا تُرى لا تُرسل مع سؤال بالصوت لاحق */
+    expect(session.removeChip).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the typed draft when the chat is closed and opened again", async () => {
+    const { emit } = await playing();
+    emit(inTopic());
+    const type = await screen.findByRole("button", { name: en.Session.typeQuestion });
+    await userEvent.click(type);
+    const box = screen.getByRole("textbox", { name: en.Session.ask.label });
+    await userEvent.type(box, "What is accrual");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.click(type);
+    expect((screen.getByRole("textbox", { name: en.Session.ask.label }) as HTMLInputElement).value).toBe("What is accrual");
+  });
+
+  it("announces chat lines from one live region that outlives the panel; the visible transcript is not live", async () => {
+    const { emit } = await playing();
+    emit(inTopic());
+    const log = await screen.findByRole("log", { name: en.Session.ask.transcript });
+    expect(log.className).toContain("sr-only");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.typeQuestion }));
+    const panel = screen.getByRole("region", { name: en.Session.chat });
+    expect(panel.contains(log)).toBe(false);
+    expect(panel.querySelector("[aria-live]")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
+    expect(screen.getByRole("log", { name: en.Session.ask.transcript })).toBe(log);
+  });
+
+  it("gives the whole lower half to the chat on a phone while it is open, and brings the slides back after", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener: () => {}, removeEventListener: () => {} }));
+    const { emit } = await playing();
+    emit(inTopic());
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.typeQuestion }));
+    expect(screen.getByRole("region", { name: en.Session.chat })).toBeTruthy();
+    expect(screen.queryByText(en.Session.Slides.none)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
+    expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
+  });
+
+  it("closes the outline when the width crosses 768px instead of reopening it in the other shape", async () => {
+    let phone = false;
+    const listeners = new Set<() => void>();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      get matches() { return query.includes("max-width") ? phone : false; },
+      addEventListener: (_: string, l: () => void) => listeners.add(l),
+      removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+    }));
+    const { emit } = await playing();
+    emit(inTopic());
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
+    expect(screen.getByRole("region", { name: en.Session.outlineTitle })).toBeTruthy();
+    act(() => { phone = true; for (const l of [...listeners]) l(); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("region", { name: en.Session.outlineTitle })).toBeNull();
+    expect(screen.getByRole("button", { name: en.Session.outline }).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("expands the folded rail into the outline from the bar, and folds it back", async () => {

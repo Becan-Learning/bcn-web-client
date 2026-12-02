@@ -66,8 +66,9 @@ type SessionViewProps = {
 
 type Stage = "idle" | "opening" | "playing" | "coming-soon" | "used-up";
 
-/* عرض المسرح: أكبر ما يسعه صندوقه عرضًا، وارتفاعًا بعد سطر النصّ المنطوق تحته (3rem وفجوة 0.5rem) */
-const STAGE_WIDTH = "w-[min(100cqw,calc((100cqh-3.5rem)*1000/560))]";
+/* عرض المسرح: أكبر ما يسعه صندوقه عرضًا، وارتفاعًا بعد النصّ المنطوق تحته (`--caption-h`: ثلاثة أسطر محجوزة دائمًا، وفجوة
+   0.5rem). جملة أطول من ثلاثة أسطر تُمرَّر داخل مكانها ولا تدفع المسرح فتقصّه */
+const STAGE_WIDTH = "w-[min(100cqw,calc((100cqh-var(--caption-h)-0.5rem)*1000/560))]";
 
 export function SessionView(props: SessionViewProps) {
   const { courseSlug, chapterNo, origins } = props;
@@ -439,15 +440,16 @@ function Playing({
   /* جولة أول حصة: حين يظهر الشريط بما فيه «اسأل» (بعد بدء التحية، وقبل خطأ أو نهاية) */
   const tourReady = snapshot !== null && ask !== null && !snapshot.error && !snapshot.loading && snapshot.ended === null && snapshot.phase !== "time-up";
 
-  /* لوح المحادثة (كلوح الشات القديم، يُفتح من «كتابة» في الشريط): ينفتح وحده حين ينقر الطالب جزءًا من المسرح أو يصل سطر
+  /* لوح المحادثة (كلوح الشات القديم، يُفتح من «اكتب» في الشريط): ينفتح وحده حين ينقر الطالب جزءًا من المسرح أو يصل سطر
      جديد إلى المحادثة، ويُطوى وحده حين ينتهي النقاش. يقف بجانب المسرح لا فوقه: الإجابة الحيّة تُرسم على المسرح (W5). */
   const [chatOpen, setChatOpen] = useState(false);
   const chip = snapshot?.chip ?? null;
-  const [seenAsk, setSeenAsk] = useState({ turns: 0, chip: null as typeof chip });
-  if (askState.turns.length !== seenAsk.turns || chip !== seenAsk.chip) {
+  const discussing = (snapshot?.discussion ?? null) !== null;
+  const [seenAsk, setSeenAsk] = useState({ turns: 0, chip: null as typeof chip, discussing: false });
+  if (askState.turns.length !== seenAsk.turns || chip !== seenAsk.chip || discussing !== seenAsk.discussing) {
     if (askState.turns.length > seenAsk.turns || (chip !== null && chip !== seenAsk.chip)) setChatOpen(true);
-    else if (askState.turns.length === 0 && seenAsk.turns > 0) setChatOpen(false);
-    setSeenAsk({ turns: askState.turns.length, chip });
+    else if ((seenAsk.discussing && !discussing) || (askState.turns.length === 0 && seenAsk.turns > 0)) setChatOpen(false);
+    setSeenAsk({ turns: askState.turns.length, chip, discussing });
   }
   const chatOpener = useRef<HTMLElement | null>(null);
   const chatPanel = useRef<HTMLElement>(null);
@@ -456,9 +458,17 @@ function Playing({
     if (chatOpen && focusChat.current) chatPanel.current?.focus();
     focusChat.current = false;
   }, [chatOpen]);
+  /* المسوّدة في الشاشة لا في الصندوق: تبقى إن أُغلق اللوح وفُتح */
+  const [draft, setDraft] = useState("");
+  /* إغلاق اللوح باليد (×، Escape، «اكتب»): الشريحة المحدّدة تُزال، فلا تُرسل وهي لا تُرى مع سؤال بالصوت لاحق. والتركيز إلى من
+     فتحه، وإلا (فُتح وحده بنقرة على المسرح) إلى «اكتب» في الشريط، وإلا «وقّف» */
   const closeChat = () => {
+    if (snapshot?.chip) ask?.flow.removeChip();
     setChatOpen(false);
-    chatOpener.current?.focus();
+    const opener = chatOpener.current;
+    chatOpener.current = null;
+    const target = opener?.isConnected ? opener : document.querySelector<HTMLElement>('[data-tool="chat"]') ?? document.querySelector<HTMLElement>("[data-session-pause]");
+    target?.focus();
   };
 
   /* الشرائح بجانب المسرح، مفتوحة أول الحصة: صفحة المصدر من النواة، والسابقة تبقى أثناء جلبٍ فلا تومض «لا شرائح» */
@@ -471,6 +481,12 @@ function Playing({
   /* الفهرس: من 768px العمود على حافة البداية يمتدّ إلى لوح الفهرس، وعلى الجوال الورقة من الأسفل */
   const mobile = useIsMobile();
   const [outlineOpen, setOutlineOpen] = useState(false);
+  /* عبور 768px يبدّل شكل الفهرس (ورقة ↔ عمود): لا يُفتح بالشكل الآخر وحده */
+  const [outlineShape, setOutlineShape] = useState(mobile);
+  if (outlineShape !== mobile) {
+    setOutlineShape(mobile);
+    setOutlineOpen(false);
+  }
   const outlineOpener = useRef<HTMLElement | null>(null);
   const toggleOutline = (opener: HTMLElement) => {
     if (outlineOpen) {
@@ -499,9 +515,13 @@ function Playing({
   const tools: SessionTools = {
     chat: chatOpen,
     onChat: (opener) => {
+      if (chatOpen) {
+        closeChat();
+        return;
+      }
       chatOpener.current = opener;
-      focusChat.current = !chatOpen;
-      setChatOpen(!chatOpen);
+      focusChat.current = true;
+      setChatOpen(true);
     },
     slides: slidesOpen,
     onSlides: () => setSlidesOpen((open) => !open),
@@ -513,14 +533,10 @@ function Playing({
     },
   };
 
-  const transcript = (
-    <AskTranscript
-      turns={askState.turns}
-      lang={lang}
-      onRetry={(turn) => ask?.flow.retry(turn)}
-      className="min-h-0 flex-1"
-    />
-  );
+  /* على الجوال لا يتّسع العمود السفلي للمحادثة والشرائح معًا: المحادثة تأخذه كله ما دامت مفتوحة، ويتقاسم المسرح والعمود
+     الارتفاع نصفين؛ والشرائح تعود حين تُغلق */
+  const chatOnPhone = mobile && chatOpen;
+  const slidesShown = slidesOpen && !chatOnPhone;
 
   return (
     <Shell reduce={reduce}>
@@ -551,10 +567,10 @@ function Playing({
         ) : null}
 
         {/* المسرح وشريطه — 3 من 5 (ارتفاعًا على الجوال، وعرضًا بعد العمود على الأعرض)، ولا ينزل عن 20rem */}
-        <div className="flex min-h-0 min-w-0 flex-[3] flex-col md:min-w-[20rem]">
+        <div className={`flex min-h-0 min-w-0 flex-col md:min-w-[20rem] ${chatOnPhone ? "flex-1" : "flex-[3]"}`}>
           {/* المسرح بنسبته (1000 × 560) أكبر ما يسعه صندوقه في المحورين (وحدات الحاوية)، والنصّ المنطوق تحته مباشرةً: الاثنان
               معًا في وسط المساحة فلا تنفصل الجملة عن السبورة */}
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden [container-type:size]">
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden [--caption-h:calc(3*0.875rem*1.75)] [container-type:size] md:[--caption-h:calc(3*1rem*1.75)]">
             {/* الصندوق بنسبة المسرح بالضبط: النقر يُحسب من حدّه، فلا تجاوز بلا حشو. للنقر بالمؤشر وحده؛ مكافئه لقارئ الشاشة
                 ولوحة المفاتيح أزرار الاختيار في الشريط، والنصّ المنطوق تحته */}
             <svg
@@ -573,7 +589,7 @@ function Playing({
             <p
               lang={lang}
               dir={lang === "ar" ? "rtl" : "ltr"}
-              className={`min-h-[3rem] shrink-0 px-2 text-center leading-base text-ink-2 ${STAGE_WIDTH}`}
+              className={`h-[var(--caption-h)] shrink-0 overflow-y-auto px-2 text-center text-sm leading-[1.75] text-ink-2 md:text-base ${STAGE_WIDTH}`}
             >
               {sentence}
             </p>
@@ -599,8 +615,8 @@ function Playing({
 
         {/* 2 من 5 بعد المسرح: لوح المحادثة فوق الشرائح حين يُفتح، والشرائح تملأ ما بقي. ولا ينزل عن 19rem فتبقى الشريحة مقروءة
             عند 768px */}
-        {slidesOpen || chatOpen ? (
-          <aside className="flex min-h-0 w-full min-w-0 flex-[2] flex-col gap-2 md:min-w-[19rem]">
+        {slidesShown || chatOpen ? (
+          <aside className={`flex min-h-0 w-full min-w-0 flex-col gap-2 md:min-w-[19rem] ${chatOnPhone ? "flex-1" : "flex-[2]"}`}>
             {chatOpen ? (
               <section
                 ref={chatPanel}
@@ -612,7 +628,7 @@ function Playing({
                     closeChat();
                   }
                 }}
-                className={`flex min-h-0 flex-col gap-2 rounded-xl border border-line bg-surface-2 p-3 animate-board-in focus-visible:outline-offset-[-2px] ${slidesOpen ? "max-h-[60%] shrink-0" : "flex-1"}`}
+                className={`flex min-h-0 flex-col gap-2 overflow-y-auto rounded-xl border border-line bg-surface-2 p-3 animate-board-in focus-visible:outline-offset-[-2px] ${slidesShown ? "max-h-[60%] shrink-0" : "flex-1"}`}
               >
                 <div className="flex shrink-0 items-center justify-between gap-2">
                   <h2 className="ps-1 text-sm font-semibold text-ink-2">{t("ask.form")}</h2>
@@ -626,19 +642,19 @@ function Playing({
                     <CloseIcon className="h-4 w-4" />
                   </button>
                 </div>
-                {transcript}
-                {ask && snapshot && !snapshot.ended ? <AskComposer flow={ask.flow} snapshot={snapshot} /> : null}
+                <AskTranscript turns={askState.turns} lang={lang} onRetry={(turn) => ask?.flow.retry(turn)} className="min-h-16 flex-1" />
+                {ask && snapshot && !snapshot.ended ? <AskComposer flow={ask.flow} snapshot={snapshot} text={draft} onText={setDraft} /> : null}
               </section>
             ) : null}
-            {slidesOpen ? (
+            {slidesShown ? (
               <div className="flex min-h-0 flex-1 flex-col">
                 <SlidesPane slide={slide} url={slideUrl} />
               </div>
             ) : null}
           </aside>
         ) : null}
-        {/* محادثة النقاش منطقة حيّة دائمة: مطويًّا لوحها تبقى لقارئ الشاشة فيُعلَن ما يصل */}
-        {chatOpen ? null : <div className="sr-only">{transcript}</div>}
+        {/* منطقة الإعلان الدائمة: مرسومة طوال الحصة خارج اللوح، فيُعلَن كل سطر جديد ولو انفتح اللوح معه أو كان مطويًّا */}
+        <AskTranscript turns={askState.turns} lang={lang} announce />
       </main>
       {snapshot && navigable ? (
         <OutlineSheet

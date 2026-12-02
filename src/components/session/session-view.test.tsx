@@ -10,6 +10,7 @@ import en from "../../../messages/en.json";
 import { ContentNotFoundError } from "@/lib/session/content";
 import { openSession } from "@/lib/session/open-session";
 import { MicError } from "@/lib/session/tutor-room";
+import { markTourSeen } from "@/lib/session/tour";
 import { SessionView } from "./session-view";
 import { createPlayback, loadChapterFiles, releasePlayback, startPlayback } from "./play-session";
 
@@ -88,7 +89,7 @@ function fakeSession() {
 
 const tree = (locale: "ar" | "en", minutesRemaining: number | null, origins = { json: "/cdn", media: "https://cdn.example.com" }) => (
   <NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="UTC">
-    <SessionView courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30}
+    <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30}
       origins={origins} minutesRemaining={minutesRemaining} />
   </NextIntlClientProvider>
 );
@@ -117,6 +118,7 @@ const loaded = {
 } as never;
 
 beforeEach(() => {
+  markTourSeen("acc1");
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
   vi.mocked(loadChapterFiles).mockResolvedValue(loaded);
@@ -946,5 +948,52 @@ describe("outcomes that are not a Session", () => {
     await screen.findByRole("alert");
     expect(screen.getByRole("button", { name: "English" }).getAttribute("aria-pressed")).toBe("true");
     error.mockRestore();
+  });
+});
+
+describe("the first-time tour", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  });
+
+  async function openGreeting() {
+    const fake = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(fake.session);
+    const view = mount();
+    await open();
+    await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
+    fake.emit(snapshot());
+    return { ...fake, view };
+  }
+
+  it("shows over the Greeting once the controls are there, without pausing, tapping, asking or calling the tutor, and is gone for good after Done", async () => {
+    const { session, view } = await openGreeting();
+    expect(await screen.findByRole("heading", { name: ar.Session.tour.ask.title })).toBeTruthy();
+    /* the Start button stays usable: the tour does not block the flow */
+    expect(screen.getByRole("button", { name: ar.Session.begin })).toBeTruthy();
+
+    for (const key of ["next", "next", "done"] as const) await userEvent.click(screen.getByRole("button", { name: ar.Session.tour[key] }));
+    expect(screen.queryByRole("heading", { name: ar.Session.tour.pause.title })).toBeNull();
+
+    expect(session.pause).not.toHaveBeenCalled();
+    expect(session.handleTap).not.toHaveBeenCalled();
+    expect(session.ask).not.toHaveBeenCalled();
+    expect(session.start).not.toHaveBeenCalled();
+    expect(tutor.dispatch).not.toHaveBeenCalled();
+    expect(rooms.connect).not.toHaveBeenCalled();
+
+    view.unmount();
+    const again = await openGreeting();
+    await screen.findByRole("textbox", { name: ar.Session.ask.label });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    again.view.unmount();
+  });
+
+  it("keeps the Session usable while it is open: Start works from the Greeting", async () => {
+    const { session } = await openGreeting();
+    await screen.findByRole("heading", { name: ar.Session.tour.ask.title });
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.begin }));
+    expect(session.start).toHaveBeenCalledOnce();
   });
 });

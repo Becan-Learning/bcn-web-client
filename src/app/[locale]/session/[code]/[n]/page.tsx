@@ -37,7 +37,7 @@ export default async function SessionPage(
   setRequestLocale(locale);
 
   const { code, n } = await props.params;
-  await requireAccount(locale, accountReturnPath(`/session/${code}/${n}`, await props.searchParams));
+  const { user } = await requireAccount(locale, accountReturnPath(`/session/${code}/${n}`, await props.searchParams));
 
   const [result, enrollments, allowanceResult] = await Promise.all([getCourse(code), getEnrollments(), getAllowance()]);
   if (!result.ok) notFound();
@@ -79,6 +79,7 @@ export default async function SessionPage(
 
   return (
     <SessionView
+      accountId={user.id}
       courseName={localize(course.name, locale)}
       courseSlug={course.id}
       chapterNo={chapter.number}

@@ -67,9 +67,9 @@ type SessionViewProps = {
 
 type Stage = "idle" | "opening" | "playing" | "coming-soon" | "used-up";
 
-/* عرض المسرح: أكبر ما يسعه صندوقه عرضًا، وارتفاعًا بعد النصّ المنطوق تحته (`--caption-h`: ثلاثة أسطر محجوزة دائمًا، وفجوة
-   0.5rem). جملة أطول من ثلاثة أسطر تُمرَّر داخل مكانها ولا تدفع المسرح فتقصّه */
-const STAGE_WIDTH = "w-[min(100cqw,calc((100cqh-var(--caption-h)-0.5rem)*1000/560))]";
+/* ارتفاع النصّ المنطوق تحت المسرح: سطران محجوزان دائمًا (`text-sm` على الجوال و`text-base` من 768px، سطر 1.75) وجملة أطول
+   تُمرَّر داخل مكانها فلا تدفع المسرح ولا تقصّه. يُطرح من الارتفاع فلا يبقى تحت المسرح فراغ لا يملؤه إطاره */
+const CAPTION_H = "[--caption-h:calc(2*0.875rem*1.75)] md:[--caption-h:calc(2*1rem*1.75)]";
 
 export function SessionView(props: SessionViewProps) {
   const { courseSlug, chapterNo, origins } = props;
@@ -319,6 +319,10 @@ function Playing({
       },
     });
     session.current = s;
+    /* نسبة الرسم من `viewBox` المحرّك (لا رقم ثابت هنا): على الجوال يأخذ إطار المسرح عرض الشاشة بهذه النسبة فيملؤه الرسم تمامًا،
+       ولأي نسبة يضعها المحرّك لاحقًا. تُكتب على غلاف الإطار مباشرةً فلا إعادة رسم */
+    const box = element.getAttribute("viewBox")?.trim().split(/\s+/).map(Number);
+    if (box && box.length === 4 && box[2] > 0 && box[3] > 0) element.parentElement?.style.setProperty("--stage-ratio", `${box[2]} / ${box[3]}`);
     const unbind = time.bind(s);
     /* مقطع عام لم يُحمَّل (تأكيد وتيرة أو «لا أقدر» ناقص في أصوات الدرس): ليس فشل جلسة. الأمر تمّ والشرح عاد إلى مكانه؛
        لا شريط انقطاع ولا إعادة، والسطر في المحادثة يقول ما حدث. يُسجَّل للمطوّر فقط */
@@ -568,10 +572,12 @@ function Playing({
     element.style.cursor = point.allowed && engine.current?.tapAt(point.x, point.y) ? "pointer" : "";
   };
 
-  /* على الجوال لا يتّسع العمود السفلي للمحادثة والشرائح معًا: المحادثة تأخذه كله ما دامت مفتوحة، ويتقاسم المسرح والعمود
-     الارتفاع نصفين؛ والشرائح تعود حين تُغلق */
+  /* على الجوال لا يتّسع العمود السفلي للمحادثة والشرائح معًا: المحادثة تأخذه كله ما دامت مفتوحة (المسرح يحتفظ بحجمه)؛
+     والشرائح تعود حين تُغلق */
   const chatOnPhone = mobile && chatShown;
   const slidesShown = slidesOpen && !chatOnPhone;
+  /* العمود الجانبي (الشرائح أو المحادثة): على الجوال يملأ ما بين المسرح والشريط، وبدونه يملأ المسرح ما بقي */
+  const aside = slidesShown || chatShown;
 
   return (
     <Shell reduce={reduce}>
@@ -602,68 +608,79 @@ function Playing({
           />
         ) : null}
 
-        {/* المسرح وشريطه — 3 من 5 (ارتفاعًا على الجوال، وعرضًا بعد العمود على الأعرض)، ولا ينزل عن 20rem */}
-        <div className={`flex min-h-0 min-w-0 flex-col md:min-w-[20rem] ${chatOnPhone ? "flex-1" : "flex-[3]"}`}>
-          {/* المسرح بنسبته (1000 × 560) أكبر ما يسعه صندوقه في المحورين (وحدات الحاوية)، والنصّ المنطوق تحته مباشرةً: الاثنان
-              معًا في وسط المساحة فلا تنفصل الجملة عن السبورة */}
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden [--caption-h:calc(3*0.875rem*1.75)] [container-type:size] md:[--caption-h:calc(3*1rem*1.75)]">
-            {/* الصندوق بنسبة المسرح بالضبط: النقر يُحسب من حدّه، فلا تجاوز بلا حشو. للنقر بالمؤشر وحده؛ مكافئه لقارئ الشاشة
-                ولوحة المفاتيح أزرار الاختيار في الشريط، والنصّ المنطوق تحته */}
-            <svg
-              ref={svg}
-              data-tour="stage"
-              aria-hidden="true"
-              onPointerMove={(event) => {
-                if (event.pointerType !== "mouse") return;
-                hover.current = { x: event.clientX, y: event.clientY, allowed: !(askState.blocked && !snapshot?.playback?.checkpoint?.awaiting) };
-                if (!hoverFrame.current) hoverFrame.current = requestAnimationFrame(paintCursor);
-              }}
-              onPointerLeave={() => {
-                hover.current = null;
-                cancelAnimationFrame(hoverFrame.current);
-                hoverFrame.current = 0;
-                if (svg.current) svg.current.style.cursor = "";
-              }}
-              onClick={(event) => {
-                /* بلا إجابات حيّة (W8) النقر على جزء لا يفتح نقاشًا لا يُجاب: يُتجاهل. واختيار إجابة سؤال الفهم يبقى
-                   يعمل (النواة تعدّه نقرًا على المسرح) */
-                if (askState.blocked && !snapshot?.playback?.checkpoint?.awaiting) return;
-                session.current?.handleTap(event.clientX, event.clientY);
-              }}
-              className={`block aspect-[1000/560] shrink-0 rounded-lg border border-line ${STAGE_WIDTH}`}
-            />
+        {/* المسرح وشريطه — 3 من 5 عرضًا بعد العمود من 768px، ولا ينزل عن 20rem. على الجوال يتفكّك الغلاف (`contents`) فيصير المسرح
+            والشرائح والشريط صفًّا واحدًا بهذا الترتيب: المسرح فالشرائح فالشريط (التحكّم في متناول الإبهام) */}
+        <div className="contents md:flex md:min-h-0 md:min-w-[20rem] md:flex-[3] md:flex-col">
+          {/* المسرح ونصّه المنطوق تحته: إطار المسرح يملأ كل ما بين أعلى المساحة والنصّ، بأي نسبة (لا نسبة ثابتة على العنصر)، والرسم
+              يتوسّطه بنسبة `viewBox` المحرّك (`xMidYMid meet`) فما زاد خلفية المسرح داخل الإطار لا فراغ خارجه. على الجوال الإطار بعرض الشاشة
+              ونسبة الرسم (4:3 قبل أن يرسم المحرّك أول إطار)، وإن لم يبقَ عمود لشرائح أو محادثة ملأ هو ما بقي */}
+          <div className={`flex flex-col gap-2 ${CAPTION_H} ${aside ? "shrink-0 md:min-h-0 md:flex-1" : "min-h-0 flex-1"}`}>
+            {/* الإطار والحجم على غلاف لا على الـsvg: المحرّك يكتب `class="bcn-stage"` على الـsvg عند إنشائه فيمحو أي صنف وضعناه عليه.
+                الـsvg يُنسَّق من الغلاف بمحدّدات الأبناء (`[&>svg]`) وخلفيته لون المسرح `--c-bg` الذي يضبطه المحرّك على الـsvg نفسه، فيملأ الإطار
+                كله خلف الرسم المتوسّط. للنقر بالمؤشر وحده؛ مكافئه لقارئ الشاشة ولوحة المفاتيح أزرار الاختيار في الشريط، والنصّ المنطوق تحته.
+                النقر يُحسب بإحداثيات الشاشة و`tapAt`/`handleTap` يعرفان أين يقع الرسم داخل الإطار */}
+            <div
+              className={`relative overflow-hidden rounded-lg border border-line [&>svg]:absolute [&>svg]:inset-0 [&>svg]:block [&>svg]:h-full [&>svg]:w-full [&>svg]:bg-[var(--c-bg)] ${
+                aside ? "max-md:shrink-0 max-md:[aspect-ratio:var(--stage-ratio,4/3)] md:min-h-0 md:flex-1" : "min-h-0 flex-1"
+              }`}
+            >
+              <svg
+                ref={svg}
+                data-tour="stage"
+                aria-hidden="true"
+                onPointerMove={(event) => {
+                  if (event.pointerType !== "mouse") return;
+                  hover.current = { x: event.clientX, y: event.clientY, allowed: !(askState.blocked && !snapshot?.playback?.checkpoint?.awaiting) };
+                  if (!hoverFrame.current) hoverFrame.current = requestAnimationFrame(paintCursor);
+                }}
+                onPointerLeave={() => {
+                  hover.current = null;
+                  cancelAnimationFrame(hoverFrame.current);
+                  hoverFrame.current = 0;
+                  if (svg.current) svg.current.style.cursor = "";
+                }}
+                onClick={(event) => {
+                  /* بلا إجابات حيّة (W8) النقر على جزء لا يفتح نقاشًا لا يُجاب: يُتجاهل. واختيار إجابة سؤال الفهم يبقى
+                     يعمل (النواة تعدّه نقرًا على المسرح) */
+                  if (askState.blocked && !snapshot?.playback?.checkpoint?.awaiting) return;
+                  session.current?.handleTap(event.clientX, event.clientY);
+                }}
+              />
+            </div>
             {/* النصّ المنطوق: لا سطر قبل نطقه (النمط ٢) */}
             <p
               lang={lang}
               dir={lang === "ar" ? "rtl" : "ltr"}
-              className={`h-[var(--caption-h)] shrink-0 overflow-y-auto px-2 text-center text-sm leading-[1.75] text-ink-2 md:text-base ${STAGE_WIDTH}`}
+              className="h-[var(--caption-h)] shrink-0 overflow-y-auto px-2 text-center text-sm leading-[1.75] text-ink-2 md:text-base"
             >
               {sentence}
             </p>
           </div>
-          {snapshot?.ended ? (
-            <SessionEnded reason={snapshot.ended} onBack={onExit} />
-          ) : snapshot ? (
-            <SessionControls
-              snapshot={snapshot}
-              lang={lang}
-              actions={actions}
-              tools={tools}
-              jumpFailed={jumpFailedAt === place}
-              timeLeft={<TimeLeftNote secondsLeft={snapshot.secondsLeft} />}
-              ask={ask ? {
-                blocked: askState.blocked !== null,
-                recording: voiceBusy,
-                status: <AskStatus flow={ask.flow} link={ask.link} />,
-              } : undefined}
-            />
-          ) : null}
+          <div className="order-3 shrink-0 md:order-none">
+            {snapshot?.ended ? (
+              <SessionEnded reason={snapshot.ended} onBack={onExit} />
+            ) : snapshot ? (
+              <SessionControls
+                snapshot={snapshot}
+                lang={lang}
+                actions={actions}
+                tools={tools}
+                jumpFailed={jumpFailedAt === place}
+                timeLeft={<TimeLeftNote secondsLeft={snapshot.secondsLeft} />}
+                ask={ask ? {
+                  blocked: askState.blocked !== null,
+                  recording: voiceBusy,
+                  status: <AskStatus flow={ask.flow} link={ask.link} />,
+                } : undefined}
+              />
+            ) : null}
+          </div>
         </div>
 
         {/* 2 من 5 بعد المسرح: لوح المحادثة فوق الشرائح حين يُفتح، والشرائح تملأ ما بقي. ولا ينزل عن 19rem فتبقى الشريحة مقروءة
-            عند 768px */}
-        {slidesShown || chatShown ? (
-          <aside className={`flex min-h-0 w-full min-w-0 flex-col gap-2 md:min-w-[19rem] ${chatOnPhone ? "flex-1" : "flex-[2]"}`}>
+            عند 768px. على الجوال تحت المسرح وفوق الشريط وتملأ ما بينهما */}
+        {aside ? (
+          <aside className="order-2 flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 md:order-none md:min-w-[19rem] md:flex-[2]">
             {chatShown ? (
               <section
                 ref={chatPanel}

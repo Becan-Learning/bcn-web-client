@@ -9,7 +9,6 @@ import { getCourse, getEnrollments } from "@/lib/auth/courses";
 import { getAllowance } from "@/lib/allowance/server";
 import { slotsFull, startDecision } from "@/lib/allowance/rules";
 import { usedUpQuota } from "@/lib/allowance/presentation";
-import { RATE_PARAM, LIMIT_PARAM, readLimitReached, readRateRoom } from "@/lib/session/rating";
 import { getAccount } from "@/lib/auth/session";
 import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
 
@@ -35,7 +34,6 @@ export default async function CoursePage(props: PageProps<"/[locale]/c/[code]">)
   setRequestLocale(locale);
 
   const { code } = await props.params;
-  const search = await props.searchParams;
   const [result, account] = await Promise.all([getCourse(code), getAccount()]);
   if (!result.ok) notFound();
   const course = result.data;
@@ -58,12 +56,9 @@ export default async function CoursePage(props: PageProps<"/[locale]/c/[code]">)
     }
     : null;
 
-  /* بعد الحصة: كتلة الحدود المستنفدة لمن يملك حصةً هنا (كانت في ملخّص الحصة)، وجملة بلوغ وقت الحصة إن لم تكن الحدود مستنفدة.
-     بطاقة التقييم للحساب وحده؛ الضيف لا حصة له. */
+  /* كتلة الحدود المستنفدة لمن يملك حصةً هنا (كانت في ملخّص الحصة). */
   const startsHere = state === "enrolled" || state === "open";
   const usedUp = startsHere ? usedUpQuota(allowance?.ok ? allowance.data : null) : null;
-  const limitNotice = startsHere && usedUp === null && readLimitReached(search[LIMIT_PARAM]);
-  const rateRoom = account ? readRateRoom(search[RATE_PARAM]) : null;
 
   return (
     <PageShell withFooter>
@@ -78,8 +73,6 @@ export default async function CoursePage(props: PageProps<"/[locale]/c/[code]">)
           opensUnpublished={opensUnpublished}
           slotQuota={slotQuota}
           usedUp={usedUp}
-          limitNotice={limitNotice}
-          rateRoom={rateRoom}
         />
       </Section>
     </PageShell>

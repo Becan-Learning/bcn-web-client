@@ -44,14 +44,6 @@ export default async function PrivacyPage(props: PageProps<"/[locale]/privacy">)
     timeZone: "UTC",
   });
   const richValues = {
-    study: (chunks: ReactNode) => (
-      <Link
-        href="/settings/study"
-        className="font-semibold text-pressable underline underline-offset-4"
-      >
-        {chunks}
-      </Link>
-    ),
     data: (chunks: ReactNode) => (
       <Link
         href="/settings/data"
@@ -105,7 +97,6 @@ export default async function PrivacyPage(props: PageProps<"/[locale]/privacy">)
               t(`sections.voice.points1.${item}`),
             )}
           />
-          <P>{t.rich("sections.voice.paragraph2", richValues)}</P>
         </>
       ),
     },

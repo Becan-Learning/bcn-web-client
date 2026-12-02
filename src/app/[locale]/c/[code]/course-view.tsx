@@ -8,7 +8,6 @@ import { Dialog } from "radix-ui";
 import { PrimaryButton } from "@/components/becan/kit";
 import { QuotaBlock, type CourseSlotQuota } from "@/components/becan/quota";
 import type { UsedUpQuota } from "@/lib/allowance/presentation";
-import { SessionRating } from "./session-rating";
 import { mutateEnrollment } from "./enrollment-mutation";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ArrowForward } from "@/components/becan/icons";
@@ -145,8 +144,6 @@ export function CourseView({
   opensUnpublished,
   slotQuota,
   usedUp = null,
-  limitNotice = false,
-  rateRoom = null,
 }: {
   course: Course;
   chapters: Chapter[];
@@ -157,10 +154,6 @@ export function CourseView({
   slotQuota: CourseSlotQuota | null;
   /* المسجَّل (أو غير المحدود) وقد استنفد حدود استخدامه: كتلة هادئة بما ذاكره وموعد التجدّد. */
   usedUp?: UsedUpQuota | null;
-  /* وصل الطالب من حصة انتهت ببلوغ وقتها ولم تستنفد حدوده: جملة واحدة تقول له ذلك. */
-  limitNotice?: boolean;
-  /* غرفة الحصة التي انتهت للتوّ (`?rate=`): تظهر بطاقة التقييم مرة واحدة. */
-  rateRoom?: string | null;
 }) {
   const t = useTranslations("Course");
   const locale = useLocale();
@@ -215,8 +208,6 @@ export function CourseView({
 
       {usedUp ? (
         <div className="mt-6"><QuotaBlock {...usedUp} /></div>
-      ) : limitNotice ? (
-        <p className="mt-6 max-w-measure rounded-lg bg-tint-amber px-4 py-3 leading-base text-ink">{t("sessionLimit")}</p>
       ) : null}
 
       <div className="mt-6">
@@ -312,8 +303,6 @@ export function CourseView({
           ))}
         </ul>
       </div>
-
-      <SessionRating room={rateRoom} />
     </>
   );
 }

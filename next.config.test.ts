@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getRedirectUrl, unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
+import { getRedirectUrl, getRewrittenUrl, unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
 import nextConfig from "./next.config";
 
 /* صفحات الأسعار والدفع التجريبي والفواتير والاسترجاع حيّة، فلا تحويل
@@ -21,5 +21,17 @@ describe("payment routes", () => {
     });
 
     expect(getRedirectUrl(response)).toBeNull();
+  });
+});
+
+/* ملفات محتوى القاعدة: المنطقة لا ترسل CORS لملفات `.json`، فتُجلب من أصل الصفحة عبر `/cdn/*`. */
+describe("content CDN rewrite", () => {
+  it("serves /cdn/* from the content CDN under the same path", async () => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: "https://becan.test/cdn/courses/demo-ifrs/ch_18/base/chapter.json",
+      nextConfig,
+    });
+
+    expect(getRewrittenUrl(response)).toBe("https://bcn-test.b-cdn.net/courses/demo-ifrs/ch_18/base/chapter.json");
   });
 });

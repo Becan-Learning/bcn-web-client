@@ -3,11 +3,11 @@ import {
   EXPLANATION_LANGUAGE_KEY,
   getExplanationLanguage,
   getServerExplanationLanguage,
+  sessionLang,
   resolveExplanationLanguage,
   setExplanationLanguage,
   subscribeExplanationLanguage,
 } from "./explanation-language";
-import { boardFrame } from "./board/frame";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -62,9 +62,9 @@ describe("explanation language defaults", () => {
   });
 });
 
-describe("board frame", () => {
+describe("session language", () => {
   it.each(["ar", "en"])("follows the explanation independently of interface %s", (locale) => {
-    expect(boardFrame(resolveExplanationLanguage("Arabic", locale))).toEqual({ dir: "rtl", lang: "ar" });
-    expect(boardFrame(resolveExplanationLanguage("English", locale))).toEqual({ dir: "ltr", lang: "en" });
+    expect(sessionLang(resolveExplanationLanguage("Arabic", locale))).toBe("ar");
+    expect(sessionLang(resolveExplanationLanguage("English", locale))).toBe("en");
   });
 });

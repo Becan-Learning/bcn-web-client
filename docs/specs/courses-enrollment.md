@@ -94,11 +94,14 @@ Enrollment, Topic** in [GLOSSARY.md](../../GLOSSARY.md).
 - Content ids: `courseId = course.id`, `chapterId = ch_{n}`. Lessons come from Bunny
   (`getLessons`) and slides from `/api/fetch-bunny/courses/{id}/ch_{n}/slides.pdf`.
   `src/lib/session/content.ts` is deleted.
+- **Superseded 2026-12-02 (W1):** the token flow below is replaced by `POST /api/v1/sessions` (opening a Session, no room); see `docs/STATE.md`.
 - Token: `TokenSource.custom` sends `POST /api/v1/livekit/token` with
   `{ courseId, chapterNumber, language, experience }` and uses `serverUrl` and `token` from the
   response. A non-OK response goes down the existing connection-error path.
 
 ### `/session/[id]/[n]/done` (removed page, now a redirect)
+
+**Superseded 2026-12-02 (W1):** the `/done` redirect, the rating card, `lib/session/rating` and `POST /api/feedback` are deleted with the old Session screen; the "session time is up" sentence went with them. Nothing sends the student to the Course page with `rate` or `limit` any more. W3 adds the end call and may bring a rating back. The used-up Usage block on the Course page stays. What follows is the history.
 
 **Updated 2026-10-20 ([ADR 0006](../adr/0006-students-rate-a-session-from-a-one-time-popup-on-the-course-page.md)):** there is no summary page.
 

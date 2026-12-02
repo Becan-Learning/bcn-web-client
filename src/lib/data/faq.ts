@@ -76,7 +76,6 @@ export const FAQ: FaqGroup[] = [
         a: [
           { ar: "الميكروفون ما يشتغل إلا لما تضغط زر الكلام — ما فيه استماع مستمر.", en: "Your microphone only turns on when you press the talk button. It doesn’t listen continuously." },
           { ar: "صوتك يتحوّل إلى نصّ عشان يفهم بيكان سؤالك، والتسجيل نفسه يُحذف تلقائيًا خلال 24 ساعة. وما نستعمله في تدريب نماذج.", en: "Your voice is converted to text so Becan can understand your question. The recording is automatically deleted within 24 hours and isn’t used to train models." },
-          { ar: "إذا تبيه يبقى 30 يوم عشان تسمعه بنفسك، فيه خيار تشغّله أنت من تفضيلات المذاكرة، ومطفأ افتراضيًا.", en: "If you want to keep it for 30 days to listen back, turn on the option in your study preferences. It’s off by default." },
         ],
       },
       {

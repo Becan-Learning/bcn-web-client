@@ -11,11 +11,11 @@ import { RemainingMinutes } from "@/components/session/remaining-minutes";
 import { redirect } from "@/i18n/navigation";
 import SessionPage from "./page";
 
-const backend = vi.hoisted(() => ({ course: vi.fn(), enrollments: vi.fn(), allowance: vi.fn(), lessons: vi.fn(), account: vi.fn(), push: vi.fn() }));
+const backend = vi.hoisted(() => ({ course: vi.fn(), enrollments: vi.fn(), allowance: vi.fn(), base: vi.fn(), account: vi.fn(), push: vi.fn() }));
 vi.mock("@/lib/auth/courses", () => ({ getCourse: backend.course, getEnrollments: backend.enrollments }));
 vi.mock("@/lib/auth/session", () => ({ requireAccount: backend.account }));
 vi.mock("@/lib/allowance/server", () => ({ getAllowance: backend.allowance }));
-vi.mock("@/lib/session/lessons", () => ({ getLessons: backend.lessons }));
+vi.mock("@/lib/session/content", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/session/content")>(), hasBaseContent: backend.base }));
 vi.mock("next-intl/server", () => ({ setRequestLocale: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ push: backend.push }),
@@ -47,7 +47,7 @@ beforeEach(() => {
   backend.course.mockResolvedValue({ ok: true, data: course });
   backend.enrollments.mockResolvedValue({ ok: true, data: [{ course }] });
   backend.allowance.mockResolvedValue({ ok: true, data: allowance });
-  backend.lessons.mockResolvedValue([]);
+  backend.base.mockResolvedValue(true);
 });
 
 async function render(locale: "ar" | "en" = "ar") {
@@ -56,7 +56,7 @@ async function render(locale: "ar" | "en" = "ar") {
 }
 
 describe("Session page allowance gate", () => {
-  it.each(["ar", "en"] as const)("blocks exhausted sessions or minutes in %s without mounting the token requester", async (locale) => {
+  it.each(["ar", "en"] as const)("blocks exhausted sessions or minutes in %s without opening a Session", async (locale) => {
     for (const [sessions, seconds] of [[6, 2281], [4, 3421], [4, 3600]]) {
       backend.allowance.mockResolvedValue({ ok: true, data: { ...allowance, usage: { ...allowance.usage, sessions, seconds } } });
       const html = await render(locale);
@@ -85,7 +85,7 @@ describe("Session page allowance gate", () => {
       expect(html.match(/bg-pressable/g)).toHaveLength(1);
       expect(html).not.toMatch(/SAR|ريال/);
       expect(SessionView).not.toHaveBeenCalled();
-      expect(backend.lessons).not.toHaveBeenCalled();
+      expect(backend.base).not.toHaveBeenCalled();
     }
   });
 
@@ -95,7 +95,7 @@ describe("Session page allowance gate", () => {
     expect(html).toContain(locale === "ar" ? "باقي لك 13 دقيقةً في دورة الاستخدام هذي" : "You have 13 minutes left in this usage period");
     expect(html).toContain("text-ink-2");
     expect(html).not.toMatch(/amber|pressable|[٠-٩]/);
-    expect(backend.lessons).toHaveBeenCalledOnce();
+    expect(backend.base).toHaveBeenCalledOnce();
   });
 
   it.each(["network", "http", "invalid"])("keeps today's start screen after a %s allowance failure", async (kind) => {
@@ -123,7 +123,7 @@ describe("Session page allowance gate", () => {
     expect(vi.mocked(SessionView).mock.calls[0][0]).toMatchObject({ minutesRemaining: null });
   });
 
-  it("uses a fresh allowance on the next server render after a token refusal", async () => {
+  it("uses a fresh allowance on the next server render after a refused open", async () => {
     expect(await render()).toContain("data-session-view");
     vi.mocked(SessionView).mockClear();
     backend.allowance.mockResolvedValue({ ok: true, data: { ...allowance, usage: { ...allowance.usage, sessions: 6 } } });
@@ -143,7 +143,7 @@ describe("Session page start gates", () => {
     await call();
     expect(redirect).toHaveBeenCalledWith({ locale: "ar", href: "/c/math-101" });
     expect(SessionView).not.toHaveBeenCalled();
-    expect(backend.lessons).not.toHaveBeenCalled();
+    expect(backend.base).not.toHaveBeenCalled();
   });
   it("redirects when enrollments cannot be read", async () => {
     backend.enrollments.mockResolvedValue({ ok: false, kind: "network" });
@@ -190,7 +190,53 @@ describe("Session page start gates", () => {
     backend.allowance.mockResolvedValue({ ok: true, data: unlimited });
     expect(await render()).toContain("data-session-view");
     expect(redirect).not.toHaveBeenCalled();
-    expect(vi.mocked(SessionView).mock.calls[0][0]).toMatchObject({ content: { courseId: "math-101", chapterId: "ch_1" } });
+    expect(vi.mocked(SessionView).mock.calls[0][0]).toMatchObject({ courseSlug: "math-101", chapterNo: 1 });
+  });
+});
+
+describe("Session page base content", () => {
+  const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&#x27;/g, "'");
+
+  it.each(["ar", "en"] as const)("shows coming soon in %s, with no session view, when the chapter has no base content", async (locale) => {
+    backend.base.mockResolvedValue(false);
+    const html = await render(locale);
+    const msgs = (locale === "ar" ? ar : en).Session;
+    expect(text(html)).toContain(msgs.comingSoonTitle);
+    expect(text(html)).toContain(course.chapters[0].title[locale]);
+    expect(html).toContain('data-theme="dark" data-surface="session"');
+    expect(html).toContain(msgs.backCourse);
+    expect(html).not.toContain("data-session-view");
+    expect(SessionView).not.toHaveBeenCalled();
+  });
+
+  it("looks for the Chapter's base content on the CDN of the Course and Chapter number", async () => {
+    await render();
+    expect(backend.base).toHaveBeenCalledWith("https://bcn-test.b-cdn.net", "math-101", 1);
+  });
+
+  it("hands the session view the same-origin JSON path and the direct media origin", async () => {
+    await render();
+    expect(vi.mocked(SessionView).mock.calls[0][0]).toMatchObject({
+      origins: { json: "/cdn", media: "https://bcn-test.b-cdn.net" },
+    });
+  });
+
+  it("lets the browser fetch JSON from the CDN directly when CONTENT_CDN_DIRECT is set", async () => {
+    vi.stubEnv("CONTENT_CDN_DIRECT", "1");
+    try {
+      await render();
+      expect(vi.mocked(SessionView).mock.calls[0][0]).toMatchObject({
+        origins: { json: "https://bcn-test.b-cdn.net", media: "https://bcn-test.b-cdn.net" },
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("does not look for base content for a student who is not enrolled", async () => {
+    backend.enrollments.mockResolvedValue({ ok: true, data: [] });
+    await SessionPage({ params: Promise.resolve({ locale: "ar", code: course.id, n: "1" }), searchParams: Promise.resolve({}) });
+    expect(backend.base).not.toHaveBeenCalled();
   });
 });
 

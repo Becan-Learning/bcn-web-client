@@ -76,22 +76,17 @@ session; nothing outside a session counts or shows Topics.
 _Avoid_: lesson, section, step
 
 **Checkpoint** (سؤال الفهم):
-A question the tutor puts to the student during a session to confirm they understood a topic.
-It is open from the moment the tutor has finished asking it until the tutor judges an answer or
-moves on. After a wrong answer the tutor explains again and asks again; each ask is opened and
-closed on its own. Topics without one end on a readiness question, which is not a checkpoint.
+A question put to the student after a topic to confirm they understood it, asked and judged on the
+device (the answer is a tap on a choice or a number typed in the field under the board). It is open
+from the moment its ask has finished until the student answers or skips. After a wrong answer a
+recorded explanation plays and it is asked again, once; each ask is opened and closed on its own.
+Nothing about an answer is stored.
 _Avoid_: question (alone), quiz, assessment, open question
 
 **Student question** (سؤال الطالب):
 A spoken question the student deliberately starts by pressing Ask, cutting the tutor off
 mid-explanation. Outside a student question the tutor does not hear the student's voice.
 _Avoid_: question (alone), interruption, voice message
-
-**Rating** (تقييم الحصة):
-What the student says about a Session once it has ended: one to five stars and an optional note. It is asked once, in a
-small card on the Course page the student lands on after the Session, and is stored against the Session's room so it is read
-beside what the tutor recorded about it. An unrated Session is not asked again.
-_Avoid_: feedback, review, survey, summary (the removed page)
 
 ## Plans
 

@@ -1,5 +1,8 @@
 export type ExplanationLanguage = "Arabic" | "English";
 
+/** لغة الشرح كما يعرفها المشغّل: تحدّد لغة المسرح واتجاهه، لا لغة الواجهة. */
+export const sessionLang = (language: ExplanationLanguage) => (language === "Arabic" ? "ar" : "en");
+
 export const EXPLANATION_LANGUAGE_KEY = "becan:explanation-language";
 const CHANGE_EVENT = "becan:explanation-language-change";
 

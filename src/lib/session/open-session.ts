@@ -30,8 +30,10 @@ export type OpenedSession = {
 
 export type OpenOutcome =
   | { kind: "opened"; session: OpenedSession }
-  /** حدّ الحصص أو الدقائق: تُعاد قراءة الصفحة فتعرض حالة الاستنفاد كما كانت. */
+  /** حدّ الحصص أو الدقائق (قد يرفضه الخادم والصفحة رأته متاحًا): تُعرض حالة الاستنفاد من هذا الناتج مباشرة. */
   | { kind: "used-up" }
+  /** انتهت جلسة الدخول: يعود الطالب إلى تسجيل الدخول. */
+  | { kind: "signed-out" }
   /** غير مسجَّل أو الفصل غير منشور: تُعاد قراءة الصفحة فتقرّر. */
   | { kind: "not-allowed" }
   | { kind: "failed" };
@@ -56,6 +58,7 @@ export async function openSession(
     const parsed = openedSessionSchema.safeParse(body);
     return parsed.success ? { kind: "opened", session: parsed.data } : { kind: "failed" };
   }
+  if (response.status === 401) return { kind: "signed-out" };
   const code = backendErrorSchema.safeParse(body);
   const errorCode = code.success ? code.data.error.code : undefined;
   if (response.status === 403 && (errorCode === "SESSIONS_USED_UP" || errorCode === "MINUTES_USED_UP")) return { kind: "used-up" };

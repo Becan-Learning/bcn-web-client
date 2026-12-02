@@ -38,6 +38,11 @@ describe("openSession", () => {
     expect(await openSession(input, error(403, code))).toEqual({ kind: "not-allowed" });
   });
 
+  it("maps 401 to signed-out, whatever the body", async () => {
+    expect(await openSession(input, error(401, "UNAUTHORIZED"))).toEqual({ kind: "signed-out" });
+    expect(await openSession(input, vi.fn(async () => new Response("", { status: 401 })))).toEqual({ kind: "signed-out" });
+  });
+
   it("fails on other errors, on a malformed answer and when the network is down", async () => {
     expect(await openSession(input, error(500, "INTERNAL"))).toEqual({ kind: "failed" });
     expect(await openSession(input, reply(200, { sessionId: "x" }))).toEqual({ kind: "failed" });

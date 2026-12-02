@@ -11,7 +11,11 @@ export const chapterId = (chapterNumber: number) => `ch_${chapterNumber}`;
 export const chapterBasePath = (courseId: string, chapterNumber: number) =>
   `courses/${courseId}/${chapterId(chapterNumber)}/base/`;
 
-/** هل نُشر محتوى القاعدة؟ يُقرأ على الخادم: 404 وحده يعني «لا». غير ذلك (شبكة، 5xx) نفتح الصفحة وتعالج الجلسة التعذّر بإعادة المحاولة. */
+/** Bunny يردّ على ملف غير موجود بـ404، وبـ403 تحت بعض قواعد المنطقة: كلاهما «لم يُنشر بعد». */
+const isMissing = (status: number) => status === 404 || status === 403;
+
+/** هل نُشر محتوى القاعدة؟ يُقرأ على الخادم فيظهر «قريبًا» من أول رسم بلا تنزيل المسرح: 404 أو 403 يعني «لا».
+    غير ذلك (شبكة، مهلة 3 ثوانٍ، 5xx) نفتح الصفحة وتعالج الجلسة التعذّر بإعادة المحاولة. */
 export async function hasBaseContent(
   cdnUrl: string,
   courseId: string,
@@ -22,15 +26,15 @@ export async function hasBaseContent(
     const response = await fetchImpl(`${cdnUrl}/${chapterBasePath(courseId, chapterNumber)}chapter.json`, {
       method: "HEAD",
       cache: "no-store",
-      signal: AbortSignal.timeout(5_000),
+      signal: AbortSignal.timeout(3_000),
     });
-    return response.status !== 404;
+    return !isMissing(response.status);
   } catch {
     return true;
   }
 }
 
-/** ملف غير موجود على الشبكة (404). */
+/** ملف غير موجود على الشبكة (404 أو 403، انظر `isMissing`). */
 export class ContentNotFoundError extends Error {}
 
 export type ContentOrigins = {
@@ -53,7 +57,7 @@ export function createContentLoader(
   const roots = (origin: string) => ({ chapter: `${origin}/${chapterBasePath(courseId, chapterNumber)}`, storage: `${origin}/` });
   const notFound: typeof fetch = async (input, init) => {
     const response = await fetchImpl(input, init);
-    if (response.status === 404) throw new ContentNotFoundError(String(input));
+    if (isMissing(response.status)) throw new ContentNotFoundError(String(input));
     return response;
   };
   const json = createFetchLoader(roots(origins.json), notFound);

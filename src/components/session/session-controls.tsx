@@ -21,7 +21,10 @@ export type SessionActions = {
   startOver: () => void;
   togglePause: () => void;
   skip: () => void;
+  answerChoice: (key: string) => void;
   answerNumber: (value: number, text: string) => void;
+  /** يعيد إنشاء الجلسة في مكانها بعد فشل في النواة (بلا `POST /sessions` جديد) */
+  retry: () => void;
   backToCourse: () => void;
 };
 
@@ -48,7 +51,7 @@ export function SessionControls({
     return (
       <Bar>
         <p role="alert" className="min-w-0 flex-1 leading-base text-ink-2">{t("connectionFailed")}</p>
-        <button type="button" onClick={() => window.location.reload()} className={PRIMARY}>{t("retry")}</button>
+        <button type="button" onClick={actions.retry} className={PRIMARY}>{t("retry")}</button>
         <button type="button" onClick={actions.backToCourse} className={SECONDARY}>{t("backCourse")}</button>
       </Bar>
     );
@@ -62,7 +65,7 @@ export function SessionControls({
   return (
     <Bar>
       {pausable ? (
-        <button type="button" onClick={actions.togglePause} aria-pressed={!playback?.playing} className={SECONDARY}>
+        <button type="button" onClick={actions.togglePause} className={SECONDARY}>
           {playback?.playing ? t("pause") : t("play")}
         </button>
       ) : null}
@@ -103,12 +106,45 @@ export function SessionControls({
               onAnswer={actions.answerNumber}
             />
           ) : (
-            <p className="min-w-0 flex-1 text-sm leading-base text-ink-2">{t("tapAnswer")}</p>
+            <>
+              <p className="min-w-0 flex-1 text-sm leading-base text-ink-2">{t("tapAnswer")}</p>
+              {/* مكافئ النقر لمن لا يملك مؤشرًا (لوحة مفاتيح، قارئ شاشة): مخفي بصريًا ويظهر حين يأخذ أحدُ أزراره التركيز،
+                  فلا يكرّر للجميع ما يرونه على المسرح */}
+              <div className="sr-only focus-within:not-sr-only focus-within:basis-full">
+                <ChoiceButtons lang={lang} checkpoint={checkpoint} onChoose={actions.answerChoice} />
+              </div>
+            </>
           )}
           <button type="button" onClick={actions.skip} className={SECONDARY}>{t("skip")}</button>
         </>
       ) : null}
     </Bar>
+  );
+}
+
+function ChoiceButtons({
+  lang,
+  checkpoint,
+  onChoose,
+}: {
+  lang: Lang;
+  checkpoint: NonNullable<NonNullable<SessionSnapshot["playback"]>["checkpoint"]>;
+  onChoose: (key: string) => void;
+}) {
+  return (
+    <div role="group" aria-label={checkpoint.question} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} className="flex flex-wrap gap-2">
+      {checkpoint.choices.map((choice) => (
+        <button
+          key={choice.key}
+          type="button"
+          disabled={checkpoint.disabled.includes(choice.key)}
+          onClick={() => onChoose(choice.key)}
+          className={`${SECONDARY} text-start disabled:opacity-50`}
+        >
+          {choice.text}
+        </button>
+      ))}
+    </div>
   );
 }
 

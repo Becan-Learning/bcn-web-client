@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { motion } from "motion/react";
 import { useRouter } from "@/i18n/navigation";
 import { QuotaBlock } from "@/components/becan/quota";
@@ -61,6 +61,8 @@ export function SessionComingSoon({ courseName, courseSlug, chapterNo, chapterTi
   chapterTitle: string;
 }) {
   const t = useTranslations("Session");
+  const format = useFormatter();
+  const number = (value: number) => format.number(value, { numberingSystem: "latn" });
   const router = useRouter();
   const reduce = useReducedMotion();
   const onExit = () => router.push(`/c/${courseSlug}`);
@@ -69,7 +71,7 @@ export function SessionComingSoon({ courseName, courseSlug, chapterNo, chapterTi
     <SessionShell reduce={reduce}>
       <TopBar phase="idle" courseName={courseName} chapterNo={chapterNo} onExit={onExit} />
       <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto px-5 py-8 md:justify-center md:py-10">
-        <p className="text-sm text-ink-2">{t("chapter", { number: String(chapterNo) })}</p>
+        <p className="text-sm text-ink-2">{t("chapter", { number: number(chapterNo) })}</p>
         <h1 className="mt-2 text-3xl font-bold text-ink md:text-4xl">{chapterTitle}</h1>
         <p role="status" className="mt-6 text-xl font-bold text-ink">{t("comingSoonTitle")}</p>
         <p className="mt-2 max-w-measure leading-base text-ink-2">{t("comingSoonHint")}</p>

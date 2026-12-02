@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { Session, SessionSnapshot } from "@becan/player";
 import { useRouter } from "@/i18n/navigation";
+import { readSessionAllowance } from "@/lib/allowance/client";
+import { reachedAllowanceQuota, type UsedUpQuota } from "@/lib/allowance/presentation";
 import { ContentNotFoundError, type ContentOrigins } from "@/lib/session/content";
 import { openSession, type OpenedSession } from "@/lib/session/open-session";
 import { createProgressWriter } from "@/lib/session/progress";
@@ -16,9 +18,9 @@ import {
   subscribeExplanationLanguage,
   type ExplanationLanguage,
 } from "./explanation-language";
-import { loadChapterFiles, startPlayback, unlockAudio, type LoadedChapter } from "./play-session";
+import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, type LoadedChapter, type Playback } from "./play-session";
 import { RemainingMinutes } from "./remaining-minutes";
-import { SessionComingSoon, SessionShell as Shell } from "./session-start";
+import { SessionComingSoon, SessionShell as Shell, SessionUsedUp } from "./session-start";
 import { isPausable, SessionControls, type SessionActions } from "./session-controls";
 import { LanguageChoice, RotateNotice } from "./session-parts";
 import { TopBar, type Phase } from "./top-bar";
@@ -42,7 +44,10 @@ type SessionViewProps = {
   minutesRemaining: number | null;
 };
 
-type Stage = "idle" | "opening" | "playing" | "coming-soon";
+type Stage = "idle" | "opening" | "playing" | "coming-soon" | "used-up";
+
+/* عرض المسرح: بنسبته (1000 × 560) وبلا تجاوز ارتفاع الشاشة؛ والنصّ المنطوق بالعرض نفسه */
+const STAGE_WIDTH = "w-[min(100%,calc((100dvh-14rem)*1.7857))]";
 
 export function SessionView(props: SessionViewProps) {
   const { courseSlug, chapterNo, origins } = props;
@@ -72,9 +77,14 @@ export function SessionView(props: SessionViewProps) {
   const [stage, setStage] = useState<Stage>("idle");
   const [failed, setFailed] = useState(false);
   const [rotateDismissed, setRotateDismissed] = useState(false);
-  const [playing, setPlaying] = useState<{ loaded: LoadedChapter; opened: OpenedSession; audio: HTMLAudioElement } | null>(null);
-  /* عنصر الصوت يُنشأ ويُفتح في ضغطة الطالب (سياسة التشغيل التلقائي) ويبقى للحصة كلها */
-  const audio = useRef<HTMLAudioElement | null>(null);
+  const [quota, setQuota] = useState<UsedUpQuota | null>(null);
+  const [playing, setPlaying] = useState<{ loaded: LoadedChapter; opened: OpenedSession; playback: Playback } | null>(null);
+  /* عنصر الصوت وساعته يُنشآن مرة واحدة في ضغطة الطالب (سياسة التشغيل التلقائي) ويبقيان للحصة كلها، فلا تتراكم
+     ساعات ميتة مهما أُعيد إنشاء الجلسة فوقهما */
+  const media = useRef<Playback | null>(null);
+  useEffect(() => () => {
+    if (media.current) releasePlayback(media.current);
+  }, []);
 
   const courseHref = `/c/${courseSlug}`;
   const exit = () => router.push(courseHref);
@@ -85,19 +95,31 @@ export function SessionView(props: SessionViewProps) {
     setLocked(language);
     setFailed(false);
     setStage("opening");
-    const element = (audio.current ??= new Audio());
-    unlockAudio(element);
+    const playback = (media.current ??= createPlayback());
     try {
       const loaded = await loadChapterFiles(origins, courseSlug, chapterNo);
       const outcome = await openSession({ courseId: courseSlug, chapterNumber: chapterNo, language });
       if (outcome.kind === "opened") {
-        setPlaying({ loaded, opened: outcome.session, audio: element });
+        setPlaying({ loaded, opened: outcome.session, playback });
         setStage("playing");
         return;
       }
       if (outcome.kind === "failed") throw new Error("Opening the session failed");
-      /* رُفض بعد قراءة الصفحة (حدّ استُنفد أو لم يعد التسجيل قائمًا): تُعاد قراءتها فتعرض الحالة الصحيحة */
       setLocked(null);
+      if (outcome.kind === "signed-out") {
+        router.push(`/sign-in?${new URLSearchParams({ next: `/session/${courseSlug}/${chapterNo}` })}`);
+        setStage("idle");
+        return;
+      }
+      if (outcome.kind === "used-up") {
+        /* الخادم قد يرفض (مثلًا بحدّ أدنى للبدء) والصفحة رأت البدء متاحًا: الحالة تُعرض من الناتج نفسه بأرقام الاستخدام الحالية */
+        const allowance = await readSessionAllowance(AbortSignal.timeout(5_000));
+        if (!allowance) throw new Error("Allowance unreadable after a used-up refusal");
+        setQuota(reachedAllowanceQuota(allowance));
+        setStage("used-up");
+        return;
+      }
+      /* غير مسجَّل أو لم يعد الفصل منشورًا: تُعاد قراءة الصفحة فتحوّل أو تردّ 404 */
       setStage("idle");
       router.refresh();
     } catch (error) {
@@ -118,6 +140,10 @@ export function SessionView(props: SessionViewProps) {
 
   if (stage === "coming-soon") {
     return <SessionComingSoon courseName={props.courseName} courseSlug={courseSlug} chapterNo={chapterNo} chapterTitle={props.chapterTitle} />;
+  }
+
+  if (stage === "used-up" && quota) {
+    return <SessionUsedUp courseName={props.courseName} courseSlug={courseSlug} chapterNo={chapterNo} chapterTitle={props.chapterTitle} quota={quota} />;
   }
 
   if (stage === "playing" && playing) {
@@ -181,14 +207,14 @@ function Playing({
   origins,
   loaded,
   opened,
-  audio,
+  playback,
   language,
   supportHint,
   onExit,
 }: SessionViewProps & {
   loaded: LoadedChapter;
   opened: OpenedSession;
-  audio: HTMLAudioElement;
+  playback: Playback;
   language: ExplanationLanguage;
   supportHint: boolean;
   onExit: () => void;
@@ -200,19 +226,29 @@ function Playing({
   const svg = useRef<SVGSVGElement>(null);
   const session = useRef<Session | null>(null);
   const [snapshot, setSnapshot] = useState<SessionSnapshot | null>(null);
+  /* تُنشأ النواة من جديد في مكانها بعد فشل (بلا `POST /sessions` ثانية) من حيث بلغت لا من نقطة الفتح */
+  const [attempt, setAttempt] = useState(0);
+  const latest = useRef<Pick<OpenedSession, "pace" | "resume">>({ pace: opened.pace, resume: opened.resume });
+  const [write] = useState(() => createProgressWriter(courseSlug, chapterNo));
   const lang = sessionLang(language);
+  const { json: jsonOrigin, media: mediaOrigin } = origins;
 
+  /* تعتمد على قيم أولية لا على كائن `origins`: إعادة رسم الصفحة (`router.refresh()`) لا تُتلف جلسة جارية ولا تعيد التحية */
   useEffect(() => {
     const element = svg.current;
     if (!element) return;
     const s = startPlayback(loaded, {
       svg: element,
-      audio,
+      clock: playback.clock,
       language,
-      opened,
-      origins,
+      opened: latest.current,
+      origins: { json: jsonOrigin, media: mediaOrigin },
       courseId: courseSlug,
-      onEvent: createProgressWriter(courseSlug, chapterNo),
+      onEvent: (event) => {
+        if (event.type === "resume-point") latest.current = { ...latest.current, resume: event.resume };
+        else if (event.type === "pace") latest.current = { ...latest.current, pace: event.pace };
+        write(event);
+      },
     });
     session.current = s;
     const off = s.subscribe(setSnapshot);
@@ -222,7 +258,7 @@ function Playing({
       s.dispose();
       session.current = null;
     };
-  }, [loaded, opened, audio, language, origins, courseSlug, chapterNo]);
+  }, [loaded, playback, language, jsonOrigin, mediaOrigin, courseSlug, chapterNo, write, attempt]);
 
   const actions = useMemo<SessionActions>(() => {
     const run = (fn: (s: Session) => unknown) => {
@@ -236,7 +272,12 @@ function Playing({
       startOver: () => run((s) => s.startOver()),
       togglePause: () => run((s) => (s.snapshot().playback?.playing ? s.pause() : s.resume())),
       skip: () => run((s) => s.skip()),
+      answerChoice: (key) => run((s) => s.answerChoice(key)),
       answerNumber: (value, text) => run((s) => s.answerNumber(value, text)),
+      retry: () => {
+        setSnapshot(null);
+        setAttempt((n) => n + 1);
+      },
       backToCourse: onExit,
     };
   }, [onExit]);
@@ -258,6 +299,9 @@ function Playing({
   }
 
   const sentence = snapshot?.playback?.sentence?.text ?? "";
+  /* النقر على المسرح لاختيار إجابة فقط. النواة تفتح نقاشًا (Discussion) عند النقر على أي جزء آخر، ولا واجهة له قبل W4 */
+  const checkpoint = snapshot?.playback?.checkpoint;
+  const tapsAnswer = checkpoint?.awaiting === true && checkpoint.type === "choice";
 
   return (
     <Shell reduce={reduce}>
@@ -271,19 +315,21 @@ function Playing({
       />
       <main className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-2 py-2 md:px-4">
-          {/* الصندوق بنسبة المسرح بالضبط (1000 × 560): النقر يُحسب من حدّه، فلا تجاوز بلا حشو */}
+          {/* الصندوق بنسبة المسرح بالضبط (1000 × 560): النقر يُحسب من حدّه، فلا تجاوز بلا حشو. للنقر بالمؤشر
+              وحده؛ مكافئه لقارئ الشاشة ولوحة المفاتيح أزرار الاختيار في الشريط، والنصّ المنطوق تحته */}
           <svg
             ref={svg}
-            role="img"
-            aria-label={t("stageLabel")}
-            onClick={(event) => session.current?.handleTap(event.clientX, event.clientY)}
-            className="block aspect-[1000/560] w-[min(100%,calc((100dvh-14rem)*1.7857))] rounded-lg border border-line"
+            aria-hidden="true"
+            onClick={(event) => {
+              if (tapsAnswer) session.current?.handleTap(event.clientX, event.clientY);
+            }}
+            className={`block aspect-[1000/560] ${STAGE_WIDTH} rounded-lg border border-line`}
           />
           {/* النصّ المنطوق: لا سطر قبل نطقه (النمط ٢) */}
           <p
             lang={lang}
             dir={lang === "ar" ? "rtl" : "ltr"}
-            className="min-h-[3.5rem] w-[min(100%,calc((100dvh-14rem)*1.7857))] text-center leading-base text-ink-2"
+            className={`min-h-[3.5rem] ${STAGE_WIDTH} text-center leading-base text-ink-2`}
           >
             {sentence}
           </p>

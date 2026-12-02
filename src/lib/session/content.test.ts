@@ -12,10 +12,11 @@ describe("chapterBasePath", () => {
 
 describe("hasBaseContent", () => {
   const cdn = "https://cdn.example.com";
-  it("asks the CDN for chapter.json and is false only on 404", async () => {
+  it("asks the CDN for chapter.json and is false on 404, and on 403 (Bunny's answer for a missing file under some rules)", async () => {
     const fetchImpl = vi.fn(async () => new Response(null, { status: 404 }));
     expect(await hasBaseContent(cdn, "demo-ifrs", 18, fetchImpl)).toBe(false);
     expect(fetchImpl).toHaveBeenCalledWith(`${cdn}/courses/demo-ifrs/ch_18/base/chapter.json`, expect.objectContaining({ method: "HEAD" }));
+    expect(await hasBaseContent(cdn, "demo-ifrs", 18, async () => new Response(null, { status: 403 }))).toBe(false);
     expect(await hasBaseContent(cdn, "demo-ifrs", 18, async () => new Response(null, { status: 200 }))).toBe(true);
   });
   it("lets the session screen deal with a CDN that is down", async () => {
@@ -44,8 +45,8 @@ describe("createContentLoader", () => {
     expect(fetchImpl).toHaveBeenCalledWith("https://cdn.example.com/courses/demo-ifrs/ch_18/base/chapter.json", undefined);
   });
 
-  it("rejects a missing file with ContentNotFoundError, and any other failure with a plain error", async () => {
-    const missing = createContentLoader(origins, "demo-ifrs", 18, async () => new Response(null, { status: 404 }));
+  it.each([404, 403])("rejects a missing file (%i) with ContentNotFoundError, and any other failure with a plain error", async (status) => {
+    const missing = createContentLoader(origins, "demo-ifrs", 18, async () => new Response(null, { status }));
     await expect(missing.json("chapter", "chapter.json")).rejects.toBeInstanceOf(ContentNotFoundError);
     const broken = createContentLoader(origins, "demo-ifrs", 18, async () => new Response(null, { status: 502, statusText: "Bad Gateway" }));
     const error = await broken.json("chapter", "chapter.json").catch((e: unknown) => e);

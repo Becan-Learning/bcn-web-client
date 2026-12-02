@@ -19,10 +19,12 @@ const playback = (over: Partial<PlaybackSnapshot> = {}): PlaybackSnapshot => ({
 const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   phase: "greeting", lesson: "l1", manifest: null, topic: null, pace: "standard", topicPace: null, resume: null, next: null, back: null,
   loading: false, playback: playback(), error: null,
+  discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null,
   ...over,
 });
 const actions = (): SessionActions => ({
-  start: vi.fn(), continue: vi.fn(), startOver: vi.fn(), togglePause: vi.fn(), skip: vi.fn(), answerNumber: vi.fn(), backToCourse: vi.fn(),
+  start: vi.fn(), continue: vi.fn(), startOver: vi.fn(), togglePause: vi.fn(), skip: vi.fn(), answerChoice: vi.fn(), answerNumber: vi.fn(),
+  retry: vi.fn(), backToCourse: vi.fn(),
 });
 
 function mount(snap: SessionSnapshot, a = actions(), locale: "ar" | "en" = "ar") {
@@ -93,15 +95,21 @@ describe("Pause and play", () => {
     expect(isPausable(snapshot({ playback: null }))).toBe(false);
     expect(isPausable(snapshot({ loading: true, playback: playback({ playing: true }) }))).toBe(false);
     const { t } = mount(paused);
-    expect(screen.getByRole("button", { name: t.play })).toBeTruthy();
+    const play = screen.getByRole("button", { name: t.play });
+    expect(play.hasAttribute("aria-pressed")).toBe(false);
   });
 });
 
 describe("Checkpoints", () => {
-  const checkpoint = (over: object) => ({ type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, ...over });
+  const checkpoint = (over: object) => ({
+    type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [],
+    question: "متى تعترف إيرباص بالإيراد؟",
+    choices: [{ key: "a", text: "عند توقيع العقد" }, { key: "b", text: "عند الدفع" }, { key: "c", text: "عند تسليم الطائرات" }],
+    ...over,
+  }) as PlaybackSnapshot["checkpoint"];
 
   it("asks for a tap on the Stage for a choice Checkpoint, with Skip beside it", async () => {
-    const { a, t } = mount(snapshot({ phase: "checkpoint", playback: playback({ phase: "checkpoint", checkpoint: checkpoint({}) as PlaybackSnapshot["checkpoint"] }) }));
+    const { a, t } = mount(snapshot({ phase: "checkpoint", playback: playback({ phase: "checkpoint", checkpoint: checkpoint({}) }) }));
     expect(screen.getByText(t.tapAnswer)).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: t.pause })).toBeNull();
@@ -109,11 +117,34 @@ describe("Checkpoints", () => {
     expect(a.skip).toHaveBeenCalledOnce();
   });
 
+  it("gives keyboard and screen-reader users a button per choice, labelled by the question, that answers through the core", async () => {
+    const snap = snapshot({ phase: "checkpoint", playback: playback({ phase: "checkpoint", checkpoint: checkpoint({ disabled: ["a"] }) }) });
+    const { a } = mount(snap);
+    const group = screen.getByRole("group", { name: "متى تعترف إيرباص بالإيراد؟" });
+    expect(group.getAttribute("lang")).toBe("ar");
+    expect(group.getAttribute("dir")).toBe("rtl");
+    /* مخفي بصريًا حتى يأخذ أحد أزراره التركيز */
+    expect(group.parentElement?.className).toContain("sr-only");
+    expect(group.parentElement?.className).toContain("focus-within:not-sr-only");
+    const buttons = screen.getAllByRole("button").filter((b) => group.contains(b));
+    expect(buttons.map((b) => b.textContent)).toEqual(["عند توقيع العقد", "عند الدفع", "عند تسليم الطائرات"]);
+    expect((buttons[0] as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(buttons[1]);
+    await userEvent.keyboard("{Enter}");
+    expect(a.answerChoice).toHaveBeenCalledWith("b");
+  });
+
+  it("has no choice buttons for a number Checkpoint", () => {
+    mount(snapshot({ phase: "checkpoint", playback: playback({ phase: "checkpoint", checkpoint: checkpoint({ type: "number", choices: [], field: { label: "x", unit: "" } }) }) }));
+    expect(screen.queryByRole("group")).toBeNull();
+  });
+
   const numberSnap = () => snapshot({
     phase: "checkpoint",
     playback: playback({
       phase: "checkpoint",
-      checkpoint: checkpoint({ type: "number", field: { label: "الإيراد في 31 يوليو", unit: "دولار" } }) as PlaybackSnapshot["checkpoint"],
+      checkpoint: checkpoint({ type: "number", choices: [], field: { label: "الإيراد في 31 يوليو", unit: "دولار" } }),
     }),
   });
 
@@ -144,12 +175,13 @@ describe("Checkpoints", () => {
 });
 
 describe("Failure", () => {
-  it("replaces the controls with a retry and a way back to the Course", async () => {
+  it("replaces the controls with a retry that re-creates the Session and a way back to the Course", async () => {
     const { a, t } = mount(snapshot({ error: "audio failed" }));
     expect(screen.getByRole("alert").textContent).toBe(t.connectionFailed);
     expect(screen.queryByRole("button", { name: t.begin })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: t.backCourse }));
     expect(a.backToCourse).toHaveBeenCalledOnce();
-    expect(screen.getByRole("button", { name: t.retry })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: t.retry }));
+    expect(a.retry).toHaveBeenCalledOnce();
   });
 });

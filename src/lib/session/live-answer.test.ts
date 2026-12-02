@@ -64,6 +64,8 @@ describe("a recorded Live answer, through the web client's room path", () => {
           agentPresent: true,
           publish: async (topic, json) => { sent.push({ topic, message: JSON.parse(json) }); },
           unlockAudio: () => {},
+          publishMic: async () => {},
+          unpublishMic: async () => {},
           setSilenced: () => {},
           disconnect: () => {},
         };

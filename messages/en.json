@@ -738,6 +738,25 @@
     },
     "comingSoonTitle": "This chapter’s explanation isn’t ready yet",
     "comingSoonHint": "We haven’t opened a session, so none of your time was used. Go back to the course and try another chapter.",
+    "sessionTimeLeft": "{countLabel} {count, plural, one {minute} other {minutes}} left in this session",
+    "ended": {
+      "time_up": {
+        "title": "Session time is up",
+        "hint": "We saved your place in the chapter. Pick up from there whenever you have time."
+      },
+      "idle": {
+        "title": "We paused the session because you were away",
+        "hint": "An hour passed with no activity, so we ended the session and saved your place. Open it from the course and carry on."
+      },
+      "superseded": {
+        "title": "The session is open on another device",
+        "hint": "You opened a session elsewhere, so this one stopped. Go back to the course if you want to continue here."
+      },
+      "closed": {
+        "title": "This session has ended",
+        "hint": "The session was closed. Go back to the course and open it again."
+      }
+    },
     "phase": {
       "idle": "",
       "connecting": "Preparing the session",

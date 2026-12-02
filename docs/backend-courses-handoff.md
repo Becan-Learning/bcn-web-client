@@ -1,6 +1,8 @@
 # Backend handoff: Catalog, Enrollment and the session token
 
-Status: agreed 2026-10-12. Target repo: `Becan-Learning/bcn-backend-main@dev`.
+Status: agreed 2026-10-12. **Updated 2026-12-02:** the LiveKit token endpoint described in §5.6 is replaced by
+`POST /api/v1/sessions` (opening a Session: no room, no agent; the new system's
+[backend hand-off](https://github.com/Becan-Learning/becan-workspace/blob/dev/docs/specs/backend-hand-off.md) §1). The rest of this page (Catalog, Enrollment) is current. Target repo: `Becan-Learning/bcn-backend-main@dev`.
 Builds on the Account work ([backend-auth-handoff.md](backend-auth-handoff.md), merged in web
 PR #21). Terms: **Catalog, Course, Chapter, Lesson, Enrollment** in [GLOSSARY.md](../GLOSSARY.md).
 The web side of the same feature: [specs/courses-enrollment.md](specs/courses-enrollment.md).
@@ -13,14 +15,14 @@ it can be added later without reshaping these tables.
 The Catalog moves from a hard-coded file in the web (`src/lib/data/catalog.ts`) into Postgres,
 filled by an idempotent seed exactly like Institutions and Majors. Students enroll in Courses and
 un-enroll from them. Un-enrolling **ends** an Enrollment and never deletes it. The backend, not the
-web, issues the LiveKit token, and it does so only for a published Chapter of a Course the student
+web, opens the Session (originally issuing the LiveKit token, now `POST /sessions`), and it does so only for a published Chapter of a Course the student
 is actively enrolled in. The web keeps no catalog data and no LiveKit secret.
 
 ## 2. Topology
 
 - The browser talks to the web origin only. Today the web rewrites `/api/auth/*` to the
   backend. It now **also rewrites `/api/v1/*`** to `${BACKEND_URL}/api/v1/*`, so the browser
-  calls enroll, un-enroll and the token endpoint same-origin, with the first-party session cookie.
+  calls enroll, un-enroll and the session endpoint same-origin, with the first-party session cookie.
 - The web's server code also calls `/api/v1/*` directly (server-to-server) to render pages. For
   per-student calls it forwards the student's `cookie` **and `x-forwarded-for`**, so rate limits
   and logs see the student's IP and not the web server's.
@@ -202,50 +204,19 @@ type EnrollmentDto = {
   AND ended_at IS NULL`.
 - It's **idempotent**: 204 whether or not a row was active, including for an unknown course id.
 
-### 5.6 `POST /livekit/token` (`requireSession`)
+### 5.6 `POST /sessions` (`requireSession`), replacing `POST /livekit/token`
 
-Body (Zod):
+**Replaced 2026-12-02.** The token endpoint, its `experience` field, the participant attributes (`course_id`, `chapter_id`, `language`, `experience`, `user_id`, `user_name`) and the
+per-user token rate limit are gone from the web's point of view: the web no longer joins a room to open a Chapter.
 
-```ts
-{
-  courseId: string;              // slug pattern
-  chapterNumber: number;         // int >= 1
-  language: "Arabic" | "English";   // the Explanation language
-  experience: "quick" | "relaxed";
-}
-```
+Body (Zod): `{ courseId: string, chapterNumber: number, language: "Arabic" | "English" }` (the Explanation language).
 
-Checks, in this order. Run them as one query that joins `chapter` and the active `enrollment`:
+Checks, in this order, as before: the Chapter exists (404 `CHAPTER_NOT_FOUND`), the student has an active Enrollment (403 `NOT_ENROLLED`), the Chapter is published
+(`CHAPTER_NOT_PUBLISHED`), then the Allowance (403 `SESSIONS_USED_UP` or `MINUTES_USED_UP`). A missing or expired sign-in is 401; the web sends the student to sign-in.
 
-1. Chapter `(courseId, chapterNumber)` exists → else 404 `CHAPTER_NOT_FOUND`.
-2. The student has an active Enrollment in `courseId` → else 403 `NOT_ENROLLED`.
-3. The Chapter is published → else 409 `CHAPTER_NOT_PUBLISHED`.
-
-Response: 200 `{ token: string, serverUrl: string }`, with `Cache-Control: no-store`.
-
-The token, built with `livekit-server-sdk`'s `AccessToken` (a new dependency):
-
-- `identity` = user id, `name` = the Account's `name`. `ttl` is 10 minutes. It only has to
-  outlive the join, because a connected participant is refreshed by LiveKit itself.
-- Grant `{ roomJoin: true, room }`, where `room = ss_{last 10 chars of user id}_{yyyymmdd}_{hhmm}`
-  in **UTC**.
-- **Participant attributes. This is the agent contract, and its names must not change:**
-
-  | Attribute | Value |
-  |---|---|
-  | `course_id` | `course.id` (from the database, not the request) |
-  | `chapter_id` | `` `ch_${chapter.number}` `` |
-  | `language` | body `language` |
-  | `experience` | body `experience` |
-  | `user_id` | user id |
-  | `user_name` | the Account's `name` |
-
-Rate limit: its own `express-rate-limit` instance, mounted after `requireSession` and keyed by
-**user id**, at 10 requests per minute. It returns 429 with code `RATE_LIMITED`.
-
-Env (`src/config/env.ts` + `.env.example`): `LIVEKIT_URL` (the `wss://` URL that is returned as
-`serverUrl`), `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`. All three are required in every
-environment. `vitest.config.ts` `test.env` sets dummy values so tests can mint and decode tokens.
+Response: 200 `{ sessionId, grantedSeconds, secondsLeft, sessionLimit, liveAnswers: { cap, used }, resume: { lesson, topic, finished } | null, pace }`, `Cache-Control: no-store`.
+The web plays the Chapter on the device from the Greeting and writes the Resume point (`PUT /me/progress/:courseId/:chapterNumber`) and the Pace (`PUT /me/pace`).
+Calling the tutor (a room, a dispatched agent) is a separate endpoint, `POST /sessions/:id/tutor`, used from W4.
 
 ### 5.7 `GET /plans` (public)
 

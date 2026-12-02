@@ -28,7 +28,7 @@ Next.js 16 · TypeScript · Tailwind 4 · Motion (الحزمة `motion`، الا
 | `src/components/becan/` | عُدّة التصميم: `kit` · `icons` · `logo` · `becan-face` … |
 | `src/components/session/` | شاشة الجلسة على نواة الجلسة: `session-view` · `session-controls` · `top-bar` · `play-session` |
 | `src/lib/data/` | بيانات العرض: الخطط · الفوترة · الأسئلة · الدعم |
-| `src/lib/session/` | `content` (محتوى القاعدة على الشبكة) · `open-session` (`POST /sessions`) · `progress` (نقطة الاستئناف والإيقاع) · `cdn-origin` · `rating` |
+| `src/lib/session/` | `content` (محتوى القاعدة على الشبكة) · `open-session` (`POST /sessions`) · `progress` (نقطة الاستئناف والإيقاع) · `cdn-origin` |
 | `vendor/` | إصدار bcn-stage: `becan-stage-<n>.tgz` و`becan-player-<n>.tgz` — يُستهلكان بـ`file:` ولا مستودع محلي ([ADR 0014](https://github.com/Becan-Learning/becan-workspace/blob/dev/docs/adr/0014-three-repos-and-vendored-stage-releases.md)) |
 | `public/stage-fonts/` | خطوط المسرح (نسخة من الإصدار المضمَّن) |
 | `src/styles/` | `tokens.css` + `globals.css` |

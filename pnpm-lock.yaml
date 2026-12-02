@@ -167,11 +167,11 @@ importers:
   .:
     dependencies:
       '@becan/player':
-        specifier: file:vendor/becan-player-0.2.0.tgz
-        version: file:vendor/becan-player-0.2.0.tgz(@becan/stage@file:vendor/becan-stage-0.2.0.tgz)
+        specifier: file:vendor/becan-player-0.3.0.tgz
+        version: file:vendor/becan-player-0.3.0.tgz(@becan/stage@file:vendor/becan-stage-0.3.0.tgz)
       '@becan/stage':
-        specifier: file:vendor/becan-stage-0.2.0.tgz
-        version: file:vendor/becan-stage-0.2.0.tgz
+        specifier: file:vendor/becan-stage-0.3.0.tgz
+        version: file:vendor/becan-stage-0.3.0.tgz
       '@vercel/analytics':
         specifier: 1.3.1
         version: 1.3.1(next@16.1.1(@babel/core@7.29.7(supports-color@7.2.0))(@opentelemetry/api@1.9.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)
@@ -184,9 +184,6 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
-      langfuse:
-        specifier: ^3.38.20
-        version: 3.38.20
       lucide-react:
         specifier: ^1.52.0
         version: 1.52.0(@types/react@19.2.7)(react@19.2.3)
@@ -343,15 +340,15 @@ packages:
     resolution: {integrity: sha512-4zBIxpPzowiZpusoFkyGVwakdRJUyuH5PxQ/PrqghfdFWWasvnCdPfQXHrenDai+gyLARulZjZowCOj6fjT4pA==}
     engines: {node: '>=6.9.0'}
 
-  '@becan/player@file:vendor/becan-player-0.2.0.tgz':
-    resolution: {integrity: sha512-OAE4IVwtzG0yDSHlkmMlr2uNUQBp0Wllkh6QIS+HFOBgcmDoYxXaFkL9wz6yGCri8bjV8pK2zX6KRKZaRZjJpg==, tarball: file:vendor/becan-player-0.2.0.tgz}
-    version: 0.2.0
+  '@becan/player@file:vendor/becan-player-0.3.0.tgz':
+    resolution: {integrity: sha512-+Xz8TGvlc6z7HPVoYJ4fcgRuw4hAH50mz+N8FImxOUE0DrAIhZvybm9srpqtnYpYB+o+jwfLwsrfApHaR1q+zg==, tarball: file:vendor/becan-player-0.3.0.tgz}
+    version: 0.3.0
     peerDependencies:
-      '@becan/stage': 0.2.0
+      '@becan/stage': 0.3.0
 
-  '@becan/stage@file:vendor/becan-stage-0.2.0.tgz':
-    resolution: {integrity: sha512-GADt5oZz6Txo8PjhlDRksJVqdqJQsSmKdVoxsdAqsF11BpiMuY9M/iQkVuPz9/yDTTgeO+WUu30jmBoyE28H1A==, tarball: file:vendor/becan-stage-0.2.0.tgz}
-    version: 0.2.0
+  '@becan/stage@file:vendor/becan-stage-0.3.0.tgz':
+    resolution: {integrity: sha512-Dp7vQACszRE3foXRgTmVGlCNRJ+CkiafQt9iVMsY0DylAT3sCv3aHwDwrXw6IStbP2zp8fa0liGTO/mW1SsQlQ==, tarball: file:vendor/becan-stage-0.3.0.tgz}
+    version: 0.3.0
 
   '@better-auth/core@1.7.7':
     resolution: {integrity: sha512-srgFzHEjB2WWlokFz1i4BfG41sNhsA105Pukgqu6RrEh5A+LSkzf1mCHydVipkjt9l5qswtBMi7IL6ouHbZL4Q==}
@@ -3111,14 +3108,6 @@ packages:
     resolution: {integrity: sha512-hHaB8C/rfzDDtr/t8YZwxAuPJTT0zHyaPoVzcXwDYhYNAgH/4sIfVhi/XLLIY+bL/FqaIJnjATDbi8ObSELmxg==}
     engines: {node: '>=22.0.0'}
 
-  langfuse-core@3.38.20:
-    resolution: {integrity: sha512-zBKVmQN/1oT5VWZUBYlWzvokIlkC/6mnpgr/2atMyTeAm+jR3ia7w2iJMjlrF5/oG8ukO1s8+LDRCzJpF1QeEA==}
-    engines: {node: '>=18'}
-
-  langfuse@3.38.20:
-    resolution: {integrity: sha512-MAmBAASSzJtmK1O9HQegA1mFsQhT8Yf+OJRGvE7FXkyv3g/eiBE0glLD0Ohg3pkxhoPdggM5SejK7ue9ctlaMA==}
-    engines: {node: '>=18'}
-
   language-subtag-registry@0.3.23:
     resolution: {integrity: sha512-0K65Lea881pHotoGEa5gDlMxt3pctLi2RplBb7Ezh4rRdLEOtgi7n4EwK9lamnUCkKBqaeKRVebTq6BAxSkpXQ==}
 
@@ -3369,10 +3358,6 @@ packages:
 
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
-
-  mustache@4.2.0:
-    resolution: {integrity: sha512-71ippSywq5Yb7/tVYyGbkBggbU8H3u5Rz56fH60jGFgr8uHwxs+aSKeqmluIVzM0m0kB7xQjKS6qPfd0b2ZoqQ==}
-    hasBin: true
 
   nanoid@3.3.11:
     resolution: {integrity: sha512-N8SpfPUnUp1bK+PMYW8qSWdl9U+wwNWI4QKxOYDy9JAro3WMX7p2OeVRF9v+347pnakNevPmiHhNmZ2HbFA76w==}
@@ -4242,11 +4227,11 @@ snapshots:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@becan/player@file:vendor/becan-player-0.2.0.tgz(@becan/stage@file:vendor/becan-stage-0.2.0.tgz)':
+  '@becan/player@file:vendor/becan-player-0.3.0.tgz(@becan/stage@file:vendor/becan-stage-0.3.0.tgz)':
     dependencies:
-      '@becan/stage': file:vendor/becan-stage-0.2.0.tgz
+      '@becan/stage': file:vendor/becan-stage-0.3.0.tgz
 
-  '@becan/stage@file:vendor/becan-stage-0.2.0.tgz':
+  '@becan/stage@file:vendor/becan-stage-0.3.0.tgz':
     dependencies:
       bidi-js: 1.1.0
       harfbuzzjs: 1.6.4
@@ -6907,14 +6892,6 @@ snapshots:
 
   kysely@0.29.6: {}
 
-  langfuse-core@3.38.20:
-    dependencies:
-      mustache: 4.2.0
-
-  langfuse@3.38.20:
-    dependencies:
-      langfuse-core: 3.38.20
-
   language-subtag-registry@0.3.23: {}
 
   language-tags@1.0.9:
@@ -7103,8 +7080,6 @@ snapshots:
       react-dom: 19.2.3(react@19.2.3)
 
   ms@2.1.3: {}
-
-  mustache@4.2.0: {}
 
   nanoid@3.3.11: {}
 

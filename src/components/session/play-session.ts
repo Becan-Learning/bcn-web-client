@@ -1,7 +1,9 @@
-import type { ChapterManifest, Loader, Session, SessionEvent } from "@becan/player";
+import { createWebAudioClock, type AudioClock, type ChapterManifest, type Loader, type Session, type SessionEvent } from "@becan/player";
 import { createContentLoader, contentImageUrl, type ContentOrigins } from "@/lib/session/content";
 import type { OpenedSession } from "@/lib/session/open-session";
 import { sessionLang, type ExplanationLanguage } from "./explanation-language";
+import { SILENT_WAV } from "./silent-wav";
+import { ensureStageFonts } from "./stage-fonts";
 
 /* توصيل الجلسة بالمتصفح: نواة الجلسة والمسرح من إصدار bcn-stage المضمَّن في `vendor/`
    (ADR 0014). الوحدتان تُحمَّلان عند فتح الحصة لا مع الصفحة — المسرح يحمل MathJax.
@@ -17,9 +19,6 @@ export type LoadedChapter = {
   chapter: ChapterManifest;
 };
 
-/** خطوط المسرح تخدمها الصفحة نفسها (`public/stage-fonts`، يحدّثها `scripts/update-stage.sh`). */
-const STAGE_FONTS = "/stage-fonts/";
-
 /**
  * يحمّل الوحدتين وخطوط المسرح و`chapter.json`. يُرفض بـ`ContentNotFoundError` إن لم يُنشر محتوى القاعدة،
  * وبغيره إن تعذّر الجلب أو كان `format` غير ما يشغّله المشغّل.
@@ -27,10 +26,7 @@ const STAGE_FONTS = "/stage-fonts/";
 export async function loadChapterFiles(origins: ContentOrigins, courseId: string, chapterNumber: number): Promise<LoadedChapter> {
   const [stage, player] = await Promise.all([import("@becan/stage"), import("@becan/player")]);
   const loader = createContentLoader(origins, courseId, chapterNumber);
-  const [chapter] = await Promise.all([
-    player.loadChapter(loader),
-    stage.loadStageFonts(new URL(STAGE_FONTS, location.origin)),
-  ]);
+  const [chapter] = await Promise.all([player.loadChapter(loader), ensureStageFonts(stage)]);
   return { stage, player, loader, chapter };
 }
 
@@ -39,9 +35,9 @@ export function startPlayback(
   loaded: LoadedChapter,
   options: {
     svg: SVGSVGElement;
-    audio: HTMLAudioElement;
+    clock: AudioClock;
     language: ExplanationLanguage;
-    opened: OpenedSession;
+    opened: Pick<OpenedSession, "pace" | "resume">;
     origins: ContentOrigins;
     courseId: string;
     onEvent: (event: SessionEvent) => void;
@@ -60,7 +56,7 @@ export function startPlayback(
   });
   session = player.createSession({
     stage,
-    clock: player.createWebAudioClock(options.audio),
+    clock: options.clock,
     loader: loaded.loader,
     chapter: loaded.chapter,
     lang,
@@ -71,11 +67,21 @@ export function startPlayback(
   return session;
 }
 
-/* ملف صوتي صامت (50 ملّي ثانية) يُشغَّل في ضغطة «افتح الحصة» نفسها، فيبقى عنصر الصوت مفتوحًا للتشغيل بعد انتظار
-   الشبكة (سفاري يشترط ذلك). الفشل لا يضرّ: يحاول التشغيل الأول مرة أخرى بضغطة الطالب. */
-const SILENT_WAV = "data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+/** عنصر الصوت وساعته: يُنشآن مرة واحدة لكل حصة مفتوحة ويُفتح العنصر في ضغطة الطالب. */
+export type Playback = { audio: HTMLAudioElement; clock: AudioClock };
 
-export function unlockAudio(audio: HTMLAudioElement) {
+export function createPlayback(): Playback {
+  const audio = new Audio();
+  /* مقطع صامت قصير في ضغطة «افتح الحصة» نفسها، فيبقى العنصر مفتوحًا للتشغيل بعد انتظار الشبكة (سفاري
+     يشترط ذلك). الفشل لا يضرّ: يحاول التشغيل الأول مرة أخرى بضغطة الطالب. */
   audio.src = SILENT_WAV;
   audio.play().catch(() => undefined);
+  return { audio, clock: createWebAudioClock(audio) };
+}
+
+/** يوقف الصوت ويفكّ المصدر عند ترك الحصة. */
+export function releasePlayback({ audio }: Playback) {
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();
 }

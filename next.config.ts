@@ -15,17 +15,6 @@ if (process.env.NODE_ENV === "production" && !backendUrl) {
 const contentCdn = contentCdnUrl();
 
 const nextConfig: NextConfig = {
-  /* `@becan/stage` يحسب مجلد خطوطه الافتراضي بـ`new URL("./fonts/", import.meta.url)`، فيحاول Turbopack
-     ضمّ المجلد وحدةً ويفشل البناء. نمرّر مجلد الخطوط صراحةً دائمًا (`loadStageFonts(base)`، يخدمه
-     `public/stage-fonts`)، فيبدّل هذا المحمِّل التعبير بمسار ثابت. حلٌّ مؤقّت إلى أن يغلقه إصدار bcn-stage. */
-  turbopack: {
-    rules: {
-      "*.js": {
-        condition: { content: /new URL\(["']\.\/fonts\/["'],\s*import\.meta\.url\)/ },
-        loaders: ["./scripts/stage-fonts-loader.cjs"],
-      },
-    },
-  },
   async rewrites() {
     return [{
       source: "/api/auth/:path*",

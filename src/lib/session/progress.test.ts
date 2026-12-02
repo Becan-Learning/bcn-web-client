@@ -50,3 +50,16 @@ describe("createProgressWriter", () => {
     consoleError.mockRestore();
   });
 });
+
+describe("events that are not progress", () => {
+  it("ignores the end and ask events instead of writing a Pace", async () => {
+    const fetchImpl = vi.fn(async () => ok());
+    const write = createProgressWriter("demo-ifrs", 18, fetchImpl);
+    write({ type: "end", reason: "time_up", resume: null });
+    write({ type: "end", reason: "idle", resume: { lesson: "l", topic: "t", finished: false } });
+    write({ type: "ask", message: { type: "cancel", turn: 1 } });
+    write({ type: "pace", pace: "standard" });
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
+    expect(fetchImpl).toHaveBeenCalledWith("/api/v1/me/pace", expect.objectContaining({ body: JSON.stringify({ pace: "standard" }) }));
+  });
+});

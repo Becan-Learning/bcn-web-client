@@ -1,27 +1,25 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import type { Snapshot as PlaybackSnapshot, SessionSnapshot } from "@becan/player";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
-import { SessionControls, isPausable, isSpeaking, type SessionActions } from "./session-controls";
-import { PACE_SETTLE_MS } from "./outline-drawer";
-import type { OutlineSource } from "./use-lesson-topics";
+import { SessionControls, isPausable, isSpeaking, type SessionActions, type SessionTools } from "./session-controls";
 
 afterEach(cleanup);
 
 const playback = (over: Partial<PlaybackSnapshot> = {}): PlaybackSnapshot => ({
   phase: "topic", topic: "t1", playing: false, loading: false,
   clip: { id: "track", ops: [], sentences: [], durationMs: 10_000 },
-  positionMs: 10_000, durationMs: 10_000, sentence: null, applied: 0, checkpoint: null, greeting: null, generic: null, clipError: null, pace: "standard", error: null,
+  positionMs: 10_000, durationMs: 10_000, sentence: null, applied: 0, checkpoint: null, greeting: null, generic: null, clipError: null, pace: "standard", error: null, slide: null,
   ...over,
 });
 const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   phase: "greeting", lesson: "l1", manifest: null, topic: null, pace: "standard", topicPace: null, resume: null, next: null, back: null,
   loading: false, playback: playback(), error: null,
-  discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null,
+  discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, slide: null,
   ...over,
 });
 const actions = (): SessionActions => ({
@@ -29,29 +27,25 @@ const actions = (): SessionActions => ({
   retry: vi.fn(), backToCourse: vi.fn(), jump: vi.fn(async () => true), back: vi.fn(), setPace: vi.fn(), restartTopic: vi.fn(),
 });
 
-function mount(snap: SessionSnapshot, a = actions(), locale: "ar" | "en" = "ar", outline?: OutlineSource) {
+const tools = (over: Partial<SessionTools> = {}): SessionTools & { [K in "onChat" | "onSlides" | "onEnd"]: ReturnType<typeof vi.fn> } & { onOutline: ReturnType<typeof vi.fn> } => ({
+  chat: false, onChat: vi.fn(), slides: false, onSlides: vi.fn(), outline: false, onOutline: vi.fn(), onEnd: vi.fn(), ...over,
+}) as never;
+
+function mount(snap: SessionSnapshot, a = actions(), locale: "ar" | "en" = "ar", tl: SessionTools = tools()) {
   const messages = locale === "ar" ? ar : en;
-  const tree = (current: SessionSnapshot) => (
+  const tree = (current: SessionSnapshot, jumpFailed = false) => (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
-      <SessionControls snapshot={current} lang={locale} actions={a} outline={outline} />
+      <SessionControls snapshot={current} lang={locale} actions={a} tools={tl} jumpFailed={jumpFailed}
+        ask={{ button: (primary) => <button type="button" aria-label={messages.Session.ask.voice.ask} className={primary ? "bg-pressable" : ""}>{messages.Session.ask.voice.short}</button>, recorder: null, status: <p role="status" /> }} />
     </NextIntlClientProvider>
   );
   const view = render(tree(snap));
-  return { a, t: messages.Session, rerender: (next: SessionSnapshot) => view.rerender(tree(next)) };
+  return { a, t: messages.Session, rerender: (next: SessionSnapshot, jumpFailed = false) => view.rerender(tree(next, jumpFailed)) };
 }
 
 const topic = (slug: string, title: string) => ({ slug, title: { ar: title, en: title }, checkpoint: false, duration_ms: {} }) as never;
 const lessonOne = { format: 0, lesson: "l1", release: "R1", title: { ar: "الأول", en: "First" }, voice_key: "v", stage: "0.3.0", images: [],
   topics: [topic("a", "Alpha"), topic("b", "Beta")] } as never;
-const lessonTwo = { ...(lessonOne as object), lesson: "l2", release: "R2", title: { ar: "الثاني", en: "Second" }, topics: [topic("c", "Gamma")] } as never;
-/** فصل من درسين: مواضيع الدرس الثاني تُجلب عند فتح الفهرس */
-const outline = (loadLesson = vi.fn(async () => lessonTwo)): OutlineSource => ({
-  chapter: { format: 0, course_id: "c", chapter_id: "ch_1", lessons: [
-    { slug: "l1", release: "R1", title: { ar: "الأول", en: "First" } },
-    { slug: "l2", release: "R2", title: { ar: "الثاني", en: "Second" } },
-  ] },
-  loadLesson,
-});
 const inLesson = (over: Partial<SessionSnapshot> = {}) => snapshot({ phase: "topic", lesson: "l1", manifest: lessonOne, topic: "a", ...over });
 
 describe("Greeting", () => {
@@ -154,7 +148,7 @@ describe("Checkpoints", () => {
 
   it("has no choice buttons for a number Checkpoint", () => {
     mount(snapshot({ phase: "checkpoint", playback: playback({ phase: "checkpoint", checkpoint: checkpoint({ type: "number", choices: [], field: { label: "x", unit: "" } }) }) }));
-    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("group", { name: "متى تعترف إيرباص بالإيراد؟" })).toBeNull();
   });
 
   const numberSnap = () => snapshot({
@@ -203,215 +197,93 @@ describe("Failure", () => {
   });
 });
 
-describe("Outline drawer", () => {
-  const openDrawer = () => userEvent.click(screen.getByRole("button", { name: ar.Session.outline }));
+describe("the bar, in the old toolbar's shape", () => {
+  it("carries Ask and Type at its start, Play or Pause in its middle, and Slides, Outline and End at its end, labelled for assistive technology", () => {
+    mount(inLesson({ playback: playback({ playing: true, positionMs: 2000 }) }), actions(), "en");
+    const bar = screen.getByRole("group", { name: en.Session.controls });
+    const names = within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual([en.Session.ask.voice.ask, en.Session.typeQuestion, en.Session.pause, en.Session.slides, en.Session.outline, en.Session.end]);
+    /* الكلمة الظاهرة جزء من الاسم (WCAG 2.5.3) */
+    expect(within(bar).getByRole("button", { name: en.Session.ask.voice.ask }).textContent).toBe(en.Session.ask.voice.short);
+    expect(within(bar).getByRole("button", { name: en.Session.typeQuestion }).textContent).toBe(en.Session.chatShort);
+  });
 
-  it("offers no outline without a Chapter outline, and none once the Session has ended", () => {
-    mount(inLesson());
-    expect(screen.queryByRole("button", { name: ar.Session.outline })).toBeNull();
+  it("presses the tools: Type, Slides and Outline say whether their panel is open, and End asks first", async () => {
+    const tl = tools({ slides: true });
+    mount(inLesson(), actions(), "en", tl);
+    expect(screen.getByRole("button", { name: en.Session.slides }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: en.Session.typeQuestion }).getAttribute("aria-pressed")).toBe("false");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.typeQuestion }));
+    await userEvent.click(screen.getByRole("button", { name: en.Session.slides }));
+    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
+    await userEvent.click(screen.getByRole("button", { name: en.Session.end }));
+    expect(tl.onChat).toHaveBeenCalledWith(screen.getByRole("button", { name: en.Session.typeQuestion }));
+    expect(tl.onSlides).toHaveBeenCalledOnce();
+    expect(tl.onOutline).toHaveBeenCalledWith(screen.getByRole("button", { name: en.Session.outline }));
+    expect(tl.onEnd).toHaveBeenCalledWith(screen.getByRole("button", { name: en.Session.end }));
+  });
+
+  it("makes Ask the one amber button only while nothing else moves the student on", () => {
+    const view = mount(inLesson({ playback: playback({ playing: true, positionMs: 2000 }) }), actions(), "en");
+    const amber = () => [...document.querySelectorAll(".bg-pressable")];
+    expect(amber()).toHaveLength(1);
+    expect(screen.getByRole("button", { name: en.Session.ask.voice.ask }).contains(amber()[0]!)).toBe(true);
+    view.rerender(snapshot());
+    expect(amber()).toHaveLength(1);
+    expect(amber()[0]!.textContent).toBe(en.Session.begin);
+  });
+
+  it("puts the recorder in place of the tools while a spoken question is open, and the status line above", () => {
+    const a = actions();
+    render(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <SessionControls snapshot={inLesson()} lang="en" actions={a} tools={tools()}
+          ask={{ button: () => <button type="button">ask</button>, recorder: <button type="button">recorder</button>, status: <p role="status">listening</p> }} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole("button", { name: "recorder" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "ask" })).toBeNull();
+    expect(screen.queryByRole("button", { name: en.Session.slides })).toBeNull();
+    expect(within(screen.getByRole("group", { name: en.Session.controls })).getByRole("status").textContent).toBe("listening");
+  });
+
+  it("shows the Becan face, not a button, when nothing can be paused, and offers no Outline or End once the Session has ended", () => {
+    mount(inLesson(), actions(), "en");
+    expect(screen.queryByRole("button", { name: en.Session.play })).toBeNull();
+    expect(screen.queryByRole("button", { name: en.Session.pause })).toBeNull();
     cleanup();
-    mount(inLesson({ ended: "idle" }), actions(), "ar", outline());
-    expect(screen.queryByRole("button", { name: ar.Session.outline })).toBeNull();
+    mount(inLesson({ phase: "time-up" }), actions(), "en");
+    expect(screen.queryByRole("button", { name: en.Session.outline })).toBeNull();
+    expect((screen.getByRole("button", { name: en.Session.end }) as HTMLButtonElement).disabled).toBe(true);
     cleanup();
-    mount(inLesson({ phase: "time-up" }), actions(), "ar", outline());
-    expect(screen.queryByRole("button", { name: ar.Session.outline })).toBeNull();
-  });
-
-  it("lists every Lesson with its Topics: the current Lesson's from the snapshot, the others fetched on opening", async () => {
-    const loadLesson = vi.fn(async () => lessonTwo);
-    mount(inLesson(), actions(), "en", outline(loadLesson));
-    expect(loadLesson).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    const dialog = screen.getByRole("dialog", { name: en.Session.outlineTitle });
-    expect(await within(dialog).findByRole("button", { name: "Gamma" })).toBeTruthy();
-    expect(loadLesson).toHaveBeenCalledOnce();
-    expect(vi.mocked(loadLesson).mock.calls[0]).toEqual([expect.objectContaining({ slug: "l2", release: "R2" })]);
-    expect(within(dialog).getByRole("button", { name: "Alpha" })).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Beta" })).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Start lesson: First" })).toBeTruthy();
-    expect(within(dialog).getByRole("button", { name: "Start lesson: Second" })).toBeTruthy();
-    /* الموضع الحالي معلَّم لقارئ الشاشة */
-    expect(within(dialog).getByRole("button", { name: "Alpha" }).getAttribute("aria-current")).toBe("true");
-    expect(within(dialog).getByRole("button", { name: "Beta" }).hasAttribute("aria-current")).toBe(false);
-  });
-
-  it("fetches the other Lessons once, however often the drawer opens", async () => {
-    const loadLesson = vi.fn(async () => lessonTwo);
-    mount(inLesson(), actions(), "en", outline(loadLesson));
-    for (let i = 0; i < 2; i++) {
-      await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-      await screen.findByRole("button", { name: "Gamma" });
-      await userEvent.keyboard("{Escape}");
-      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    }
-    expect(loadLesson).toHaveBeenCalledOnce();
-  });
-
-  it("shows Lesson and Topic titles in the Session's language and sets their direction", async () => {
-    mount(inLesson(), actions(), "ar", outline());
-    await openDrawer();
-    const title = await screen.findByText("الثاني");
-    expect(title.getAttribute("lang")).toBe("ar");
-    expect(title.getAttribute("dir")).toBe("rtl");
-  });
-
-  it("jumps to a Topic's start, with no intro, and closes the drawer", async () => {
-    const { a } = mount(inLesson(), actions(), "en", outline());
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    await userEvent.click(await screen.findByRole("button", { name: "Gamma" }));
-    expect(a.jump).toHaveBeenCalledExactlyOnceWith({ lesson: "l2", topic: "c" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  });
-
-  it("jumps to a Lesson's start, which is its intro: no Topic in the jump", async () => {
-    const { a } = mount(inLesson(), actions(), "en", outline());
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    await userEvent.click(await screen.findByRole("button", { name: "Start lesson: Second" }));
-    expect(a.jump).toHaveBeenCalledExactlyOnceWith({ lesson: "l2" });
-  });
-
-  it("says when a Lesson's Topics did not load and fetches them again on retry, leaving the Lesson itself jumpable", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-    const loadLesson = vi.fn().mockRejectedValueOnce(new Error("network")).mockResolvedValue(lessonTwo);
-    const { a } = mount(inLesson(), actions(), "en", outline(loadLesson));
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    expect((await screen.findByRole("alert")).textContent).toBe(en.Session.topicsFailed);
-    await userEvent.click(screen.getByRole("button", { name: en.Session.retry }));
-    expect(await screen.findByRole("button", { name: "Gamma" })).toBeTruthy();
-    expect(loadLesson).toHaveBeenCalledTimes(2);
-    expect(screen.queryByRole("alert")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Start lesson: Second" }));
-    expect(a.jump).toHaveBeenCalledWith({ lesson: "l2" });
-    consoleError.mockRestore();
-  });
-
-  it("traps focus in the drawer and gives it back to the Outline button on Escape", async () => {
-    mount(inLesson(), actions(), "en", outline());
-    const trigger = screen.getByRole("button", { name: en.Session.outline });
-    await userEvent.click(trigger);
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    for (let i = 0; i < 12; i++) {
-      await userEvent.tab();
-      expect(dialog.contains(document.activeElement)).toBe(true);
-    }
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(document.activeElement).toBe(trigger);
-  });
-
-  it("marks the Lesson, not a Topic, as current at a Lesson's intro", async () => {
-    mount(inLesson({ phase: "intro", topic: null }), actions(), "en", outline());
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    expect(screen.getByRole("button", { name: "Start lesson: First" }).getAttribute("aria-current")).toBe("true");
-    expect(screen.getByRole("button", { name: "Alpha" }).hasAttribute("aria-current")).toBe(false);
-  });
-
-  it("closes the drawer if the Session fails while it is open, and does not reopen it after a retry", async () => {
-    const view = mount(inLesson(), actions(), "en", outline());
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    view.rerender(inLesson({ error: "audio failed" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    view.rerender(inLesson());
-    expect(screen.queryByRole("dialog")).toBeNull();
+    mount(inLesson(), actions(), "en", tools({ onOutline: undefined }));
+    expect(screen.queryByRole("button", { name: en.Session.outline })).toBeNull();
   });
 });
 
-describe("Pace", () => {
-  it("lists the three Paces with the Session's Pace checked, and changes it from the drawer", async () => {
-    const { a } = mount(inLesson({ pace: "standard", topicPace: "standard" }), actions(), "en", outline());
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    const group = screen.getByRole("radiogroup", { name: en.Session.pace });
-    const radios = within(group).getAllByRole("radio");
-    expect(radios.map((r) => r.textContent)).toEqual(["Detailed", "Standard", "Revision"]);
-    expect(within(group).getByRole("radio", { name: "Standard" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText(en.Session.paceHint)).toBeTruthy();
-    await userEvent.click(within(group).getByRole("radio", { name: "Revision" }));
-    await waitFor(() => expect(a.setPace).toHaveBeenCalledExactlyOnceWith("revision"));
-    /* لا إعادة موضوع ما دامت وتيرته هي وتيرة الجلسة، ولا إغلاق للوح عند تغيير الوتيرة */
-    expect(screen.queryByRole("button", { name: en.Session.restartTopic })).toBeNull();
-    expect(screen.getByRole("dialog")).toBeTruthy();
-  });
-
-  it("changes the Pace by keyboard", async () => {
-    const { a } = mount(inLesson({ pace: "standard", topicPace: "standard" }), actions(), "en", outline());
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    screen.getByRole("radio", { name: "Standard" }).focus();
-    await userEvent.keyboard("{ArrowRight}");
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Revision" })));
-    await userEvent.keyboard(" ");
-    await waitFor(() => expect(a.setPace).toHaveBeenCalledExactlyOnceWith("revision"));
-  });
-
-  it("changes the Pace once when the choice moves across the options (Radix selects on focus), with the last stop's value", async () => {
-    const { a } = mount(inLesson({ pace: "standard", topicPace: "standard" }), actions(), "en", outline());
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    await userEvent.click(screen.getByRole("radio", { name: "Detailed" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Revision" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Detailed" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Revision" }));
-    /* الاختيار يظهر فورًا في الراديو، والجلسة لم تُغيَّر بعد */
-    expect(screen.getByRole("radio", { name: "Revision" }).getAttribute("aria-checked")).toBe("true");
-    expect(a.setPace).not.toHaveBeenCalled();
-    await waitFor(() => expect(a.setPace).toHaveBeenCalledOnce());
-    expect(a.setPace).toHaveBeenCalledWith("revision");
-    await new Promise((resolve) => setTimeout(resolve, PACE_SETTLE_MS + 100));
-    expect(a.setPace).toHaveBeenCalledOnce();
-  });
-
-  it("writes nothing when the choice settles back on the Session's own Pace", async () => {
-    const { a } = mount(inLesson({ pace: "standard", topicPace: "standard" }), actions(), "en", outline());
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    await userEvent.click(screen.getByRole("radio", { name: "Revision" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Standard" }));
-    await new Promise((resolve) => setTimeout(resolve, PACE_SETTLE_MS + 100));
-    expect(a.setPace).not.toHaveBeenCalled();
-  });
-
-  it("takes an unsettled choice as the decision when the drawer closes", async () => {
-    const { a } = mount(inLesson({ pace: "standard", topicPace: "standard" }), actions(), "en", outline());
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    await userEvent.click(screen.getByRole("radio", { name: "Detailed" }));
-    await userEvent.keyboard("{Escape}");
-    expect(a.setPace).toHaveBeenCalledExactlyOnceWith("detailed");
-  });
-
-  it("keeps 44px touch targets on the Pace options at every width", async () => {
-    mount(inLesson(), actions(), "en", outline());
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    for (const radio of screen.getAllByRole("radio")) {
-      expect(radio.className).toContain("h-11");
-      expect(radio.className).not.toMatch(/md:h-/);
-    }
-  });
-
-  it("offers to restart the Topic only when the playing Topic's Pace differs from the Session's, in the bar and in the drawer", async () => {
-    const { a } = mount(inLesson({ pace: "revision", topicPace: "standard" }), actions(), "en", outline());
+describe("Restart at the new Pace", () => {
+  it("offers to restart the Topic only when the playing Topic's Pace differs from the Session's", async () => {
+    const { a } = mount(inLesson({ pace: "revision", topicPace: "standard" }), actions(), "en");
     await userEvent.click(screen.getByRole("button", { name: en.Session.restartTopic }));
     expect(a.restartTopic).toHaveBeenCalledOnce();
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: en.Session.restartTopic }));
-    expect(a.restartTopic).toHaveBeenCalledTimes(2);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("offers no restart outside a Topic, or with no Topic Pace", () => {
-    mount(snapshot({ pace: "revision", topicPace: null }), actions(), "en", outline());
+    mount(snapshot({ pace: "revision", topicPace: null }), actions(), "en");
     expect(screen.queryByRole("button", { name: en.Session.restartTopic })).toBeNull();
     cleanup();
-    mount(snapshot({ pace: "revision", topicPace: "standard", topic: null }), actions(), "en", outline());
+    mount(snapshot({ pace: "revision", topicPace: "standard", topic: null }), actions(), "en");
     expect(screen.queryByRole("button", { name: en.Session.restartTopic })).toBeNull();
   });
 });
 
 describe("Back to where you were", () => {
   it("shows the button only while the core offers it, and presses it through the core", async () => {
-    const { a } = mount(inLesson({ back: { lesson: "l1", topic: "a" } }), actions(), "en", outline());
+    const { a } = mount(inLesson({ back: { lesson: "l1", topic: "a" } }), actions(), "en");
     await userEvent.click(screen.getByRole("button", { name: en.Session.backToPlace }));
     expect(a.back).toHaveBeenCalledOnce();
     cleanup();
-    mount(inLesson({ back: null }), actions(), "en", outline());
+    mount(inLesson({ back: null }), actions(), "en");
     expect(screen.queryByRole("button", { name: en.Session.backToPlace })).toBeNull();
   });
 });
@@ -419,18 +291,16 @@ describe("Back to where you were", () => {
 describe("A finished Chapter", () => {
   const finished = () => snapshot({ resume: { lesson: "l2", topic: "c", finished: true } });
 
-  it("offers Choose a lesson as the main action, which opens the drawer, beside Start over", async () => {
-    const { a } = mount(finished(), actions(), "en", outline());
-    expect(screen.queryByRole("button", { name: en.Session.outline })).toBeNull();
+  it("offers Choose a lesson as the main action, which opens the outline, beside Start over", async () => {
+    const tl = tools();
+    const { a } = mount(finished(), actions(), "en", tl);
     await userEvent.click(screen.getByRole("button", { name: en.Session.chooseLesson }));
-    expect(await screen.findByRole("dialog", { name: en.Session.outlineTitle })).toBeTruthy();
-    await userEvent.click(await screen.findByRole("button", { name: "Start lesson: First" }));
-    expect(a.jump).toHaveBeenCalledWith({ lesson: "l1" });
+    expect(tl.onOutline).toHaveBeenCalledWith(screen.getByRole("button", { name: en.Session.chooseLesson }));
     expect(a.startOver).not.toHaveBeenCalled();
   });
 
   it("keeps Start over as the one button when there is no outline to choose from", () => {
-    mount(finished(), actions(), "en");
+    mount(finished(), actions(), "en", tools({ onOutline: undefined }));
     expect(screen.queryByRole("button", { name: en.Session.chooseLesson })).toBeNull();
     expect(screen.getAllByRole("button", { name: en.Session.startLessonOver })).toHaveLength(1);
   });
@@ -440,7 +310,7 @@ describe("Focus when a transient button goes away", () => {
   const paused = (over: Partial<SessionSnapshot> = {}) => inLesson({ playback: playback({ playing: true, positionMs: 2000 }), ...over });
 
   it("moves focus to Pause when the focused Back button expires", () => {
-    const view = mount(paused({ back: { lesson: "l1", topic: "a" } }), actions(), "en", outline());
+    const view = mount(paused({ back: { lesson: "l1", topic: "a" } }), actions(), "en");
     const back = screen.getByRole("button", { name: en.Session.backToPlace });
     back.focus();
     expect(document.activeElement).toBe(back);
@@ -449,19 +319,19 @@ describe("Focus when a transient button goes away", () => {
   });
 
   it("moves focus to Pause when the focused restart button goes away as the Pace catches up", () => {
-    const view = mount(paused({ pace: "revision", topicPace: "standard" }), actions(), "en", outline());
+    const view = mount(paused({ pace: "revision", topicPace: "standard" }), actions(), "en");
     screen.getByRole("button", { name: en.Session.restartTopic }).focus();
     view.rerender(paused({ pace: "revision", topicPace: "revision" }));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.pause }));
   });
 
   it("falls back to the Outline button when nothing can be paused, and leaves focus alone when it was elsewhere", () => {
-    const view = mount(inLesson({ back: { lesson: "l1", topic: "a" } }), actions(), "en", outline());
+    const view = mount(inLesson({ back: { lesson: "l1", topic: "a" } }), actions(), "en");
     screen.getByRole("button", { name: en.Session.backToPlace }).focus();
     view.rerender(inLesson({ back: null }));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.outline }));
     cleanup();
-    const other = mount(paused({ back: { lesson: "l1", topic: "a" } }), actions(), "en", outline());
+    const other = mount(paused({ back: { lesson: "l1", topic: "a" } }), actions(), "en");
     screen.getByRole("button", { name: en.Session.outline }).focus();
     other.rerender(paused({ back: null }));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.outline }));
@@ -469,46 +339,11 @@ describe("Focus when a transient button goes away", () => {
 });
 
 describe("A Jump the core refuses", () => {
-  it("says so in the bar, in an alert, while the place has not changed, and clears on the next try", async () => {
-    const a = actions();
-    vi.mocked(a.jump).mockResolvedValueOnce(false);
-    const view = mount(inLesson(), a, "en", outline());
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    await userEvent.click(await screen.findByRole("button", { name: "Gamma" }));
-    expect((await screen.findByRole("alert")).textContent).toBe(en.Session.jumpFailed);
-    /* جرّب ثانية فنجحت: تزول الرسالة */
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    await userEvent.click(await screen.findByRole("button", { name: "Gamma" }));
+  it("says so in the bar, in an alert", () => {
+    const view = mount(inLesson(), actions(), "en");
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(a.jump).toHaveBeenCalledTimes(2);
-    view.rerender(inLesson());
-  });
-
-  it("drops the message once the Session has moved on", async () => {
-    const a = actions();
-    vi.mocked(a.jump).mockResolvedValueOnce(false);
-    const view = mount(inLesson(), a, "en", outline());
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    await userEvent.click(await screen.findByRole("button", { name: "Alpha" }));
-    await screen.findByRole("alert");
-    view.rerender(inLesson({ topic: "b" }));
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-});
-
-describe("Drawer accessibility", () => {
-  it("labels the list landmark differently from the dialog, and announces the loading of Topics politely", async () => {
-    let finish!: (m: never) => void;
-    const loadLesson = vi.fn(() => new Promise<never>((resolve) => { finish = resolve; }));
-    mount(inLesson(), actions(), "en", outline(loadLesson as never));
-    await userEvent.click(screen.getByRole("button", { name: en.Session.outline }));
-    const dialog = screen.getByRole("dialog", { name: en.Session.outlineTitle });
-    expect(within(dialog).getByRole("navigation", { name: en.Session.outlineList })).toBeTruthy();
-    expect(en.Session.outlineList).not.toBe(en.Session.outlineTitle);
-    const live = dialog.querySelector('[aria-live="polite"]');
-    expect(live?.textContent).toBe(en.Session.topicsLoading);
-    finish(lessonTwo);
-    await waitFor(() => expect(dialog.querySelector('[aria-live="polite"]')?.textContent).toBe(""));
+    view.rerender(inLesson(), true);
+    expect(screen.getByRole("alert").textContent).toBe(en.Session.jumpFailed);
   });
 });
 

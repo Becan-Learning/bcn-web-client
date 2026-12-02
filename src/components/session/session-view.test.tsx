@@ -29,6 +29,10 @@ const timeClient = vi.hoisted(() => ({
   end: vi.fn(async () => true),
 }));
 vi.mock("@/lib/session/session-time-client", () => ({ createSessionTimeClient: () => timeClient }));
+/* العارض الحقيقي (pdf.js) لا يعمل في jsdom: بديل يقول أيّ ملف وأيّ صفحة يعرض */
+vi.mock("./slides-pdf", () => ({
+  SlidesPdf: ({ url, tutorPage }: { url: string; tutorPage: number | null }) => <p data-testid="slides-pdf">{`${url}#${tutorPage}`}</p>,
+}));
 
 const opened = {
   sessionId: "s1", grantedSeconds: 1500, secondsLeft: 1500, sessionLimit: "session" as const,
@@ -37,7 +41,7 @@ const opened = {
 const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   phase: "greeting", lesson: "l1", manifest: null, topic: null, pace: "standard", topicPace: null, resume: null, next: null, back: null,
   loading: false, playback: null, error: null,
-  discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, ...over,
+  discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, slide: null, ...over,
 });
 
 /** ما ترسله النواة لسؤال: صالح لعقد الغرفة */
@@ -194,7 +198,7 @@ describe("opening a Session", () => {
     playback: {
       phase: "checkpoint", topic: "t", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
       checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [{ key: "a", text: "A" }] },
-      greeting: null, generic: null, clipError: null, pace: "standard", error: null,
+      greeting: null, generic: null, clipError: null, pace: "standard", error: null, slide: null,
     },
   });
 
@@ -410,6 +414,8 @@ describe("asking by typing", () => {
     await open();
     await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
     fake.emit(topicSnapshot());
+    /* لوح المحادثة يُفتح من «كتابة» في الشريط؛ فتحه لا ينادي المدرّس (النيّة تركيز الصندوق) */
+    await userEvent.click(await screen.findByRole("button", { name: ar.Session.typeQuestion }));
     const box = await screen.findByRole("textbox", { name: ar.Session.ask.label });
     return { ...fake, box, view };
   }
@@ -453,11 +459,11 @@ describe("asking by typing", () => {
 
     const room = made[0]!;
     act(() => room.events.onTutor({ type: "answer_started", turn: 1, answer: "a1", left: 8 }));
-    expect(await screen.findByText(ar.Session.ask.answering)).toBeTruthy();
+    expect(await within(screen.getByRole("log", { name: ar.Session.ask.transcript })).findByText(ar.Session.ask.answering)).toBeTruthy();
     act(() => room.events.onStage({ seq: 0, answer: "a1", op: { op: "remove", target: "a1-x" } }));
     act(() => room.events.onTutor({ type: "answer_ended", answer: "a1", text: "يعني تسجيل الإيراد عند كسبه.", interrupted: true }));
-    expect(await screen.findByText("يعني تسجيل الإيراد عند كسبه.")).toBeTruthy();
-    expect(screen.getByText(ar.Session.ask.interrupted)).toBeTruthy();
+    expect(await within(screen.getByRole("log", { name: ar.Session.ask.transcript })).findByText("يعني تسجيل الإيراد عند كسبه.")).toBeTruthy();
+    expect(within(screen.getByRole("log", { name: ar.Session.ask.transcript })).getByText(ar.Session.ask.interrupted)).toBeTruthy();
     expect(session.tutor).toHaveBeenCalledTimes(2);
     expect(session.liveOp).toHaveBeenCalledOnce();
   });
@@ -523,11 +529,11 @@ describe("asking by typing", () => {
     const chatBox = () => screen.getByRole("textbox", { name: ar.Session.ask.label }) as HTMLInputElement;
     const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask }) as HTMLButtonElement;
     const sendButton = () => screen.getByRole("button", { name: ar.Session.ask.send }) as HTMLButtonElement;
-    const status = () => within(screen.getByRole("form", { name: ar.Session.ask.form })).getByRole("status");
+    const status = () => within(screen.getByRole("group", { name: ar.Session.controls })).getByRole("status");
     const awaitingCheckpoint = {
       phase: "checkpoint", topic: "a", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
       checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [{ key: "a", text: "A" }] },
-      greeting: null, generic: null, clipError: null, pace: "standard", error: null,
+      greeting: null, generic: null, clipError: null, pace: "standard", error: null, slide: null,
     } as never;
 
     it("shows the count left, quietly, only when capped, and nothing with no cap", async () => {
@@ -570,9 +576,10 @@ describe("asking by typing", () => {
       await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
       await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
       fake.emit(topicSnapshot({ liveAnswersLeft: 0 }));
+      await userEvent.click(await screen.findByRole("button", { name: en.Session.typeQuestion }));
       const box = await screen.findByRole("textbox", { name: en.Session.ask.label });
       expect((box as HTMLInputElement).disabled).toBe(true);
-      expect(within(screen.getByRole("form", { name: en.Session.ask.form })).getByRole("status").textContent).toBe(en.Session.ask.blocked.live_answers_used_up);
+      expect(within(screen.getByRole("group", { name: en.Session.controls })).getByRole("status").textContent).toBe(en.Session.ask.blocked.live_answers_used_up);
     });
 
     it("ignores a tap on the Stage at the cap: no Discussion that cannot be answered", async () => {
@@ -667,7 +674,7 @@ describe("asking by typing", () => {
     });
     const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask });
     /** منطقة حالة الصندوق (الشريط العلوي له منطقة حالة أخرى) */
-    const status = () => within(screen.getByRole("form", { name: ar.Session.ask.form })).getByRole("status");
+    const status = () => within(screen.getByRole("group", { name: ar.Session.controls })).getByRole("status");
 
     it("captures the mic and calls the tutor inside the press, shows getting ready, and opens the mic only after open", async () => {
       const { session } = await openTopic();
@@ -730,7 +737,7 @@ describe("asking by typing", () => {
       expect(log.textContent).not.toContain(ar.Session.ask.voice.transcribing);
       act(() => made[0]!.events.onTutor({ type: "answer_started", turn: 1, answer: "a1", left: 8 }));
       act(() => made[0]!.events.onTutor({ type: "answer_ended", answer: "a1", text: "الجواب", interrupted: false }));
-      expect(await screen.findByText("الجواب")).toBeTruthy();
+      expect(await within(screen.getByRole("log", { name: ar.Session.ask.transcript })).findByText("الجواب")).toBeTruthy();
     });
 
     it("announces the transcript as a new item in the log, and sends a spoken refusal after heard back to the mic", async () => {
@@ -738,14 +745,14 @@ describe("asking by typing", () => {
       await userEvent.click(micButton());
       await userEvent.click(await screen.findByRole("button", { name: ar.Session.ask.voice.send }));
       await waitFor(() => expect(made[0]!.sent).toHaveLength(2));
-      const pending = screen.getByText(ar.Session.ask.voice.transcribing);
+      const pending = within(screen.getByRole("log", { name: ar.Session.ask.transcript })).getByText(ar.Session.ask.voice.transcribing);
       act(() => made[0]!.events.onTutor({ type: "heard", turn: 1, text: "ما هو أساس الاستحقاق؟" }));
       expect(pending.isConnected).toBe(false);
       const log = screen.getByRole("log", { name: ar.Session.ask.transcript });
       expect(log.getAttribute("aria-live")).toBe("polite");
       expect(log.textContent).toContain(`${ar.Session.ask.voice.heard} ما هو أساس الاستحقاق؟`);
       act(() => made[0]!.events.onTutor({ type: "refused", turn: 1, reason: "unavailable" }));
-      expect(await screen.findByText(ar.Session.ask.voice.refusedHeard)).toBeTruthy();
+      expect(await within(screen.getByRole("log", { name: ar.Session.ask.transcript })).findByText(ar.Session.ask.voice.refusedHeard)).toBeTruthy();
     });
 
     it("says what an unheard question needs when it is refused with no transcript", async () => {
@@ -754,7 +761,7 @@ describe("asking by typing", () => {
       await userEvent.click(await screen.findByRole("button", { name: ar.Session.ask.voice.send }));
       await waitFor(() => expect(made[0]!.sent).toHaveLength(2));
       act(() => made[0]!.events.onTutor({ type: "refused", turn: 1, reason: "unavailable" }));
-      expect(await screen.findByText(ar.Session.ask.voice.refusedUnheard)).toBeTruthy();
+      expect(await within(screen.getByRole("log", { name: ar.Session.ask.transcript })).findByText(ar.Session.ask.voice.refusedUnheard)).toBeTruthy();
     });
 
     it("says so, instead of doing nothing, when the core will not take a question yet", async () => {
@@ -1070,7 +1077,7 @@ describe("the first-time tour", () => {
 
     view.unmount();
     const again = await openGreeting();
-    await screen.findByRole("textbox", { name: ar.Session.ask.label });
+    await screen.findByRole("button", { name: ar.Session.ask.voice.ask });
     expect(screen.queryByRole("dialog")).toBeNull();
     again.view.unmount();
   });
@@ -1082,3 +1089,198 @@ describe("the first-time tour", () => {
     expect(session.start).toHaveBeenCalledOnce();
   });
 });
+
+describe("the classic layout around the Stage", () => {
+  async function playing(locale: "ar" | "en" = "en") {
+    const fake = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(fake.session);
+    const view = mount(locale);
+    await userEvent.click(screen.getByRole("button", { name: (locale === "ar" ? ar : en).Session.open }));
+    await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
+    return { ...fake, view };
+  }
+  const inTopic = (over: Partial<SessionSnapshot> = {}) =>
+    snapshot({ phase: "topic", lesson: "one", topic: "a", manifest: lessonFile("one", ["a", "b"]) as never, ...over });
+
+  it("shows the source page beside the Stage from the Chapter's base folder, follows the core's page, and keeps it while the core loads", async () => {
+    const { emit } = await playing();
+    expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
+    emit(inTopic({ slide: { file: "revenue.pdf", page: 3 } }));
+    expect((await screen.findByTestId("slides-pdf")).textContent).toBe("/cdn/courses/calc/ch_3/base/sources/revenue.pdf#3");
+    emit(inTopic({ slide: { file: "revenue.pdf", page: 7 } }));
+    expect(screen.getByTestId("slides-pdf").textContent).toBe("/cdn/courses/calc/ch_3/base/sources/revenue.pdf#7");
+    /* قفزة تحمّل درسها: لا وميض لرسالة «لا شرائح» */
+    emit(inTopic({ loading: true, slide: null }));
+    expect(screen.getByTestId("slides-pdf").textContent).toBe("/cdn/courses/calc/ch_3/base/sources/revenue.pdf#7");
+    /* موضوع بلا مصدر: الرسالة الهادئة */
+    emit(inTopic({ slide: null }));
+    expect(screen.queryByTestId("slides-pdf")).toBeNull();
+    expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
+  });
+
+  it("hides and shows the slides from the bar", async () => {
+    const { emit } = await playing();
+    emit(inTopic());
+    const slides = await screen.findByRole("button", { name: en.Session.slides });
+    expect(slides.getAttribute("aria-pressed")).toBe("true");
+    await userEvent.click(slides);
+    expect(screen.queryByText(en.Session.Slides.none)).toBeNull();
+    expect(slides.getAttribute("aria-pressed")).toBe("false");
+    await userEvent.click(slides);
+    expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
+  });
+
+  it("opens the chat beside the Stage from the bar without calling the tutor, and Escape closes it back to its button", async () => {
+    const { session, emit } = await playing();
+    emit(inTopic());
+    const chat = await screen.findByRole("button", { name: en.Session.typeQuestion });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.click(chat);
+    const panel = screen.getByRole("region", { name: en.Session.chat });
+    expect(document.activeElement).toBe(panel);
+    expect(within(panel).getByRole("textbox", { name: en.Session.ask.label })).toBeTruthy();
+    expect(session.ask).not.toHaveBeenCalled();
+    expect(tutor.dispatch).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
+    expect(document.activeElement).toBe(chat);
+    /* المحادثة منطقة حيّة دائمة ولو طُوي لوحها */
+    expect(screen.getByRole("log", { name: en.Session.ask.transcript })).toBeTruthy();
+  });
+
+  it("opens the chat by itself when the student taps a part of the Stage, and folds it when the Discussion ends", async () => {
+    const { emit } = await playing();
+    emit(inTopic());
+    await screen.findByRole("button", { name: en.Session.typeQuestion });
+    const chip = { id: "cp/b", chain: ["cp", "cp/b"], meaning: "choice", text: "Accrual basis" };
+    emit(inTopic({ discussion: { opened: "base", turns: 0 }, chip }));
+    const panel = await screen.findByRole("region", { name: en.Session.chat });
+    expect(within(panel).getByText("Accrual basis")).toBeTruthy();
+    expect(screen.getByRole("button", { name: en.Session.typeQuestion }).getAttribute("aria-pressed")).toBe("true");
+    /* «كمّل»: انتهى النقاش فينطوي اللوح */
+    emit(inTopic({ discussion: null, chip: null }));
+    expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
+    expect(screen.getByRole("button", { name: en.Session.typeQuestion }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("gives focus to the bar's Type button when a chat that opened by itself is closed, and drops the hidden chip", async () => {
+    const { session, emit } = await playing();
+    emit(inTopic());
+    await screen.findByRole("button", { name: en.Session.typeQuestion });
+    const chip = { id: "cp/b", chain: ["cp", "cp/b"], meaning: "choice", text: "Accrual basis" };
+    emit(inTopic({ discussion: { opened: "base", turns: 0 }, chip }));
+    const panel = await screen.findByRole("region", { name: en.Session.chat });
+    within(panel).getByRole("button", { name: en.Session.closeChat }).focus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.typeQuestion }));
+    /* شريحة لا تُرى لا تُرسل مع سؤال بالصوت لاحق */
+    expect(session.removeChip).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the typed draft when the chat is closed and opened again", async () => {
+    const { emit } = await playing();
+    emit(inTopic());
+    const type = await screen.findByRole("button", { name: en.Session.typeQuestion });
+    await userEvent.click(type);
+    const box = screen.getByRole("textbox", { name: en.Session.ask.label });
+    await userEvent.type(box, "What is accrual");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.click(type);
+    expect((screen.getByRole("textbox", { name: en.Session.ask.label }) as HTMLInputElement).value).toBe("What is accrual");
+  });
+
+  it("announces chat lines from one live region that outlives the panel; the visible transcript is not live", async () => {
+    const { emit } = await playing();
+    emit(inTopic());
+    const log = await screen.findByRole("log", { name: en.Session.ask.transcript });
+    expect(log.className).toContain("sr-only");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.typeQuestion }));
+    const panel = screen.getByRole("region", { name: en.Session.chat });
+    expect(panel.contains(log)).toBe(false);
+    expect(panel.querySelector("[aria-live]")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
+    expect(screen.getByRole("log", { name: en.Session.ask.transcript })).toBe(log);
+  });
+
+  it("gives the whole lower half to the chat on a phone while it is open, and brings the slides back after", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener: () => {}, removeEventListener: () => {} }));
+    const { emit } = await playing();
+    emit(inTopic());
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.typeQuestion }));
+    expect(screen.getByRole("region", { name: en.Session.chat })).toBeTruthy();
+    expect(screen.queryByText(en.Session.Slides.none)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
+    expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
+  });
+
+  it("closes the outline when the width crosses 768px instead of reopening it in the other shape", async () => {
+    let phone = false;
+    const listeners = new Set<() => void>();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      get matches() { return query.includes("max-width") ? phone : false; },
+      addEventListener: (_: string, l: () => void) => listeners.add(l),
+      removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+    }));
+    const { emit } = await playing();
+    emit(inTopic());
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
+    expect(screen.getByRole("region", { name: en.Session.outlineTitle })).toBeTruthy();
+    act(() => { phone = true; for (const l of [...listeners]) l(); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("region", { name: en.Session.outlineTitle })).toBeNull();
+    expect(screen.getByRole("button", { name: en.Session.outline }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("expands the folded rail into the outline from the bar, and folds it back", async () => {
+    const { emit } = await playing();
+    emit(inTopic());
+    const bar = await screen.findByRole("button", { name: en.Session.outline });
+    /* زرّ العمود (من 768px) وزرّ المسار (الجوال) كلاهما في الشجرة؛ CSS يُظهر واحدًا */
+    expect(screen.getAllByRole("button", { name: en.Session.openOutline })).toHaveLength(2);
+    await userEvent.click(bar);
+    expect(screen.getByRole("region", { name: en.Session.outlineTitle })).toBeTruthy();
+    expect(bar.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: en.Session.closeOutline }));
+    expect(screen.queryByRole("region", { name: en.Session.outlineTitle })).toBeNull();
+    expect(document.activeElement).toBe(bar);
+  });
+
+  it("opens the outline as a sheet on a phone, under a track of the Lessons", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener: () => {}, removeEventListener: () => {} }));
+    const { emit } = await playing();
+    emit(inTopic());
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
+    expect(screen.getByRole("dialog", { name: en.Session.outlineTitle })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: en.Session.outlineTitle })).toBeNull();
+  });
+
+  it("asks before ending from the bar's End, and gives focus back to it on No", async () => {
+    const { emit } = await playing();
+    emit(inTopic());
+    const end = await screen.findByRole("button", { name: en.Session.end });
+    await userEvent.click(end);
+    await screen.findByRole("alertdialog");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.endSession.cancel }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(document.activeElement).toBe(end);
+    expect(timeClient.end).not.toHaveBeenCalled();
+  });
+
+  it.each(["ar", "en"] as const)("lays the rail, the Stage and the slides in the page's direction in %s, with no fixed direction on the layout", async (locale) => {
+    const { emit, view } = await playing(locale);
+    emit(inTopic());
+    const t = (locale === "ar" ? ar : en).Session;
+    await screen.findAllByRole("button", { name: t.openOutline });
+    const main = view.container.querySelector("main")!;
+    expect(main.hasAttribute("dir")).toBe(false);
+    for (const element of main.querySelectorAll("div, aside, nav, section")) expect(element.hasAttribute("dir")).toBe(false);
+    /* العمود أولًا في الشجرة فيقع على حافة البداية، ثم المسرح، ثم الشرائح */
+    const order = [screen.getByRole("navigation", { name: t.outlineList }), view.container.querySelector("svg[data-tour='stage']")!, screen.getByText(t.Slides.none)];
+    expect(order[0]!.compareDocumentPosition(order[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(order[1]!.compareDocumentPosition(order[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+

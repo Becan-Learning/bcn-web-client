@@ -793,7 +793,27 @@
         "session_closed": "This session has ended, so you can't ask in it.",
         "unavailable": "The tutor couldn't answer this time. Try again."
       },
-      "hearAnswer": "Tap to hear the answer"
+      "hearAnswer": "Tap to hear the answer",
+      "control": {
+        "jump": "Going to <tag>{place}</tag>.",
+        "jumpSomewhere": "Going where you asked.",
+        "repeat_topic": "Replaying this topic from the start.",
+        "resume": "Going on with the explanation.",
+        "pause": "The explanation is paused.",
+        "set_pace": {
+          "detailed": "Pace set to Detailed.",
+          "standard": "Pace set to Standard.",
+          "revision": "Pace set to Revision."
+        },
+        "pace_most": "The explanation is already as detailed as it gets.",
+        "pace_least": "The explanation is already at its briefest.",
+        "end_session": "End the session? Confirm in the dialog.",
+        "unsupported": {
+          "speed": "We can't change the voice speed.",
+          "language": "We can't change the explanation language during a session.",
+          "other": "We can't do that."
+        }
+      }
     },
     "phase": {
       "idle": "",
@@ -802,6 +822,12 @@
       "paused": "Paused",
       "question": "Question",
       "cut": "Connection lost"
+    },
+    "endSession": {
+      "title": "End the session?",
+      "hint": "The session ends and you go back to the course page. You can start again any time, and we'll pick up where you stopped.",
+      "confirm": "End the session",
+      "cancel": "Keep going"
     }
   },
   "Legal": {

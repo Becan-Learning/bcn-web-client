@@ -6,7 +6,7 @@ import type { Snapshot as PlaybackSnapshot, SessionSnapshot } from "@becan/playe
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
-import { SessionControls, isPausable, type SessionActions } from "./session-controls";
+import { SessionControls, isPausable, isSpeaking, type SessionActions } from "./session-controls";
 import { PACE_SETTLE_MS } from "./outline-drawer";
 import type { OutlineSource } from "./use-lesson-topics";
 
@@ -509,5 +509,32 @@ describe("Drawer accessibility", () => {
     expect(live?.textContent).toBe(en.Session.topicsLoading);
     finish(lessonTwo);
     await waitFor(() => expect(dialog.querySelector('[aria-live="polite"]')?.textContent).toBe(""));
+  });
+});
+
+describe("a generic clip over the explanation", () => {
+  const clipOver = (over: Partial<PlaybackSnapshot> = {}) =>
+    inLesson({ playback: playback({ playing: false, positionMs: 3_000, generic: "pace-revision", ...over }) });
+
+  it("counts as audio being heard: Pause, never Play, even though the held explanation is not playing", async () => {
+    const { a, t } = mount(clipOver());
+    expect(isSpeaking(clipOver())).toBe(true);
+    expect(isPausable(clipOver())).toBe(true);
+    expect(screen.queryByRole("button", { name: t.play })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: t.pause }));
+    expect(a.togglePause).toHaveBeenCalledOnce();
+  });
+
+  it("is Pause even when the held explanation had run to its end, and not at all while a Checkpoint waits", () => {
+    expect(isPausable(clipOver({ positionMs: 10_000 }))).toBe(true);
+    const waiting = clipOver({ checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [] } as never });
+    expect(isPausable(waiting)).toBe(false);
+  });
+
+  it("says Play again once the clip was cut short and the explanation stays held", () => {
+    const held = inLesson({ playback: playback({ playing: false, positionMs: 3_000, generic: null }) });
+    expect(isSpeaking(held)).toBe(false);
+    const { t } = mount(held);
+    expect(screen.getByRole("button", { name: t.play })).toBeTruthy();
   });
 });

@@ -42,10 +42,18 @@ export type SessionActions = {
   restartTopic: () => void;
 };
 
+/** هل يُسمع الآن صوتٌ من النواة؟ مقطع عام يلعب فوق المسرح (تأكيد وتيرة أو «لا أقدر») صوتٌ مسموع والشرح المحجوز تحته
+    موقوف في `playing`؛ فالزرّ يقول «أوقف» لا «شغّل»، وضغطه يقطع المقطع ويبقي الشرح موقوفًا. */
+export function isSpeaking(snapshot: SessionSnapshot): boolean {
+  const p = snapshot.playback;
+  return p !== null && (p.playing || p.generic !== null);
+}
+
 /** هل الصوت يُشغَّل الآن أو أُوقف في منتصف مقطع؟ بعد انتهاء المقطع وانتظار الزرّ لا شيء يُوقَف. */
 export function isPausable(snapshot: SessionSnapshot): boolean {
   const p = snapshot.playback;
   if (!p?.clip || snapshot.loading || p.checkpoint?.awaiting) return false;
+  if (p.generic !== null) return true;
   return p.playing || p.positionMs < p.durationMs - 50;
 }
 
@@ -122,7 +130,7 @@ export function SessionControls({
 
       {pausable && snapshot.discussion === null ? (
         <button ref={pauseButton} type="button" onClick={actions.togglePause} className={SECONDARY}>
-          {playback?.playing ? t("pause") : t("play")}
+          {isSpeaking(snapshot) ? t("pause") : t("play")}
         </button>
       ) : null}
 

@@ -1,5 +1,5 @@
-import type { Lang, Session, SessionSnapshot } from "@becan/player";
-import type { Chip, Refused } from "@becan/stage";
+import type { Lang, Pace, Session, SessionSnapshot } from "@becan/player";
+import type { Chip, Control, Refused } from "@becan/stage";
 import type { AckPlayer } from "./ack-clip";
 import type { RoomContract } from "./room-contract";
 import type { LinkFailure, TutorLink } from "./tutor-link";
@@ -22,6 +22,36 @@ export type TurnState = "waiting" | "answering" | "answered" | "handled" | "refu
 
 export type TurnFailure = LinkFailure | "no-reply";
 
+/** ما فعله أمر الباب الأمامي (W7)، كما يُقال للطالب في المحادثة. القفزة لا تحمل غير الهدف: العنوان يحلّه العارض. */
+export type ControlSummary =
+  | { action: "jump"; lesson: string; topic: string | null }
+  | { action: "repeat_topic" }
+  | { action: "resume" }
+  | { action: "pause" }
+  /** `edge`: الوتيرة المطلوبة هي وتيرة الجلسة أصلًا وهي أقصى التفصيل (`most`) أو أوجز وتيرة (`least`) — كما تختار النواة مقطعها */
+  | { action: "set_pace"; pace: Pace; edge: "most" | "least" | null }
+  | { action: "end_session" }
+  | { action: "unsupported"; what: "speed" | "language" | "other" };
+
+/** `paceBefore`: وتيرة الجلسة قبل أن تنفّذ النواة الأمر */
+export function summarizeControl(control: Control, paceBefore: Pace): ControlSummary {
+  switch (control.action) {
+    case "jump":
+      return { action: "jump", lesson: control.target.lesson, topic: control.target.topic ?? null };
+    case "set_pace": {
+      const same = control.pace === paceBefore;
+      return { action: "set_pace", pace: control.pace, edge: same && control.pace === "detailed" ? "most" : same && control.pace === "revision" ? "least" : null };
+    }
+    case "unsupported":
+      return { action: "unsupported", what: control.what === "speed" || control.what === "language" ? control.what : "other" };
+    case "repeat_topic":
+    case "resume":
+    case "pause":
+    case "end_session":
+      return { action: control.action };
+  }
+}
+
 export type ChatTurn = {
   turn: number;
   text: string;
@@ -32,6 +62,8 @@ export type ChatTurn = {
   interrupted: boolean;
   refusal: Refused["reason"] | null;
   failure: TurnFailure | null;
+  /** أمر نفّذه المدرّس بدل أن يجيب (`control`)؛ السؤال حينها بلا إجابة منطوقة */
+  control: ControlSummary | null;
   /** عندنا الرسالة المبنية لإعادة نشرها (ما خالف العقد لا رسالة له) */
   retryable: boolean;
 };
@@ -146,6 +178,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
   const onTutor = (raw: unknown) => {
     const message = contract.tutor(raw);
     if (!message) return;
+    const paceBefore = session.snapshot().pace;
     session.tutor(message);
     switch (message.type) {
       case "answer_started":
@@ -165,7 +198,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       case "control":
         /* الأمر تنفّذه النواة (clip أو انتقال)؛ هنا السؤال انتهى بلا إجابة منطوقة */
         clearReply(message.turn);
-        patch(message.turn, { state: "handled" });
+        patch(message.turn, { state: "handled", control: summarizeControl(message, paceBefore) });
         return;
       case "heard":
         return;
@@ -255,5 +288,5 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
 }
 
 function blank(turn: number, text: string, chip: Chip | null, over: Partial<ChatTurn> = {}): ChatTurn {
-  return { turn, text, chip, state: "waiting", answer: null, interrupted: false, refusal: null, failure: null, retryable: true, ...over };
+  return { turn, text, chip, state: "waiting", answer: null, interrupted: false, refusal: null, failure: null, control: null, retryable: true, ...over };
 }

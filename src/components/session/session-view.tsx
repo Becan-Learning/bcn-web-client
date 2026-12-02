@@ -26,11 +26,12 @@ import {
   type ExplanationLanguage,
 } from "./explanation-language";
 import { AskComposer, AskTranscript, useAskState } from "./ask-chat";
+import { EndSessionDialog } from "./end-session-dialog";
 import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, type LoadedChapter, type Playback } from "./play-session";
 import { RemainingMinutes } from "./remaining-minutes";
 import { SessionEnded, TimeLeftNote } from "./session-ended";
 import { SessionComingSoon, SessionShell as Shell, SessionUsedUp } from "./session-start";
-import { isPausable, SessionControls, type SessionActions } from "./session-controls";
+import { isPausable, isSpeaking, SessionControls, type SessionActions } from "./session-controls";
 import { LanguageChoice, RotateNotice } from "./session-parts";
 import { TopBar, type Phase } from "./top-bar";
 import { usePortraitPhone } from "./use-portrait-phone";
@@ -249,6 +250,8 @@ function Playing({
   /* «اسأل»: رابط المدرّس والإطار الذي يربطه بالنواة؛ يُنشآن مع النواة ويُتلفان معها */
   const [ask, setAsk] = useState<{ flow: AskFlow; link: TutorLink } | null>(null);
   const askState = useAskState(ask?.flow ?? null);
+  /* «أنهِ الحصة؟» (W7): المدرّس سمع أمر الإنهاء والنواة تسأل الشاشة (`confirm-end`)؛ لا شيء يتغيّر حتى يؤكّد الطالب */
+  const [confirmingEnd, setConfirmingEnd] = useState(false);
   const [write] = useState(() => createProgressWriter(courseSlug, chapterNo));
   /* زمن الحصة (W3): نبضة كل 30 ثانية ونهاية الحصة؛ خروج الطالب بأي زرّ يرسل نبضته الأخيرة ثم `end` */
   const router = useRouter();
@@ -290,6 +293,7 @@ function Playing({
       onEvent: (event) => {
         if (event.type === "resume-point") latest.current = { ...latest.current, resume: event.resume };
         else if (event.type === "pace") latest.current = { ...latest.current, pace: event.pace };
+        else if (event.type === "confirm-end") setConfirmingEnd(true);
         write(event);
         time.handleEvent(event);
       },
@@ -327,6 +331,7 @@ function Playing({
     );
     return () => {
       cancelled = true;
+      setConfirmingEnd(false);
       flow?.dispose();
       link.close();
       setAsk(null);
@@ -347,7 +352,7 @@ function Playing({
       start: () => run((s) => s.start()),
       continue: () => run((s) => s.continue()),
       startOver: () => run((s) => s.startOver()),
-      togglePause: () => run((s) => (s.snapshot().playback?.playing ? s.pause() : s.resume())),
+      togglePause: () => run((s) => (isSpeaking(s.snapshot()) ? s.pause() : s.resume())),
       skip: () => run((s) => s.skip()),
       jump: async (to) => {
         const s = session.current;
@@ -387,7 +392,7 @@ function Playing({
     if (snapshot.error) phase = "cut";
     else if (snapshot.loading) phase = "connecting";
     else if (p?.checkpoint?.awaiting) phase = "question";
-    else if (p?.playing) phase = "live";
+    else if (p && isSpeaking(snapshot)) phase = "live";
     else if (isPausable(snapshot)) phase = "paused";
     else phase = "idle";
     const topics = snapshot.manifest?.topics ?? [];
@@ -396,6 +401,15 @@ function Playing({
   }
 
   const sentence = snapshot?.playback?.sentence?.text ?? "";
+  /* عنوان ما قفز إليه الأمر في سطر المحادثة: الدرس من `chapter.json`، والموضوع من قائمة الدرس الجاري إن كان هو الهدف */
+  const placeOf = (lesson: string, topic: string | null) => {
+    const entry = loaded.chapter.lessons.find((l) => l.slug === lesson);
+    if (topic && snapshot?.lesson === lesson) {
+      const found = snapshot.manifest?.topics.find((x) => x.slug === topic);
+      if (found) return found.title[lang];
+    }
+    return entry ? entry.title[lang] : null;
+  };
   /* النقر على المسرح: اختيار إجابة في سؤال الفهم؛ وعلى أي جزء آخر النواة توقف الشرح وتفتح نقاشًا وتجعل الجزء شريحة
      (`snapshot.chip`) تُرسل مع السؤال. النقر وحده لا يُنادي المدرّس: النيّة تركيز صندوق الكتابة (ADR 0003). */
   const chatting = askState.turns.length > 0;
@@ -442,6 +456,7 @@ function Playing({
             turns={askState.turns}
             lang={lang}
             onRetry={(turn) => ask?.flow.retry(turn)}
+            placeOf={placeOf}
             className="max-h-[22dvh] shrink-0 border-t border-line px-3 py-2 md:max-h-none md:w-80 md:border-s md:border-t-0"
           />
         </div>
@@ -457,6 +472,16 @@ function Playing({
           />
         ) : null}
       </main>
+      <EndSessionDialog
+        open={confirmingEnd && !snapshot?.ended}
+        onCancel={() => setConfirmingEnd(false)}
+        onConfirm={() => {
+          /* خروج الطالب نفسه: آخر نبضة ثم `end` بسبب `student` (`onExit`)، وغرفة المدرّس تُغلق */
+          setConfirmingEnd(false);
+          ask?.link.close();
+          onExit();
+        }}
+      />
     </Shell>
   );
 }

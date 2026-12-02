@@ -15,7 +15,7 @@ afterEach(cleanup);
 const playback = (over: Partial<PlaybackSnapshot> = {}): PlaybackSnapshot => ({
   phase: "topic", topic: "t1", playing: false, loading: false,
   clip: { id: "track", ops: [], sentences: [], durationMs: 10_000 },
-  positionMs: 10_000, durationMs: 10_000, sentence: null, applied: 0, checkpoint: null, greeting: null, generic: null, pace: "standard", error: null,
+  positionMs: 10_000, durationMs: 10_000, sentence: null, applied: 0, checkpoint: null, greeting: null, generic: null, clipError: null, pace: "standard", error: null,
   ...over,
 });
 const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({

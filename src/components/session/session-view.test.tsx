@@ -192,7 +192,7 @@ describe("opening a Session", () => {
     playback: {
       phase: "checkpoint", topic: "t", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
       checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [{ key: "a", text: "A" }] },
-      greeting: null, generic: null, pace: "standard", error: null,
+      greeting: null, generic: null, clipError: null, pace: "standard", error: null,
     },
   });
 
@@ -525,7 +525,7 @@ describe("asking by typing", () => {
     const awaitingCheckpoint = {
       phase: "checkpoint", topic: "a", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
       checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [{ key: "a", text: "A" }] },
-      greeting: null, generic: null, pace: "standard", error: null,
+      greeting: null, generic: null, clipError: null, pace: "standard", error: null,
     } as never;
 
     it("shows the count left, quietly, only when capped, and nothing with no cap", async () => {

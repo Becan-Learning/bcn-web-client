@@ -317,6 +317,37 @@ describe("the front door's controls on the Session screen", () => {
     });
   });
 
+  describe("a generic clip the voice lacks (404)", () => {
+    it("is not a Session failure: no connection-lost bar, no Retry, and the Discussion, the chat box and Continue stay usable", async () => {
+      const turn = await askSomething();
+      const load = clock.load.bind(clock);
+      vi.spyOn(clock, "load").mockImplementation(async (url: string) => {
+        if (url.includes("/pace-")) throw new Error(`404 ${url}`);
+        return load(url);
+      });
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      await deliver(turn, { action: "set_pace", pace: "revision" });
+      await waitFor(() => expect(session.snapshot().playback?.clipError).toMatchObject({ clip: "pace-revision" }));
+
+      expect(session.snapshot().error).toBeNull();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("pace-revision"), expect.stringContaining("404"));
+      expect(screen.queryByText(ar.Session.connectionFailed)).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByRole("button", { name: ar.Session.retry })).toBeNull();
+      /* الأمر تمّ والسطر يقوله، والنقاش مفتوح بحاله */
+      expect(within(screen.getByRole("log", { name: ar.Session.ask.transcript })).getByText(ar.Session.ask.control.set_pace.revision)).toBeTruthy();
+      expect(session.snapshot().pace).toBe("revision");
+      expect(session.snapshot().discussion).not.toBeNull();
+      expect(screen.getByRole("textbox", { name: ar.Session.ask.label })).toBeTruthy();
+      expect(screen.getByRole("button", { name: ar.Session.restartTopic })).toBeTruthy();
+
+      await userEvent.click(screen.getByRole("button", { name: ar.Session.continue }));
+      await waitFor(() => expect(session.snapshot().discussion).toBeNull());
+      expect(session.snapshot().playback?.playing).toBe(true);
+      expect(screen.queryByText(ar.Session.connectionFailed)).toBeNull();
+    });
+  });
+
   describe("a generic clip over the explanation", () => {
     it("shows Pause (not Play) while a Pace confirmation plays over Base content, and Play again once the audio is held", async () => {
       render(

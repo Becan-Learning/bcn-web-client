@@ -305,7 +305,15 @@ function Playing({
     });
     session.current = s;
     const unbind = time.bind(s);
-    const off = s.subscribe(setSnapshot);
+    /* مقطع عام لم يُحمَّل (تأكيد وتيرة أو «لا أقدر» ناقص في أصوات الدرس): ليس فشل جلسة. الأمر تمّ والشرح عاد إلى مكانه؛
+       لا شريط انقطاع ولا إعادة، والسطر في المحادثة يقول ما حدث. يُسجَّل للمطوّر فقط */
+    let warnedClip: unknown = null;
+    const off = s.subscribe((snap) => {
+      setSnapshot(snap);
+      const failed = snap.playback?.clipError ?? null;
+      if (failed && failed !== warnedClip) console.warn(`The voice has no usable "${failed.clip}" clip:`, failed.message);
+      warnedClip = failed;
+    });
     s.greet().catch((error) => console.error("Failed to start the greeting:", error));
 
     /* المدرّس يُنادى بالنيّة لا بالفتح: الرابط ساكن حتى يركّز الطالب صندوق الكتابة أو يرسل */

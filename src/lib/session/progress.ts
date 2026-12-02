@@ -42,8 +42,12 @@ export function createProgressWriter(
           chain = chain.then(() => put(`/api/v1/me/progress/${encodeURIComponent(courseId)}/${chapterNumber}`, resume));
         }
         return;
-      /* رسائل «اسأل» تربطها W4 */
+      /* رسائل الغرفة (`ask` و`stage`) ينشرها رابط المدرّس (`ask-flow.ts`) لا الخادم */
       case "ask":
+      case "stage":
+        return;
+      /* «أنهِ الحصة؟» من الأمر `end_session` للباب الأمامي: واجهة التأكيد في W7 */
+      case "confirm-end":
         return;
       default: {
         const unhandled: never = event;

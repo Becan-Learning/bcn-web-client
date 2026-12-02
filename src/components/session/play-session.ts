@@ -3,7 +3,6 @@ import { createContentLoader, contentImageUrl, type ContentOrigins } from "@/lib
 import type { OpenedSession } from "@/lib/session/open-session";
 import { sessionLang, type ExplanationLanguage } from "./explanation-language";
 import { SILENT_WAV } from "./silent-wav";
-import { ensureStageFonts } from "./stage-fonts";
 
 /* توصيل الجلسة بالمتصفح: نواة الجلسة والمسرح من إصدار bcn-stage المضمَّن في `vendor/`
    (ADR 0014). الوحدتان تُحمَّلان عند فتح الحصة لا مع الصفحة — المسرح يحمل MathJax.
@@ -11,6 +10,9 @@ import { ensureStageFonts } from "./stage-fonts";
 
 type StageModule = typeof import("@becan/stage");
 type PlayerModule = typeof import("@becan/player");
+
+/** خطوط المسرح يخدمها التطبيق من `public/stage-fonts/` (يحدّثها `scripts/update-stage.sh`). فشل التحميل لا يُحفظ في الحزمة: المحاولة التالية تعيد الوجوه الفاشلة. */
+export const STAGE_FONTS_URL = "/stage-fonts/";
 
 export type LoadedChapter = {
   stage: StageModule;
@@ -26,7 +28,7 @@ export type LoadedChapter = {
 export async function loadChapterFiles(origins: ContentOrigins, courseId: string, chapterNumber: number): Promise<LoadedChapter> {
   const [stage, player] = await Promise.all([import("@becan/stage"), import("@becan/player")]);
   const loader = createContentLoader(origins, courseId, chapterNumber);
-  const [chapter] = await Promise.all([player.loadChapter(loader), ensureStageFonts(stage)]);
+  const [chapter] = await Promise.all([player.loadChapter(loader), stage.loadStageFonts(STAGE_FONTS_URL)]);
   return { stage, player, loader, chapter };
 }
 
@@ -37,7 +39,7 @@ export function startPlayback(
     svg: SVGSVGElement;
     clock: AudioClock;
     language: ExplanationLanguage;
-    opened: Pick<OpenedSession, "pace" | "resume">;
+    opened: Pick<OpenedSession, "pace" | "resume" | "liveAnswers">;
     origins: ContentOrigins;
     courseId: string;
     onEvent: (event: SessionEvent) => void;
@@ -62,6 +64,7 @@ export function startPlayback(
     lang,
     pace: options.opened.pace,
     resume: options.opened.resume,
+    liveAnswers: options.opened.liveAnswers,
   });
   session.onEvent(options.onEvent);
   return session;

@@ -16,6 +16,12 @@ const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router, Link: (props: ComponentProps<"a">) => <a {...props} /> }));
 vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
 vi.mock("@/lib/session/open-session", () => ({ openSession: vi.fn() }));
+const tutor = vi.hoisted(() => ({
+  dispatch: vi.fn(async (): Promise<unknown> => ({ kind: "ok", token: "jwt", serverUrl: "wss://lk.example.com" })),
+}));
+vi.mock("@/lib/session/tutor-dispatch", () => ({ callTutor: tutor.dispatch }));
+const rooms = vi.hoisted(() => ({ connect: vi.fn(), audio: vi.fn(() => ({ pause() {}, removeAttribute() {}, remove() {} })), made: [] as unknown[] }));
+vi.mock("@/lib/session/tutor-room", () => ({ connectLivekitRoom: rooms.connect, createAgentAudio: rooms.audio }));
 const timeClient = vi.hoisted(() => ({
   heartbeat: vi.fn(async (): Promise<unknown> => ({ kind: "reply", reply: { state: "open", secondsLeft: 1000 } })),
   end: vi.fn(async () => true),
@@ -32,12 +38,22 @@ const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, ...over,
 });
 
+/** ما ترسله النواة لسؤال: صالح لعقد الغرفة */
+const askSend = (text?: string) => ({
+  type: "send" as const, turn: 1, ...(text ? { text } : {}),
+  moment: "base" as const,
+  position: { lesson: "l1", release: "r1", topic: "t1", pace: "standard" as const, sentence: 0 },
+  base: { elements: [], free: [[34, 26, 932, 508] as [number, number, number, number]], said: [] },
+  history: { earlier: [], current: [] },
+  left: 9,
+});
+
 /** نواة مزيّفة: تحفظ مستمع اللقطة، ويُرسل الاختبار لقطاتها. */
 function fakeSession() {
-  let listener: (s: SessionSnapshot) => void = () => {};
+  const listeners = new Set<(s: SessionSnapshot) => void>();
   let current = snapshot();
   const session = {
-    subscribe: vi.fn((l: (s: SessionSnapshot) => void) => { listener = l; return () => {}; }),
+    subscribe: vi.fn((l: (s: SessionSnapshot) => void) => { listeners.add(l); return () => listeners.delete(l); }),
     greet: vi.fn(async () => {}),
     start: vi.fn(async () => true),
     continue: vi.fn(async () => true),
@@ -51,12 +67,19 @@ function fakeSession() {
     answerNumber: vi.fn(() => true),
     pause: vi.fn(), resume: vi.fn(async () => {}),
     handleTap: vi.fn(() => null),
+    ask: vi.fn(() => true),
+    send: vi.fn((text?: string) => askSend(text)),
+    noteInput: vi.fn(),
+    removeChip: vi.fn(() => true),
+    tutor: vi.fn(),
+    liveOp: vi.fn(),
+    onEvent: vi.fn(() => () => {}),
     snapshot: vi.fn(() => current),
     dispose: vi.fn(),
     takeCountedSeconds: vi.fn(() => 0),
     reportHeartbeat: vi.fn(),
   };
-  return { session: session as unknown as Session & typeof session, emit: (s: SessionSnapshot) => act(() => { current = s; listener(s); }) };
+  return { session: session as unknown as Session & typeof session, emit: (s: SessionSnapshot) => act(() => { current = s; for (const l of [...listeners]) l(s); }) };
 }
 
 const tree = (locale: "ar" | "en", minutesRemaining: number | null, origins = { json: "/cdn", media: "https://cdn.example.com" }) => (
@@ -70,6 +93,7 @@ function mount(locale: "ar" | "en" = "ar", minutesRemaining: number | null = nul
 }
 
 const playback = { audio: {}, clock: {} } as never;
+const stageOf = (container: HTMLElement) => container.querySelector('svg[class*="aspect-"]') as SVGSVGElement;
 
 const lessonFile = (slug: string, topics: string[]) => ({
   format: 0, lesson: slug, release: `R-${slug}`, title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, voice_key: "v", stage: "0.3.0", images: [],
@@ -81,7 +105,7 @@ const loaded = {
     { slug: "one", release: "R-one", title: { ar: "درس one", en: "Lesson one" } },
     { slug: "two", release: "R-two", title: { ar: "درس two", en: "Lesson two" } },
   ] },
-  loader: { id: "chapter-loader" },
+  loader: { id: "chapter-loader", audioUrl: (_scope: string, path: string) => `https://cdn.example.com/${path}` },
   player: {
     releaseLoader: vi.fn((_parent: unknown, lesson: string, release: string) => ({ lesson, release })),
     loadLesson: vi.fn(async (loader: { lesson: string }) => lessonFile(loader.lesson, ["x", "y"])),
@@ -134,7 +158,7 @@ describe("opening a Session", () => {
     expect(calls).toEqual(["chapter", "open"]);
     expect(loadChapterFiles).toHaveBeenCalledWith({ json: "/cdn", media: "https://cdn.example.com" }, "calc", 3);
     expect(openSession).toHaveBeenCalledWith({ courseId: "calc", chapterNumber: 3, language: "English" });
-    expect(vi.mocked(startPlayback).mock.calls[0]).toEqual([loaded, expect.objectContaining({ language: "English", opened: { pace: opened.pace, resume: opened.resume } })]);
+    expect(vi.mocked(startPlayback).mock.calls[0]).toEqual([loaded, expect.objectContaining({ language: "English", opened: { pace: opened.pace, resume: opened.resume, liveAnswers: opened.liveAnswers } })]);
   });
 
   it("drives the Session core from the buttons of the Greeting, and stores what the core reports", async () => {
@@ -164,12 +188,11 @@ describe("opening a Session", () => {
     playback: {
       phase: "checkpoint", topic: "t", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
       checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [{ key: "a", text: "A" }] },
-      greeting: null, pace: "standard", error: null,
+      greeting: null, generic: null, pace: "standard", error: null,
     },
   });
-  const stageOf = (container: HTMLElement) => container.querySelector('svg[class*="aspect-"]') as SVGSVGElement;
 
-  it("sends taps on the Stage to the core only while a choice Checkpoint waits, and hides the Stage from assistive technology", async () => {
+  it("sends every tap on the Stage to the core, which makes a chip of a part and answers a choice, and hides the Stage from assistive technology", async () => {
     const { session, emit } = fakeSession();
     vi.mocked(startPlayback).mockReturnValue(session);
     const { container } = mount();
@@ -181,11 +204,11 @@ describe("opening a Session", () => {
 
     emit(snapshot({ phase: "topic" }));
     await userEvent.click(stage);
-    expect(session.handleTap).not.toHaveBeenCalled();
+    expect(session.handleTap).toHaveBeenCalledOnce();
 
     emit(choiceSnapshot());
     await userEvent.click(stage);
-    expect(session.handleTap).toHaveBeenCalledOnce();
+    expect(session.handleTap).toHaveBeenCalledTimes(2);
   });
 
   it("answers a choice Checkpoint from its keyboard button through the core", async () => {
@@ -251,7 +274,7 @@ describe("opening a Session", () => {
     /* مواضيع الدرس الثاني جُلبت بمحمِّل إصداره، ومواضيع الجاري من اللقطة بلا جلب */
     await userEvent.click(await screen.findByRole("button", { name: "Topic y" }));
     const player = (loaded as unknown as { player: { releaseLoader: ReturnType<typeof vi.fn>; loadLesson: ReturnType<typeof vi.fn> } }).player;
-    expect(player.releaseLoader).toHaveBeenCalledExactlyOnceWith({ id: "chapter-loader" }, "two", "R-two");
+    expect(player.releaseLoader).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "chapter-loader" }), "two", "R-two");
     expect(session.jump).toHaveBeenCalledExactlyOnceWith({ lesson: "two", topic: "y" });
 
     await userEvent.click(screen.getByRole("button", { name: en.Session.backToPlace }));
@@ -304,7 +327,7 @@ describe("opening a Session", () => {
     expect(first.session.dispose).toHaveBeenCalledOnce();
     expect(openSession).toHaveBeenCalledOnce();
     expect(loadChapterFiles).toHaveBeenCalledOnce();
-    expect(vi.mocked(startPlayback).mock.calls[1][1].opened).toEqual({ pace: "detailed", resume: { lesson: "l1", topic: "t4", finished: false } });
+    expect(vi.mocked(startPlayback).mock.calls[1][1].opened).toEqual({ pace: "detailed", resume: { lesson: "l1", topic: "t4", finished: false }, liveAnswers: opened.liveAnswers });
   });
 
   it("does not restart a running Session when the page re-renders with equal origins (router.refresh)", async () => {
@@ -327,6 +350,218 @@ describe("opening a Session", () => {
     await open();
     await userEvent.click(await screen.findByRole("button", { name: ar.Session.exit }));
     expect(router.push).toHaveBeenCalledWith("/c/calc");
+  });
+});
+
+describe("asking by typing", () => {
+  type FakeRoom = {
+    agentPresent: boolean; sent: { topic: string; message: Record<string, unknown> }[]; silenced: boolean; closed: boolean;
+    events: { onTutor(raw: unknown): void; onStage(raw: unknown): void; onAgentJoined(): void; onAgentLeft(): void; onDisconnected(): void; onAudioBlocked(blocked: boolean): void };
+    unlocked: number;
+    join: { serverUrl: string; token: string };
+  };
+  const made: FakeRoom[] = [];
+  const played: string[] = [];
+  const order: string[] = [];
+  const audios: { onended: (() => void) | null }[] = [];
+  const topicSnapshot = (over: Partial<SessionSnapshot> = {}) =>
+    snapshot({ phase: "topic", lesson: "one", topic: "a", manifest: lessonFile("one", ["a", "b"]) as never, ...over });
+
+  beforeEach(() => {
+    made.length = 0;
+    played.length = 0;
+    order.length = 0;
+    audios.length = 0;
+    vi.stubGlobal("Audio", class {
+      constructor() { audios.push(this); }
+      src = "";
+      onerror: (() => void) | null = null;
+      onended: (() => void) | null = null;
+      play = vi.fn(async () => { played.push(this.src); order.push("ack"); });
+      pause = vi.fn();
+    });
+    rooms.connect.mockImplementation(async (join: FakeRoom["join"], events: FakeRoom["events"]) => {
+      const room: FakeRoom & Record<string, unknown> = {
+        agentPresent: true, sent: [], silenced: false, closed: false, unlocked: 0, events, join,
+        publish: async (topic: string, json: string) => { order.push(`publish ${topic}`); room.sent.push({ topic, message: JSON.parse(json) }); },
+        unlockAudio: () => { room.unlocked += 1; },
+        setSilenced: (value: boolean) => { room.silenced = value; },
+        disconnect: () => { room.closed = true; },
+      };
+      made.push(room);
+      return room;
+    });
+  });
+
+  /** نواة مفتوحة على موضوع، بنقاش يفتحه `ask()` و`send()` كما تفعل الحقيقية */
+  async function openTopic() {
+    const fake = fakeSession();
+    fake.session.ask.mockImplementation(() => { fake.emit(topicSnapshot({ discussion: { opened: "base", turns: 0 } })); return true; });
+    vi.mocked(startPlayback).mockReturnValue(fake.session);
+    const view = mount();
+    await open();
+    await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
+    fake.emit(topicSnapshot());
+    const box = await screen.findByRole("textbox", { name: ar.Session.ask.label });
+    return { ...fake, box, view };
+  }
+
+  it("does not call the tutor on a tap alone, shows the tapped part as a removable chip and asks only when the chat box is focused", async () => {
+    const { session, emit, box, view } = await openTopic();
+    const chip = { id: "cp/b", chain: ["cp", "cp/b"], meaning: "choice", text: "Accrual basis" };
+    await userEvent.click(stageOf(view.container));
+    emit(topicSnapshot({ discussion: { opened: "base", turns: 0 }, chip }));
+    expect(session.handleTap).toHaveBeenCalledOnce();
+    expect(await screen.findByText("Accrual basis")).toBeTruthy();
+    expect(tutor.dispatch).not.toHaveBeenCalled();
+    expect(rooms.connect).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "أزل الجزء المحدّد: Accrual basis" }));
+    expect(session.removeChip).toHaveBeenCalledOnce();
+
+    await userEvent.click(box);
+    expect(session.ask).toHaveBeenCalledOnce();
+    await waitFor(() => expect(rooms.connect).toHaveBeenCalledOnce());
+    expect(tutor.dispatch).toHaveBeenCalledExactlyOnceWith("s1", "Arabic");
+    expect(made[0]!.join).toMatchObject({ serverUrl: "wss://lk.example.com", token: "jwt" });
+    expect(rooms.audio).toHaveBeenCalledOnce();
+  });
+
+  it("plays an Acknowledgement of the voice on Send before the question goes out, then shows the question and the answer's text", async () => {
+    const { session, box } = await openTopic();
+    await userEvent.click(box);
+    await waitFor(() => expect(made).toHaveLength(1));
+    await userEvent.type(box, "ما هو أساس الاستحقاق؟");
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.ask.send }));
+
+    expect(session.send).toHaveBeenCalledExactlyOnceWith("ما هو أساس الاستحقاق؟");
+    await waitFor(() => expect(made[0]!.sent).toHaveLength(1));
+    expect(played).toEqual(["https://cdn.example.com/voices/v/ar/ack-1.mp3"]);
+    expect(order).toEqual(["ack", "publish ask"]);
+    expect(made[0]!.sent[0]).toMatchObject({ topic: "ask", message: { type: "send", turn: 1, text: "ما هو أساس الاستحقاق؟" } });
+    expect((box as HTMLInputElement).value).toBe("");
+    const log = screen.getByRole("log", { name: ar.Session.ask.transcript });
+    expect(log.textContent).toContain("ما هو أساس الاستحقاق؟");
+
+    const room = made[0]!;
+    act(() => room.events.onTutor({ type: "answer_started", turn: 1, answer: "a1", left: 8 }));
+    expect(await screen.findByText(ar.Session.ask.answering)).toBeTruthy();
+    act(() => room.events.onStage({ seq: 0, answer: "a1", op: { op: "remove", target: "a1-x" } }));
+    act(() => room.events.onTutor({ type: "answer_ended", answer: "a1", text: "يعني تسجيل الإيراد عند كسبه.", interrupted: true }));
+    expect(await screen.findByText("يعني تسجيل الإيراد عند كسبه.")).toBeTruthy();
+    expect(screen.getByText(ar.Session.ask.interrupted)).toBeTruthy();
+    expect(session.tutor).toHaveBeenCalledTimes(2);
+    expect(session.liveOp).toHaveBeenCalledOnce();
+  });
+
+  it("asks 'explain this' in the Session's language for a chip sent with no words", async () => {
+    const { session, emit, box } = await openTopic();
+    const send = screen.getByRole("button", { name: ar.Session.ask.send }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    await userEvent.click(box);
+    emit(topicSnapshot({ discussion: { opened: "base", turns: 0 }, chip: { id: "cp/b", chain: ["cp", "cp/b"], meaning: null, text: "" } }));
+    expect(send.disabled).toBe(false);
+    await userEvent.click(send);
+    expect(session.send).toHaveBeenCalledExactlyOnceWith(ar.Session.ask.explainThis.ar);
+    await waitFor(() => expect(made[0]!.sent[0]?.message).toMatchObject({ text: "اشرح لي هذا الجزء." }));
+  });
+
+  it("goes on with Base content from Continue, and keeps a Discussion's controls to Continue instead of Play", async () => {
+    const { session, emit, box } = await openTopic();
+    emit(topicSnapshot({ discussion: { opened: "base", turns: 0 } }));
+    expect(screen.queryByRole("button", { name: ar.Session.play })).toBeNull();
+    await userEvent.click(box);
+    await waitFor(() => expect(made).toHaveLength(1));
+    await userEvent.click(await screen.findByRole("button", { name: ar.Session.continue }));
+    expect(session.continue).toHaveBeenCalledOnce();
+
+    emit(topicSnapshot({ discussion: null }));
+    await waitFor(() => expect(made[0]!.silenced).toBe(true));
+    expect(screen.queryByRole("button", { name: ar.Session.continue })).toBeNull();
+    expect(made[0]!.closed).toBe(false);
+  });
+
+  it("calls the tutor again for a follow-up after the agent left, and the question gets through", async () => {
+    const { box } = await openTopic();
+    await userEvent.click(box);
+    await waitFor(() => expect(made).toHaveLength(1));
+    act(() => { made[0]!.agentPresent = false; made[0]!.events.onAgentLeft(); });
+    expect(made[0]!.closed).toBe(true);
+
+    await userEvent.type(box, "وسؤال ثانٍ");
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.ask.send }));
+    await waitFor(() => expect(made).toHaveLength(2));
+    expect(tutor.dispatch).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(made[1]!.sent).toHaveLength(1));
+    expect(made[1]!.sent[0]!.message).toMatchObject({ type: "send", text: "وسؤال ثانٍ" });
+  });
+
+  it("says so when the tutor cannot be reached, and resends the question from its retry button", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    tutor.dispatch.mockResolvedValue({ kind: "failed" });
+    const { box } = await openTopic();
+    await userEvent.type(box, "سؤال");
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.ask.send }));
+    expect((await screen.findAllByText(ar.Session.ask.failed.unavailable)).length).toBeGreaterThan(0);
+    expect(made).toHaveLength(0);
+
+    tutor.dispatch.mockResolvedValue({ kind: "ok", token: "jwt", serverUrl: "wss://lk.example.com" });
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.ask.retry }));
+    await waitFor(() => expect(made[0]!.sent).toHaveLength(1));
+    expect(made[0]!.sent[0]!.message).toMatchObject({ text: "سؤال" });
+  });
+
+  it("ignores the chat box regaining focus with the window, and counts a click or key on it as intent", async () => {
+    const { session, box } = await openTopic();
+    act(() => { window.dispatchEvent(new Event("blur")); });
+    act(() => box.focus());
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(session.ask).not.toHaveBeenCalled();
+    expect(tutor.dispatch).not.toHaveBeenCalled();
+
+    act(() => box.blur());
+    await userEvent.click(box);
+    expect(session.ask).toHaveBeenCalledOnce();
+    await waitFor(() => expect(tutor.dispatch).toHaveBeenCalledOnce());
+  });
+
+  it("shows 'tap to hear the answer' when playback is blocked and unlocks it from that button", async () => {
+    const { box } = await openTopic();
+    await userEvent.click(box);
+    await waitFor(() => expect(made).toHaveLength(1));
+    expect(screen.queryByRole("button", { name: ar.Session.ask.hearAnswer })).toBeNull();
+    act(() => made[0]!.events.onAudioBlocked(true));
+    const before = made[0]!.unlocked;
+    await userEvent.click(await screen.findByRole("button", { name: ar.Session.ask.hearAnswer }));
+    expect(made[0]!.unlocked).toBe(before + 1);
+    act(() => made[0]!.events.onAudioBlocked(false));
+    expect(screen.queryByRole("button", { name: ar.Session.ask.hearAnswer })).toBeNull();
+  });
+
+  it("keeps the agent muted until the Acknowledgement ends, and always renders the transcript's live region", async () => {
+    const { box } = await openTopic();
+    const region = screen.getByRole("log", { name: ar.Session.ask.transcript });
+    expect(region.tagName).toBe("DIV");
+    expect(region.textContent).toBe("");
+    await userEvent.click(box);
+    await waitFor(() => expect(made).toHaveLength(1));
+    await userEvent.type(box, "سؤال");
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.ask.send }));
+    await waitFor(() => expect(made[0]!.sent).toHaveLength(1));
+    expect(made[0]!.silenced).toBe(true);
+    act(() => audios[0]!.onended?.());
+    await waitFor(() => expect(made[0]!.silenced).toBe(false));
+    expect(screen.getByRole("log", { name: ar.Session.ask.transcript })).toBe(region);
+    expect(region.textContent).toContain("سؤال");
+  });
+
+  it("closes the room when the student leaves", async () => {
+    const { box, view } = await openTopic();
+    await userEvent.click(box);
+    await waitFor(() => expect(made).toHaveLength(1));
+    view.unmount();
+    expect(made[0]!.closed).toBe(true);
   });
 });
 

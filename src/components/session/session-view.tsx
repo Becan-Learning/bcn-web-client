@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { Session, SessionSnapshot } from "@becan/player";
 import { useRouter } from "@/i18n/navigation";
@@ -9,6 +9,12 @@ import { reachedAllowanceQuota, type UsedUpQuota } from "@/lib/allowance/present
 import { ContentNotFoundError, type ContentOrigins } from "@/lib/session/content";
 import { openSession, type OpenedSession } from "@/lib/session/open-session";
 import { createProgressWriter } from "@/lib/session/progress";
+import { createAckPlayer } from "@/lib/session/ack-clip";
+import { createAskFlow, type AskFlow } from "@/lib/session/ask-flow";
+import { loadRoomContract } from "@/lib/session/room-contract";
+import { callTutor } from "@/lib/session/tutor-dispatch";
+import { createTutorLink, type TutorLink } from "@/lib/session/tutor-link";
+import { connectLivekitRoom, createAgentAudio } from "@/lib/session/tutor-room";
 import { useSessionTime } from "@/lib/session/use-session-time";
 import {
   getExplanationLanguage,
@@ -19,6 +25,7 @@ import {
   subscribeExplanationLanguage,
   type ExplanationLanguage,
 } from "./explanation-language";
+import { AskComposer, AskTranscript, useAskState } from "./ask-chat";
 import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, type LoadedChapter, type Playback } from "./play-session";
 import { RemainingMinutes } from "./remaining-minutes";
 import { SessionEnded, TimeLeftNote } from "./session-ended";
@@ -32,8 +39,9 @@ import { useReducedMotion } from "./use-reduced-motion";
 import { useSupportHint } from "./use-support-hint";
 
 /* شاشة الجلسة على نواة الجلسة (bcn-stage): تُفتح الحصة بـ`POST /sessions` ثم تُشغَّل الفصل
-   من التحية إلى نهايته. لا غرفة ولا وكيل هنا — الصوت من الشبكة على ساعة الصوت، والمسرح يرسمه المحرّك،
-   وسؤال الفهم يُدار على الجهاز. التطبيق يقدّم الأزرار فقط ويحفظ ما تُصدره النواة
+   من التحية إلى نهايته. الصوت من الشبكة على ساعة الصوت، والمسرح يرسمه المحرّك، وسؤال الفهم يُدار على الجهاز.
+   لا غرفة في الشرح نفسه: غرفة LiveKit تُفتح فقط حين يُظهر الطالب نيّة السؤال (تركيز صندوق الكتابة أو الإرسال، ADR 0003)
+   ويأتي المدرّس إليها ويغادرها خاملًا (`tutor-link.ts`، `ask-flow.ts`). التطبيق يقدّم الأزرار فقط ويحفظ ما تُصدره النواة
    (نقطة الاستئناف والإيقاع) عبر `progress.ts`. */
 
 type SessionViewProps = {
@@ -49,8 +57,10 @@ type SessionViewProps = {
 
 type Stage = "idle" | "opening" | "playing" | "coming-soon" | "used-up";
 
-/* عرض المسرح: بنسبته (1000 × 560) وبلا تجاوز ارتفاع الشاشة؛ والنصّ المنطوق بالعرض نفسه */
-const STAGE_WIDTH = "w-[min(100%,calc((100dvh-14rem)*1.7857))]";
+/* عرض المسرح: بنسبته (1000 × 560) وبلا تجاوز ارتفاع الشاشة؛ والنصّ المنطوق بالعرض نفسه. ما يحجزه غير المسرح من الارتفاع
+   (الشريط والنص المنطوق) في `--stage-reserve`، ويزيد بشريحة محدّدة (صفّها فوق الحقل) وبمحادثة مفتوحة تحت المسرح
+   (`--chat-h`: على الشاشة العريضة تكون المحادثة لوحًا جانبيًا فلا ارتفاع لها) */
+const STAGE_WIDTH = "w-[min(100%,calc((100dvh-var(--stage-reserve))*1.7857))]";
 
 export function SessionView(props: SessionViewProps) {
   const { courseSlug, chapterNo, origins } = props;
@@ -231,7 +241,14 @@ function Playing({
   const [snapshot, setSnapshot] = useState<SessionSnapshot | null>(null);
   /* تُنشأ النواة من جديد في مكانها بعد فشل (بلا `POST /sessions` ثانية) من حيث بلغت لا من نقطة الفتح */
   const [attempt, setAttempt] = useState(0);
-  const latest = useRef<Pick<OpenedSession, "pace" | "resume">>({ pace: opened.pace, resume: opened.resume });
+  const latest = useRef<Pick<OpenedSession, "pace" | "resume" | "liveAnswers">>({
+    pace: opened.pace,
+    resume: opened.resume,
+    liveAnswers: opened.liveAnswers,
+  });
+  /* «اسأل»: رابط المدرّس والإطار الذي يربطه بالنواة؛ يُنشآن مع النواة ويُتلفان معها */
+  const [ask, setAsk] = useState<{ flow: AskFlow; link: TutorLink } | null>(null);
+  const askState = useAskState(ask?.flow ?? null);
   const [write] = useState(() => createProgressWriter(courseSlug, chapterNo));
   /* زمن الحصة (W3): نبضة كل 30 ثانية ونهاية الحصة؛ خروج الطالب بأي زرّ يرسل نبضته الأخيرة ثم `end` */
   const router = useRouter();
@@ -249,6 +266,15 @@ function Playing({
   }, [time, write, leaveCourse]);
   const lang = sessionLang(language);
   const { json: jsonOrigin, media: mediaOrigin } = origins;
+  const sessionId = opened.sessionId;
+  /* سؤال الشريحة بلا كلمات بلغة الحصة لا بلغة الواجهة: النصّان من الرسائل، والاختيار بلغة الحصة */
+  const explain = useRef({ ar: t("ask.explainThis.ar"), en: t("ask.explainThis.en") });
+  /* `signIn` والنصّان يتبعان الموجّه واللغة: في مراجع لا في تبعيات الأثر، فلا تُبنى النواة من جديد لتغيّر هوية الدالة */
+  const signInRef = useRef(signIn);
+  useEffect(() => {
+    explain.current = { ar: t("ask.explainThis.ar"), en: t("ask.explainThis.en") };
+    signInRef.current = signIn;
+  });
 
   /* تعتمد على قيم أولية لا على كائن `origins`: إعادة رسم الصفحة (`router.refresh()`) لا تُتلف جلسة جارية ولا تعيد التحية */
   useEffect(() => {
@@ -272,13 +298,44 @@ function Playing({
     const unbind = time.bind(s);
     const off = s.subscribe(setSnapshot);
     s.greet().catch((error) => console.error("Failed to start the greeting:", error));
+
+    /* المدرّس يُنادى بالنيّة لا بالفتح: الرابط ساكن حتى يركّز الطالب صندوق الكتابة أو يرسل */
+    const link = createTutorLink({
+      dispatch: async () => {
+        const outcome = await callTutor(sessionId, language);
+        if (outcome.kind === "signed-out") signInRef.current();
+        return outcome;
+      },
+      connect: connectLivekitRoom,
+      prepareAudio: createAgentAudio,
+    });
+    const ack = createAckPlayer({
+      urlFor: (n) => {
+        const voice = s.snapshot().manifest?.voice_key;
+        return voice ? loaded.loader.audioUrl("storage", `voices/${voice}/${lang}/ack-${n}.mp3`) : null;
+      },
+    });
+    let flow: AskFlow | null = null;
+    let cancelled = false;
+    loadRoomContract().then(
+      (contract) => {
+        if (cancelled) return;
+        flow = createAskFlow({ session: s, link, contract, ack, lang, explainThis: { get ar() { return explain.current.ar; }, get en() { return explain.current.en; } } });
+        setAsk({ flow, link });
+      },
+      (error) => console.error("Failed to load the room contract:", error),
+    );
     return () => {
+      cancelled = true;
+      flow?.dispose();
+      link.close();
+      setAsk(null);
       off();
       unbind();
       s.dispose();
       session.current = null;
     };
-  }, [loaded, playback, language, jsonOrigin, mediaOrigin, courseSlug, chapterNo, write, time, attempt]);
+  }, [loaded, playback, language, lang, jsonOrigin, mediaOrigin, courseSlug, chapterNo, write, time, attempt, sessionId]);
 
   const actions = useMemo<SessionActions>(() => {
     const run = (fn: (s: Session) => unknown) => {
@@ -339,9 +396,10 @@ function Playing({
   }
 
   const sentence = snapshot?.playback?.sentence?.text ?? "";
-  /* النقر على المسرح لاختيار إجابة فقط. النواة تفتح نقاشًا (Discussion) عند النقر على أي جزء آخر، ولا واجهة له قبل W4 */
-  const checkpoint = snapshot?.playback?.checkpoint;
-  const tapsAnswer = checkpoint?.awaiting === true && checkpoint.type === "choice";
+  /* النقر على المسرح: اختيار إجابة في سؤال الفهم؛ وعلى أي جزء آخر النواة توقف الشرح وتفتح نقاشًا وتجعل الجزء شريحة
+     (`snapshot.chip`) تُرسل مع السؤال. النقر وحده لا يُنادي المدرّس: النيّة تركيز صندوق الكتابة (ADR 0003). */
+  const chatting = askState.turns.length > 0;
+  const reserve = `calc(14rem${snapshot?.chip ? " + 3rem" : ""} + var(--chat-h))`;
 
   return (
     <Shell reduce={reduce}>
@@ -354,31 +412,49 @@ function Playing({
         onExit={onExit}
       />
       <main className="flex min-h-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-2 py-2 md:px-4">
-          {/* الصندوق بنسبة المسرح بالضبط (1000 × 560): النقر يُحسب من حدّه، فلا تجاوز بلا حشو. للنقر بالمؤشر
-              وحده؛ مكافئه لقارئ الشاشة ولوحة المفاتيح أزرار الاختيار في الشريط، والنصّ المنطوق تحته */}
-          <svg
-            ref={svg}
-            aria-hidden="true"
-            onClick={(event) => {
-              if (tapsAnswer) session.current?.handleTap(event.clientX, event.clientY);
-            }}
-            className={`block aspect-[1000/560] ${STAGE_WIDTH} rounded-lg border border-line`}
-          />
-          {/* النصّ المنطوق: لا سطر قبل نطقه (النمط ٢) */}
-          <p
+        <div
+          style={{ "--stage-reserve": reserve } as CSSProperties}
+          className={`flex min-h-0 flex-1 flex-col md:flex-row ${chatting ? "[--chat-h:22dvh] md:[--chat-h:0px]" : "[--chat-h:0px]"}`}
+        >
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 px-2 py-2 md:px-4">
+            {/* الصندوق بنسبة المسرح بالضبط (1000 × 560): النقر يُحسب من حدّه، فلا تجاوز بلا حشو. للنقر بالمؤشر
+                وحده؛ مكافئه لقارئ الشاشة ولوحة المفاتيح أزرار الاختيار في الشريط، والنصّ المنطوق تحته */}
+            <svg
+              ref={svg}
+              aria-hidden="true"
+              onClick={(event) => {
+                session.current?.handleTap(event.clientX, event.clientY);
+              }}
+              className={`block aspect-[1000/560] ${STAGE_WIDTH} rounded-lg border border-line`}
+            />
+            {/* النصّ المنطوق: لا سطر قبل نطقه (النمط ٢) */}
+            <p
+              lang={lang}
+              dir={lang === "ar" ? "rtl" : "ltr"}
+              className={`min-h-[3.5rem] ${STAGE_WIDTH} text-center leading-base text-ink-2`}
+            >
+              {sentence}
+            </p>
+            <TimeLeftNote secondsLeft={snapshot?.ended ? null : (snapshot?.secondsLeft ?? null)} className="text-sm text-ink-2" />
+          </div>
+          {/* محادثة النقاش: تحت المسرح على الشاشة الضيقة، ولوح جانبي على العريضة */}
+          <AskTranscript
+            turns={askState.turns}
             lang={lang}
-            dir={lang === "ar" ? "rtl" : "ltr"}
-            className={`min-h-[3.5rem] ${STAGE_WIDTH} text-center leading-base text-ink-2`}
-          >
-            {sentence}
-          </p>
-          <TimeLeftNote secondsLeft={snapshot?.ended ? null : (snapshot?.secondsLeft ?? null)} className="text-sm text-ink-2" />
+            onRetry={(turn) => ask?.flow.retry(turn)}
+            className="max-h-[22dvh] shrink-0 border-t border-line px-3 py-2 md:max-h-none md:w-80 md:border-s md:border-t-0"
+          />
         </div>
         {snapshot?.ended ? (
           <SessionEnded reason={snapshot.ended} onBack={onExit} />
         ) : snapshot ? (
-          <SessionControls snapshot={snapshot} lang={lang} actions={actions} outline={outline} />
+          <SessionControls
+            snapshot={snapshot}
+            lang={lang}
+            actions={actions}
+            outline={outline}
+            ask={ask ? <AskComposer flow={ask.flow} link={ask.link} snapshot={snapshot} /> : undefined}
+          />
         ) : null}
       </main>
     </Shell>

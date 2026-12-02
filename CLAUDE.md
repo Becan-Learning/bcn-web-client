@@ -28,7 +28,7 @@ Next.js 16 · TypeScript · Tailwind 4 · Motion (الحزمة `motion`، الا
 | `src/components/becan/` | عُدّة التصميم: `kit` · `icons` · `logo` · `becan-face` … |
 | `src/components/session/` | شاشة الجلسة على نواة الجلسة: `session-view` · `session-controls` · `outline-drawer` (فهرس الفصل والوتيرة) · `top-bar` · `play-session` |
 | `src/lib/data/` | بيانات العرض: الخطط · الفوترة · الأسئلة · الدعم |
-| `src/lib/session/` | `content` (محتوى القاعدة على الشبكة) · `open-session` (`POST /sessions`) · `progress` (نقطة الاستئناف والإيقاع) · `cdn-origin` |
+| `src/lib/session/` | `content` (محتوى القاعدة على الشبكة) · `open-session` (`POST /sessions`) · `progress` (نقطة الاستئناف والإيقاع) · `cdn-origin` · «اسأل»: `tutor-dispatch` (نداء المدرّس) · `tutor-room` (درزة LiveKit) · `tutor-link` (دورة الحياة) · `room-contract` · `ack-clip` · `ask-flow` |
 | `vendor/` | إصدار bcn-stage: `becan-stage-<n>.tgz` و`becan-player-<n>.tgz` — يُستهلكان بـ`file:` ولا مستودع محلي ([ADR 0014](https://github.com/Becan-Learning/becan-workspace/blob/dev/docs/adr/0014-three-repos-and-vendored-stage-releases.md)) |
 | `public/stage-fonts/` | خطوط المسرح (نسخة من الإصدار المضمَّن) |
 | `src/styles/` | `tokens.css` + `globals.css` |
@@ -38,7 +38,7 @@ Next.js 16 · TypeScript · Tailwind 4 · Motion (الحزمة `motion`، الا
 - **الجلسة تُشغَّل على نواة bcn-stage لا على وكيل:** تُفتح بـ`POST /api/v1/sessions` ثم يُشغَّل محتوى القاعدة من الشبكة
   (`createSession` من `@becan/player`) والمسرح (`@becan/stage`) يرسم الـOps على ساعة الصوت، وسؤال الفهم يُدار على الجهاز.
   التطبيق يقدّم الأزرار وساعة الصوت والمحمِّل ويحفظ ما تُصدره النواة: `PUT /me/progress/:course/:chapter` و`PUT /me/pace`.
-  لا غرفة LiveKit ولا وكيل على هذه الشاشة بعد؛ تعود غرفةُ السؤال («اسأل») في شرائح W4 وما بعدها بعقد الغرفة في
+  لا غرفة في الشرح نفسه: غرفة LiveKit (`ss_<sessionId>`) تُفتح حين يُظهر الطالب نيّة السؤال (تركيز صندوق الكتابة أو الإرسال، W4) ويأتي إليها المدرّس بعقد الغرفة في
   [architecture §6.3](https://github.com/Becan-Learning/becan-workspace/blob/dev/docs/architecture.md). العقد مع الخادم:
   [backend hand-off](https://github.com/Becan-Learning/becan-workspace/blob/dev/docs/specs/backend-hand-off.md).
 - **bcn-stage يُستهلك من `vendor/` وحده** (لا مسار محلي ولا `pnpm link`). الترقية: `pnpm update-stage <الإصدار>` ثم `pnpm lint && pnpm type-check && pnpm test && pnpm build`.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { parseNumber, type Lang, type Pace, type SessionSnapshot } from "@becan/player";
 import { ListIcon } from "@/components/becan/icons";
@@ -54,6 +54,7 @@ export function SessionControls({
   lang,
   actions,
   outline,
+  ask,
 }: {
   snapshot: SessionSnapshot;
   /** لغة الشرح — تسمية حقل الرقم محتوى بلغتها لا بلغة الواجهة */
@@ -61,6 +62,8 @@ export function SessionControls({
   actions: SessionActions;
   /** دروس الفصل لفهرس الحصة؛ بدونه لا فهرس ولا تنقّل */
   outline?: OutlineSource;
+  /** صندوق «اسأل» (W4): يشغل وسط الشريط حيث لا يعرض غيره حقلًا */
+  ask?: ReactNode;
 }) {
   const t = useTranslations("Session");
   const [outlineOpen, setOutlineOpen] = useState(false);
@@ -103,6 +106,10 @@ export function SessionControls({
   const chapterFinished = phase === "greeting" && snapshot.resume?.finished === true;
   /* بعد نهاية الحصة (وقت أو خمول) ترفض النواة كل أمر */
   const navigable = outline !== undefined && snapshot.ended === null && phase !== "time-up";
+  /* نقاش مفتوح (ADR 0009): الشرح موقوف ولا يستأنف إلا بـ«كمّل». في الموضوع والمقدّمة وسؤال الفهم يقدّم الشريط «كمّل»
+     بدل «شغّل»؛ وفي التحية ونهايتي الدرس والفصل لزرّها الأساسي معناه (يُنهي النقاش ثم يفعل ما يفعله) */
+  const discussing = snapshot.discussion !== null && (phase === "topic" || phase === "intro" || phase === "checkpoint");
+  const askable = ask !== undefined && snapshot.ended === null && phase !== "time-up";
 
   return (
     <Bar>
@@ -113,7 +120,7 @@ export function SessionControls({
         </button>
       ) : null}
 
-      {pausable ? (
+      {pausable && snapshot.discussion === null ? (
         <button ref={pauseButton} type="button" onClick={actions.togglePause} className={SECONDARY}>
           {playback?.playing ? t("pause") : t("play")}
         </button>
@@ -126,6 +133,8 @@ export function SessionControls({
       {snapshot.back ? (
         <TransientButton onLost={keepFocus} onClick={actions.back} className={SECONDARY}>{t("backToPlace")}</TransientButton>
       ) : null}
+
+      {askable ? ask : null}
 
       {/* التحية: لا استئناف فـ«ابدأ»؛ استئناف فـ«كمّل» أو إعادة الدرس؛ وفصل مُنهى «اختر درسًا» من الفهرس
           أو إعادة الدرس */}
@@ -158,6 +167,10 @@ export function SessionControls({
         <button type="button" onClick={actions.backToCourse} className={`${PRIMARY} ms-auto`}>{t("backCourse")}</button>
       ) : null}
 
+      {discussing && !awaiting ? (
+        <TransientButton onLost={keepFocus} onClick={actions.continue} className={`${PRIMARY} ms-auto`}>{t("continue")}</TransientButton>
+      ) : null}
+
       {awaiting && checkpoint ? (
         <>
           {checkpoint.type === "number" && checkpoint.field ? (
@@ -179,6 +192,7 @@ export function SessionControls({
             </>
           )}
           <button type="button" onClick={actions.skip} className={SECONDARY}>{t("skip")}</button>
+          {discussing ? <TransientButton onLost={keepFocus} onClick={actions.continue} className={PRIMARY}>{t("continue")}</TransientButton> : null}
         </>
       ) : null}
 

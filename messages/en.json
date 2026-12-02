@@ -782,6 +782,13 @@
       "label": "Type your question",
       "placeholder": "Ask anything about the explanation",
       "placeholderChip": "Ask about this part, or send it as it is",
+      "placeholderBlocked": "Questions are closed",
+      "left": "{countLabel} live {count, plural, one {answer} other {answers}} left",
+      "blocked": {
+        "live_answers_used_up": "You've used this session's live answers. The lesson goes on: press Continue.",
+        "grant_spent": "Your session time is up, so questions are closed.",
+        "session_closed": "This session has ended, so questions are closed."
+      },
       "send": "Send",
       "chipAbout": "About the selected part",
       "chipFallback": "Part of the board",
@@ -812,6 +819,29 @@
         "unavailable": "The tutor couldn't answer this time. Try again."
       },
       "hearAnswer": "Tap to hear the answer",
+      "control": {
+        "jump": "Going to <tag>{place}</tag>.",
+        "jumpSomewhere": "Going where you asked.",
+        "repeat_topic": "Replaying this topic from the start.",
+        "resume": "Going on with the explanation.",
+        "pause": "The explanation is paused.",
+        "set_pace": {
+          "detailed": "Pace set to Detailed.",
+          "standard": "Pace set to Standard.",
+          "revision": "Pace set to Revision."
+        },
+        "pace_same": {
+          "detailed": "The pace is already Detailed.",
+          "standard": "The pace is already Standard.",
+          "revision": "The pace is already Revision."
+        },
+        "end_session": "End the session? Confirm in the dialog.",
+        "unsupported": {
+          "speed": "We can't change the voice speed.",
+          "language": "We can't change the explanation language during a session.",
+          "other": "We can't do that."
+        }
+      },
       "voice": {
         "ask": "Ask by voice",
         "send": "Send your question",
@@ -838,6 +868,12 @@
       "paused": "Paused",
       "question": "Question",
       "cut": "Connection lost"
+    },
+    "endSession": {
+      "title": "End the session?",
+      "hint": "The session ends and you go back to the course page. You can start again any time, and we'll pick up where you stopped.",
+      "confirm": "End the session",
+      "cancel": "Keep going"
     }
   },
   "Legal": {

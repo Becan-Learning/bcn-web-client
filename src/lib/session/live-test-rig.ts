@@ -11,8 +11,8 @@ const stubTypeset = (tex: string) => ({ w: tex.length * 600, h: 1000, paths: [],
 const callout = (id: string, text: string, extra: Record<string, unknown> = {}) =>
   ({ op: "add", kind: "callout", id, meaning: `Callout ${id}`, props: { box: [40, 40, 400], role: "note", text, ...extra } });
 
-const track = (lang: string, pace: string, topic: string, ms: number, ops: unknown[], sentences: unknown[]) => ({
-  format: 0, lesson: "lesson-one", topic, lang, pace, audio: `${lang}-${pace}.mp3`, duration_ms: ms, sentences, ops,
+const track = (lesson: string, lang: string, pace: string, topic: string, ms: number, ops: unknown[], sentences: unknown[]) => ({
+  format: 0, lesson, topic, lang, pace, audio: `${lang}-${pace}.mp3`, duration_ms: ms, sentences, ops,
 });
 
 const piece = (name: string, ops: unknown[] = [], ms = 1000) =>
@@ -30,34 +30,39 @@ const choiceCheckpoint = {
   ]),
 };
 
-/** درس واحد: `alpha` (سؤال فهم باختيار) ثم `beta` */
-export function chapterFiles() {
-  const release: Record<string, unknown> = {
-    "lesson.json": {
-      format: 0, lesson: "lesson-one", release: "R1", title: { ar: "درس", en: "Lesson" }, voice_key: "v", stage: "0.5.0", images: [],
-      topics: [
-        { slug: "alpha", title: { ar: "ألفا", en: "Alpha" }, checkpoint: true, duration_ms: {} },
-        { slug: "beta", title: { ar: "بيتا", en: "Beta" }, checkpoint: false, duration_ms: {} },
-      ],
+/** درس `alpha` (سؤال فهم باختيار) ثم `beta`؛ ودروس أخرى بالمحتوى نفسه إن طُلبت (W7: نهاية درس غير نهاية الفصل) */
+export function chapterFiles(lessons: string[] = ["lesson-one"]) {
+  const chapter: Record<string, unknown> = {
+    "chapter.json": {
+      format: 0, course_id: "acc_101", chapter_id: "ch_3",
+      lessons: lessons.map((slug) => ({ slug, title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, release: "R1" })),
     },
   };
-  const alphaOps = [
-    { t: 0, ...callout("co-q", "السؤال") },
-    { t: 1000, ...callout("co-def", "التعريف", { box: [40, "co-q@bottom", 400], role: "definition" }) },
-    { t: 2500, op: "add", kind: "list", id: "steps", meaning: "Steps", props: { box: [600, 300, 360], style: "number", items: [{ key: "a", text: "First" }] } },
-  ];
-  for (const lang of ["ar", "en"]) {
-    for (const pace of ["detailed", "standard", "revision"]) {
-      release[`alpha/${lang}-${pace}.json`] = track(lang, pace, "alpha", 5000, alphaOps, [[0, 900, "One."], [1000, 2400, "Two."], [2500, 4500, "Three."]]);
-      release[`beta/${lang}-${pace}.json`] = track(lang, pace, "beta", 2000, [{ t: 0, ...callout("co-b", "Beta") }], [[0, 1800, "Only."]]);
+  for (const slug of lessons) {
+    const release: Record<string, unknown> = {
+      "lesson.json": {
+        format: 0, lesson: slug, release: "R1", title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, voice_key: "v", stage: "0.5.0", images: [],
+        topics: [
+          { slug: "alpha", title: { ar: "ألفا", en: "Alpha" }, checkpoint: true, duration_ms: {} },
+          { slug: "beta", title: { ar: "بيتا", en: "Beta" }, checkpoint: false, duration_ms: {} },
+        ],
+      },
+    };
+    const alphaOps = [
+      { t: 0, ...callout("co-q", "السؤال") },
+      { t: 1000, ...callout("co-def", "التعريف", { box: [40, "co-q@bottom", 400], role: "definition" }) },
+      { t: 2500, op: "add", kind: "list", id: "steps", meaning: "Steps", props: { box: [600, 300, 360], style: "number", items: [{ key: "a", text: "First" }] } },
+    ];
+    for (const lang of ["ar", "en"]) {
+      for (const pace of ["detailed", "standard", "revision"]) {
+        release[`alpha/${lang}-${pace}.json`] = track(slug, lang, pace, "alpha", 5000, alphaOps, [[0, 900, "One."], [1000, 2400, "Two."], [2500, 4500, "Three."]]);
+        release[`beta/${lang}-${pace}.json`] = track(slug, lang, pace, "beta", 2000, [{ t: 0, ...callout("co-b", "Beta") }], [[0, 1800, "Only."]]);
+      }
+      release[`intro/${lang}.json`] = { format: 0, lesson: slug, lang, audio: `${lang}.mp3`, duration_ms: 3000, sentences: [[0, 1400, "Intro one."], [1500, 2900, "Intro two."]] };
     }
-    release[`intro/${lang}.json`] = { format: 0, lesson: "lesson-one", lang, audio: `${lang}.mp3`, duration_ms: 3000, sentences: [[0, 1400, "Intro one."], [1500, 2900, "Intro two."]] };
+    release["alpha/checkpoint/ar.json"] = { ...choiceCheckpoint };
+    for (const [path, file] of Object.entries(release)) chapter[`${slug}/R1/${path}`] = file;
   }
-  release["alpha/checkpoint/ar.json"] = choiceCheckpoint;
-  const chapter: Record<string, unknown> = {
-    "chapter.json": { format: 0, course_id: "acc_101", chapter_id: "ch_3", lessons: [{ slug: "lesson-one", title: { ar: "درس", en: "Lesson" }, release: "R1" }] },
-  };
-  for (const [path, file] of Object.entries(release)) chapter[`lesson-one/R1/${path}`] = file;
   return { chapter, storage: {} };
 }
 
@@ -93,13 +98,13 @@ export function createTestStage(svg: SVGSVGElement): { stage: Stage; real: Stage
 export const liveClock = () => createFakeClock({ "alpha/ar-standard.mp3": 5000, "alpha/checkpoint/ar-ask.mp3": 3000, "intro/ar.mp3": 3000 }, 1000);
 
 /** نواة حقيقية بمسرح حقيقي، بالعربية (اتجاه المسرح من لغة الشرح). */
-export async function createLiveRig(): Promise<LiveRig> {
+export async function createLiveRig(liveAnswers?: { cap: number | null; used: number }, lessons?: string[]): Promise<LiveRig> {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   document.body.appendChild(svg);
   const { stage, real, applied } = createTestStage(svg);
-  const loader = createMemoryLoader(chapterFiles());
+  const loader = createMemoryLoader(chapterFiles(lessons));
   const clock = liveClock();
-  const session = createSession({ stage, clock, loader, chapter: await loadChapter(loader), lang: "ar", pace: "standard", resume: null });
+  const session = createSession({ stage, clock, loader, chapter: await loadChapter(loader), lang: "ar", pace: "standard", resume: null, liveAnswers });
   const events: SessionEvent[] = [];
   session.onEvent((event) => events.push(event));
   return {

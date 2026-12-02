@@ -194,7 +194,7 @@ describe("opening a Session", () => {
     playback: {
       phase: "checkpoint", topic: "t", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
       checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [{ key: "a", text: "A" }] },
-      greeting: null, generic: null, pace: "standard", error: null,
+      greeting: null, generic: null, clipError: null, pace: "standard", error: null,
     },
   });
 
@@ -517,6 +517,91 @@ describe("asking by typing", () => {
     await userEvent.click(screen.getByRole("button", { name: ar.Session.ask.retry }));
     await waitFor(() => expect(made[0]!.sent).toHaveLength(1));
     expect(made[0]!.sent[0]!.message).toMatchObject({ text: "سؤال" });
+  });
+
+  describe("the Live answer cap", () => {
+    const chatBox = () => screen.getByRole("textbox", { name: ar.Session.ask.label }) as HTMLInputElement;
+    const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask }) as HTMLButtonElement;
+    const sendButton = () => screen.getByRole("button", { name: ar.Session.ask.send }) as HTMLButtonElement;
+    const status = () => within(screen.getByRole("form", { name: ar.Session.ask.form })).getByRole("status");
+    const awaitingCheckpoint = {
+      phase: "checkpoint", topic: "a", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
+      checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [{ key: "a", text: "A" }] },
+      greeting: null, generic: null, clipError: null, pace: "standard", error: null,
+    } as never;
+
+    it("shows the count left, quietly, only when capped, and nothing with no cap", async () => {
+      const { emit } = await openTopic();
+      expect(screen.queryByText(/باقي لك/)).toBeNull();
+      emit(topicSnapshot({ liveAnswersLeft: 3 }));
+      expect(screen.getByText("باقي لك 3 إجابات حيّة")).toBeTruthy();
+      emit(topicSnapshot({ liveAnswersLeft: 1 }));
+      expect(screen.getByText("باقي لك إجابة حيّة واحدة")).toBeTruthy();
+      emit(topicSnapshot({ liveAnswersLeft: null }));
+      expect(screen.queryByText(/باقي لك/)).toBeNull();
+      expect(chatBox().disabled).toBe(false);
+      expect(status().textContent).toBe("");
+    });
+
+    it("disables the chat box, Ask by voice and Send at the cap with a note in the status region, while Continue and the other controls work", async () => {
+      const { session, emit } = await openTopic();
+      emit(topicSnapshot({ discussion: { opened: "base", turns: 1 }, liveAnswersLeft: 0 }));
+      expect(chatBox().disabled).toBe(true);
+      expect(micButton().disabled).toBe(true);
+      expect(sendButton().disabled).toBe(true);
+      expect(status().textContent).toBe(ar.Session.ask.blocked.live_answers_used_up);
+      expect(chatBox().getAttribute("placeholder")).toBe(ar.Session.ask.placeholderBlocked);
+      expect(screen.queryByText(/باقي لك/)).toBeNull();
+
+      await userEvent.click(micButton());
+      expect(session.open).not.toHaveBeenCalled();
+      expect(tutor.dispatch).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole("button", { name: ar.Session.continue }));
+      expect(session.continue).toHaveBeenCalledOnce();
+      expect((screen.getByRole("button", { name: ar.Session.outline }) as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it("says the cap in English too", async () => {
+      vi.mocked(startPlayback).mockClear();
+      const fake = fakeSession();
+      vi.mocked(startPlayback).mockReturnValue(fake.session);
+      mount("en");
+      await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
+      await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
+      fake.emit(topicSnapshot({ liveAnswersLeft: 0 }));
+      const box = await screen.findByRole("textbox", { name: en.Session.ask.label });
+      expect((box as HTMLInputElement).disabled).toBe(true);
+      expect(within(screen.getByRole("form", { name: en.Session.ask.form })).getByRole("status").textContent).toBe(en.Session.ask.blocked.live_answers_used_up);
+    });
+
+    it("ignores a tap on the Stage at the cap: no Discussion that cannot be answered", async () => {
+      const { session, emit, view } = await openTopic();
+      emit(topicSnapshot({ liveAnswersLeft: 0 }));
+      await userEvent.click(stageOf(view.container));
+      expect(session.handleTap).not.toHaveBeenCalled();
+    });
+
+    it("still lets a tap choose an answer to the Checkpoint at the cap", async () => {
+      const { session, emit, view } = await openTopic();
+      emit(topicSnapshot({ liveAnswersLeft: 0, playback: awaitingCheckpoint }));
+      await userEvent.click(stageOf(view.container));
+      expect(session.handleTap).toHaveBeenCalledOnce();
+    });
+
+    it("blocks after the worker refuses the Session's time or its closing, and leaves the ending to the heartbeat", async () => {
+      const { session, box } = await openTopic();
+      await userEvent.click(box);
+      await waitFor(() => expect(made).toHaveLength(1));
+      await userEvent.type(box, "سؤال");
+      await userEvent.click(sendButton());
+      await waitFor(() => expect(made[0]!.sent).toHaveLength(1));
+      act(() => made[0]!.events.onTutor({ type: "refused", turn: 1, reason: "grant_spent" }));
+      await waitFor(() => expect(chatBox().disabled).toBe(true));
+      expect(status().textContent).toBe(ar.Session.ask.blocked.grant_spent);
+      expect(session.dispose).not.toHaveBeenCalled();
+      expect(screen.queryByRole("button", { name: ar.Session.backCourse })).toBeNull();
+    });
   });
 
   it("ignores the chat box regaining focus with the window, and counts a click or key on it as intent", async () => {

@@ -6,6 +6,8 @@
    `tutor` (من الوكيل)، و`stage` في الاتجاهين (عمليات الإجابة الحيّة من الوكيل، وتقرير التخطيط من الجهاز).
    صوت الوكيل مسار صوت واحد. */
 
+import { SILENT_WAV } from "@/components/session/silent-wav";
+
 /** المواضيع التي ينشر عليها الجهاز. */
 export type PublishTopic = "ask" | "stage";
 
@@ -17,21 +19,39 @@ export type RoomEvents = {
   onAgentLeft(): void;
   /** انقطاع الاتصال بالغرفة (لا يُستدعى بعد `disconnect()` من الجهاز نفسه). */
   onDisconnected(): void;
+  /** سياسة التشغيل التلقائي تحجب (أو لم تعد تحجب) صوت الوكيل */
+  onAudioBlocked(blocked: boolean): void;
 };
+
+/**
+ * عنصر صوت الوكيل، يُنشأ ويُفتح **داخل ضغطة الطالب** قبل أي انتظار (سفاري يشترط ذلك): مقطع صامت قصير يُبقيه
+ * مفتوحًا، ثم يُلحَق به مسار الوكيل حين يصل. يعيش ما دام الرابط ولا يتبع غرفة بعينها.
+ */
+export function createAgentAudio(): HTMLAudioElement {
+  const element = new Audio();
+  element.hidden = true;
+  element.src = SILENT_WAV;
+  document.body.appendChild(element);
+  element.play().catch(() => undefined);
+  return element;
+}
 
 export interface TutorRoom {
   /** هل الوكيل في الغرفة الآن؟ */
   readonly agentPresent: boolean;
   /** يرسل رسالة نصية (JSON) على الموضوع. */
   publish(topic: PublishTopic, json: string): Promise<void>;
-  /** يفتح الصوت إن حجبته سياسة التشغيل التلقائي: يُنادى من ضغطة الطالب (تركيز الصندوق، الإرسال). */
+  /** يفتح الصوت إن حجبته سياسة التشغيل التلقائي: يُنادى من ضغطة الطالب مباشرةً (تركيز الصندوق، الإرسال، زرّ «اضغط لتسمع»). */
   unlockAudio(): void;
   /** يكتم صوت الوكيل أو يعيده (بعد «كمّل» يُكتم ما بقي من إجابة قيد النطق). */
   setSilenced(silenced: boolean): void;
   disconnect(): void;
 }
 
-export type RoomConnector = (join: { serverUrl: string; token: string }, events: RoomEvents) => Promise<TutorRoom>;
+export type RoomConnector = (
+  join: { serverUrl: string; token: string; /** عنصر صوت الوكيل المفتوح في الضغطة، إن أُعدّ */ audio?: HTMLMediaElement },
+  events: RoomEvents,
+) => Promise<TutorRoom>;
 
 const parse = (text: string): unknown => {
   try {
@@ -42,10 +62,12 @@ const parse = (text: string): unknown => {
 };
 
 /** المحوّل الحقيقي على `livekit-client`. */
-export const connectLivekitRoom: RoomConnector = async ({ serverUrl, token }, events) => {
+export const connectLivekitRoom: RoomConnector = async ({ serverUrl, token, audio }, events) => {
   const { Room, RoomEvent, ParticipantKind, Track } = await import("livekit-client");
   const room = new Room({ adaptiveStream: false, dynacast: false });
-  const elements = new Set<HTMLMediaElement>();
+  /** عناصر أنشأها المحوّل بنفسه (تُزال معه)؛ والعنصر المُعدّ في الضغطة يملكه الرابط */
+  const own = new Set<HTMLMediaElement>();
+  const elements = () => (audio ? [audio, ...own] : [...own]);
   let silenced = false;
   let leaving = false;
   const isAgent = (participant: { kind: unknown }) => participant.kind === ParticipantKind.AGENT;
@@ -65,18 +87,22 @@ export const connectLivekitRoom: RoomConnector = async ({ serverUrl, token }, ev
 
   room.on(RoomEvent.TrackSubscribed, (track) => {
     if (track.kind !== Track.Kind.Audio) return;
-    const element = track.attach();
+    const element = audio ? track.attach(audio) : track.attach();
     element.muted = silenced;
-    element.hidden = true;
-    document.body.appendChild(element);
-    elements.add(element);
+    if (element !== audio) {
+      element.hidden = true;
+      document.body.appendChild(element);
+      own.add(element);
+    }
   });
   room.on(RoomEvent.TrackUnsubscribed, (track) => {
     for (const element of track.detach()) {
-      elements.delete(element);
+      if (element === audio) continue;
+      own.delete(element);
       element.remove();
     }
   });
+  room.on(RoomEvent.AudioPlaybackStatusChanged, () => events.onAudioBlocked(!room.canPlaybackAudio));
   room.on(RoomEvent.ParticipantConnected, (participant) => {
     if (isAgent(participant)) events.onAgentJoined();
   });
@@ -84,12 +110,13 @@ export const connectLivekitRoom: RoomConnector = async ({ serverUrl, token }, ev
     if (isAgent(participant)) events.onAgentLeft();
   });
   room.on(RoomEvent.Disconnected, () => {
-    for (const element of elements) element.remove();
-    elements.clear();
+    for (const element of own) element.remove();
+    own.clear();
     if (!leaving) events.onDisconnected();
   });
 
   await room.connect(serverUrl, token);
+  if (!room.canPlaybackAudio) events.onAudioBlocked(true);
 
   return {
     get agentPresent() {
@@ -99,11 +126,12 @@ export const connectLivekitRoom: RoomConnector = async ({ serverUrl, token }, ev
       await room.localParticipant.sendText(json, { topic });
     },
     unlockAudio() {
-      room.startAudio().catch(() => undefined);
+      for (const element of elements()) element.play().catch(() => undefined);
+      room.startAudio().then(() => events.onAudioBlocked(!room.canPlaybackAudio), () => undefined);
     },
     setSilenced(value) {
       silenced = value;
-      for (const element of elements) element.muted = value;
+      for (const element of elements()) element.muted = value;
     },
     disconnect() {
       leaving = true;

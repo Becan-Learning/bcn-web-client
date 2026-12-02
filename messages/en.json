@@ -784,13 +784,16 @@
         "closed": "This session is no longer open, so we can't reach the tutor.",
         "unavailable": "We couldn't reach the tutor. Try again.",
         "timeout": "The tutor took too long to arrive. Try again.",
-        "signed-out": "Your sign-in expired. Sign in again."
+        "signed-out": "Your sign-in expired. Sign in again.",
+        "no-reply": "The tutor didn't reply. Try again."
       },
       "refused": {
         "live_answers_used_up": "You've used all the questions this session allows.",
         "grant_spent": "Your session time is up.",
-        "session_closed": "The tutor couldn't answer just now. Try again."
-      }
+        "session_closed": "This session has ended, so you can't ask in it.",
+        "unavailable": "The tutor couldn't answer this time. Try again."
+      },
+      "hearAnswer": "Tap to hear the answer"
     },
     "phase": {
       "idle": "",

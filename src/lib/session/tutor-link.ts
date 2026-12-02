@@ -21,6 +21,10 @@ export type LinkState = { state: "idle" | "getting-ready" | "ready" } | { state:
 export type TutorLink = {
   state(): LinkState;
   subscribe(listener: () => void): () => void;
+  /** سياسة التشغيل التلقائي تحجب صوت الوكيل الآن: تُعرض «اضغط لتسمع» وزرّها يستدعي `unlockAudio()` */
+  audioBlocked(): boolean;
+  /** يفتح صوت الوكيل؛ يُنادى داخل ضغطة الطالب مباشرةً */
+  unlockAudio(): void;
   /** يعود حين يكون الوكيل في الغرفة، أو يُرفض بـ`TutorLinkError`. النداءات المتزامنة تشترك في محاولة واحدة. */
   ensure(): Promise<void>;
   /** رسالة للوكيل؛ يُرفض إن لم تكن غرفة. */
@@ -38,6 +42,11 @@ export type TutorLinkOptions = {
   connect: RoomConnector;
   /** أطول انتظار لوصول الوكيل بعد الانضمام (افتراضيًا 30 ثانية). */
   agentWaitMs?: number;
+  /**
+   * يُعدّ عنصر صوت الوكيل ويفتحه: يُنادى **متزامنًا داخل ضغطة الطالب** عند أول `ensure()` قبل أي انتظار (سفاري)،
+   * ويُمرَّر إلى المحوّل لإلحاق المسار به. يملكه الرابط ويفرغه عند `close()`.
+   */
+  prepareAudio?: () => HTMLMediaElement;
 };
 
 const FAILURE: Record<Exclude<DispatchOutcome["kind"], "ok">, LinkFailure> = {
@@ -46,7 +55,7 @@ const FAILURE: Record<Exclude<DispatchOutcome["kind"], "ok">, LinkFailure> = {
   failed: "unavailable",
 };
 
-export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000 }: TutorLinkOptions): TutorLink {
+export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepareAudio }: TutorLinkOptions): TutorLink {
   let room: TutorRoom | null = null;
   /** غرفة كل محاولة لها رقم؛ أحداث غرفة قديمة بعد إغلاقها لا تُعدّ. */
   let generation = 0;
@@ -54,14 +63,24 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000 }: Tut
   let closed = false;
   let silenced = false;
   let current: LinkState = { state: "idle" };
+  let audio: HTMLMediaElement | null = null;
+  let blocked = false;
   let arrival: { resolve(): void; reject(error: TutorLinkError): void } | null = null;
   const listeners = new Set<() => void>();
   const tutorListeners = new Set<(raw: unknown) => void>();
   const stageListeners = new Set<(raw: unknown) => void>();
 
+  const notify = () => {
+    for (const listener of [...listeners]) listener();
+  };
   const set = (next: LinkState) => {
     current = next;
-    for (const listener of [...listeners]) listener();
+    notify();
+  };
+  const setBlocked = (value: boolean) => {
+    if (blocked === value) return;
+    blocked = value;
+    notify();
   };
 
   const drop = () => {
@@ -69,6 +88,7 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000 }: Tut
     const old = room;
     room = null;
     old?.disconnect();
+    setBlocked(false);
   };
 
   const eventsFor = (gen: number) => ({
@@ -85,6 +105,9 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000 }: Tut
       if (gen !== generation) return;
       drop();
       if (!pending && !closed) set({ state: "idle" });
+    },
+    onAudioBlocked: (value: boolean) => {
+      if (gen === generation) setBlocked(value);
     },
     onDisconnected: () => {
       if (gen !== generation) return;
@@ -124,7 +147,7 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000 }: Tut
       if (outcome.kind !== "ok") throw new TutorLinkError(FAILURE[outcome.kind]);
       if (!room) {
         const gen = (generation += 1);
-        const joined = await connect({ serverUrl: outcome.serverUrl, token: outcome.token }, eventsFor(gen));
+        const joined = await connect({ serverUrl: outcome.serverUrl, token: outcome.token, ...(audio ? { audio } : {}) }, eventsFor(gen));
         if (closed || gen !== generation) {
           joined.disconnect();
           throw new TutorLinkError(closed ? "closed" : "unavailable");
@@ -150,10 +173,16 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000 }: Tut
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    audioBlocked: () => blocked,
+    unlockAudio() {
+      room?.unlockAudio();
+    },
     ensure() {
       if (closed) return Promise.reject(new TutorLinkError("closed"));
+      /* كل ما يخصّ الصوت يجري هنا متزامنًا، قبل أي انتظار: نحن داخل ضغطة الطالب */
+      audio ??= prepareAudio?.() ?? null;
+      room?.unlockAudio();
       if (!pending && room?.agentPresent) {
-        room.unlockAudio();
         if (current.state !== "ready") set({ state: "ready" });
         return Promise.resolve();
       }
@@ -183,6 +212,13 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000 }: Tut
       closed = true;
       arrival?.reject(new TutorLinkError("closed"));
       drop();
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.srcObject = null;
+        audio.remove();
+        audio = null;
+      }
       listeners.clear();
     },
   };

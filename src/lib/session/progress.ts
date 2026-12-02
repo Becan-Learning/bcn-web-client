@@ -46,6 +46,9 @@ export function createProgressWriter(
       case "ask":
       case "stage":
         return;
+      /* «أنهِ الحصة؟» من الأمر `end_session` للباب الأمامي: واجهة التأكيد في W7 */
+      case "confirm-end":
+        return;
       default: {
         const unhandled: never = event;
         return unhandled;

@@ -35,6 +35,31 @@ export function AskComposer({
   const t = useTranslations("Session.ask");
   const [text, setText] = useState("");
   const linkState = useSyncExternalStore(link.subscribe, link.state, link.state);
+  const audioBlocked = useSyncExternalStore(link.subscribe, link.audioBlocked, () => false);
+  /* تركيز الصندوق نيّة، لا عودة النافذة أو التبويب إلى التركيز وفيها الصندوق نفسه مركَّز: تلك لا تنادي المدرّس
+     ولا تفتح نقاشًا. عودة النافذة تُعلَّم حتى تنتهي دورتها، ونقرة أو لمسة أو مفتاح على الصندوق نيّة دائمًا. */
+  const regained = useRef(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onBlur = () => {
+      regained.current = true;
+    };
+    const onFocus = () => {
+      timer = setTimeout(() => {
+        regained.current = false;
+      }, 0);
+    };
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
+      clearTimeout(timer);
+    };
+  }, []);
+  const intent = () => {
+    regained.current = false;
+  };
   const chip = snapshot.chip;
   const canSend = text.trim() !== "" || chip !== null;
   const chipLabel = chip ? chip.text.trim() || chip.meaning || t("chipFallback") : "";
@@ -58,7 +83,7 @@ export function AskComposer({
               type="button"
               aria-label={t("removeChip", { text: chipLabel })}
               onClick={() => flow.removeChip()}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill text-ink-2 hover:text-ink"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-ink-2 hover:text-ink"
             >
               <CloseIcon className="h-4 w-4" />
             </button>
@@ -74,7 +99,12 @@ export function AskComposer({
               setText(event.target.value);
               flow.typing();
             }}
-            onFocus={() => flow.focus()}
+            onPointerDown={intent}
+            onTouchStart={intent}
+            onKeyDown={intent}
+            onFocus={() => {
+              if (!regained.current) flow.focus();
+            }}
             dir="auto"
             autoComplete="off"
             enterKeyHint="send"
@@ -84,6 +114,15 @@ export function AskComposer({
         </label>
         <button type="submit" disabled={!canSend} className={PRIMARY}>{t("send")}</button>
       </div>
+      {audioBlocked ? (
+        <button
+          type="button"
+          onClick={() => link.unlockAudio()}
+          className="min-h-11 self-start rounded-pill border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-surface-2"
+        >
+          {t("hearAnswer")}
+        </button>
+      ) : null}
       <p role="status" className="min-h-0 text-sm text-ink-2 empty:hidden">
         {linkState.state === "getting-ready"
           ? t("gettingReady")
@@ -107,36 +146,44 @@ export function AskTranscript({
   className?: string;
 }) {
   const t = useTranslations("Session.ask");
-  const list = useRef<HTMLOListElement>(null);
+  const region = useRef<HTMLDivElement>(null);
   /* الأحدث ظاهر: المحادثة تنزل إلى آخرها مع كل ردّ */
   useEffect(() => {
-    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+    if (region.current) region.current.scrollTop = region.current.scrollHeight;
   }, [turns]);
-  if (turns.length === 0) return null;
   const dir = lang === "ar" ? "rtl" : "ltr";
+  /* منطقة الإعلان تُرسم دائمًا (فارغة أولًا): قارئ الشاشة لا يعلن ما يُضاف إلى منطقة تظهر مع محتواها. فارغةً تختفي بصريًا. */
   return (
-    <ol ref={list} role="log" aria-label={t("transcript")} aria-live="polite" className={`flex flex-col gap-2 overflow-y-auto ${className ?? ""}`}>
-      {turns.map((turn) => (
-        <li key={turn.turn} className="flex flex-col gap-2">
-          <div className="max-w-[85%] self-start rounded-lg bg-surface-2 px-3 py-2 text-ink">
-            <span className="sr-only">{t("you")}: </span>
-            {turn.chip ? (
-              <span dir="auto" className="mb-1 block text-sm text-ink-2">
-                <span className="sr-only">{t("chipAbout")}: </span>
-                {turn.chip.text.trim() || turn.chip.meaning || t("chipFallback")}
-              </span>
-            ) : null}
-            <span dir="auto" className="whitespace-pre-wrap break-words">{turn.text}</span>
-          </div>
-          {turn.state === "handled" ? null : (
-            <div className="max-w-[85%] self-end rounded-lg border border-line bg-surface px-3 py-2 text-ink">
-              <span className="sr-only">{t("tutor")}: </span>
-              <TutorLine turn={turn} lang={lang} dir={dir} onRetry={onRetry} />
+    <div
+      ref={region}
+      role="log"
+      aria-label={t("transcript")}
+      aria-live="polite"
+      className={turns.length === 0 ? "sr-only" : `overflow-y-auto ${className ?? ""}`}
+    >
+      <ol className="flex flex-col gap-2">
+        {turns.map((turn) => (
+          <li key={turn.turn} className="flex flex-col gap-2">
+            <div className="max-w-[85%] self-start rounded-lg bg-surface-2 px-3 py-2 text-ink">
+              <span className="sr-only">{t("you")}: </span>
+              {turn.chip ? (
+                <span dir="auto" className="mb-1 block text-sm text-ink-2">
+                  <span className="sr-only">{t("chipAbout")}: </span>
+                  {turn.chip.text.trim() || turn.chip.meaning || t("chipFallback")}
+                </span>
+              ) : null}
+              <span dir="auto" className="whitespace-pre-wrap break-words">{turn.text}</span>
             </div>
-          )}
-        </li>
-      ))}
-    </ol>
+            {turn.state === "handled" ? null : (
+              <div className="max-w-[85%] self-end rounded-lg border border-line bg-surface px-3 py-2 text-ink">
+                <span className="sr-only">{t("tutor")}: </span>
+                <TutorLine turn={turn} lang={lang} dir={dir} onRetry={onRetry} />
+              </div>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -144,15 +191,20 @@ function TutorLine({ turn, lang, dir, onRetry }: { turn: ChatTurn; lang: Lang; d
   const t = useTranslations("Session.ask");
   if (turn.state === "waiting") return <span className="text-ink-2">{t("waiting")}</span>;
   if (turn.state === "answering") return <span className="text-ink-2">{t("answering")}</span>;
-  if (turn.state === "refused" && turn.refusal) return <span>{t(`refused.${turn.refusal}`)}</span>;
+  if (turn.state === "refused" && turn.refusal) {
+    return (
+      <span className="flex flex-wrap items-center gap-3">
+        <span>{t(`refused.${turn.refusal}`)}</span>
+        {turn.refusal === "unavailable" && turn.retryable ? <RetryButton turn={turn.turn} onRetry={onRetry} /> : null}
+      </span>
+    );
+  }
   if (turn.state === "failed") {
     return (
       <span className="flex flex-wrap items-center gap-3">
         <span>{t(`failed.${turn.failure ?? "unavailable"}`)}</span>
-        {turn.failure !== "closed" && turn.failure !== "signed-out" ? (
-          <button type="button" onClick={() => onRetry(turn.turn)} className="min-h-11 rounded-pill border border-line bg-surface px-4 font-semibold text-ink hover:bg-surface-2">
-            {t("retry")}
-          </button>
+        {turn.failure !== "closed" && turn.failure !== "signed-out" && turn.retryable ? (
+          <RetryButton turn={turn.turn} onRetry={onRetry} />
         ) : null}
       </span>
     );
@@ -162,5 +214,14 @@ function TutorLine({ turn, lang, dir, onRetry }: { turn: ChatTurn; lang: Lang; d
       <span lang={lang} dir={dir} className="whitespace-pre-wrap break-words">{turn.answer}</span>
       {turn.interrupted ? <span className="mt-1 block text-sm text-ink-2">{t("interrupted")}</span> : null}
     </>
+  );
+}
+
+function RetryButton({ turn, onRetry }: { turn: number; onRetry: (turn: number) => void }) {
+  const t = useTranslations("Session.ask");
+  return (
+    <button type="button" onClick={() => onRetry(turn)} className="min-h-11 rounded-pill border border-line bg-surface px-4 font-semibold text-ink hover:bg-surface-2">
+      {t("retry")}
+    </button>
   );
 }

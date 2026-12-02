@@ -20,8 +20,8 @@ const tutor = vi.hoisted(() => ({
   dispatch: vi.fn(async (): Promise<unknown> => ({ kind: "ok", token: "jwt", serverUrl: "wss://lk.example.com" })),
 }));
 vi.mock("@/lib/session/tutor-dispatch", () => ({ callTutor: tutor.dispatch }));
-const rooms = vi.hoisted(() => ({ connect: vi.fn(), made: [] as unknown[] }));
-vi.mock("@/lib/session/tutor-room", () => ({ connectLivekitRoom: rooms.connect }));
+const rooms = vi.hoisted(() => ({ connect: vi.fn(), audio: vi.fn(() => ({ pause() {}, removeAttribute() {}, remove() {} })), made: [] as unknown[] }));
+vi.mock("@/lib/session/tutor-room", () => ({ connectLivekitRoom: rooms.connect, createAgentAudio: rooms.audio }));
 const timeClient = vi.hoisted(() => ({
   heartbeat: vi.fn(async (): Promise<unknown> => ({ kind: "reply", reply: { state: "open", secondsLeft: 1000 } })),
   end: vi.fn(async () => true),
@@ -188,7 +188,7 @@ describe("opening a Session", () => {
     playback: {
       phase: "checkpoint", topic: "t", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
       checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [{ key: "a", text: "A" }] },
-      greeting: null, pace: "standard", error: null,
+      greeting: null, generic: null, pace: "standard", error: null,
     },
   });
 
@@ -356,12 +356,14 @@ describe("opening a Session", () => {
 describe("asking by typing", () => {
   type FakeRoom = {
     agentPresent: boolean; sent: { topic: string; message: Record<string, unknown> }[]; silenced: boolean; closed: boolean;
-    events: { onTutor(raw: unknown): void; onStage(raw: unknown): void; onAgentJoined(): void; onAgentLeft(): void; onDisconnected(): void };
+    events: { onTutor(raw: unknown): void; onStage(raw: unknown): void; onAgentJoined(): void; onAgentLeft(): void; onDisconnected(): void; onAudioBlocked(blocked: boolean): void };
+    unlocked: number;
     join: { serverUrl: string; token: string };
   };
   const made: FakeRoom[] = [];
   const played: string[] = [];
   const order: string[] = [];
+  const audios: { onended: (() => void) | null }[] = [];
   const topicSnapshot = (over: Partial<SessionSnapshot> = {}) =>
     snapshot({ phase: "topic", lesson: "one", topic: "a", manifest: lessonFile("one", ["a", "b"]) as never, ...over });
 
@@ -369,17 +371,20 @@ describe("asking by typing", () => {
     made.length = 0;
     played.length = 0;
     order.length = 0;
+    audios.length = 0;
     vi.stubGlobal("Audio", class {
+      constructor() { audios.push(this); }
       src = "";
       onerror: (() => void) | null = null;
+      onended: (() => void) | null = null;
       play = vi.fn(async () => { played.push(this.src); order.push("ack"); });
       pause = vi.fn();
     });
     rooms.connect.mockImplementation(async (join: FakeRoom["join"], events: FakeRoom["events"]) => {
       const room: FakeRoom & Record<string, unknown> = {
-        agentPresent: true, sent: [], silenced: false, closed: false, events, join,
+        agentPresent: true, sent: [], silenced: false, closed: false, unlocked: 0, events, join,
         publish: async (topic: string, json: string) => { order.push(`publish ${topic}`); room.sent.push({ topic, message: JSON.parse(json) }); },
-        unlockAudio: () => {},
+        unlockAudio: () => { room.unlocked += 1; },
         setSilenced: (value: boolean) => { room.silenced = value; },
         disconnect: () => { room.closed = true; },
       };
@@ -418,7 +423,8 @@ describe("asking by typing", () => {
     expect(session.ask).toHaveBeenCalledOnce();
     await waitFor(() => expect(rooms.connect).toHaveBeenCalledOnce());
     expect(tutor.dispatch).toHaveBeenCalledExactlyOnceWith("s1", "Arabic");
-    expect(made[0]!.join).toEqual({ serverUrl: "wss://lk.example.com", token: "jwt" });
+    expect(made[0]!.join).toMatchObject({ serverUrl: "wss://lk.example.com", token: "jwt" });
+    expect(rooms.audio).toHaveBeenCalledOnce();
   });
 
   it("plays an Acknowledgement of the voice on Send before the question goes out, then shows the question and the answer's text", async () => {
@@ -503,6 +509,51 @@ describe("asking by typing", () => {
     await userEvent.click(screen.getByRole("button", { name: ar.Session.ask.retry }));
     await waitFor(() => expect(made[0]!.sent).toHaveLength(1));
     expect(made[0]!.sent[0]!.message).toMatchObject({ text: "سؤال" });
+  });
+
+  it("ignores the chat box regaining focus with the window, and counts a click or key on it as intent", async () => {
+    const { session, box } = await openTopic();
+    act(() => { window.dispatchEvent(new Event("blur")); });
+    act(() => box.focus());
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(session.ask).not.toHaveBeenCalled();
+    expect(tutor.dispatch).not.toHaveBeenCalled();
+
+    act(() => box.blur());
+    await userEvent.click(box);
+    expect(session.ask).toHaveBeenCalledOnce();
+    await waitFor(() => expect(tutor.dispatch).toHaveBeenCalledOnce());
+  });
+
+  it("shows 'tap to hear the answer' when playback is blocked and unlocks it from that button", async () => {
+    const { box } = await openTopic();
+    await userEvent.click(box);
+    await waitFor(() => expect(made).toHaveLength(1));
+    expect(screen.queryByRole("button", { name: ar.Session.ask.hearAnswer })).toBeNull();
+    act(() => made[0]!.events.onAudioBlocked(true));
+    const before = made[0]!.unlocked;
+    await userEvent.click(await screen.findByRole("button", { name: ar.Session.ask.hearAnswer }));
+    expect(made[0]!.unlocked).toBe(before + 1);
+    act(() => made[0]!.events.onAudioBlocked(false));
+    expect(screen.queryByRole("button", { name: ar.Session.ask.hearAnswer })).toBeNull();
+  });
+
+  it("keeps the agent muted until the Acknowledgement ends, and always renders the transcript's live region", async () => {
+    const { box } = await openTopic();
+    const region = screen.getByRole("log", { name: ar.Session.ask.transcript });
+    expect(region.tagName).toBe("DIV");
+    expect(region.textContent).toBe("");
+    await userEvent.click(box);
+    await waitFor(() => expect(made).toHaveLength(1));
+    await userEvent.type(box, "سؤال");
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.ask.send }));
+    await waitFor(() => expect(made[0]!.sent).toHaveLength(1));
+    expect(made[0]!.silenced).toBe(true);
+    act(() => audios[0]!.onended?.());
+    await waitFor(() => expect(made[0]!.silenced).toBe(false));
+    expect(screen.getByRole("log", { name: ar.Session.ask.transcript })).toBe(region);
+    expect(region.textContent).toContain("سؤال");
   });
 
   it("closes the room when the student leaves", async () => {

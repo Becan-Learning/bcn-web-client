@@ -14,7 +14,7 @@ import { createAskFlow, type AskFlow } from "@/lib/session/ask-flow";
 import { loadRoomContract } from "@/lib/session/room-contract";
 import { callTutor } from "@/lib/session/tutor-dispatch";
 import { createTutorLink, type TutorLink } from "@/lib/session/tutor-link";
-import { connectLivekitRoom } from "@/lib/session/tutor-room";
+import { connectLivekitRoom, createAgentAudio } from "@/lib/session/tutor-room";
 import { useSessionTime } from "@/lib/session/use-session-time";
 import {
   getExplanationLanguage,
@@ -268,8 +268,13 @@ function Playing({
   const { json: jsonOrigin, media: mediaOrigin } = origins;
   const sessionId = opened.sessionId;
   /* سؤال الشريحة بلا كلمات بلغة الحصة لا بلغة الواجهة: النصّان من الرسائل، والاختيار بلغة الحصة */
-  const explainAr = t("ask.explainThis.ar");
-  const explainEn = t("ask.explainThis.en");
+  const explain = useRef({ ar: t("ask.explainThis.ar"), en: t("ask.explainThis.en") });
+  /* `signIn` والنصّان يتبعان الموجّه واللغة: في مراجع لا في تبعيات الأثر، فلا تُبنى النواة من جديد لتغيّر هوية الدالة */
+  const signInRef = useRef(signIn);
+  useEffect(() => {
+    explain.current = { ar: t("ask.explainThis.ar"), en: t("ask.explainThis.en") };
+    signInRef.current = signIn;
+  });
 
   /* تعتمد على قيم أولية لا على كائن `origins`: إعادة رسم الصفحة (`router.refresh()`) لا تُتلف جلسة جارية ولا تعيد التحية */
   useEffect(() => {
@@ -298,10 +303,11 @@ function Playing({
     const link = createTutorLink({
       dispatch: async () => {
         const outcome = await callTutor(sessionId, language);
-        if (outcome.kind === "signed-out") signIn();
+        if (outcome.kind === "signed-out") signInRef.current();
         return outcome;
       },
       connect: connectLivekitRoom,
+      prepareAudio: createAgentAudio,
     });
     const ack = createAckPlayer({
       urlFor: (n) => {
@@ -314,7 +320,7 @@ function Playing({
     loadRoomContract().then(
       (contract) => {
         if (cancelled) return;
-        flow = createAskFlow({ session: s, link, contract, ack, lang, explainThis: { ar: explainAr, en: explainEn } });
+        flow = createAskFlow({ session: s, link, contract, ack, lang, explainThis: { get ar() { return explain.current.ar; }, get en() { return explain.current.en; } } });
         setAsk({ flow, link });
       },
       (error) => console.error("Failed to load the room contract:", error),
@@ -329,7 +335,7 @@ function Playing({
       s.dispose();
       session.current = null;
     };
-  }, [loaded, playback, language, lang, jsonOrigin, mediaOrigin, courseSlug, chapterNo, write, time, attempt, sessionId, signIn, explainAr, explainEn]);
+  }, [loaded, playback, language, lang, jsonOrigin, mediaOrigin, courseSlug, chapterNo, write, time, attempt, sessionId]);
 
   const actions = useMemo<SessionActions>(() => {
     const run = (fn: (s: Session) => unknown) => {

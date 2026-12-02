@@ -7,6 +7,7 @@ function fakeAudio(have: number) {
   const audio = {
     src: "",
     onerror: null as null | (() => void),
+    onended: null as null | (() => void),
     paused: true,
     play: vi.fn(async function (this: unknown) {
       const n = Number(/ack-(\d+)/.exec(audio.src)?.[1]);
@@ -60,5 +61,45 @@ describe("the Acknowledgement player", () => {
     ack.play();
     ack.stop();
     expect(audio.pause).toHaveBeenCalled();
+  });
+});
+
+describe("the Acknowledgement's end", () => {
+  it("resolves when the clip ends, when it fails altogether, when it cannot play and when stopped", async () => {
+    const ok = fakeAudio(1);
+    const ack = createAckPlayer({ urlFor, createAudio: () => ok.audio });
+    const ended = ack.play();
+    let settled = false;
+    void ended.then(() => { settled = true; });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    (ok.audio.onended as unknown as () => void)();
+    await ended;
+
+    const none = fakeAudio(0);
+    await createAckPlayer({ urlFor, createAudio: () => none.audio }).play();
+
+    const blocked = fakeAudio(1);
+    vi.mocked(blocked.audio.play).mockRejectedValueOnce(new Error("NotAllowedError"));
+    await createAckPlayer({ urlFor, createAudio: () => blocked.audio }).play();
+
+    const stoppable = fakeAudio(1);
+    const stopper = createAckPlayer({ urlFor, createAudio: () => stoppable.audio });
+    const p = stopper.play();
+    stopper.stop();
+    await p;
+    expect(await createAckPlayer({ urlFor: () => null }).play()).toBeUndefined();
+  });
+
+  it("gives up waiting for an end that never comes", async () => {
+    vi.useFakeTimers();
+    const ack = createAckPlayer({ urlFor, createAudio: () => fakeAudio(1).audio, limitMs: 3_000 });
+    let settled = false;
+    void ack.play().then(() => { settled = true; });
+    await vi.advanceTimersByTimeAsync(2_900);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(settled).toBe(true);
+    vi.useRealTimers();
   });
 });

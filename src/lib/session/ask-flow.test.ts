@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Session, SessionEvent, SessionSnapshot } from "@becan/player";
 import type { AskSend, Chip } from "@becan/stage";
 import { createAskFlow, type AskFlow } from "./ask-flow";
@@ -77,18 +77,23 @@ describe("the ask flow", () => {
   let core: ReturnType<typeof fakeSession>;
   let room: ReturnType<typeof fakeLink>;
   let order: string[];
-  let ack: { play: ReturnType<typeof vi.fn<() => void>>; stop: ReturnType<typeof vi.fn<() => void>> };
+  let ack: { play: ReturnType<typeof vi.fn<() => Promise<void>>>; stop: ReturnType<typeof vi.fn<() => void>> };
+  let endAck: () => void;
   let flow: AskFlow;
   beforeEach(() => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     core = fakeSession();
     room = fakeLink();
     order = [];
-    ack = { play: vi.fn(() => { order.push("ack"); }), stop: vi.fn() };
+    ack = {
+      play: vi.fn(() => { order.push("ack"); return new Promise<void>((resolve) => { endAck = resolve; }); }),
+      stop: vi.fn(),
+    };
     room.link.publish.mockImplementation(async (topic: string, message: unknown) => { order.push(`publish ${topic}`); room.published.push({ topic, message }); });
     flow = createAskFlow({
       session: core.session, link: room.link, contract, ack, lang: "ar",
       explainThis: { ar: "اشرح لي هذا الجزء.", en: "Explain this part to me." },
+      replyTimeoutMs: 20_000,
     });
   });
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -97,7 +102,25 @@ describe("the ask flow", () => {
     flow.focus();
     expect(core.session.ask).toHaveBeenCalledOnce();
     expect(room.link.ensure).toHaveBeenCalledOnce();
-    expect(room.link.setSilenced).toHaveBeenCalledWith(false);
+    /* focus alone never unmutes: only a new turn does */
+    expect(room.link.setSilenced).not.toHaveBeenCalled();
+  });
+
+  it("keeps the agent muted from Send until the Acknowledgement ends, then unmutes", async () => {
+    flow.send("سؤال");
+    expect(room.link.setSilenced.mock.calls).toEqual([[true]]);
+    endAck();
+    await flush();
+    expect(room.link.setSilenced.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("does not unmute after the Discussion ended while the Acknowledgement played", async () => {
+    flow.send("سؤال");
+    core.set(snapshot({ discussion: null }));
+    room.link.setSilenced.mockClear();
+    endAck();
+    await flush();
+    expect(room.link.setSilenced).not.toHaveBeenCalled();
   });
 
   it("does not call the tutor when the core will not open a Discussion", () => {
@@ -143,17 +166,67 @@ describe("the ask flow", () => {
     expect(ack.play).not.toHaveBeenCalled();
   });
 
-  it("marks the question failed when the tutor cannot be reached, and retries it with the same words", async () => {
+  it("marks the question failed when the tutor cannot be reached, and republishes the same message on retry without asking the core or playing the ack again", async () => {
     room.link.ensure.mockRejectedValueOnce(new TutorLinkError("unavailable"));
     flow.send("سؤال");
     await flush();
-    expect(flow.state().turns[0]).toMatchObject({ state: "failed", failure: "unavailable" });
+    expect(flow.state().turns[0]).toMatchObject({ state: "failed", failure: "unavailable", retryable: true });
     expect(room.published).toEqual([]);
 
     expect(flow.retry(1)).toBe(true);
     await flush();
-    expect(flow.state().turns.map((t) => [t.turn, t.state])).toEqual([[2, "waiting"]]);
-    expect(room.published[0]!.message).toMatchObject({ turn: 2, text: "سؤال" });
+    expect(core.session.send).toHaveBeenCalledOnce();
+    expect(ack.play).toHaveBeenCalledOnce();
+    expect(flow.state().turns.map((t) => [t.turn, t.state])).toEqual([[1, "waiting"]]);
+    expect(room.published[0]!.message).toMatchObject({ type: "send", turn: 1, text: "سؤال" });
+  });
+
+  describe("a reply that never comes", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("fails the turn after 20 s with no answer_started, refused or control, and retries it", async () => {
+      flow.send("سؤال");
+      await vi.advanceTimersByTimeAsync(19_000);
+      expect(flow.state().turns[0]!.state).toBe("waiting");
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(flow.state().turns[0]).toMatchObject({ state: "failed", failure: "no-reply", retryable: true });
+      expect(flow.retry(1)).toBe(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(room.published).toHaveLength(2);
+      expect(room.published[1]!.message).toMatchObject({ turn: 1 });
+    });
+
+    it.each([
+      [{ type: "answer_started", turn: 1, answer: "a1", left: 3 }],
+      [{ type: "refused", turn: 1, reason: "unavailable" }],
+      [{ type: "control", turn: 1, via: "front_door", action: "pause" }],
+    ])("does not fail a turn that got %j", async (reply) => {
+      flow.send("سؤال");
+      await vi.advanceTimersByTimeAsync(10);
+      room.tutor(reply);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(flow.state().turns[0]!.state).not.toBe("failed");
+    });
+
+    it("starts no timer for a question that never reached the worker", async () => {
+      room.link.ensure.mockRejectedValueOnce(new TutorLinkError("closed"));
+      flow.send("سؤال");
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(flow.state().turns[0]).toMatchObject({ state: "failed", failure: "closed" });
+    });
+  });
+
+  it("offers a retry for a turn refused as unavailable, and none for a closed Session", async () => {
+    flow.send("سؤال");
+    await flush();
+    room.tutor({ type: "refused", turn: 1, reason: "unavailable" });
+    expect(flow.state().turns[0]).toMatchObject({ state: "refused", refusal: "unavailable" });
+    expect(flow.retry(1)).toBe(true);
+    await flush();
+    expect(room.published).toHaveLength(2);
+    room.tutor({ type: "refused", turn: 1, reason: "session_closed" });
+    expect(flow.retry(1)).toBe(false);
   });
 
   it("does not publish a question that breaks the room contract", async () => {

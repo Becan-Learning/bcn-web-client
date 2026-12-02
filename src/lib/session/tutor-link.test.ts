@@ -5,9 +5,9 @@ import type { RoomEvents, TutorRoom } from "./tutor-room";
 
 /** غرفة مزيّفة: الاختبار يتحكّم في وصول الوكيل ومغادرته وانقطاع الاتصال */
 function fakeRooms() {
-  const rooms: { events: RoomEvents; agent: boolean; sent: { topic: string; json: string }[]; silenced: boolean; unlocked: number; closed: boolean; join: { serverUrl: string; token: string } }[] = [];
-  const connect = vi.fn(async (join: { serverUrl: string; token: string }, events: RoomEvents): Promise<TutorRoom> => {
-    const state = { events, agent: false, sent: [] as { topic: string; json: string }[], silenced: false, unlocked: 0, closed: false, join };
+  const rooms: { events: RoomEvents; audio?: HTMLMediaElement; agent: boolean; sent: { topic: string; json: string }[]; silenced: boolean; unlocked: number; closed: boolean; join: { serverUrl: string; token: string; audio?: HTMLMediaElement } }[] = [];
+  const connect = vi.fn(async (join: { serverUrl: string; token: string; audio?: HTMLMediaElement }, events: RoomEvents): Promise<TutorRoom> => {
+    const state = { events, audio: join.audio, agent: false, sent: [] as { topic: string; json: string }[], silenced: false, unlocked: 0, closed: false, join };
     rooms.push(state);
     return {
       get agentPresent() { return state.agent; },
@@ -193,6 +193,44 @@ describe("the tutor link", () => {
     await ready;
     link.setSilenced(false);
     expect(rooms.last().silenced).toBe(false);
+  });
+
+  it("prepares the agent's audio element synchronously inside the call, before any await, once, and hands it to the room", async () => {
+    const element = { pause: vi.fn(), removeAttribute: vi.fn(), remove: vi.fn(), srcObject: {} } as unknown as HTMLMediaElement;
+    const prepareAudio = vi.fn(() => element);
+    const unlocking = createTutorLink({ dispatch, connect: rooms.connect, agentWaitMs: 5_000, prepareAudio });
+    const first = unlocking.ensure();
+    expect(prepareAudio).toHaveBeenCalledOnce();
+    await settle();
+    expect(rooms.last().audio).toBe(element);
+    rooms.last().agent = true;
+    rooms.last().events.onAgentJoined();
+    await first;
+    const unlockedBefore = rooms.last().unlocked;
+    void unlocking.ensure();
+    expect(rooms.last().unlocked).toBe(unlockedBefore + 1);
+    expect(prepareAudio).toHaveBeenCalledOnce();
+    unlocking.close();
+    expect(element.remove).toHaveBeenCalled();
+  });
+
+  it("reports blocked playback from the room and unlocks it on request", async () => {
+    const changes = vi.fn();
+    link.subscribe(changes);
+    const ready = link.ensure();
+    await settle();
+    rooms.last().agent = true;
+    rooms.last().events.onAgentJoined();
+    await ready;
+    expect(link.audioBlocked()).toBe(false);
+    rooms.last().events.onAudioBlocked(true);
+    expect(link.audioBlocked()).toBe(true);
+    expect(changes).toHaveBeenCalled();
+    const before = rooms.last().unlocked;
+    link.unlockAudio();
+    expect(rooms.last().unlocked).toBe(before + 1);
+    rooms.last().events.onAudioBlocked(false);
+    expect(link.audioBlocked()).toBe(false);
   });
 
   it("closes the room for good", async () => {

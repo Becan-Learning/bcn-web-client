@@ -175,15 +175,18 @@ describe("Jumps and Pace changes reach the backend, and the next Greeting resume
     await vi.waitFor(() => expect(sent(server)).toEqual([progress("one", "a", true)]));
   });
 
-  it("offers Back to where you were after a Jump from a Topic, and returns there", async () => {
+  it("offers no Back after a button Jump, but does after a Jump the front door makes, and returns there", async () => {
     const server = backend();
     const { session } = await openSession(server);
     await session.greet();
     await session.jump({ lesson: "one", topic: "b" });
     await session.jump({ lesson: "two", topic: "c" });
-    expect(session.snapshot().back).toEqual({ lesson: "one", topic: "b" });
+    expect(session.snapshot().back).toBeNull();
+
+    session.tutor({ type: "control", turn: 1, via: "front_door", action: "jump", target: { lesson: "one", topic: "b" } });
+    await vi.waitFor(() => expect(session.snapshot().back).toEqual({ lesson: "two", topic: "c" }));
     expect(await session.back()).toBe(true);
-    expect(session.snapshot()).toMatchObject({ lesson: "one", topic: "b", back: null });
-    await vi.waitFor(() => expect(sent(server).at(-1)).toEqual(progress("one", "b")));
+    expect(session.snapshot()).toMatchObject({ lesson: "two", topic: "c", back: null });
+    await vi.waitFor(() => expect(sent(server).at(-1)).toEqual(progress("two", "c")));
   });
 });

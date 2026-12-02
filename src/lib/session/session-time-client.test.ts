@@ -25,6 +25,13 @@ describe("session time client", () => {
     }));
   });
 
+  it("tells a 401 and a 404 apart from other failures: they do not heal by retrying", async () => {
+    const signedOut = createSessionTimeClient(vi.fn(async () => json({}, 401)));
+    expect(await signedOut.heartbeat("s1", 1)).toEqual({ kind: "signed-out" });
+    const gone = createSessionTimeClient(vi.fn(async () => json({ error: { code: "SESSION_NOT_FOUND" } }, 404)));
+    expect(await gone.heartbeat("s1", 1)).toEqual({ kind: "gone" });
+  });
+
   it("reports failure, never throws, on a network error, an error status or an unknown reply", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const down = createSessionTimeClient(vi.fn(async () => { throw new TypeError("network"); }));

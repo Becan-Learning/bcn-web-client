@@ -9,11 +9,20 @@ import type { SessionEndReason } from "@becan/player";
 
 export function SessionEnded({ reason, onBack }: { reason: SessionEndReason; onBack: () => void }) {
   const t = useTranslations("Session");
+  /* خريطة مكتوبة: مفتاحٌ ناقص أو زائد في الرسائل يوقف فحص الأنواع */
+  const copy: Record<SessionEndReason, { title: string; hint: string }> = {
+    time_up: { title: t("ended.time_up.title"), hint: t("ended.time_up.hint") },
+    idle: { title: t("ended.idle.title"), hint: t("ended.idle.hint") },
+    superseded: { title: t("ended.superseded.title"), hint: t("ended.superseded.hint") },
+    closed: { title: t("ended.closed.title"), hint: t("ended.closed.hint") },
+  };
+  const { title, hint } = copy[reason];
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-line bg-surface px-3 py-3 md:px-4">
-      <div role="status" className="min-w-0 flex-1">
-        <p className="font-bold text-ink">{t(`ended.${reason}.title`)}</p>
-        <p className="mt-1 text-sm leading-base text-ink-2">{t(`ended.${reason}.hint`)}</p>
+      {/* `alert`: المكوّن يُركَّب لحظة النهاية، ومنطقة `status` تُركَّب بمحتواها لا تُعلَن بثقة */}
+      <div role="alert" className="min-w-0 flex-1">
+        <p className="font-bold text-ink">{title}</p>
+        <p className="mt-1 text-sm leading-base text-ink-2">{hint}</p>
       </div>
       <button
         type="button"
@@ -33,11 +42,12 @@ export const TIME_LEFT_NOTE_SECONDS = 5 * 60;
 export function TimeLeftNote({ secondsLeft, className }: { secondsLeft: number | null; className?: string }) {
   const t = useTranslations("Session");
   const format = useFormatter();
-  if (secondsLeft === null || secondsLeft <= 0 || secondsLeft > TIME_LEFT_NOTE_SECONDS) return null;
-  const minutes = Math.ceil(secondsLeft / 60);
+  const shown = secondsLeft !== null && secondsLeft > 0 && secondsLeft <= TIME_LEFT_NOTE_SECONDS;
+  const minutes = shown ? Math.ceil(secondsLeft / 60) : 0;
+  /* المكان محجوز دائمًا فلا يتحرّك المسرح حين يظهر السطر */
   return (
-    <p className={className}>
-      {t("sessionTimeLeft", { count: minutes, countLabel: format.number(minutes, { numberingSystem: "latn" }) })}
+    <p className={`min-h-5 ${className ?? ""}`}>
+      {shown ? t("sessionTimeLeft", { count: minutes, countLabel: format.number(minutes, { numberingSystem: "latn" }) }) : null}
     </p>
   );
 }

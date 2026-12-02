@@ -89,7 +89,7 @@ export function SessionView(props: SessionViewProps) {
   }, []);
 
   const courseHref = `/c/${courseSlug}`;
-  const exit = () => router.push(courseHref);
+  const exit = useCallback(() => router.push(courseHref), [router, courseHref]);
 
   /* الجلب قبل `POST /sessions`: فصل بلا `chapter.json` «قريبًا» ولا تُفتح له حصة */
   const open = async () => {
@@ -233,11 +233,19 @@ function Playing({
   const latest = useRef<Pick<OpenedSession, "pace" | "resume">>({ pace: opened.pace, resume: opened.resume });
   const [write] = useState(() => createProgressWriter(courseSlug, chapterNo));
   /* زمن الحصة (W3): نبضة كل 30 ثانية ونهاية الحصة؛ خروج الطالب بأي زرّ يرسل نبضته الأخيرة ثم `end` */
-  const time = useSessionTime(opened.sessionId);
+  const router = useRouter();
+  const signIn = useCallback(
+    () => router.push(`/sign-in?${new URLSearchParams({ next: `/session/${courseSlug}/${chapterNo}` })}`),
+    [router, courseSlug, chapterNo],
+  );
+  const time = useSessionTime(opened.sessionId, { onSignedOut: signIn });
   const onExit = useCallback(() => {
+    /* خروج والنواة تنهي الحصة بـ`time-up`: حدث `end` يضيع مع الفكّ، فتُحفظ نقطة الاستئناف الحالية هنا */
+    const resume = latest.current.resume;
+    if (resume && session.current?.snapshot().secondsLeft === 0) write({ type: "resume-point", resume });
     time.leave();
     leaveCourse();
-  }, [time, leaveCourse]);
+  }, [time, write, leaveCourse]);
   const lang = sessionLang(language);
   const { json: jsonOrigin, media: mediaOrigin } = origins;
 

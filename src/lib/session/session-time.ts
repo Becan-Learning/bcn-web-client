@@ -10,6 +10,8 @@ import { createSessionTimeClient, type EndReason, type SessionTimeClient } from 
    الشرح: ثوانيها تُحمَل إلى النبضة التالية (الخادم يسقف كل نبضة بالزمن المنقضي فعلًا، فلا يضيع شيء ولا يُخترع). */
 
 export const HEARTBEAT_MS = 30_000;
+/** أكبر جسم يقبله الخادم (`countedSeconds` من 0 إلى 86400): ما يُحمَل من نبضات فاشلة لا يتجاوزه فيُرفض كلّه */
+export const MAX_COUNTED_SECONDS = 86_400;
 /** أقصر فاصل بين نبضة وأخرى حين يُستعجَل الإرسال بإخفاء الصفحة (لا يتجاوز حدّ الخادم: 30 في الدقيقة) */
 const FLUSH_GAP_MS = 5_000;
 
@@ -22,6 +24,8 @@ export type SessionTime = {
   handleEvent(event: SessionEvent): void;
   /** خروج الطالب: نبضة أخيرة ثم `end` بـ`student`. لا أثر له إن انتهت الحصة. */
   leave(): void;
+  /** يبدّل ما يُنادى عند 401 (يتبع الشاشة الحيّة) */
+  setOnSignedOut(handler: () => void): void;
   /** يبدأ النبض (ويلغي خروجًا مؤجَّلًا من إلغاء تركيب مؤقّت، كوضع StrictMode) */
   start(): void;
   /** يوقف النبض ويؤجّل الخروج لدورة مقبلة: ترك الشاشة بلا زرّ خروج (رجوع المتصفح) هو خروج الطالب */
@@ -34,11 +38,15 @@ export function createSessionTime({
   sessionId,
   client = createSessionTimeClient(),
   intervalMs = HEARTBEAT_MS,
+  onSignedOut,
 }: {
   sessionId: string;
   client?: SessionTimeClient;
   intervalMs?: number;
+  /** انتهت جلسة الدخول (401): لا يشفى بالتكرار، فيعود الطالب إلى الدخول */
+  onSignedOut?: () => void;
 }): SessionTime {
+  let signedOut = onSignedOut;
   let core: Core | null = null;
   /** ثوانٍ عُدّت ولم تصل الخادم بعد (نبضة فشلت، أو نواة فُكّت) */
   let carry = 0;
@@ -51,7 +59,7 @@ export function createSessionTime({
   let chain: Promise<void> = Promise.resolve();
 
   const take = (from: Core | null) => {
-    const seconds = carry + (from?.takeCountedSeconds() ?? 0);
+    const seconds = Math.min(carry + (from?.takeCountedSeconds() ?? 0), MAX_COUNTED_SECONDS);
     carry = 0;
     return seconds;
   };
@@ -68,15 +76,25 @@ export function createSessionTime({
     const seconds = take(from);
     const result = await client.heartbeat(sessionId, seconds, { keepalive });
     if (result.kind === "failed") {
-      carry += seconds;
+      carry = Math.min(carry + seconds, MAX_COUNTED_SECONDS);
       return;
     }
     if (over) return;
+    if (result.kind === "signed-out") {
+      /* لا يشفى بالتكرار ولا ينفع `end` بلا جلسة دخول */
+      over = true;
+      stopTimer();
+      signedOut?.();
+      return;
+    }
     const current = core;
     if (!current) return;
-    current.reportHeartbeat(result.reply);
-    /* `superseded` و`closed` أوقفتا النواة: لا حصة بعد الآن ولا `end` يُرسل (الخادم أغلقها أصلًا) */
-    if (current.snapshot().ended) {
+    /* 404: الخادم لا يعرف الحصة، فهي مغلقة عنده؛ النواة تُوقَف كما لو قال `closed` */
+    const reply = result.kind === "gone" ? { state: "closed" as const, secondsLeft: 0 } : result.reply;
+    current.reportHeartbeat(reply);
+    /* `superseded` و`closed` أوقفتا النواة: لا حصة بعد الآن ولا `end` يُرسل (الخادم أغلقها أصلًا). تُتبَّع هنا
+       لا من `snapshot().ended`: النواة تضع `ended` لـ`time_up` و`idle` أيضًا، قبل أن تُصدر حدث `end`. */
+    if (reply.state === "superseded" || reply.state === "closed") {
       over = true;
       stopTimer();
     }
@@ -93,11 +111,6 @@ export function createSessionTime({
 
   function finish(reason: EndReason) {
     if (over) return;
-    if (core?.snapshot().ended) {
-      over = true;
-      stopTimer();
-      return;
-    }
     over = true;
     stopTimer();
     if (pendingLeave !== undefined) clearTimeout(pendingLeave);
@@ -117,8 +130,6 @@ export function createSessionTime({
       core = next;
       return () => {
         carry += next.takeCountedSeconds();
-        /* حصةٌ أنهاها الخادم (`superseded` / `closed`) لا يُرسَل لها `end` عند ترك الشاشة */
-        if (next.snapshot().ended) over = true;
         if (core === next) core = null;
       };
     },
@@ -126,6 +137,9 @@ export function createSessionTime({
       if (event.type === "end") finish(event.reason);
     },
     leave: () => finish("student"),
+    setOnSignedOut(handler) {
+      signedOut = handler;
+    },
     start() {
       if (pendingLeave !== undefined) clearTimeout(pendingLeave);
       pendingLeave = undefined;

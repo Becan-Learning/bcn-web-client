@@ -13,7 +13,12 @@ const replySchema = z.object({
 /** سبب الإنهاء الذي يقبله الخادم؛ `superseded` و`closed` لا تُرسل (الخادم أغلق الحصة أصلًا). */
 export type EndReason = "student" | "time_up" | "idle";
 
-export type HeartbeatResult = { kind: "reply"; reply: HeartbeatReply } | { kind: "failed" };
+/** `signed-out`: 401، لا يشفى بالتكرار (يعود الطالب إلى الدخول). `gone`: 404، الخادم لا يعرف الحصة. `failed`: ما عداهما، يُعاد في النبضة التالية. */
+export type HeartbeatResult =
+  | { kind: "reply"; reply: HeartbeatReply }
+  | { kind: "signed-out" }
+  | { kind: "gone" }
+  | { kind: "failed" };
 
 export type SessionTimeClient = {
   heartbeat(sessionId: string, countedSeconds: number, options?: { keepalive?: boolean }): Promise<HeartbeatResult>;
@@ -37,6 +42,8 @@ export function createSessionTimeClient(fetchImpl: typeof fetch = (...args) => f
     async heartbeat(sessionId, countedSeconds, options) {
       try {
         const response = await post(sessionId, "heartbeat", { countedSeconds }, options?.keepalive ?? false);
+        if (response.status === 401) return { kind: "signed-out" };
+        if (response.status === 404) return { kind: "gone" };
         if (!response.ok) {
           console.error("Heartbeat failed", { status: response.status });
           return { kind: "failed" };

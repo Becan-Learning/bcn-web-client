@@ -1,6 +1,6 @@
-import type { HeartbeatReply, Session } from "@becan/player";
+import type { HeartbeatReply, Session, SessionEvent } from "@becan/player";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createSessionTime, HEARTBEAT_MS } from "./session-time";
+import { createSessionTime, HEARTBEAT_MS, MAX_COUNTED_SECONDS } from "./session-time";
 import type { HeartbeatResult, SessionTimeClient } from "./session-time-client";
 
 /* النواة مزيّفة: ثواني تُعدّ يدويًا، وتقرّر هي (لا التطبيق) ما يحدث لردّ الخادم. */
@@ -14,6 +14,12 @@ function fakeCore(counted = 0) {
     snapshot: vi.fn(() => ({ ended: state.ended })),
   };
   return { state, core: core as unknown as Pick<Session, "takeCountedSeconds" | "reportHeartbeat" | "snapshot"> & typeof core };
+}
+
+/** Like the real core's `finish()`: `ended` is set (halt) before the `end` event is emitted. */
+function coreEnds(time: { handleEvent: (e: SessionEvent) => void }, state: { ended: string | null }, reason: "time_up" | "idle", resume: Extract<SessionEvent, { type: "end" }>["resume"] = null) {
+  state.ended = reason;
+  time.handleEvent({ type: "end", reason, resume });
 }
 
 function fakeClient(reply: () => HeartbeatResult = () => ({ kind: "reply", reply: { state: "open", secondsLeft: 900 } })) {
@@ -170,6 +176,52 @@ describe("each state of a reply", () => {
   });
 });
 
+describe("replies that do not heal", () => {
+  it("a 401 stops the beat, goes to sign-in once, and sends no end", async () => {
+    const { client } = fakeClient(() => ({ kind: "signed-out" }));
+    const onSignedOut = vi.fn();
+    const { core } = fakeCore();
+    const time = createSessionTime({ sessionId: "s1", client, onSignedOut });
+    time.bind(core);
+    time.start();
+    await tick();
+    await tick(5 * HEARTBEAT_MS);
+    expect(onSignedOut).toHaveBeenCalledOnce();
+    expect(client.heartbeat).toHaveBeenCalledOnce();
+    time.leave();
+    await tick(0);
+    expect(client.end).not.toHaveBeenCalled();
+  });
+
+  it("a 404 stops the core as closed, stops the beat and sends no end", async () => {
+    const { client } = fakeClient(() => ({ kind: "gone" }));
+    const { core } = fakeCore();
+    const time = createSessionTime({ sessionId: "s1", client });
+    time.bind(core);
+    time.start();
+    await tick();
+    expect(core.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "closed", secondsLeft: 0 });
+    await tick(5 * HEARTBEAT_MS);
+    expect(client.heartbeat).toHaveBeenCalledOnce();
+    time.leave();
+    await tick(0);
+    expect(client.end).not.toHaveBeenCalled();
+  });
+
+  it("never carries more than the backend accepts", async () => {
+    const { client } = fakeClient(() => ({ kind: "failed" }));
+    const { core, state } = fakeCore();
+    const time = createSessionTime({ sessionId: "s1", client });
+    time.bind(core);
+    time.start();
+    state.counted = MAX_COUNTED_SECONDS;
+    await tick();
+    state.counted = MAX_COUNTED_SECONDS;
+    await tick();
+    expect(client.heartbeat).toHaveBeenLastCalledWith("s1", MAX_COUNTED_SECONDS, expect.anything());
+  });
+});
+
 describe("ending the Session", () => {
   it.each(["time_up", "idle"] as const)("the core's %s end sends the last counted seconds, then end with that reason, once", async (reason) => {
     const { client, calls } = fakeClient();
@@ -179,13 +231,27 @@ describe("ending the Session", () => {
     time.start();
 
     state.counted = 12;
-    time.handleEvent({ type: "end", reason, resume: { lesson: "l", topic: "t", finished: false } });
-    time.handleEvent({ type: "end", reason, resume: null });
+    coreEnds(time, state, reason, { lesson: "l", topic: "t", finished: false });
+    coreEnds(time, state, reason);
     await tick(0);
     expect(calls).toEqual(["heartbeat 12 keepalive", `end ${reason}`]);
     await tick(5 * HEARTBEAT_MS);
     expect(client.heartbeat).toHaveBeenCalledTimes(1);
     expect(client.end).toHaveBeenCalledTimes(1);
+  });
+
+  it("an end whose snapshot already says ended is still sent: only a backend stop (superseded, closed) suppresses it", async () => {
+    const { client, calls } = fakeClient();
+    const { core, state } = fakeCore();
+    const time = createSessionTime({ sessionId: "s1", client });
+    const unbind = time.bind(core);
+    time.start();
+    state.counted = 6;
+    coreEnds(time, state, "idle");
+    unbind();
+    time.release();
+    await tick(0);
+    expect(calls).toEqual(["heartbeat 6 keepalive", "end idle"]);
   });
 
   it("the student leaving sends the last seconds, then end student; a later unmount sends nothing more", async () => {
@@ -231,7 +297,7 @@ describe("ending the Session", () => {
     state.counted = 30;
     await tick();
     state.counted = 2;
-    time.handleEvent({ type: "end", reason: "time_up", resume: null });
+    coreEnds(time, state, "time_up");
     await tick(0);
     expect(calls).toEqual(["heartbeat 30 (slow)"]);
     release();

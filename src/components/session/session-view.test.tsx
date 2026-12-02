@@ -278,8 +278,9 @@ describe("Session time", () => {
   it("saves the end's Resume point and ends the Session with the core's reason, and shows the ended state with the way back", async () => {
     const { emit } = await mountPlaying(3);
     const resume = { lesson: "l1", topic: "t2", finished: false };
-    act(() => onEvent()({ type: "end", reason: "time_up", resume }));
+    /* مثل النواة الحقيقية: `ended` يُوضع قبل أن يصدر حدث `end` */
     emit(snapshot({ phase: "time-up", ended: "time_up", secondsLeft: 0 }));
+    act(() => onEvent()({ type: "end", reason: "time_up", resume }));
 
     await waitFor(() => expect(timeClient.end).toHaveBeenCalledExactlyOnceWith("s1", "time_up"));
     expect(timeClient.heartbeat).toHaveBeenLastCalledWith("s1", 3, { keepalive: true });
@@ -294,18 +295,39 @@ describe("Session time", () => {
   });
 
   it("ends an idle Session as idle", async () => {
-    await mountPlaying();
+    const { emit } = await mountPlaying();
+    emit(snapshot({ ended: "idle" }));
     act(() => onEvent()({ type: "end", reason: "idle", resume: null }));
     await waitFor(() => expect(timeClient.end).toHaveBeenCalledExactlyOnceWith("s1", "idle"));
   });
 
   it.each(["superseded", "closed"] as const)("shows a note and the way back when the backend says %s, without calling end", async (reason) => {
-    const { emit } = await mountPlaying();
-    emit(snapshot({ ended: reason }));
-    expect(screen.getByText(ar.Session.ended[reason].title)).toBeTruthy();
+    const { session, emit } = await mountPlaying();
+    session.reportHeartbeat.mockImplementation((reply) => { emit(snapshot({ ended: reply.state as "superseded" | "closed" })); });
+    timeClient.heartbeat.mockResolvedValueOnce({ kind: "reply", reply: { state: reason, secondsLeft: 0 } });
+    act(() => { window.dispatchEvent(new Event("pagehide")); });
+    expect(await screen.findByText(ar.Session.ended[reason].title)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: ar.Session.backCourse }));
     expect(router.push).toHaveBeenCalledWith("/c/calc");
     expect(timeClient.end).not.toHaveBeenCalled();
+  });
+
+  it("saves the current Resume point when the student leaves while time-up is playing, since the core's end is lost with it", async () => {
+    const { session, emit } = await mountPlaying();
+    act(() => onEvent()({ type: "resume-point", resume: { lesson: "l1", topic: "t3", finished: false } }));
+    session.snapshot.mockReturnValue(snapshot({ secondsLeft: 0 }));
+    emit(snapshot({ phase: "time-up", secondsLeft: 0 }));
+    await userEvent.click(await screen.findByRole("button", { name: ar.Session.exit }));
+    await waitFor(() => expect(timeClient.end).toHaveBeenCalledExactlyOnceWith("s1", "student"));
+    const puts = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/v1/me/progress/calc/3");
+    expect(puts).toHaveLength(2);
+  });
+
+  it("sends the student to sign-in when a heartbeat says the sign-in expired", async () => {
+    await mountPlaying();
+    timeClient.heartbeat.mockResolvedValueOnce({ kind: "signed-out" });
+    act(() => { window.dispatchEvent(new Event("pagehide")); });
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/sign-in?${new URLSearchParams({ next: "/session/calc/3" })}`));
   });
 
   it("sends the last heartbeat and end student when the student leaves by the exit button", async () => {

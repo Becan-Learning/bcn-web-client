@@ -4,8 +4,11 @@ import { useEffect, useState } from "react";
 import { createSessionTime, type SessionTime } from "./session-time";
 
 /** زمن حصةٍ مفتوحة: النبض يبدأ مع الشاشة ويتوقف بتركها، وإخفاء الصفحة أو مغادرتها تُرسل نبضة أخيرة بـ`keepalive`. */
-export function useSessionTime(sessionId: string): SessionTime {
-  const [time] = useState(() => createSessionTime({ sessionId }));
+export function useSessionTime(sessionId: string, { onSignedOut }: { onSignedOut: () => void }): SessionTime {
+  const [time] = useState(() => createSessionTime({ sessionId, onSignedOut }));
+  useEffect(() => {
+    time.setOnSignedOut(onSignedOut);
+  }, [time, onSignedOut]);
 
   useEffect(() => {
     time.start();

@@ -426,6 +426,36 @@ describe("the ask flow", () => {
       expect(flow.state().turns[0]).toMatchObject({ state: "answered", answer: "الجواب" });
     });
 
+    it("answers a spoken question with a control: the heard turn, then the line for what was done, and the reply timeout is cleared", async () => {
+      await listening();
+      flow.sendVoice();
+      await flush();
+      room.tutor({ type: "heard", turn: 1, text: "خلّ الشرح أبسط" });
+      /* النواة هي التي تغيّر الوتيرة؛ الإطار يقرأ ما فعلته */
+      core.session.tutor.mockImplementationOnce(() => core.set({ ...core.session.snapshot(), pace: "revision" }));
+      room.tutor({ type: "control", turn: 1, via: "front_door", action: "set_pace", pace: "revision" });
+      expect(core.session.tutor).toHaveBeenCalledWith({ type: "control", turn: 1, via: "front_door", action: "set_pace", pace: "revision" });
+      expect(flow.state().turns[0]).toMatchObject({
+        text: "خلّ الشرح أبسط", spoken: true, state: "handled", control: { action: "set_pace", pace: "revision", unchanged: false },
+      });
+    });
+
+    it("says the Pace is unchanged when the core left it as it was", async () => {
+      await listening();
+      flow.sendVoice();
+      await flush();
+      room.tutor({ type: "control", turn: 1, via: "front_door", action: "set_pace", pace: "standard" });
+      expect(flow.state().turns[0]!.control).toEqual({ action: "set_pace", pace: "standard", unchanged: true });
+    });
+
+    it("answers a spoken question whose words never arrived with a control just the same", async () => {
+      await listening();
+      flow.sendVoice();
+      await flush();
+      room.tutor({ type: "control", turn: 1, via: "front_door", action: "end_session" });
+      expect(flow.state().turns[0]).toMatchObject({ text: "", spoken: true, state: "handled", control: { action: "end_session" } });
+    });
+
     it("cancel while listening stops the capture and publishes cancel for the same turn", async () => {
       await listening();
       order.length = 0;
@@ -675,5 +705,40 @@ describe("the ask flow", () => {
       room.tutor({ type: "refused", turn: 1, reason: "unavailable" });
       expect(flow.state().blocked).toBeNull();
     });
+  });
+});
+
+describe("control lines", () => {
+  it("keep the place they named when the turn was handled, whatever the lesson moves to after", async () => {
+    const contract = await loadRoomContract();
+    const core = fakeSession();
+    const room = fakeLink();
+    let title = "Topic Two";
+    const flow = createAskFlow({
+      session: core.session, link: room.link, contract, ack: { play: vi.fn(async () => {}), stop: vi.fn() }, lang: "ar",
+      explainThis: { ar: "x", en: "y" }, placeOf: (lesson, topic) => (lesson === "l2" && topic === "t2" ? title : null),
+    });
+    flow.focus();
+    flow.send("روح للموضوع الثاني");
+    room.tutor({ type: "control", turn: 1, via: "front_door", action: "jump", target: { lesson: "l2", topic: "t2" } });
+    title = "Something else now";
+    flow.focus();
+    expect(flow.state().turns[0]!.control).toEqual({ action: "jump", place: "Topic Two" });
+    flow.dispose();
+  });
+
+  it("are written at the Live answer cap too: a control never spends an answer and never blocks", async () => {
+    const contract = await loadRoomContract();
+    const core = fakeSession();
+    const room = fakeLink();
+    core.set({ ...core.session.snapshot(), liveAnswersLeft: 0 });
+    const flow = createAskFlow({ session: core.session, link: room.link, contract, ack: { play: vi.fn(async () => {}), stop: vi.fn() }, lang: "ar", explainThis: { ar: "x", en: "y" } });
+    expect(flow.state().blocked).toBe("live_answers_used_up");
+    core.session.ask();
+    core.session.send("خلّصنا");
+    room.tutor({ type: "control", turn: 1, via: "front_door", action: "pause" });
+    expect(core.session.tutor).toHaveBeenCalledWith({ type: "control", turn: 1, via: "front_door", action: "pause" });
+    expect(flow.state().blocked).toBe("live_answers_used_up");
+    flow.dispose();
   });
 });

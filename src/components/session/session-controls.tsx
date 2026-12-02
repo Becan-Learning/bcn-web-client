@@ -42,10 +42,19 @@ export type SessionActions = {
   restartTopic: () => void;
 };
 
+/** هل يُسمع الآن صوتٌ من النواة؟ مقطع عام يلعب فوق المسرح (تأكيد وتيرة أو «لا أقدر») صوتٌ مسموع. النواة (0.5.1) تُبقي `playing`
+    صحيحًا حين كان المحجوز تحته يُشغَّل، لكن حين كان موقوفًا (وقّفه الطالب، أو تحية تنتظر، أو شاشة نهاية) يبقى `playing` كاذبًا
+    والمقطع يُسمع: فالشرط `generic` باقٍ كي يقول الزرّ «وقّف» لا «شغّل»، وضغطه يقطع المقطع ويبقي الشرح موقوفًا. */
+export function isSpeaking(snapshot: SessionSnapshot): boolean {
+  const p = snapshot.playback;
+  return p !== null && (p.playing || p.generic !== null);
+}
+
 /** هل الصوت يُشغَّل الآن أو أُوقف في منتصف مقطع؟ بعد انتهاء المقطع وانتظار الزرّ لا شيء يُوقَف. */
 export function isPausable(snapshot: SessionSnapshot): boolean {
   const p = snapshot.playback;
   if (!p?.clip || snapshot.loading || p.checkpoint?.awaiting) return false;
+  if (p.generic !== null) return true;
   return p.playing || p.positionMs < p.durationMs - 50;
 }
 
@@ -121,8 +130,8 @@ export function SessionControls({
       ) : null}
 
       {pausable && snapshot.discussion === null ? (
-        <button ref={pauseButton} type="button" onClick={actions.togglePause} className={SECONDARY}>
-          {playback?.playing ? t("pause") : t("play")}
+        <button ref={pauseButton} data-session-pause type="button" onClick={actions.togglePause} className={SECONDARY}>
+          {isSpeaking(snapshot) ? t("pause") : t("play")}
         </button>
       ) : null}
 

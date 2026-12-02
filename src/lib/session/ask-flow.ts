@@ -1,5 +1,5 @@
-import type { Lang, Session, SessionSnapshot } from "@becan/player";
-import type { Chip, Refused } from "@becan/stage";
+import type { Lang, Pace, Session, SessionSnapshot } from "@becan/player";
+import type { Chip, Control, Refused } from "@becan/stage";
 import type { AckPlayer } from "./ack-clip";
 import type { RoomContract } from "./room-contract";
 import type { LinkFailure, TutorLink } from "./tutor-link";
@@ -31,6 +31,41 @@ export type TurnState = "waiting" | "answering" | "answered" | "handled" | "refu
 
 export type TurnFailure = LinkFailure | "no-reply";
 
+/** ما فعله أمر الباب الأمامي (W7)، كما يُقال للطالب في المحادثة. يُحفظ كاملًا لحظة وصول الأمر (عنوان القفزة ومصير الوتيرة)
+    فلا يتغيّر سطرٌ قديم بما يأتي بعده من تنقّل. */
+export type ControlSummary =
+  /** `place`: عنوان الهدف بلغة الشرح كما كان عند وصول الأمر، أو null إن لم يُعرف */
+  | { action: "jump"; place: string | null }
+  | { action: "repeat_topic" }
+  | { action: "resume" }
+  | { action: "pause" }
+  /** `unchanged`: وتيرة الجلسة بعد الأمر هي التي قبله (طُلبت الوتيرة التي هي عليها أصلًا) */
+  | { action: "set_pace"; pace: Pace; unchanged: boolean }
+  | { action: "end_session" }
+  | { action: "unsupported"; what: "speed" | "language" | "other" };
+
+/** `paceBefore`: وتيرة الجلسة قبل أن تنفّذ النواة الأمر؛ `place`: يحلّ عنوان هدف القفزة. الوتيرة تُقرأ مما فعلته النواة
+    (`paceAfter`) لا من قاعدة تكرّر قاعدتها. */
+export function summarizeControl(
+  control: Control,
+  state: { paceBefore: Pace; paceAfter: Pace },
+  place: (lesson: string, topic: string | null) => string | null,
+): ControlSummary {
+  switch (control.action) {
+    case "jump":
+      return { action: "jump", place: place(control.target.lesson, control.target.topic ?? null) };
+    case "set_pace":
+      return { action: "set_pace", pace: control.pace, unchanged: state.paceBefore === state.paceAfter };
+    case "unsupported":
+      return { action: "unsupported", what: control.what === "speed" || control.what === "language" ? control.what : "other" };
+    case "repeat_topic":
+    case "resume":
+    case "pause":
+    case "end_session":
+      return { action: control.action };
+  }
+}
+
 export type ChatTurn = {
   turn: number;
   /** ما كتبه الطالب، أو نصّ كلامه (`heard`)؛ فارغ لسؤال منطوق لم يصل نصّه بعد */
@@ -44,6 +79,8 @@ export type ChatTurn = {
   interrupted: boolean;
   refusal: Refused["reason"] | null;
   failure: TurnFailure | null;
+  /** أمر نفّذه المدرّس بدل أن يجيب (`control`)؛ السؤال حينها بلا إجابة منطوقة */
+  control: ControlSummary | null;
   /** عندنا الرسالة المبنية لإعادة نشرها (ما خالف العقد لا رسالة له) */
   retryable: boolean;
 };
@@ -94,6 +131,8 @@ export type AskFlowOptions = {
   lang: Lang;
   /** سؤال الشريحة بلا كلمات، بلغة الحصة */
   explainThis: Record<Lang, string>;
+  /** عنوان الدرس أو الموضوع الذي تقفز إليه القفزة، بلغة الشرح (للسطر الذي يُقال في المحادثة)؛ null إن لم يُعرف */
+  placeOf?: (lesson: string, topic: string | null) => string | null;
   /** أطول انتظار لأول ردّ من الوكيل بعد النشر (افتراضيًا 20 ثانية) */
   replyTimeoutMs?: number;
   /** أطول إصغاء قبل أن يُرسل السؤال المنطوق وحده (افتراضيًا 110 ثوانٍ) */
@@ -102,7 +141,7 @@ export type AskFlowOptions = {
 
 const IDLE: VoiceState = { phase: "idle" };
 
-export function createAskFlow({ session, link, contract, ack, lang, explainThis, replyTimeoutMs = 20_000, listenCapMs = 110_000 }: AskFlowOptions): AskFlow {
+export function createAskFlow({ session, link, contract, ack, lang, explainThis, placeOf, replyTimeoutMs = 20_000, listenCapMs = 110_000 }: AskFlowOptions): AskFlow {
   let turns: ChatTurn[] = [];
   let voice: VoiceState = IDLE;
   /** يزيد مع كل بدء أو إنهاء لسؤال منطوق: ما تأخّر من تجهيز قديم لا يفتح المايك */
@@ -202,7 +241,11 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
   const onTutor = (raw: unknown) => {
     const message = contract.tutor(raw);
     if (!message) return;
+    /* ما يُقال في السطر يُحسب قبل أن تتحرّك النواة (عنوان الهدف من اللقطة قبل القفزة، والوتيرة قبل الأمر وبعده) */
+    const paceBefore = session.snapshot().pace;
+    const place = message.type === "control" && message.action === "jump" ? (placeOf?.(message.target.lesson, message.target.topic ?? null) ?? null) : null;
     session.tutor(message);
+    const paceAfter = session.snapshot().pace;
     switch (message.type) {
       case "answer_started":
         clearReply(message.turn);
@@ -223,7 +266,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       case "control":
         /* الأمر تنفّذه النواة (clip أو انتقال)؛ هنا السؤال انتهى بلا إجابة منطوقة */
         clearReply(message.turn);
-        patch(message.turn, { state: "handled" });
+        patch(message.turn, { state: "handled", control: summarizeControl(message, { paceBefore, paceAfter }, () => place) });
         return;
       case "heard":
         /* نصّ الكلام يصير سؤال الطالب في المحادثة؛ والعامل حيّ فتبدأ مهلة الردّ من جديد */
@@ -481,5 +524,5 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
 }
 
 function blank(turn: number, text: string, chip: Chip | null, over: Partial<ChatTurn> = {}): ChatTurn {
-  return { turn, text, spoken: false, chip, state: "waiting", answer: null, interrupted: false, refusal: null, failure: null, retryable: true, ...over };
+  return { turn, text, spoken: false, chip, state: "waiting", answer: null, interrupted: false, refusal: null, failure: null, control: null, retryable: true, ...over };
 }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { Lang, SessionSnapshot } from "@becan/player";
 import { CloseIcon, MicIcon } from "@/components/becan/icons";
-import type { AskFlow, AskState, ChatTurn, VoiceFailure } from "@/lib/session/ask-flow";
+import type { AskFlow, AskState, ChatTurn, ControlSummary, VoiceFailure } from "@/lib/session/ask-flow";
 import type { TutorLink } from "@/lib/session/tutor-link";
 
 /* صندوق «اسأل» (W4): صندوق كتابة في شريط التحكّم، والشريحة المحدّدة بالنقر على المسرح، ومحادثة النقاش فوق الشريط.
@@ -280,12 +280,10 @@ export function AskTranscript({
                 <span dir="auto" className="whitespace-pre-wrap break-words">{turn.text}</span>
               )}
             </div>
-            {turn.state === "handled" ? null : (
-              <div className="max-w-[85%] self-end rounded-lg border border-line bg-surface px-3 py-2 text-ink">
-                <span className="sr-only">{t("tutor")}: </span>
-                <TutorLine turn={turn} lang={lang} dir={dir} onRetry={onRetry} />
-              </div>
-            )}
+            <div className="max-w-[85%] self-end rounded-lg border border-line bg-surface px-3 py-2 text-ink">
+              <span className="sr-only">{t("tutor")}: </span>
+              <TutorLine turn={turn} lang={lang} dir={dir} onRetry={onRetry} />
+            </div>
           </li>
         ))}
       </ol>
@@ -293,8 +291,20 @@ export function AskTranscript({
   );
 }
 
-function TutorLine({ turn, lang, dir, onRetry }: { turn: ChatTurn; lang: Lang; dir: "rtl" | "ltr"; onRetry: (turn: number) => void }) {
+function TutorLine({
+  turn,
+  lang,
+  dir,
+  onRetry,
+}: {
+  turn: ChatTurn;
+  lang: Lang;
+  dir: "rtl" | "ltr";
+  onRetry: (turn: number) => void;
+}) {
   const t = useTranslations("Session.ask");
+  /* أمر نفّذه المدرّس بدل أن يجيب (W7): سطر قصير بما حدث، لا إجابة منطوقة تنتظر */
+  if (turn.state === "handled") return turn.control ? <ControlLine control={turn.control} lang={lang} dir={dir} /> : null;
   if (turn.state === "waiting") return <span className="text-ink-2">{t("waiting")}</span>;
   if (turn.state === "answering") return <span className="text-ink-2">{t("answering")}</span>;
   if (turn.state === "refused" && turn.refusal) {
@@ -336,4 +346,26 @@ function RetryButton({ turn, onRetry }: { turn: number; onRetry: (turn: number) 
       {t("retry")}
     </button>
   );
+}
+
+function ControlLine({ control, lang, dir }: { control: ControlSummary; lang: Lang; dir: "rtl" | "ltr" }) {
+  const t = useTranslations("Session.ask.control");
+  switch (control.action) {
+    case "jump":
+      /* عنوان الدرس أو الموضوع محتوى بلغة الشرح، ملفوف باتجاهها داخل جملة الواجهة */
+      return control.place ? (
+        <span>{t.rich("jump", { place: control.place, tag: (chunks) => <bdi lang={lang} dir={dir}>{chunks}</bdi> })}</span>
+      ) : (
+        <span>{t("jumpSomewhere")}</span>
+      );
+    case "set_pace":
+      return <span>{control.unchanged ? t(`pace_same.${control.pace}`) : t(`set_pace.${control.pace}`)}</span>;
+    case "unsupported":
+      return <span>{t(`unsupported.${control.what}`)}</span>;
+    case "repeat_topic":
+    case "resume":
+    case "pause":
+    case "end_session":
+      return <span>{t(control.action)}</span>;
+  }
 }

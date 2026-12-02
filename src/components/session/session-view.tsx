@@ -26,11 +26,12 @@ import {
   type ExplanationLanguage,
 } from "./explanation-language";
 import { AskComposer, AskTranscript, useAskState } from "./ask-chat";
+import { EndSessionDialog } from "./end-session-dialog";
 import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, type LoadedChapter, type Playback } from "./play-session";
 import { RemainingMinutes } from "./remaining-minutes";
 import { SessionEnded, TimeLeftNote } from "./session-ended";
 import { SessionComingSoon, SessionShell as Shell, SessionUsedUp } from "./session-start";
-import { isPausable, SessionControls, type SessionActions } from "./session-controls";
+import { isPausable, isSpeaking, SessionControls, type SessionActions } from "./session-controls";
 import { LanguageChoice, RotateNotice } from "./session-parts";
 import { TopBar, type Phase } from "./top-bar";
 import { usePortraitPhone } from "./use-portrait-phone";
@@ -249,6 +250,9 @@ function Playing({
   /* «اسأل»: رابط المدرّس والإطار الذي يربطه بالنواة؛ يُنشآن مع النواة ويُتلفان معها */
   const [ask, setAsk] = useState<{ flow: AskFlow; link: TutorLink } | null>(null);
   const askState = useAskState(ask?.flow ?? null);
+  /* «أنهِ الحصة؟» (W7): المدرّس سمع أمر الإنهاء والنواة تسأل الشاشة (`confirm-end`)؛ لا شيء يتغيّر حتى يؤكّد الطالب */
+  const [confirmingEnd, setConfirmingEnd] = useState(false);
+  const confirmOpener = useRef<HTMLElement | null>(null);
   const [write] = useState(() => createProgressWriter(courseSlug, chapterNo));
   /* زمن الحصة (W3): نبضة كل 30 ثانية ونهاية الحصة؛ خروج الطالب بأي زرّ يرسل نبضته الأخيرة ثم `end` */
   const router = useRouter();
@@ -290,13 +294,26 @@ function Playing({
       onEvent: (event) => {
         if (event.type === "resume-point") latest.current = { ...latest.current, resume: event.resume };
         else if (event.type === "pace") latest.current = { ...latest.current, pace: event.pace };
+        else if (event.type === "confirm-end") {
+          /* من كان عليه التركيز حين فُتحت النافذة يعود إليه التركيز حين تُغلق */
+          if (!confirmOpener.current) confirmOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          setConfirmingEnd(true);
+        }
         write(event);
         time.handleEvent(event);
       },
     });
     session.current = s;
     const unbind = time.bind(s);
-    const off = s.subscribe(setSnapshot);
+    /* مقطع عام لم يُحمَّل (تأكيد وتيرة أو «لا أقدر» ناقص في أصوات الدرس): ليس فشل جلسة. الأمر تمّ والشرح عاد إلى مكانه؛
+       لا شريط انقطاع ولا إعادة، والسطر في المحادثة يقول ما حدث. يُسجَّل للمطوّر فقط */
+    let warnedClip: unknown = null;
+    const off = s.subscribe((snap) => {
+      setSnapshot(snap);
+      const failed = snap.playback?.clipError ?? null;
+      if (failed && failed !== warnedClip) console.warn(`The voice has no usable "${failed.clip}" clip:`, failed.message);
+      warnedClip = failed;
+    });
     s.greet().catch((error) => console.error("Failed to start the greeting:", error));
 
     /* المدرّس يُنادى بالنيّة لا بالفتح: الرابط ساكن حتى يركّز الطالب صندوق الكتابة أو يرسل */
@@ -321,13 +338,25 @@ function Playing({
     loadRoomContract().then(
       (contract) => {
         if (cancelled) return;
-        flow = createAskFlow({ session: s, link, contract, ack, lang, explainThis: { get ar() { return explain.current.ar; }, get en() { return explain.current.en; } } });
+        flow = createAskFlow({
+          session: s, link, contract, ack, lang, explainThis: { get ar() { return explain.current.ar; }, get en() { return explain.current.en; } },
+          /* عنوان هدف القفزة لسطر المحادثة: الدرس من `chapter.json`، والموضوع من قائمة الدرس الجاري إن كان هو الهدف */
+          placeOf: (lesson, topic) => {
+            const snap = s.snapshot();
+            if (topic && snap.lesson === lesson) {
+              const found = snap.manifest?.topics.find((x) => x.slug === topic);
+              if (found) return found.title[lang];
+            }
+            return loaded.chapter.lessons.find((l) => l.slug === lesson)?.title[lang] ?? null;
+          },
+        });
         setAsk({ flow, link });
       },
       (error) => console.error("Failed to load the room contract:", error),
     );
     return () => {
       cancelled = true;
+      setConfirmingEnd(false);
       flow?.dispose();
       link.close();
       setAsk(null);
@@ -348,7 +377,7 @@ function Playing({
       start: () => run((s) => s.start()),
       continue: () => run((s) => s.continue()),
       startOver: () => run((s) => s.startOver()),
-      togglePause: () => run((s) => (s.snapshot().playback?.playing ? s.pause() : s.resume())),
+      togglePause: () => run((s) => (isSpeaking(s.snapshot()) ? s.pause() : s.resume())),
       skip: () => run((s) => s.skip()),
       jump: async (to) => {
         const s = session.current;
@@ -388,7 +417,7 @@ function Playing({
     if (snapshot.error) phase = "cut";
     else if (snapshot.loading) phase = "connecting";
     else if (p?.checkpoint?.awaiting) phase = "question";
-    else if (p?.playing) phase = "live";
+    else if (p && isSpeaking(snapshot)) phase = "live";
     else if (isPausable(snapshot)) phase = "paused";
     else phase = "idle";
     const topics = snapshot.manifest?.topics ?? [];
@@ -461,6 +490,23 @@ function Playing({
           />
         ) : null}
       </main>
+      <EndSessionDialog
+        open={confirmingEnd && !snapshot?.ended}
+        onCancel={() => setConfirmingEnd(false)}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          /* العنصر الذي كان عليه التركيز إن بقي، وإلا زرّ «وقّف» (زال مع تغيّر الشاشة) */
+          const opener = confirmOpener.current;
+          confirmOpener.current = null;
+          const target = opener?.isConnected && opener !== document.body ? opener : document.querySelector<HTMLElement>("[data-session-pause]");
+          target?.focus();
+        }}
+        onConfirm={() => {
+          /* خروج الطالب نفسه: آخر نبضة ثم `end` بسبب `student` (`onExit`)؛ غرفة المدرّس تُغلق بتفكيك الشاشة */
+          setConfirmingEnd(false);
+          onExit();
+        }}
+      />
     </Shell>
   );
 }

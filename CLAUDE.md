@@ -13,7 +13,7 @@
 
 ## الستاك
 Next.js 16 · TypeScript · Tailwind 4 · Motion (الحزمة `motion`، الاستيراد من `motion/react` — **ليست** `framer-motion`)
-· Radix (`radix-ui`) للآليات وحدها · LiveKit · react-pdf · Bunny · Langfuse · pnpm
+· Radix (`radix-ui`) للآليات وحدها · bcn-stage (نواة الجلسة والمسرح، مضمَّنة في `vendor/`) · Bunny CDN · Langfuse · pnpm
 
 ## هيكل المشروع — بعد الدمج (2026-09-14)
 المشروع دمجٌ لمرجعين في `ref/`: **`becan-design`** مصدر الشكل كله، و**`old-sanad`** مصدر محرّك الجلسة.
@@ -22,26 +22,33 @@ Next.js 16 · TypeScript · Tailwind 4 · Motion (الحزمة `motion`، الا
 | المسار | المحتوى |
 |---|---|
 | `src/app/[locale]/` | كل الشاشات |
-| `src/app/api/` | وسيط Bunny · تقييم Langfuse — خارج `[locale]`؛ رمز LiveKit يصدره الخادم |
+| `src/app/api/` | تقييم Langfuse · نموذجا التواصل — خارج `[locale]` |
 | `src/i18n/` | `routing` · `navigation` · `request` |
 | `messages/` | `ar.json` · `en.json` — شجرة مفاتيح واحدة |
 | `src/components/becan/` | عُدّة التصميم: `kit` · `icons` · `logo` · `becan-face` … |
-| `src/components/session/` | الجلسة الحقيقية: `session-view` · `parts` · `slides-pdf` |
+| `src/components/session/` | شاشة الجلسة على نواة الجلسة: `session-view` · `session-controls` · `top-bar` · `play-session` |
 | `src/lib/data/` | بيانات العرض: الخطط · الفوترة · الأسئلة · الدعم |
-| `src/lib/session/` | عقد الوكيل (`ui-control` · `teaching-board`) · `session-reducer` · `lessons` · `types` |
+| `src/lib/session/` | `content` (محتوى القاعدة على الشبكة) · `open-session` (`POST /sessions`) · `progress` (نقطة الاستئناف والإيقاع) · `cdn-origin` · `rating` |
+| `vendor/` | إصدار bcn-stage: `becan-stage-<n>.tgz` و`becan-player-<n>.tgz` — يُستهلكان بـ`file:` ولا مستودع محلي ([ADR 0014](https://github.com/Becan-Learning/becan-workspace/blob/dev/docs/adr/0014-three-repos-and-vendored-stage-releases.md)) |
+| `public/stage-fonts/` | خطوط المسرح (نسخة من الإصدار المضمَّن) |
 | `src/styles/` | `tokens.css` + `globals.css` |
 
 - نصوص الصفحات في `messages/` — **ممنوع نصّ ظاهر للطالب ثابت في المكوّنات** (عربي أو إنجليزي).
   التنقّل بـ`Link` و`useRouter` من `@/i18n/navigation`؛ **ممنوع `next/link`**.
-- **عقد الوكيل لا يُغيَّر من طرف واحد:** الوكيل ينشر على موضوع `ui-control`
-  (`scroll` · `set_lesson` · `set_topic` · `topic_done` · `allowance_reached` · `session_ending` · `board_*`) — [عقد حدود الاستخدام ونهاية الحصة](docs/agent-contract-allowance.md)،
-  والطالب يكتب على `lk.chat` ويستدعي `start_turn` · `end_turn` · `cancel_turn` بـRPC. سمات المشارك يصدرها الخادم في `/api/v1/livekit/token` — [العقد](docs/backend-courses-handoff.md).
+- **الجلسة تُشغَّل على نواة bcn-stage لا على وكيل:** تُفتح بـ`POST /api/v1/sessions` ثم يُشغَّل محتوى القاعدة من الشبكة
+  (`createSession` من `@becan/player`) والمسرح (`@becan/stage`) يرسم الـOps على ساعة الصوت، وسؤال الفهم يُدار على الجهاز.
+  التطبيق يقدّم الأزرار وساعة الصوت والمحمِّل ويحفظ ما تُصدره النواة: `PUT /me/progress/:course/:chapter` و`PUT /me/pace`.
+  لا غرفة LiveKit ولا وكيل على هذه الشاشة بعد؛ تعود غرفةُ السؤال («اسأل») في شرائح W4 وما بعدها بعقد الغرفة في
+  [architecture §6.3](https://github.com/Becan-Learning/becan-workspace/blob/dev/docs/architecture.md). العقد مع الخادم:
+  [backend hand-off](https://github.com/Becan-Learning/becan-workspace/blob/dev/docs/specs/backend-hand-off.md).
+- **bcn-stage يُستهلك من `vendor/` وحده** (لا مسار محلي ولا `pnpm link`). الترقية: `pnpm update-stage <الإصدار>` ثم `pnpm lint && pnpm type-check && pnpm test && pnpm build`.
+- **محتوى القاعدة** من `CONTENT_CDN_URL` (بجانب `BACKEND_URL`): ملفات JSON عبر إعادة الكتابة `/cdn/*` في `next.config.ts` لأن المنطقة لا ترسل CORS لها، والصوت والصور مباشرةً. فصل منشور بلا `base/chapter.json` «قريبًا» ولا تُفتح له حصة.
 - **Radix للآليات فقط** (حبس التركيز · Escape · البوابات) ويُلوَّن بالتوكنات. لا مظهر shadcn.
   نوافذ الجلسة داخل البوابة تعيد `data-theme="dark" data-surface="session"`.
-- **أدوات الجلسة التي لا يدعمها الوكيل لا تظهر في شريط الجلسة** — لا أزرار «قريبًا» ولا تزييف.
+- **أدوات الجلسة التي لا يدعمها النظام بعد لا تظهر في شريط الجلسة** — لا أزرار «قريبًا» ولا تزييف.
 - **صوت الطالب لا يبلغ الوكيل إلا عبر «سؤال الطالب»** (زر «اسأل»): المايك مكتوم طوال الجلسة،
   ولا وضع مايك مفتوح — [ADR 0003](docs/adr/0003-student-voice-only-through-student-questions.md)
-  و[العقد](docs/agent-contract-student-question.md).
+  و[العقد القديم](docs/agent-contract-student-question.md) (مرجعٌ إلى أن يحلّ محلّه عقد الغرفة في W6).
 - **الحساب من Better Auth في الخادم** والويب عميل فقط ([ADR 0004](docs/adr/0004-auth-lives-in-backend-behind-same-origin-proxy.md))؛ الكتالوج والتسجيل في المقررات من الخادم ([المواصفة](docs/specs/courses-enrollment.md))، والويب يحتفظ بقواعد العرض فقط.
 - التحقق: `pnpm lint` ثم `pnpm type-check` ثم `pnpm build`.
 

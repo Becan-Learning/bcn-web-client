@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { Session, SessionSnapshot } from "@becan/player";
 import { useRouter } from "@/i18n/navigation";
@@ -9,6 +9,7 @@ import { reachedAllowanceQuota, type UsedUpQuota } from "@/lib/allowance/present
 import { ContentNotFoundError, type ContentOrigins } from "@/lib/session/content";
 import { openSession, type OpenedSession } from "@/lib/session/open-session";
 import { createProgressWriter } from "@/lib/session/progress";
+import { useSessionTime } from "@/lib/session/use-session-time";
 import {
   getExplanationLanguage,
   getServerExplanationLanguage,
@@ -20,6 +21,7 @@ import {
 } from "./explanation-language";
 import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, type LoadedChapter, type Playback } from "./play-session";
 import { RemainingMinutes } from "./remaining-minutes";
+import { SessionEnded, TimeLeftNote } from "./session-ended";
 import { SessionComingSoon, SessionShell as Shell, SessionUsedUp } from "./session-start";
 import { isPausable, SessionControls, type SessionActions } from "./session-controls";
 import { LanguageChoice, RotateNotice } from "./session-parts";
@@ -210,7 +212,7 @@ function Playing({
   playback,
   language,
   supportHint,
-  onExit,
+  onExit: leaveCourse,
 }: SessionViewProps & {
   loaded: LoadedChapter;
   opened: OpenedSession;
@@ -230,6 +232,12 @@ function Playing({
   const [attempt, setAttempt] = useState(0);
   const latest = useRef<Pick<OpenedSession, "pace" | "resume">>({ pace: opened.pace, resume: opened.resume });
   const [write] = useState(() => createProgressWriter(courseSlug, chapterNo));
+  /* زمن الحصة (W3): نبضة كل 30 ثانية ونهاية الحصة؛ خروج الطالب بأي زرّ يرسل نبضته الأخيرة ثم `end` */
+  const time = useSessionTime(opened.sessionId);
+  const onExit = useCallback(() => {
+    time.leave();
+    leaveCourse();
+  }, [time, leaveCourse]);
   const lang = sessionLang(language);
   const { json: jsonOrigin, media: mediaOrigin } = origins;
 
@@ -248,17 +256,20 @@ function Playing({
         if (event.type === "resume-point") latest.current = { ...latest.current, resume: event.resume };
         else if (event.type === "pace") latest.current = { ...latest.current, pace: event.pace };
         write(event);
+        time.handleEvent(event);
       },
     });
     session.current = s;
+    const unbind = time.bind(s);
     const off = s.subscribe(setSnapshot);
     s.greet().catch((error) => console.error("Failed to start the greeting:", error));
     return () => {
       off();
+      unbind();
       s.dispose();
       session.current = null;
     };
-  }, [loaded, playback, language, jsonOrigin, mediaOrigin, courseSlug, chapterNo, write, attempt]);
+  }, [loaded, playback, language, jsonOrigin, mediaOrigin, courseSlug, chapterNo, write, time, attempt]);
 
   const actions = useMemo<SessionActions>(() => {
     const run = (fn: (s: Session) => unknown) => {
@@ -333,8 +344,13 @@ function Playing({
           >
             {sentence}
           </p>
+          <TimeLeftNote secondsLeft={snapshot?.ended ? null : (snapshot?.secondsLeft ?? null)} className="text-sm text-ink-2" />
         </div>
-        {snapshot ? <SessionControls snapshot={snapshot} lang={lang} actions={actions} /> : null}
+        {snapshot?.ended ? (
+          <SessionEnded reason={snapshot.ended} onBack={onExit} />
+        ) : snapshot ? (
+          <SessionControls snapshot={snapshot} lang={lang} actions={actions} />
+        ) : null}
       </main>
     </Shell>
   );

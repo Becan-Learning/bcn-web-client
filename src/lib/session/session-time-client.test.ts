@@ -1,0 +1,42 @@
+import { describe, expect, it, vi } from "vitest";
+import { createSessionTimeClient } from "./session-time-client";
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+describe("session time client", () => {
+  it("posts the counted seconds to the Session's heartbeat and returns the reply", async () => {
+    const fetchImpl = vi.fn(async () => json({ state: "grant_spent", secondsLeft: 0 }));
+    const client = createSessionTimeClient(fetchImpl);
+    const result = await client.heartbeat("s 1", 29);
+    expect(result).toEqual({ kind: "reply", reply: { state: "grant_spent", secondsLeft: 0 } });
+    expect(fetchImpl).toHaveBeenCalledWith("/api/v1/sessions/s%201/heartbeat", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ countedSeconds: 29 }), keepalive: false,
+    }));
+  });
+
+  it("asks for keepalive when the page is going away, and always for end", async () => {
+    const fetchImpl = vi.fn(async () => json({ state: "closed", secondsLeft: 0 }));
+    const client = createSessionTimeClient(fetchImpl);
+    await client.heartbeat("s1", 3, { keepalive: true });
+    expect(fetchImpl).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ keepalive: true }));
+    expect(await client.end("s1", "time_up")).toBe(true);
+    expect(fetchImpl).toHaveBeenLastCalledWith("/api/v1/sessions/s1/end", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ reason: "time_up" }), keepalive: true,
+    }));
+  });
+
+  it("reports failure, never throws, on a network error, an error status or an unknown reply", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const down = createSessionTimeClient(vi.fn(async () => { throw new TypeError("network"); }));
+    expect(await down.heartbeat("s1", 1)).toEqual({ kind: "failed" });
+    expect(await down.end("s1", "idle")).toBe(false);
+
+    const refused = createSessionTimeClient(vi.fn(async () => json({ error: { code: "RATE_LIMITED" } }, 429)));
+    expect(await refused.heartbeat("s1", 1)).toEqual({ kind: "failed" });
+    expect(await refused.end("s1", "student")).toBe(false);
+
+    const odd = createSessionTimeClient(vi.fn(async () => json({ state: "weird", secondsLeft: 1 })));
+    expect(await odd.heartbeat("s1", 1)).toEqual({ kind: "failed" });
+    error.mockRestore();
+  });
+});

@@ -34,8 +34,15 @@ export function createProgressWriter(
       case "pace":
         chain = chain.then(() => put("/api/v1/me/pace", { pace: event.pace }));
         return;
-      /* نهاية الحصة ورسائل «اسأل» تربطها شرائح W3 وW4؛ ليست من حفظ التقدّم هنا */
+      /* نهاية الحصة تحمل نقطة الاستئناف التي يجب أن تُحفظ (الحفظ مستقل عن إغلاق الحصة).
+         نداء `end` نفسه في `session-time.ts`. */
       case "end":
+        if (event.resume) {
+          const resume = event.resume;
+          chain = chain.then(() => put(`/api/v1/me/progress/${encodeURIComponent(courseId)}/${chapterNumber}`, resume));
+        }
+        return;
+      /* رسائل «اسأل» تربطها W4 */
       case "ask":
         return;
       default: {

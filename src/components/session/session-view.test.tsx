@@ -646,6 +646,38 @@ describe("asking by typing", () => {
       expect(await screen.findByText("الجواب")).toBeTruthy();
     });
 
+    it("announces the transcript as a new item in the log, and sends a spoken refusal after heard back to the mic", async () => {
+      await openTopic();
+      await userEvent.click(micButton());
+      await userEvent.click(await screen.findByRole("button", { name: ar.Session.ask.voice.send }));
+      await waitFor(() => expect(made[0]!.sent).toHaveLength(2));
+      const pending = screen.getByText(ar.Session.ask.voice.transcribing);
+      act(() => made[0]!.events.onTutor({ type: "heard", turn: 1, text: "ما هو أساس الاستحقاق؟" }));
+      expect(pending.isConnected).toBe(false);
+      const log = screen.getByRole("log", { name: ar.Session.ask.transcript });
+      expect(log.getAttribute("aria-live")).toBe("polite");
+      expect(log.textContent).toContain(`${ar.Session.ask.voice.heard} ما هو أساس الاستحقاق؟`);
+      act(() => made[0]!.events.onTutor({ type: "refused", turn: 1, reason: "unavailable" }));
+      expect(await screen.findByText(ar.Session.ask.voice.refusedHeard)).toBeTruthy();
+    });
+
+    it("says what an unheard question needs when it is refused with no transcript", async () => {
+      await openTopic();
+      await userEvent.click(micButton());
+      await userEvent.click(await screen.findByRole("button", { name: ar.Session.ask.voice.send }));
+      await waitFor(() => expect(made[0]!.sent).toHaveLength(2));
+      act(() => made[0]!.events.onTutor({ type: "refused", turn: 1, reason: "unavailable" }));
+      expect(await screen.findByText(ar.Session.ask.voice.refusedUnheard)).toBeTruthy();
+    });
+
+    it("says so, instead of doing nothing, when the core will not take a question yet", async () => {
+      const { session } = await openTopic();
+      session.open.mockReturnValueOnce(null as never);
+      await userEvent.click(micButton());
+      expect(status().textContent).toBe(ar.Session.ask.voice.failed["not-ready"]);
+      expect(rooms.mic).not.toHaveBeenCalled();
+    });
+
     it("cancels: stops the mic, publishes cancel, plays nothing", async () => {
       const { session } = await openTopic();
       await userEvent.click(micButton());

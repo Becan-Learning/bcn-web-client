@@ -28,7 +28,23 @@ const PRIMARY =
 const SECONDARY =
   "inline-flex min-h-12 items-center justify-center rounded-pill border border-line bg-surface px-5 font-semibold text-ink hover:bg-surface-2";
 
-const MIC_FAILURES = new Set<VoiceFailure>(["denied", "no-device", "busy"]);
+type AskT = ReturnType<typeof useTranslations<"Session.ask">>;
+
+/** سبب فشل السؤال المنطوق بنصّه: أخطاء المايك تحت `voice.failed` وأخطاء الرابط تحت `failed` (نصوص W4) */
+function failureText(t: AskT, failure: VoiceFailure): string {
+  switch (failure) {
+    case "denied":
+    case "no-device":
+    case "busy":
+    case "not-ready":
+      return t(`voice.failed.${failure}`);
+    case "closed":
+    case "unavailable":
+    case "timeout":
+    case "signed-out":
+      return t(`failed.${failure}`);
+  }
+}
 
 export function AskComposer({
   flow,
@@ -158,7 +174,6 @@ export function AskComposer({
             type="button"
             ref={micButton}
             onClick={() => flow.listen()}
-            title={t("voice.ask")}
             className={`${SECONDARY} shrink-0 gap-2 px-3 sm:px-5`}
           >
             <MicIcon className="h-5 w-5 shrink-0" />
@@ -182,9 +197,7 @@ export function AskComposer({
           : voice.phase === "listening"
             ? t("voice.listening")
             : voice.phase === "failed"
-              ? MIC_FAILURES.has(voice.failure)
-                ? t(`voice.failed.${voice.failure as "denied" | "no-device" | "busy"}`)
-                : t(`failed.${voice.failure as "closed" | "unavailable" | "timeout" | "signed-out"}`)
+              ? failureText(t, voice.failure)
               : linkState.state === "getting-ready"
                 ? t("gettingReady")
                 : linkState.state === "failed"
@@ -236,10 +249,14 @@ export function AskTranscript({
               {turn.spoken ? (
                 <span className="flex items-start gap-2">
                   <MicIcon className="mt-1 h-4 w-4 shrink-0 text-ink-2" />
+                  {/* مفتاح مختلف للنصّ المسموع: عنصر جديد يُضاف إلى منطقة `role="log"` فيُعلَن (استبدال نصّ في مكانه لا يُقرأ غالبًا) */}
                   {turn.text ? (
-                    <span dir="auto" className="whitespace-pre-wrap break-words">{turn.text}</span>
+                    <span key="heard" dir="auto" className="whitespace-pre-wrap break-words">
+                      <span className="sr-only">{t("voice.heard")} </span>
+                      {turn.text}
+                    </span>
                   ) : (
-                    <span className="text-ink-2">{turn.state === "waiting" ? t("voice.transcribing") : t("voice.noTranscript")}</span>
+                    <span key="pending" className="text-ink-2">{turn.state === "waiting" ? t("voice.transcribing") : t("voice.noTranscript")}</span>
                   )}
                 </span>
               ) : (
@@ -266,7 +283,7 @@ function TutorLine({ turn, lang, dir, onRetry }: { turn: ChatTurn; lang: Lang; d
   if (turn.state === "refused" && turn.refusal) {
     return (
       <span className="flex flex-wrap items-center gap-3">
-        <span>{turn.spoken && !turn.text && turn.refusal === "unavailable" ? t("voice.refusedUnheard") : t(`refused.${turn.refusal}`)}</span>
+        <span>{refusalText(t, turn, turn.refusal)}</span>
         {turn.refusal === "unavailable" && turn.retryable ? <RetryButton turn={turn.turn} onRetry={onRetry} /> : null}
       </span>
     );
@@ -287,6 +304,12 @@ function TutorLine({ turn, lang, dir, onRetry }: { turn: ChatTurn; lang: Lang; d
       {turn.interrupted ? <span className="mt-1 block text-sm text-ink-2">{t("interrupted")}</span> : null}
     </>
   );
+}
+
+/** سؤال منطوق رُفض بـ`unavailable`: يشير إلى المايك (لم نسمع شيئًا، أو سمعنا ولم يُجب المدرّس) لا إلى «جرّب» بلا زرّ */
+function refusalText(t: AskT, turn: ChatTurn, refusal: NonNullable<ChatTurn["refusal"]>): string {
+  if (turn.spoken && refusal === "unavailable") return turn.text ? t("voice.refusedHeard") : t("voice.refusedUnheard");
+  return t(`refused.${refusal}`);
 }
 
 function RetryButton({ turn, onRetry }: { turn: number; onRetry: (turn: number) => void }) {

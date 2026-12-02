@@ -83,7 +83,8 @@ function fakeLink() {
     setSilenced: vi.fn(),
     prepareMic: vi.fn(async () => true),
     setMicLive: vi.fn<(live: boolean) => Promise<void>>(async () => {}),
-    releaseMic: vi.fn(),
+    micHandle: vi.fn((): object | null => ({})),
+    releaseMic: vi.fn<(handle?: object) => void>(),
     onMicLost: vi.fn((l: () => void) => { lost = l; return () => {}; }),
     close: vi.fn(),
   };
@@ -492,6 +493,33 @@ describe("the ask flow", () => {
       await listening();
       flow.focus();
       expect(flow.state().voice).toEqual({ phase: "idle" });
+    });
+
+    it("says so when the core will not take the question yet, and opens nothing", async () => {
+      core.session.open.mockReturnValueOnce(null as never);
+      flow.listen();
+      expect(flow.state().voice).toEqual({ phase: "failed", failure: "not-ready" });
+      expect(room.link.prepareMic).not.toHaveBeenCalled();
+      expect(room.link.setSilenced).not.toHaveBeenCalled();
+    });
+
+    it("releases only the mic it sent, so an Ask pressed during a slow send keeps its own mic", async () => {
+      const first = {};
+      const second = {};
+      room.link.micHandle.mockReturnValueOnce(first).mockReturnValue(second);
+      await listening();
+      let finish: () => void = () => {};
+      room.link.publish.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+      flow.sendVoice();
+      await flush();
+      /* a new Ask while the first send is still being published */
+      await listening();
+      expect(flow.state().voice).toEqual({ phase: "listening" });
+      room.link.releaseMic.mockClear();
+      finish();
+      await flush();
+      expect(room.link.releaseMic.mock.calls).toEqual([[first]]);
+      expect(flow.state().voice).toEqual({ phase: "listening" });
     });
 
     it("fails when the open cannot be published", async () => {

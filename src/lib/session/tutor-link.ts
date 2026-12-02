@@ -20,6 +20,9 @@ export class TutorLinkError extends Error {
 
 export type LinkState = { state: "idle" | "getting-ready" | "ready" } | { state: "failed"; failure: LinkFailure };
 
+/** المايك المنشور الآن، يُعرَّف به عند السحب: سحب مايك سؤال قديم لا يمسّ مايك سؤال أحدث */
+export type MicHandle = object;
+
 export type TutorLink = {
   state(): LinkState;
   subscribe(listener: () => void): () => void;
@@ -43,8 +46,13 @@ export type TutorLink = {
   prepareMic(): Promise<boolean>;
   /** يفتح المايك (يُسمع) أو يكتمه. لا أثر بلا مسار. */
   setMicLive(live: boolean): Promise<void>;
-  /** يسحب المسار من الغرفة ويوقف الالتقاط (يُطفأ مؤشّر المتصفح)، وينهي أي `prepareMic()` جارٍ. آمن في أي وقت. */
-  releaseMic(): void;
+  /** المايك المنشور الآن (أو null)، ليُسحب هو بعينه لاحقًا. */
+  micHandle(): MicHandle | null;
+  /**
+   * يسحب المسار من الغرفة ويوقف الالتقاط (يُطفأ مؤشّر المتصفح)، وينهي أي `prepareMic()` جارٍ، وما التُقط ولم يُنشر بعد.
+   * آمن في أي وقت. مع `handle`: لا يسحب إلا ذلك المايك، فإن حلّ محلّه مايك آخر فلا أثر.
+   */
+  releaseMic(handle?: MicHandle): void;
   /** سقطت الغرفة والمسار منشور (غادر الوكيل أو انقطع الاتصال أو انتهت الحصة): أُوقف الالتقاط. */
   onMicLost(listener: () => void): () => void;
   /** نهاية الحصة أو ترك الشاشة: يغلق الغرفة، وكل `ensure()` بعده يُرفض. */
@@ -86,6 +94,8 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
   const micListeners = new Set<() => void>();
   /** المايك المنشور الآن، وغرفته. `micGen` يتغيّر مع كل سحب فيُبطل `prepareMic()` الجاري. */
   let mic: { track: MicTrack; room: TutorRoom } | null = null;
+  /** ما التُقط ولم يُنشر بعد (ينتظر وصول المدرّس): يُسجَّل لحظة وصوله كي يوقفه السحب فورًا */
+  let capturing: MicTrack | null = null;
   let micGen = 0;
   const tutorListeners = new Set<(raw: unknown) => void>();
   const stageListeners = new Set<(raw: unknown) => void>();
@@ -106,6 +116,8 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
   /** يسحب المايك ويوقف الالتقاط؛ `lost`: الغرفة هي التي سقطت لا الطالب فيُبلَّغ المستمعون */
   const endMic = (lost: boolean) => {
     micGen += 1;
+    capturing?.stop();
+    capturing = null;
     const held = mic;
     mic = null;
     if (!held) return;
@@ -219,14 +231,22 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
     endMic(false);
     const gen = micGen;
     /* الالتقاط والنداء يبدآن معًا داخل الضغطة (نافذة الإذن تُخفي انتظار المدرّس وبالعكس) */
-    const acquiring = acquireMic ? acquireMic() : Promise.reject(new MicError("no-device"));
+    const acquiring = (acquireMic ? acquireMic() : Promise.reject(new MicError("no-device"))).then((got) => {
+      /* سُحب قبل أن يصل الالتقاط: يُوقف هنا؛ وإلا يُسجَّل فيوقفه السحب القادم فورًا لا بعد وصول المدرّس */
+      if (gen === micGen) capturing = got;
+      else got.stop();
+      return got;
+    });
     const joined = ensure();
     let track: MicTrack;
     try {
       [track] = await Promise.all([acquiring, joined]);
     } catch (error) {
       /* أيّهما فشل أولًا يُقال فورًا (والآخر لا ينتظره الطالب)؛ ما التُقط بعد ذلك يُوقف */
-      acquiring.then((late) => late.stop(), () => undefined);
+      acquiring.then((late) => {
+        late.stop();
+        if (capturing === late) capturing = null;
+      }, () => undefined);
       throw error instanceof MicError || error instanceof TutorLinkError ? error : new MicError("busy");
     }
     if (gen !== micGen) {
@@ -238,6 +258,7 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
       track.stop();
       throw new TutorLinkError("unavailable");
     }
+    if (capturing === track) capturing = null;
     mic = { track, room: target };
     try {
       await track.setLive(false);
@@ -273,7 +294,11 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
     async setMicLive(live) {
       await mic?.track.setLive(live);
     },
-    releaseMic: () => endMic(false),
+    micHandle: () => mic,
+    releaseMic(handle) {
+      if (handle !== undefined && handle !== mic) return;
+      endMic(false);
+    },
     onMicLost(listener) {
       micListeners.add(listener);
       return () => micListeners.delete(listener);

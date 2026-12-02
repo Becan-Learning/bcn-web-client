@@ -356,6 +356,46 @@ describe("the tutor link", () => {
       expect(rooms.last().mics).toEqual([]);
     });
 
+    it("stops a capture the student cancels while the tutor is still arriving, at once", async () => {
+      const ready = mics.prepareMic();
+      await settle();
+      expect(mic.stopped).toBe(false);
+      mics.releaseMic();
+      expect(mic.stopped).toBe(true);
+      arrive();
+      expect(await ready).toBe(false);
+      expect(rooms.last().mics).toEqual([]);
+    });
+
+    it("stops a capture that arrives after the student cancelled", async () => {
+      let give!: (track: MicTrack) => void;
+      acquire.mockImplementationOnce(() => new Promise<MicTrack>((resolve) => { give = resolve; }));
+      const ready = mics.prepareMic();
+      await settle();
+      mics.releaseMic();
+      give(mic);
+      arrive();
+      await settle();
+      expect(mic.stopped).toBe(true);
+      expect(await ready).toBe(false);
+    });
+
+    it("releases a handle's mic only: a newer mic is left alone", async () => {
+      const first = mics.prepareMic();
+      await settle();
+      arrive();
+      await first;
+      const old = mics.micHandle();
+      const next = fakeMic();
+      acquire.mockResolvedValueOnce(next);
+      await mics.prepareMic();
+      mics.releaseMic(old!);
+      expect(next.stopped).toBe(false);
+      expect(mics.micHandle()).not.toBe(old);
+      mics.releaseMic(mics.micHandle()!);
+      expect(next.stopped).toBe(true);
+    });
+
     it("withdraws a track the student released while it was being published", async () => {
       let finish!: () => void;
       rooms.mic.publish = () => new Promise<void>((resolve) => { finish = resolve; });

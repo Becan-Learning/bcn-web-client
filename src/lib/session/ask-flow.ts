@@ -45,7 +45,8 @@ export type ChatTurn = {
   retryable: boolean;
 };
 
-export type VoiceFailure = MicFailure | LinkFailure;
+/** `not-ready`: النواة لا تقبل السؤال الآن (قبل التحية) */
+export type VoiceFailure = MicFailure | LinkFailure | "not-ready";
 
 /** السؤال المنطوق: `getting-ready` (الإذن والمدرّس، المايك مكتوم) ثم `listening` (المايك حيّ) */
 export type VoiceState =
@@ -311,7 +312,10 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
   const listen = () => {
     if (voice.phase === "getting-ready" || voice.phase === "listening") return;
     const open = session.open();
-    if (!open) return;
+    if (!open) {
+      setVoice({ phase: "failed", failure: "not-ready" });
+      return;
+    }
     /* ضغطة «اسأل»: الإجابة الجارية تُكتم الآن (العامل يقطعها عند `open`) ولا يُرفع الكتم قبل إقرار السؤال؛
        وإقرار سابق قيد التشغيل يتوقف */
     link.setSilenced(true);
@@ -353,6 +357,8 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       publish();
       return true;
     }
+    /* مايك هذا السؤال بعينه: سؤال أحدث قد يبدأ قبل أن ينتهي النشر فلا يُسحب مايكه بدلًا من هذا */
+    const mine = link.micHandle();
     const held = link.setMicLive(false);
     voiceRun += 1;
     voiceTurn = null;
@@ -371,7 +377,9 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
           if (!disposed) patch(turn, { state: "failed", failure: error instanceof TutorLinkError ? error.failure : "unavailable" });
         },
       )
-      .finally(() => link.releaseMic());
+      .finally(() => {
+        if (mine) link.releaseMic(mine);
+      });
     return true;
   }
 

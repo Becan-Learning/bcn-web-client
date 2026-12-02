@@ -806,8 +806,11 @@
         "failed": {
           "denied": "Your browser blocked the microphone. Allow it in the site settings, or type your question.",
           "no-device": "We couldn't find a microphone on your device (or the browser doesn't allow it here). Type your question.",
-          "busy": "We couldn't open the microphone; another app may be using it. Type your question or try again."
-        }
+          "busy": "We couldn't open the microphone; another app may be using it. Type your question or try again.",
+          "not-ready": "Questions aren't open yet. Try again in a moment."
+        },
+        "heard": "Heard:",
+        "refusedHeard": "We heard your question but the tutor couldn't answer. Press \"Ask by voice\" and try again."
       }
     },
     "phase": {

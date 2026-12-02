@@ -45,7 +45,7 @@ describe("the front door's controls, through the web client's room path", () => 
         return {
           agentPresent: true,
           publish: async (topic, json) => { sent.push({ topic, message: JSON.parse(json) }); },
-          unlockAudio: () => {}, setSilenced: () => {}, disconnect: () => {},
+          unlockAudio: () => {}, publishMic: async () => {}, unpublishMic: async () => {}, setSilenced: () => {}, disconnect: () => {},
         };
       },
     });

@@ -4,8 +4,9 @@ import type { AckPlayer } from "./ack-clip";
 import type { RoomContract } from "./room-contract";
 import type { LinkFailure, TutorLink } from "./tutor-link";
 import { TutorLinkError } from "./tutor-link";
+import { MicError, type MicFailure } from "./tutor-room";
 
-/* «اسأل» بالكتابة (W4): ما بين صندوق الكتابة ونواة الجلسة ورابط المدرّس. إطار فقط بلا React، فيُختبر بنواة ورابط مزيّفين.
+/* «اسأل» بالكتابة (W4) وبالصوت (W6): ما بين صندوق الكتابة ونواة الجلسة ورابط المدرّس. إطار فقط بلا React، فيُختبر بنواة ورابط مزيّفين.
 
    - `focus()` — نيّة الطالب: النواة توقف الشرح وتفتح نقاشًا (ADR 0009) ونطلب الوكيل. النقر على المسرح وحده لا يصل إلى هنا.
    - `send(text)` — يشغَّل الإقرار فورًا (وصوت الوكيل مكتوم حتى ينتهي فلا يتداخلان)، ثم تنشر الرسالة التي تبنيها النواة
@@ -13,6 +14,11 @@ import { TutorLinkError } from "./tutor-link";
      بعد 60 ثانية أو لم يُركَّز الصندوق قط). سؤال بلا ردّ (`answer_started` أو `refused` أو `control`) خلال 20 ثانية يُعلَّم
      فاشلًا بزرّ إعادة. الإعادة تنشر الرسالة نفسها (السؤال نفسه) ولا تستدعي `session.send` ثانية ولا تعيد الإقرار.
      شريحة بلا كلمات تسأل «اشرح لي هذا» بلغة الحصة.
+   - `listen()` — اسأل بالصوت (W6): النواة توقف الشرح وتفتح السؤال (`session.open()`)، ويُكتم صوت الوكيل في الحال (العامل
+     يقطع إجابته عند `open`؛ ما رُسم يبقى)، ثم `prepareMic()` (الإذن والمدرّس معًا) وتنشر `open` ثم يُفتح المايك. **المايك حيّ
+     بين `open` و`send` أو `cancel` فقط.** `sendVoice()` يكتم المايك، يشغّل الإقرار، وينشر `send` بلا نص (النواة تبنيه) ثم يوقف
+     الالتقاط؛ `cancelVoice()` يوقفه وينشر `cancel`. الكلام بلا نصّ حتى يصل `heard` فيظهر نصّه سؤالًا للطالب. لا إعادة
+     لسؤال منطوق (العامل رمى تسجيله): يضغط الطالب «اسأل» ثانية. سقف الطول 110 ثوانٍ فيُرسل وحده (العامل يحتفظ بـ120).
    - الوارد: `tutor` إلى `session.tutor()` و`stage` إلى `session.liveOp()`، وما تصدره النواة بنفسها (إلغاء سؤال مسموع، تقرير
      التخطيط) يُنشر على موضوعه.
    - المحادثة التي يعرضها الصندوق (سؤال، نصّ الإجابة، علامة المقاطعة، الرفض) تحفظها هذه الوحدة لنقاش واحد؛ بانتهاء النقاش
@@ -54,7 +60,10 @@ export function summarizeControl(control: Control, paceBefore: Pace): ControlSum
 
 export type ChatTurn = {
   turn: number;
+  /** ما كتبه الطالب، أو نصّ كلامه (`heard`)؛ فارغ لسؤال منطوق لم يصل نصّه بعد */
   text: string;
+  /** سؤال منطوق */
+  spoken: boolean;
   chip: Chip | null;
   state: TurnState;
   /** نصّ الإجابة كما سمعه الطالب (`answer_ended`) */
@@ -68,7 +77,17 @@ export type ChatTurn = {
   retryable: boolean;
 };
 
-export type AskState = { turns: ChatTurn[] };
+/** `not-ready`: النواة لا تقبل السؤال الآن (قبل التحية) */
+export type VoiceFailure = MicFailure | LinkFailure | "not-ready";
+
+/** السؤال المنطوق: `getting-ready` (الإذن والمدرّس، المايك مكتوم) ثم `listening` (المايك حيّ) */
+export type VoiceState =
+  | { phase: "idle" }
+  | { phase: "getting-ready" }
+  | { phase: "listening" }
+  | { phase: "failed"; failure: VoiceFailure };
+
+export type AskState = { turns: ChatTurn[]; voice: VoiceState };
 
 export type AskFlow = {
   state(): AskState;
@@ -81,6 +100,12 @@ export type AskFlow = {
   typing(): void;
   /** يرسل سؤالًا (أو الشريحة وحدها). false إن لم يكن ما يُرسل أو لم تقبل النواة. */
   send(text: string): boolean;
+  /** اسأل بالصوت: يوقف الشرح ويفتح المايك للسؤال. لا شيء إن كان سؤال منطوق جاريًا. */
+  listen(): void;
+  /** أرسل السؤال المنطوق: يكتم المايك ويشغّل الإقرار وينشر `send`. false إن لم يكن المايك حيًّا. */
+  sendVoice(): boolean;
+  /** ألغِ السؤال المنطوق (في التجهيز أو الإصغاء): يوقف المايك وينشر `cancel` */
+  cancelVoice(): void;
   /** يعيد نشر الرسالة نفسها لسؤال فشل وصوله أو بلا ردّ، أو رُفض بـ`unavailable` */
   retry(turn: number): boolean;
   dispose(): void;
@@ -96,11 +121,22 @@ export type AskFlowOptions = {
   explainThis: Record<Lang, string>;
   /** أطول انتظار لأول ردّ من الوكيل بعد النشر (افتراضيًا 20 ثانية) */
   replyTimeoutMs?: number;
+  /** أطول إصغاء قبل أن يُرسل السؤال المنطوق وحده (افتراضيًا 110 ثوانٍ) */
+  listenCapMs?: number;
 };
 
-export function createAskFlow({ session, link, contract, ack, lang, explainThis, replyTimeoutMs = 20_000 }: AskFlowOptions): AskFlow {
+const IDLE: VoiceState = { phase: "idle" };
+
+export function createAskFlow({ session, link, contract, ack, lang, explainThis, replyTimeoutMs = 20_000, listenCapMs = 110_000 }: AskFlowOptions): AskFlow {
   let turns: ChatTurn[] = [];
-  let state: AskState = { turns };
+  let voice: VoiceState = IDLE;
+  /** يزيد مع كل بدء أو إنهاء لسؤال منطوق: ما تأخّر من تجهيز قديم لا يفتح المايك */
+  let voiceRun = 0;
+  let voiceTurn: number | null = null;
+  /** نُشر `open` للدور الجاري أو بدأ نشره: وإلا فلا عامل يحتاج `cancel` */
+  let openAttempted = false;
+  let capTimer: ReturnType<typeof setTimeout> | undefined;
+  let state: AskState = { turns, voice };
   const listeners = new Set<() => void>();
   /** `answer_started` يربط معرّف الإجابة بالسؤال، و`answer_ended` لا يحمل غيره */
   const answers = new Map<string, number>();
@@ -112,7 +148,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
   let epoch = 0;
 
   const publish = () => {
-    state = { turns };
+    state = { turns, voice };
     for (const listener of [...listeners]) listener();
   };
   const patch = (turn: number, change: Partial<ChatTurn>) => {
@@ -130,18 +166,21 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
     replyTimers.clear();
   };
 
+  const startReplyTimer = (turn: number) => {
+    clearReply(turn);
+    replyTimers.set(turn, setTimeout(() => {
+      replyTimers.delete(turn);
+      const t = turns.find((x) => x.turn === turn);
+      if (t && t.state === "waiting") patch(turn, { state: "failed", failure: "no-reply" });
+    }, replyTimeoutMs));
+  };
+
   const post = async (message: ReturnType<RoomContract["ask"]>, turn: number) => {
     try {
       /* متزامن حتى هنا (نحن داخل ضغطة الطالب): الصوت يُفتح في `ensure()` قبل أي انتظار */
       await link.ensure();
       await link.publish("ask", message);
-      if (disposed) return;
-      clearReply(turn);
-      replyTimers.set(turn, setTimeout(() => {
-        replyTimers.delete(turn);
-        const t = turns.find((x) => x.turn === turn);
-        if (t && t.state === "waiting") patch(turn, { state: "failed", failure: "no-reply" });
-      }, replyTimeoutMs));
+      if (!disposed) startReplyTimer(turn);
     } catch (error) {
       const failure = error instanceof TutorLinkError ? error.failure : "unavailable";
       if (!(error instanceof TutorLinkError)) console.error("Sending the question failed", error);
@@ -149,16 +188,21 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
     }
   };
 
-  const ask = (question: string) => {
-    const message = session.send(question);
-    if (!message) return false;
-    /* الإقرار قبل أي شيء بعد قبول النواة، داخل ضغطة الطالب نفسها؛ وصوت الوكيل مكتوم حتى ينتهي كي لا يتداخلا،
-       ثم يُرفع الكتم إلا إن انتهى النقاش في الأثناء */
+  /** الإقرار فورًا في ضغطة الإرسال، وصوت الوكيل مكتوم حتى ينتهي كي لا يتداخلا، ثم يُرفع الكتم إلا إن انتهى النقاش
+      أو بدأ سؤال منطوق جديد في الأثناء */
+  const acknowledge = () => {
     link.setSilenced(true);
-    const mine = epoch;
+    const mine = ++epoch;
     void ack.play().then(() => {
       if (!disposed && epoch === mine) link.setSilenced(false);
     });
+  };
+
+  const ask = (question: string) => {
+    const message = session.send(question);
+    if (!message) return false;
+    /* الإقرار قبل أي شيء بعد قبول النواة، داخل ضغطة الطالب نفسها */
+    acknowledge();
     let checked;
     try {
       checked = contract.ask(message);
@@ -201,6 +245,9 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
         patch(message.turn, { state: "handled", control: summarizeControl(message, paceBefore) });
         return;
       case "heard":
+        /* نصّ الكلام يصير سؤال الطالب في المحادثة؛ والعامل حيّ فتبدأ مهلة الردّ من جديد */
+        patch(message.turn, { text: message.text });
+        if (turns.find((t) => t.turn === message.turn)?.state === "waiting") startReplyTimer(message.turn);
         return;
     }
   };
@@ -214,6 +261,8 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
   const offStage = link.onStage(onStage);
   const offEvents = session.onEvent((event) => {
     if (event.type !== "ask" && event.type !== "stage") return;
+    /* النقاش انتهى (كمّل أو قفزة) وسؤال منطوق مفتوح: النواة ألغته، فالمايك يُوقف هنا */
+    if (event.type === "ask" && event.message.type === "cancel" && voiceTurn === event.message.turn) endVoice(IDLE);
     let checked;
     try {
       checked = event.type === "ask" ? contract.ask(event.message) : contract.layout(event.message);
@@ -244,6 +293,144 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
     if (snapshot.ended) link.close();
   });
 
+  /* -- السؤال المنطوق (W6) ------------------------------------------------------------------------------ */
+
+  const setVoice = (next: VoiceState) => {
+    voice = next;
+    publish();
+  };
+  /** ينهي السؤال المنطوق: يبطل تجهيزه الجاري ويوقف المايك ويضبط الحالة */
+  const endVoice = (next: VoiceState) => {
+    voiceRun += 1;
+    voiceTurn = null;
+    clearTimeout(capTimer);
+    link.releaseMic();
+    if (voice !== next) setVoice(next);
+  };
+  const failureOf = (error: unknown): VoiceFailure => {
+    if (error instanceof MicError || error instanceof TutorLinkError) return error.failure;
+    console.error("The spoken question failed", error);
+    return "unavailable";
+  };
+  const cancelMessage = (turn: number) => contract.ask({ type: "cancel", turn });
+
+  /** تجهيز المايك ثم `open` ثم فتحه. `run` يبطل إن ألغى الطالب أو سقطت الغرفة في الأثناء. */
+  const begin = async (run: number, open: ReturnType<RoomContract["ask"]>) => {
+    const turn = open.turn;
+    try {
+      if (!(await link.prepareMic()) || run !== voiceRun) return;
+      openAttempted = true;
+      await link.publish("ask", open);
+      if (run !== voiceRun) {
+        /* أُلغي والـ`open` في الطريق: `cancel` بعده يغلق نافذة العامل */
+        link.publish("ask", cancelMessage(turn)).catch(() => undefined);
+        return;
+      }
+      await link.setMicLive(true);
+      if (run !== voiceRun) return;
+      setVoice({ phase: "listening" });
+      capTimer = setTimeout(() => {
+        if (run === voiceRun) sendVoice();
+      }, listenCapMs);
+    } catch (error) {
+      if (run !== voiceRun || disposed) return;
+      const failure = failureOf(error);
+      const sent = openAttempted;
+      endVoice({ phase: "failed", failure });
+      const cancel = session.cancel();
+      if (cancel && sent) link.publish("ask", contract.ask(cancel)).catch(() => undefined);
+    }
+  };
+
+  const listen = () => {
+    if (voice.phase === "getting-ready" || voice.phase === "listening") return;
+    const open = session.open();
+    if (!open) {
+      setVoice({ phase: "failed", failure: "not-ready" });
+      return;
+    }
+    /* ضغطة «اسأل»: الإجابة الجارية تُكتم الآن (العامل يقطعها عند `open`) ولا يُرفع الكتم قبل إقرار السؤال؛
+       وإقرار سابق قيد التشغيل يتوقف */
+    link.setSilenced(true);
+    ack.stop();
+    epoch += 1;
+    let checked;
+    try {
+      checked = contract.ask(open);
+    } catch (error) {
+      console.error("The spoken question breaks the room contract", error);
+      session.cancel();
+      setVoice({ phase: "failed", failure: "unavailable" });
+      return;
+    }
+    const run = ++voiceRun;
+    voiceTurn = open.turn;
+    openAttempted = false;
+    setVoice({ phase: "getting-ready" });
+    void begin(run, checked);
+  };
+
+  function sendVoice(): boolean {
+    if (voice.phase !== "listening") return false;
+    const message = session.send();
+    if (!message) {
+      endVoice({ phase: "failed", failure: "unavailable" });
+      return false;
+    }
+    acknowledge();
+    const { turn } = message;
+    const chip = message.chip ?? null;
+    let checked;
+    try {
+      checked = contract.ask(message);
+    } catch (error) {
+      console.error("The spoken question breaks the room contract", error);
+      endVoice(IDLE);
+      turns = [...turns, blank(turn, "", chip, { spoken: true, state: "failed", failure: "unavailable", retryable: false })];
+      publish();
+      return true;
+    }
+    /* مايك هذا السؤال بعينه: سؤال أحدث قد يبدأ قبل أن ينتهي النشر فلا يُسحب مايكه بدلًا من هذا */
+    const mine = link.micHandle();
+    const held = link.setMicLive(false);
+    voiceRun += 1;
+    voiceTurn = null;
+    clearTimeout(capTimer);
+    turns = [...turns, blank(turn, "", chip, { spoken: true, retryable: false })];
+    voice = IDLE;
+    publish();
+    /* العامل ينتظر أن يكون المايك قد أُغلق قبل أن يصله `send` (يقرأ ما في الطريق 150 ميلي ثانية فقط) */
+    void held
+      .then(() => link.publish("ask", checked))
+      .then(
+        () => {
+          if (!disposed) startReplyTimer(turn);
+        },
+        (error: unknown) => {
+          if (!disposed) patch(turn, { state: "failed", failure: error instanceof TutorLinkError ? error.failure : "unavailable" });
+        },
+      )
+      .finally(() => {
+        if (mine) link.releaseMic(mine);
+      });
+    return true;
+  }
+
+  const cancelVoice = () => {
+    if (voice.phase !== "getting-ready" && voice.phase !== "listening") return;
+    const sent = openAttempted;
+    endVoice(IDLE);
+    const cancel = session.cancel();
+    if (cancel && sent) link.publish("ask", contract.ask(cancel)).catch(() => undefined);
+  };
+
+  /* الغرفة سقطت والمايك حيّ (غادر الوكيل أو انقطع الاتصال): الالتقاط أُوقف في الرابط، والطالب يُقال له */
+  const offMicLost = link.onMicLost(() => {
+    if (voice.phase !== "listening") return;
+    endVoice({ phase: "failed", failure: "unavailable" });
+    session.cancel();
+  });
+
   /* الإعادة: الرسالة المبنية نفسها والسؤال نفسه؛ لا `session.send` ثانية (يكرّر السؤال في تاريخ النواة) ولا إقرار */
   const retry = (turn: number) => {
     const message = built.get(turn);
@@ -262,20 +449,33 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       return () => listeners.delete(listener);
     },
     focus() {
+      if (voice.phase === "failed") setVoice(IDLE);
       if (!session.ask()) return;
       link.ensure().catch(() => undefined);
     },
-    typing: () => session.noteInput(),
+    typing() {
+      if (voice.phase === "failed") setVoice(IDLE);
+      session.noteInput();
+    },
     removeChip: () => session.removeChip(),
     send(text) {
+      /* بين الإصغاء والإرسال المنطوق لا نصّ: الإرسال بالزرّ المنطوق */
+      if (voice.phase === "getting-ready" || voice.phase === "listening") return false;
+      if (voice.phase === "failed") setVoice(IDLE);
       const words = text.trim();
       const question = words || (session.snapshot().chip ? explainThis[lang] : "");
       if (!question) return false;
       return ask(question);
     },
+    listen,
+    sendVoice,
+    cancelVoice,
     retry,
     dispose() {
       disposed = true;
+      clearTimeout(capTimer);
+      link.releaseMic();
+      offMicLost();
       clearReplies();
       offTutor();
       offStage();
@@ -288,5 +488,5 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
 }
 
 function blank(turn: number, text: string, chip: Chip | null, over: Partial<ChatTurn> = {}): ChatTurn {
-  return { turn, text, chip, state: "waiting", answer: null, interrupted: false, refusal: null, failure: null, control: null, retryable: true, ...over };
+  return { turn, text, spoken: false, chip, state: "waiting", answer: null, interrupted: false, refusal: null, failure: null, control: null, retryable: true, ...over };
 }

@@ -30,7 +30,7 @@ vi.mock("@/lib/session/open-session", () => ({
 }));
 vi.mock("@/lib/session/tutor-dispatch", () => ({ callTutor: vi.fn(async () => ({ kind: "ok", token: "jwt", serverUrl: "wss://lk.example.com" })) }));
 const rooms = vi.hoisted(() => ({ connect: vi.fn(), audio: vi.fn(() => ({ pause() {}, removeAttribute() {}, remove() {} })) }));
-vi.mock("@/lib/session/tutor-room", () => ({ connectLivekitRoom: rooms.connect, createAgentAudio: rooms.audio }));
+vi.mock("@/lib/session/tutor-room", () => ({ connectLivekitRoom: rooms.connect, createAgentAudio: rooms.audio, acquireLivekitMic: vi.fn() }));
 const timeClient = vi.hoisted(() => ({
   heartbeat: vi.fn(async (): Promise<unknown> => ({ kind: "reply", reply: { state: "open", secondsLeft: 1000 } })),
   end: vi.fn(async () => true),
@@ -234,7 +234,7 @@ describe("the front door's controls on the Session screen", () => {
 
   describe("the line for a jump", () => {
     const turns = (control: ChatTurn["control"]): ChatTurn[] => [{
-      turn: 1, text: "روح", chip: null, state: "handled", answer: null, interrupted: false, refusal: null, failure: null, control, retryable: true,
+      turn: 1, text: "روح", spoken: false, chip: null, state: "handled", answer: null, interrupted: false, refusal: null, failure: null, control, retryable: true,
     }];
     const place = (lesson: string, topic: string | null) => (lesson === "l2" ? (topic ? "Topic Two" : "الدرس الثاني") : null);
 
@@ -249,6 +249,21 @@ describe("the front door's controls on the Session screen", () => {
       expect(name.getAttribute("lang")).toBe("en");
       expect(name.getAttribute("dir")).toBe("ltr");
       expect(container.querySelector("li")!.textContent).toContain(locale === "ar" ? "ننتقل إلى" : "Going to");
+    });
+
+    it("shows the heard words of a spoken question, then the control's line", () => {
+      const spoken: ChatTurn[] = [{ ...turns({ action: "set_pace", pace: "revision", edge: null })[0]!, text: "خلّ الشرح أسرع", spoken: true }];
+      render(
+        <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
+          <AskTranscript turns={spoken} lang="ar" onRetry={() => {}} />
+        </NextIntlClientProvider>,
+      );
+      const items = screen.getAllByRole("listitem");
+      expect(items).toHaveLength(1);
+      const text = items[0]!.textContent!;
+      expect(text.indexOf("خلّ الشرح أسرع")).toBeGreaterThanOrEqual(0);
+      expect(text.indexOf(ar.Session.ask.control.set_pace.revision)).toBeGreaterThan(text.indexOf("خلّ الشرح أسرع"));
+      expect(text).toContain(ar.Session.ask.voice.heard);
     });
 
     it("says it plainly when the place has no title yet", () => {

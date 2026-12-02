@@ -7,6 +7,7 @@
    صوت الوكيل مسار صوت واحد. */
 
 import { SILENT_WAV } from "@/components/session/silent-wav";
+import { createOrderedDelivery } from "./ordered-delivery";
 
 /** المواضيع التي ينشر عليها الجهاز. */
 export type PublishTopic = "ask" | "stage";
@@ -72,9 +73,13 @@ export const connectLivekitRoom: RoomConnector = async ({ serverUrl, token, audi
   let leaving = false;
   const isAgent = (participant: { kind: unknown }) => participant.kind === ParticipantKind.AGENT;
 
+  /* رسائل الموضوعين تُسلَّم بترتيب فتح أدفاقها (ترتيب إرسال العامل) لا بترتيب انتهاء قراءتها: عملية الإجابة تُطبَّق
+     عند وصولها ولا يعيد ترتيبَها أحد بعد ذلك */
+  const inOrder = createOrderedDelivery();
   const listen = (topic: "tutor" | "stage", deliver: (raw: unknown) => void) =>
     room.registerTextStreamHandler(topic, (reader) => {
-      reader.readAll().then(
+      inOrder(
+        reader.readAll(),
         (text) => {
           const raw = parse(text);
           if (raw !== undefined) deliver(raw);

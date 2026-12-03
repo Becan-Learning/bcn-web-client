@@ -204,14 +204,21 @@ describe("Failure", () => {
   });
 });
 
-describe("the bar, one capsule", () => {
+describe("the bar: permanent side, centre, situational side", () => {
   const bar = () => screen.getByRole("group", { name: en.Session.controls });
-  const capsule = () => within(bar()).getByRole("button", { name: en.Session.slides }).parentElement!.parentElement!;
+  const grid = () => bar().querySelector<HTMLElement>("[data-stacked]")!;
+  /* ثلاثة أسطح بالترتيب المنطقي: البداية (الدائم)، المنتصف، النهاية (الموقف). الأخير غائب حين لا موقف */
+  const startSide = () => grid().children[0] as HTMLElement;
+  const centreSide = () => grid().children[1] as HTMLElement;
+  const endSide = () => grid().querySelector<HTMLElement>("[data-situation]");
+  const names = (el: HTMLElement) => within(el).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
 
-  it("carries one Ask button at its start, Play or Pause after it, and Slides at its end, with no Type, Outline or End button", () => {
+  it("puts Ask then Slides on the start side, Play or Pause alone in the centre, and no situational surface when nothing is asked, with no Type, Outline or End button", () => {
     mount(inLesson({ playback: playback({ playing: true, positionMs: 2000 }) }), actions(), "en");
-    const names = within(bar()).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
-    expect(names).toEqual([en.Session.ask.open, en.Session.pause, en.Session.slides]);
+    expect(names(startSide())).toEqual([en.Session.ask.open, en.Session.slides]);
+    expect(names(centreSide())).toEqual([en.Session.pause]);
+    expect(endSide()).toBeNull();
+    expect(within(bar()).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([en.Session.ask.open, en.Session.slides, en.Session.pause]);
     /* الكلمة الظاهرة جزء من الاسم (WCAG 2.5.3) */
     expect(within(bar()).getByRole("button", { name: en.Session.ask.open }).textContent).toBe(en.Session.ask.open);
     expect(within(bar()).getByRole("button", { name: en.Session.ask.open }).closest("[data-tour='ask']")).toBeTruthy();
@@ -237,7 +244,7 @@ describe("the bar, one capsule", () => {
     expect(screen.getByRole("button", { name: en.Session.ask.open }).contains(amber()[0]!)).toBe(true);
     view.rerender(snapshot());
     expect(amber()).toHaveLength(1);
-    expect(amber()[0]!.textContent).toBe(en.Session.begin);
+    expect(amber()[0]!.textContent).toBe(en.Session.short.begin);
   });
 
   it("drops every amber button in the bar while a spoken question is open, since Send your question in the panel is the one", () => {
@@ -258,7 +265,7 @@ describe("the bar, one capsule", () => {
     expect(tl.onChat).toHaveBeenCalledOnce();
   });
 
-  it("keeps the status line above the capsule", () => {
+  it("keeps the status line above the bar", () => {
     render(
       <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
         <SessionControls snapshot={inLesson()} lang="en" actions={actions()} tools={tools()}
@@ -267,31 +274,122 @@ describe("the bar, one capsule", () => {
     );
     const status = within(bar()).getByRole("status");
     expect(status.textContent).toBe("listening");
-    expect(status.compareDocumentPosition(capsule()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(status.compareDocumentPosition(grid()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("puts the situational buttons inside the capsule, between Play and Slides, and the checkpoint field and hint above it", async () => {
+  it("puts the situational buttons on the end side, transient first and the amber main last, and the checkpoint field and hint above the bar", async () => {
     const a = actions();
     mount(inLesson({ back: { lesson: "l1", topic: "a" }, playback: playback({ playing: true, positionMs: 2000 }) }), a, "en");
-    const names = within(capsule()).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
-    expect(names).toEqual([en.Session.ask.open, en.Session.pause, en.Session.backToPlace, en.Session.slides]);
+    expect(names(endSide()!)).toEqual([en.Session.backToPlace]);
+    expect(names(startSide())).toEqual([en.Session.ask.open, en.Session.slides]);
+    cleanup();
+    mount(snapshot({ resume: { lesson: "l1", topic: "t2", finished: false } }), a, "en");
+    expect(names(endSide()!)).toEqual([en.Session.startLessonOver, en.Session.continueFrom]);
+    expect(endSide()!.lastElementChild!.querySelector(".bg-pressable")).toBeTruthy();
+    cleanup();
+    mount(inLesson({ pace: "revision", topicPace: "standard", back: { lesson: "l1", topic: "a" } }), a, "en");
+    expect(names(endSide()!)).toEqual([en.Session.restartTopic, en.Session.backToPlace]);
     cleanup();
     const awaiting = snapshot({
       phase: "checkpoint",
       playback: playback({ phase: "checkpoint", checkpoint: { type: "number", attempt: 1, awaiting: true, disabled: [], field: { label: "x", unit: "" }, typed: [], question: "?", choices: [] } as never }),
     });
     mount(awaiting, a, "en");
-    expect(capsule().contains(screen.getByRole("textbox"))).toBe(false);
-    expect(capsule().contains(screen.getByRole("button", { name: en.Session.answer }))).toBe(false);
-    expect(capsule().contains(screen.getByRole("button", { name: en.Session.skip }))).toBe(true);
+    expect(grid().contains(screen.getByRole("textbox"))).toBe(false);
+    expect(grid().contains(screen.getByRole("button", { name: en.Session.answer }))).toBe(false);
+    expect(endSide()!.contains(screen.getByRole("button", { name: en.Session.skip }))).toBe(true);
   });
 
-  it("lets the capsule hug its content and wrap its buttons inside it, never wider than the screen", () => {
-    mount(inLesson({ back: { lesson: "l1", topic: "a" } }), actions(), "en");
-    const classes = capsule().className.split(" ");
-    expect(classes).toContain("max-w-full");
-    expect(classes).toContain("flex-wrap");
-    expect(classes).not.toContain("w-full");
+  it("keeps the centre button the separator: the same surface and place whether Pause, Play, or the Becan face, with or without situational buttons", () => {
+    const view = mount(inLesson({ playback: playback({ playing: true, positionMs: 2000 }) }), actions(), "en");
+    const centre = centreSide();
+    const before = [...grid().children].indexOf(centre);
+    view.rerender(inLesson({ back: { lesson: "l1", topic: "a" }, playback: playback({ playing: false, positionMs: 2000 }) }));
+    expect(centreSide()).toBe(centre);
+    expect(names(centre)).toEqual([en.Session.play]);
+    view.rerender(inLesson());
+    expect(centreSide()).toBe(centre);
+    expect(centre.querySelector("button")).toBeNull();
+    /* بين الجانبين دائمًا: الدائم قبله والموقف بعده في DOM، فيعكسهما RTL وLTR معًا */
+    expect(before).toBe(1);
+    expect([...grid().children].indexOf(centre)).toBe(1);
+    view.rerender(inLesson({ back: { lesson: "l1", topic: "a" } }));
+    const kids = [...grid().children];
+    expect(kids.indexOf(startSide())).toBeLessThan(kids.indexOf(centre));
+    expect(kids.indexOf(centre)).toBeLessThan(kids.indexOf(endSide()!));
+  });
+
+  it("lays the bar in the same logical order in Arabic and English: start side, centre, end side", () => {
+    for (const locale of ["ar", "en"] as const) {
+      const m = locale === "ar" ? ar : en;
+      mount(inLesson({ back: { lesson: "l1", topic: "a" }, playback: playback({ playing: true, positionMs: 2000 }) }), actions(), locale);
+      const group = screen.getByRole("group", { name: m.Session.controls });
+      const order = within(group).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+      expect(order).toEqual([m.Session.ask.open, m.Session.slides, m.Session.pause, m.Session.backToPlace]);
+      /* الشبكة تتبع اتجاه الصفحة: لا اتجاه مثبَّت على الشريط */
+      expect(group.closest("[dir]")?.getAttribute("dir") ?? null).not.toBe(locale === "ar" ? "ltr" : "rtl");
+      cleanup();
+    }
+  });
+
+  it("shows short labels with the full wording as the accessible name and title", () => {
+    const next = { slug: "l2", release: "r", title: { ar: "الدرس الثاني", en: "Second lesson" } };
+    const cases: [SessionSnapshot, string, string][] = [
+      [snapshot(), en.Session.short.begin, en.Session.begin],
+      [snapshot({ resume: { lesson: "l1", topic: "t2", finished: false } }), en.Session.short.continueFrom, en.Session.continueFrom],
+      [snapshot({ resume: { lesson: "l1", topic: "t2", finished: false } }), en.Session.short.startLessonOver, en.Session.startLessonOver],
+      [snapshot({ resume: { lesson: "l1", topic: "t2", finished: true } }), en.Session.short.chooseLesson, en.Session.chooseLesson],
+      [snapshot({ phase: "lesson-end", next }), en.Session.short.nextLesson, "Next lesson: Second lesson"],
+      [snapshot({ phase: "chapter-end" }), en.Session.short.backCourse, en.Session.backCourse],
+      [inLesson({ pace: "revision", topicPace: "standard" }), en.Session.short.restartTopic, en.Session.restartTopic],
+      [inLesson({ back: { lesson: "l1", topic: "a" } }), en.Session.short.backToPlace, en.Session.backToPlace],
+      [snapshot({ phase: "checkpoint", playback: playback({ phase: "checkpoint", checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [] } as never }) }),
+        en.Session.short.skip, en.Session.skip],
+    ];
+    for (const [snap, short, full] of cases) {
+      mount(snap, actions(), "en");
+      const button = screen.getByRole("button", { name: full });
+      expect(button.textContent).toBe(short);
+      expect(button.getAttribute("title")).toBe(full);
+      cleanup();
+    }
+    expect(ar.Session.short.begin).toBe("ابدأ");
+    expect(en.Session.short.startLessonOver).toBe("Start over");
+  });
+
+  it("keeps the full wording where the short one is not for the bar", () => {
+    mount(snapshot({ error: "audio failed" }), actions(), "en");
+    expect(screen.getByRole("button", { name: en.Session.backCourse }).textContent).toBe(en.Session.backCourse);
+  });
+
+  it("moves the situational surface to a second row only when it does not fit beside the centre, leaving the permanent side and the centre in place", () => {
+    let gridWidth = 0;
+    const offset = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.matches("[data-situation] > *")) return 90;
+      return this.parentElement?.hasAttribute("data-stacked") && this === this.parentElement.children[1] ? 44 : 0;
+    });
+    const client = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.hasAttribute("data-stacked") ? gridWidth : 0;
+    });
+    try {
+      gridWidth = 374;
+      const view = mount(inLesson({ back: { lesson: "l1", topic: "a" } }), actions(), "en");
+      expect(grid().getAttribute("data-stacked")).toBe("false");
+      expect(endSide()!.className).toContain("col-start-3");
+      view.rerender(snapshot({ resume: { lesson: "l1", topic: "t2", finished: false } }));
+      expect(grid().getAttribute("data-stacked")).toBe("true");
+      expect(endSide()!.className).toContain("row-start-2");
+      expect(endSide()!.className).toContain("justify-self-center");
+      expect(startSide().className).toContain("row-start-1");
+      expect(centreSide().className).toContain("row-start-1");
+      expect(centreSide().className).toContain("col-start-2");
+      gridWidth = 1000;
+      view.rerender(snapshot({ resume: { lesson: "l1", topic: "t2", finished: false }, loading: false }));
+      expect(grid().getAttribute("data-stacked")).toBe("false");
+    } finally {
+      offset.mockRestore();
+      client.mockRestore();
+    }
   });
 
   it("shows the Becan face, not a button, when nothing can be paused, and dims Ask once the Session has ended", () => {

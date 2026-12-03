@@ -904,6 +904,17 @@
       "previous": "الشريحة السابقة",
       "next": "الشريحة التالية",
       "pageOf": "{number} من {total}"
+    },
+    "short": {
+      "begin": "ابدأ",
+      "continueFrom": "كمّل",
+      "startLessonOver": "من الأول",
+      "chooseLesson": "اختر درسًا",
+      "nextLesson": "الدرس التالي",
+      "backCourse": "المقرر",
+      "skip": "تخطَّ",
+      "restartTopic": "أعده بالوتيرة الجديدة",
+      "backToPlace": "ارجع لمكانك"
     }
   },
   "Legal": {

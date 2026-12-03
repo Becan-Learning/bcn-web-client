@@ -164,7 +164,7 @@
   background-repeat: no-repeat;
 }
 
-/* تمرير بلا مؤشّر — كومة الشرائح تُمرَّر ولا يظهر لها شريط. */
+/* تمرير بلا مؤشّر — كومة السلايدات تُمرَّر ولا يظهر لها شريط. */
 @utility no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;

@@ -12,14 +12,14 @@ const callout = (id: string, text: string, extra: Record<string, unknown> = {}) 
   ({ op: "add", kind: "callout", id, meaning: `Callout ${id}`, props: { box: [40, 40, 400], role: "note", text, ...extra } });
 
 const track = (lesson: string, lang: string, pace: string, topic: string, ms: number, ops: unknown[], sentences: unknown[]) => ({
-  format: 2, lesson, topic, lang, pace, audio: `${lang}-${pace}.mp3`, duration_ms: ms, sentences, ops,
+  format: 3, lesson, topic, lang, pace, audio: `${lang}-${pace}.mp3`, duration_ms: ms, sentences, ops,
 });
 
 const piece = (name: string, ops: unknown[] = [], ms = 1000) =>
   [name, { audio: `ar-${name.replace("/", "-")}.mp3`, duration_ms: ms, sentences: [[0, ms - 100, name]], ops }] as const;
 
 const choiceCheckpoint = {
-  format: 2, topic: "alpha", lang: "ar", type: "choice", answer: "b", wrong: { a: "wrong/a", c: "wrong/c" },
+  format: 3, topic: "alpha", lang: "ar", type: "choice", answer: "b", wrong: { a: "wrong/a", c: "wrong/c" },
   pieces: Object.fromEntries([
     piece("ask", [{ t: 0, op: "add", kind: "checkpoint", id: "cp", layer: "checkpoint", meaning: "Which one?", props: {
       question: "Which one?", choices: [{ key: "a", text: "Alpha" }, { key: "b", text: "Beta" }, { key: "c", text: "Gamma" }] } }], 3000),
@@ -34,17 +34,17 @@ const choiceCheckpoint = {
 export function chapterFiles(lessons: string[] = ["lesson-one"]) {
   const chapter: Record<string, unknown> = {
     "chapter.json": {
-      format: 2, course_id: "acc_101", chapter_id: "ch_3",
+      format: 3, course_id: "acc_101", chapter_id: "ch_3",
       lessons: lessons.map((slug) => ({ slug, title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, release: "R1" })),
     },
   };
   for (const slug of lessons) {
     const release: Record<string, unknown> = {
       "lesson.json": {
-        format: 2, lesson: slug, release: "R1", title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, voice_key: "v", stage: "0.5.0", images: [],
+        format: 3, lesson: slug, release: "R1", title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, voice_key: "v", stage: "0.5.0", images: [],
         topics: [
-          { slug: "alpha", title: { ar: "ألفا", en: "Alpha" }, checkpoint: true, duration_ms: {} },
-          { slug: "beta", title: { ar: "بيتا", en: "Beta" }, checkpoint: false, duration_ms: {} },
+          { slug: "alpha", title: { ar: "ألفا", en: "Alpha" }, checkpoint: true, duration_ms: {}, slides: [] },
+          { slug: "beta", title: { ar: "بيتا", en: "Beta" }, checkpoint: false, duration_ms: {}, slides: [] },
         ],
       },
     };
@@ -58,7 +58,7 @@ export function chapterFiles(lessons: string[] = ["lesson-one"]) {
         release[`alpha/${lang}-${pace}.json`] = track(slug, lang, pace, "alpha", 5000, alphaOps, [[0, 900, "One."], [1000, 2400, "Two."], [2500, 4500, "Three."]]);
         release[`beta/${lang}-${pace}.json`] = track(slug, lang, pace, "beta", 2000, [{ t: 0, ...callout("co-b", "Beta") }], [[0, 1800, "Only."]]);
       }
-      release[`intro/${lang}.json`] = { format: 2, lesson: slug, lang, audio: `${lang}.mp3`, duration_ms: 3000, sentences: [[0, 1400, "Intro one."], [1500, 2900, "Intro two."]] };
+      release[`intro/${lang}.json`] = { format: 3, lesson: slug, lang, audio: `${lang}.mp3`, duration_ms: 3000, sentences: [[0, 1400, "Intro one."], [1500, 2900, "Intro two."]] };
     }
     release["alpha/checkpoint/ar.json"] = { ...choiceCheckpoint };
     for (const [path, file] of Object.entries(release)) chapter[`${slug}/R1/${path}`] = file;

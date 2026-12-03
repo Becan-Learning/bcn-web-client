@@ -12,15 +12,16 @@ import {
   isWithin,
   slideMark,
   slideRatio,
+  type ExplainTarget,
   type PickedSlide,
   type SlideMark,
 } from "@/lib/session/slides";
 import { SlidesMessage } from "./slides-pane";
 
-/* لوح الشرائح — ملف المصدر الحقيقي (PDF) عبر react-pdf. يُحمَّل كسولًا من `slides-pane.tsx` فلا يدخل pdf.js حزمة الشاشة.
+/* لوح السلايدات — ملف المصدر الحقيقي (PDF) عبر react-pdf. يُحمَّل كسولًا من `slides-pane.tsx` فلا يدخل pdf.js حزمة الشاشة.
 
    كومة بطاقات كتصميم الجلسة: رأسية على الديسكتوب وأفقية على الجوال.
-   الشريحة المفتوحة تتبع صفحة الشرح (`snapshot().slide.page` من النواة)، واختيار الطالب يغلب
+   السلايد المفتوح يتبع صفحة الشرح (`snapshot().slide.page` من النواة)، واختيار الطالب يغلب
    التتبّع حتى تنتقل النواة إلى صفحة أخرى. صفحة الشرح وحدها تحمل وسم
    «الآن»، وبقية البطاقات خافتة. والعامل يُحزَم محليًا من
    pdfjs-dist بنسخة react-pdf نفسها — لا CDN خارجي. */
@@ -44,17 +45,17 @@ function useWidth() {
   return [ref, width] as const;
 }
 
-/* عرض العنصر وارتفاعه معًا — للشريحة المكبَّرة التي تتّسع في المحورين */
+/* عرض العنصر وارتفاعه معًا — للسلايد المكبَّر الذي يتّسع في المحورين */
 function useSize() {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const ref = (el: HTMLElement | null) => {
     if (!el) return;
-    const ro = new ResizeObserver(([entry]) =>
-      setSize({
-        width: Math.floor(entry.contentRect.width),
-        height: Math.floor(entry.contentRect.height),
-      }),
-    );
+    /* المرجع بدالة جديدة كل رسم فيُرصَد العنصر من جديد ويرجع المراقب بالقياس نفسه: بلا تخطٍّ للقياس المتساوي يدور الرسم بلا نهاية */
+    const ro = new ResizeObserver(([entry]) => {
+      const width = Math.floor(entry.contentRect.width);
+      const height = Math.floor(entry.contentRect.height);
+      setSize((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+    });
     ro.observe(el);
     return () => ro.disconnect();
   };
@@ -71,14 +72,22 @@ const MARK_CLASS: Record<SlideMark, string> = {
 const reducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** «اشرح السلايد»: هدف القفز لصفحة (أول موضوع يشرحها)، أو null فلا زرّ؛ والقفز نفسه كقفز الفهرس. */
+export type SlidesExplain = {
+  targetFor: (page: number) => ExplainTarget | null;
+  onExplain: (target: ExplainTarget) => void;
+};
+
 export function SlidesPdf({
   url,
   tutorPage: agentPage,
+  explain,
 }: {
   /** ملف المصدر؛ ملفٌ آخر يُرسم بلوح جديد (`key`) فلا يرث اختيار الطالب ولا عدد الصفحات */
   url: string;
   /** الصفحة التي يشرحها الدرس الآن */
   tutorPage: number | null;
+  explain?: SlidesExplain;
 }) {
   const t = useTranslations("Session");
   const locale = useLocale();
@@ -87,16 +96,16 @@ export function SlidesPdf({
   const [numPages, setNumPages] = useState(0);
   const [picked, setPicked] = useState<PickedSlide | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
-  /* الشرائح التي اقتربت من المرأى مرة — تُرسم وتبقى مرسومة */
+  /* السلايدات التي اقتربت من المرأى مرة — تُرسم وتبقى مرسومة */
   const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set());
   const [cardRef, cardWidth] = useWidth();
   const [zoomRef, zoomBox] = useSize();
-  /* نسبة البطاقات من أول صفحة في الملف، و4:3 إلى أن تُقرأ — فلا تُقصّ الشريحة */
+  /* نسبة البطاقات من أول صفحة في الملف، و4:3 إلى أن تُقرأ — فلا يُقصّ السلايد */
   const [docRatio, setDocRatio] = useState(DEFAULT_SLIDE_RATIO);
-  /* نسبة الشريحة المكبَّرة نفسها إن اختلفت عن الأولى */
+  /* نسبة السلايد المكبَّر نفسها إن اختلفت عن الأولى */
   const [zoomRatio, setZoomRatio] = useState<number | null>(null);
   const ratio = zoomRatio ?? docRatio;
-  /* الشريحة المكبَّرة تتّسع كاملةً بلا تمرير: أصغر العرضين، عرض الحاوية
+  /* السلايد المكبَّر يتّسع كاملًا بلا تمرير: أصغر العرضين، عرض الحاوية
      أو ما يسمح به ارتفاعها — ناقص حدّ الإطار (2px من كل جهة) */
   const zoomWidth = Math.max(
     0,
@@ -108,8 +117,8 @@ export function SlidesPdf({
   const current = currentSlide({ picked, agentPage, numPages });
   const { page, pickedActive } = current;
 
-  /* شريحة المعلّم تُوسَّط في العمود (رأسيًا على الديسكتوب وأفقيًا على الجوال)؛
-     وشريحة اختارها الطالب لا تُحرَّك إن كانت ظاهرة كاملة. التمرير داخل القائمة
+  /* سلايد المعلّم يُوسَّط في العمود (رأسيًا على الديسكتوب وأفقيًا على الجوال)؛
+     وسلايد اختاره الطالب لا يُحرَّك إن كان ظاهرًا كاملة. التمرير داخل القائمة
      وحدها (`scrollBy`) لا `scrollIntoView` فلا تتحرّك الحاويات فوقها.
      يُعاد عند تغيّر النسبة لأن أطوال البطاقات تتغيّر. */
   useEffect(() => {
@@ -162,11 +171,19 @@ export function SlidesPdf({
 
   /* ————— التكبير ————— */
   const go = (p: number) => setZoom(clamp(p));
-  /* الإغلاق يترك العمود على آخر شريحة رآها الطالب مكبَّرة */
+  /* الإغلاق يترك العمود على آخر سلايد رآه الطالب مكبَّرًا */
   const closeZoom = () => {
     if (zoom !== null) setPicked({ page: zoom, agentPage });
     setZoom(null);
   };
+  /* «اشرح السلايد» على بطاقة: القفز، ثم يعود التركيز إلى البطاقة لأن الزرّ يزول حين يصير موضوعها هو الجاري */
+  const explainFromCard = (p: number, target: ExplainTarget) => {
+    listRef.current?.querySelector<HTMLElement>(`[data-page="${p}"] button[data-slide-card]`)?.focus();
+    explain?.onExplain(target);
+  };
+  /* في التكبير: السلايد المعروض اختيار الطالب (يصير اختياره عند الإغلاق) إلا سلايد المعلّم نفسه */
+  const zoomTarget =
+    zoom !== null && zoom !== current.tutorPage ? (explain?.targetFor(zoom) ?? null) : null;
 
   return (
     <Document
@@ -191,21 +208,26 @@ export function SlidesPdf({
       >
         {Array.from({ length: numPages }, (_, i) => i + 1).map((p) => {
           const mark = slideMark(p, current);
+          const target = mark === "picked" ? (explain?.targetFor(p) ?? null) : null;
           const drawn = seen.has(p) || Math.abs(p - page) <= 1;
           return (
             <li key={p} data-page={p} className="w-[85%] shrink-0 md:w-auto">
-              {/* الإطار الجوزيّ يشير إلى شريحة المعلّم — حدّ لا يحمل نصًا؛
+              {/* الإطار الجوزيّ يشير إلى سلايد المعلّم — حدّ لا يحمل نصًا؛
                   واختيار الطالب إطار محايد، وغيرهما خافتة حتى يُمرَّر عليها */}
               <div
                 className={`relative overflow-hidden rounded-lg bg-panel transition-[opacity,border-color] motion-reduce:transition-none ${MARK_CLASS[mark]}`}
               >
-                {/* سطر رفيع فوق الصفحة: وسم «الآن» في البداية، ورقم الصفحة وزرّ التكبير في النهاية — لا شيء فوق محتوى الشريحة */}
+                {/* سطر رفيع فوق الصفحة: وسم «الآن» في البداية، ورقم الصفحة وزرّ التكبير في النهاية — لا شيء فوق محتوى السلايد */}
                 <div className="flex min-h-8 items-center gap-2 ps-2.5">
                   {mark === "now" ? (
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
                       <span aria-hidden className="h-1.5 w-1.5 rounded-pill bg-live" />
                       {t("Slides.now")}
                     </span>
+                  ) : null}
+                  {/* على سلايد اختاره الطالب وحده، وفي السطر الرفيع لا فوق المحتوى */}
+                  {mark === "picked" && target ? (
+                    <ExplainButton target={target} onClick={() => explainFromCard(p, target)} />
                   ) : null}
                   <span aria-hidden="true" className="ms-auto text-xs font-semibold text-ink-2">{number(p)}</span>
                   <button
@@ -221,13 +243,14 @@ export function SlidesPdf({
                 <button
                   type="button"
                   onClick={() => setPicked({ page: p, agentPage })}
+                  data-slide-card=""
                   aria-current={mark === "now" || mark === "start" ? "true" : undefined}
                   aria-label={t("Slides.slide", { number: number(p) })}
                   /* الحاوية تقصّ ما خارجها، فالحلقة ترتسم داخل الزرّ */
                   className="block w-full focus-visible:outline-offset-[-3px]"
                 >
                   {/* نسبة الملف نفسها على الفارغة أيضًا: للبطاقة حجمها الحقيقي
-                      قبل الرسم فيرصدها المراقب في موضعها، ولا تُقصّ الشريحة */}
+                      قبل الرسم فيرصدها المراقب في موضعها، ولا يُقصّ السلايد */}
                   <span
                     ref={p === page ? cardRef : undefined}
                     dir="ltr"
@@ -280,8 +303,19 @@ export function SlidesPdf({
               }}
               className="fixed inset-0 z-50 flex flex-col bg-ground/90 p-4 backdrop-blur-sm"
             >
-              {/* العدّاد المرئي واحد — تحت الشريحة قرب الإبهام؛ العنوان للقارئ الصوتي */}
+              {/* العدّاد المرئي واحد — تحت السلايد قرب الإبهام؛ العنوان للقارئ الصوتي */}
               <div className="mx-auto flex w-full max-w-5xl items-center justify-end gap-3 pb-2">
+                {zoomTarget ? (
+                  <span className="me-auto">
+                    <ExplainButton
+                      target={zoomTarget}
+                      onClick={() => {
+                        setZoom(null);
+                        explain?.onExplain(zoomTarget);
+                      }}
+                    />
+                  </span>
+                ) : null}
                 <Dialog.Title className="sr-only">
                   {t("Slides.slideOf", { number: number(zoom ?? 1), total: number(numPages) })}
                 </Dialog.Title>
@@ -316,7 +350,7 @@ export function SlidesPdf({
                 ) : null}
               </div>
 
-              {/* التنقّل تحت الشريحة — في متناول الإبهام (نمط 10).
+              {/* التنقّل تحت السلايد — في متناول الإبهام (نمط 10).
                   السابقة في بداية السطر والتالية في نهايته. */}
               {zoom !== null ? (
                 <div className="mx-auto flex w-full max-w-5xl items-center justify-center gap-4 pt-3">
@@ -344,6 +378,26 @@ export function SlidesPdf({
         </Dialog.Portal>
       </Dialog.Root>
     </Document>
+  );
+}
+
+/* زرّ بنمط معكوس (حبر على الأرضية) لا كهرماني: الكهرماني للفعل الرئيسي الواحد في الشاشة. الاسم والتلميح يحملان الموضوع
+   الذي يبدأ منه القفز. منطقة اللمس 44px والكبسولة المرئية أقصر منها. */
+function ExplainButton({ target, onClick }: { target: ExplainTarget; onClick: () => void }) {
+  const t = useTranslations("Session");
+  const name = t("Slides.explainFrom", { topic: target.title });
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={name}
+      title={name}
+      className="group flex h-11 shrink-0 items-center rounded-pill pointer-fine:h-8"
+    >
+      <span className="rounded-pill bg-ink px-3 py-1 text-xs font-semibold text-ground transition-colors group-hover:bg-ink-2">
+        {t("Slides.explain")}
+      </span>
+    </button>
   );
 }
 

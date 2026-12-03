@@ -8,6 +8,8 @@ import {
   slideFileUrl,
   shownSlide,
   slideRatio,
+  explainTarget,
+  type LessonTopicsEntry,
 } from "./slides";
 
 describe("slideRatio", () => {
@@ -116,5 +118,53 @@ describe("the source page of the Session", () => {
     expect(slideFileUrl("/cdn", "demo-ifrs", 18, "revenue.pdf")).toBe("/cdn/courses/demo-ifrs/ch_18/base/sources/revenue.pdf");
     expect(slideFileUrl("https://cdn.example.com", "c", 2, "مصادر/الفصل 2.pdf"))
       .toBe("https://cdn.example.com/courses/c/ch_2/base/sources/%D9%85%D8%B5%D8%A7%D8%AF%D8%B1/%D8%A7%D9%84%D9%81%D8%B5%D9%84%202.pdf");
+  });
+});
+
+describe("explainTarget", () => {
+  const topic = (slug: string, slides: { file: string; pages: number[] }[]) =>
+    ({ slug, title: { ar: `عنوان ${slug}`, en: `Title ${slug}` }, checkpoint: false, slide: null, slides, duration_ms: {} }) as never;
+  const ready = (...topics: ReturnType<typeof topic>[]): LessonTopicsEntry => ({ status: "ready", topics });
+  const lessons = [{ slug: "l1" }, { slug: "l2" }];
+  const entries: Record<string, LessonTopicsEntry> = {
+    l1: ready(topic("a", [{ file: "deck.pdf", pages: [1, 2] }]), topic("b", [{ file: "deck.pdf", pages: [3] }])),
+    l2: ready(topic("c", [{ file: "deck.pdf", pages: [3, 4] }, { file: "other.pdf", pages: [1] }])),
+  };
+  const ask = (over: Partial<Parameters<typeof explainTarget>[0]> = {}) =>
+    explainTarget({
+      lessons,
+      topicsOf: (slug) => entries[slug],
+      slide: { file: "deck.pdf", page: 4 },
+      playing: { lesson: "l1", topic: "a" },
+      lang: "en",
+      ...over,
+    });
+
+  it("is the first Topic in teaching order that teaches the Slide, with its title in the Explanation language", () => {
+    expect(ask({ slide: { file: "deck.pdf", page: 3 } })).toEqual({ lesson: "l1", topic: "b", title: "Title b" });
+    expect(ask({ slide: { file: "deck.pdf", page: 3 }, lang: "ar" })).toEqual({ lesson: "l1", topic: "b", title: "عنوان b" });
+    expect(ask({ slide: { file: "other.pdf", page: 1 } })).toEqual({ lesson: "l2", topic: "c", title: "Title c" });
+  });
+
+  it("is null for a Slide no Topic teaches", () => {
+    expect(ask({ slide: { file: "deck.pdf", page: 9 } })).toBeNull();
+    expect(ask({ slide: { file: "missing.pdf", page: 1 } })).toBeNull();
+  });
+
+  it("is null on the Topic that is playing, in any moment that has a Topic, and not when no Topic plays", () => {
+    const slide = { file: "deck.pdf", page: 2 };
+    expect(ask({ slide, playing: { lesson: "l1", topic: "a" } })).toBeNull();
+    expect(ask({ slide, playing: { lesson: "l1", topic: "b" } })).toEqual({ lesson: "l1", topic: "a", title: "Title a" });
+    /* the same Topic slug in another Lesson is another Topic */
+    expect(ask({ slide, playing: { lesson: "l2", topic: "a" } })?.topic).toBe("a");
+    expect(ask({ slide, playing: { lesson: "l1", topic: null } })?.topic).toBe("a");
+    expect(ask({ slide, playing: null })?.topic).toBe("a");
+  });
+
+  it("is null while any Lesson's Topics are loading or failed, even if a loaded Lesson teaches the Slide", () => {
+    const slide = { file: "deck.pdf", page: 1 };
+    expect(ask({ slide, playing: null })?.topic).toBe("a");
+    expect(ask({ slide, playing: null, topicsOf: (slug) => (slug === "l2" ? undefined : entries[slug]) })).toBeNull();
+    expect(ask({ slide, playing: null, topicsOf: (slug) => (slug === "l2" ? { status: "error" } : entries[slug]) })).toBeNull();
   });
 });

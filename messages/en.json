@@ -899,6 +899,8 @@
       "enlargeSlide": "Enlarge slide {number}",
       "now": "Now",
       "enlarge": "Enlarge",
+      "explain": "Explain slide",
+      "explainFrom": "Explain slide — starts at: {topic}",
       "slideOf": "Slide {number} of {total}",
       "closeZoom": "Close enlarged view",
       "previous": "Previous slide",

@@ -5,14 +5,14 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Dialog, RadioGroup } from "radix-ui";
 import type { Lang, Pace, SessionSnapshot } from "@becan/player";
 import { CheckIcon, Chevron, CloseIcon } from "@/components/becan/icons";
-import { useLessonTopics, type OutlineSource } from "./use-lesson-topics";
+import type { LessonTopicsState, OutlineSource } from "./use-lesson-topics";
 
 /* فهرس الفصل: دروسه ومواضيعه، والقفز إلى أي بداية (الدرس يبدأ بمقدّمته، والموضوع بلا مقدّمة)، ومعه وتيرة الشرح.
 
    ثلاثة أشكال لمحتوى واحد (`OutlineContent`):
    - **العمود** (`OutlineRail`، من 768px): مطويًّا بشكل عمود الدروس القديم على حافة البداية (زرّ الفتح، «دروس»، موضع الدرس،
      ودوائر الدروس المرقّمة تقفز إلى بداية الدرس)؛ ومفتوحًا يصير لوح الفهرس نفسه بعرضه في مكان العمود. من 1024px يأخذ مكانه في
-     الصفّ فيضيق المسرح والشرائح؛ وعلى التابلت يطفو فوق المسرح من حافة البداية كي يبقى للمسرح والشرائح عرضهما. لوحٌ في الصفحة
+     الصفّ فيضيق المسرح والسلايدات؛ وعلى التابلت يطفو فوق المسرح من حافة البداية كي يبقى للمسرح والسلايدات عرضهما. لوحٌ في الصفحة
      لا نافذة: لا حبس تركيز، وEscape أو زرّ الطيّ يطويه ويعيد التركيز إلى من فتحه.
    - **المسار** (`OutlineTrack`، الجوال): دوائر الدروس أفقيًا تحت الشريط العلوي، وزرّه يفتح الورقة.
    - **الورقة** (`OutlineSheet`، الجوال): نافذة Radix من الأسفل (الثلث السفلي، النمط ١٠) بحبس التركيز وEscape.
@@ -65,7 +65,7 @@ type OutlineProps = {
 
 /* ————— المحتوى المشترك: الوتيرة ثم الدروس ومواضيعها ————— */
 
-type Topics = ReturnType<typeof useLessonTopics>;
+type Topics = LessonTopicsState;
 
 function OutlineContent({ snapshot, lang, outline, actions, topics, onDone }: OutlineProps & {
   /** مواضيع الدروس: تُحفظ في الغلاف (العمود أو الورقة) فلا تُجلب ثانية كلما فُتح */
@@ -273,10 +273,12 @@ export function OutlineRail({
   /** زرّ الفتح في العمود: `opener` يستعيد التركيز عند الطيّ */
   onExpand: (opener: HTMLElement) => void;
   onFold: () => void;
+  /** مواضيع الدروس: تُجلب في الشاشة مرة واحدة ويشاركها العمود والورقة والسلايدات (`useLessonTopics`) */
+  topics: Topics;
   /** من فتح اللوح (زرّ الشريط مثلًا) يستعيد التركيز بعد الطيّ؛ وإلا زرّ الفتح في العمود */
   returnFocus?: () => HTMLElement | null;
 }) {
-  const { snapshot, lang, outline, actions } = props;
+  const { snapshot, lang, outline, actions, topics } = props;
   const t = useTranslations("Session");
   const format = useFormatter();
   const number = (value: number) => format.number(value, { numberingSystem: "latn" });
@@ -286,7 +288,6 @@ export function OutlineRail({
   const fold = useRef<HTMLButtonElement>(null);
   const titleId = useId();
 
-  const topics = useLessonTopics(outline, expanded, snapshot.manifest);
   /* فتح اللوح ينقل التركيز إلى زرّ طيّه (أول ما فيه)؛ والطيّ من داخله (أو تركيزٌ سقط مع اللوح الزائل) يعيده إلى من فتحه،
      وإلا إلى زرّ العمود. طيٌّ من زرّ الفهرس في الشريط يترك التركيز عليه. */
   const was = useRef(expanded);
@@ -456,13 +457,14 @@ export function OutlineSheet({
   onCloseAutoFocus,
   ...props
 }: OutlineProps & {
+  /** مواضيع الدروس المشتركة، كما في العمود */
+  topics: Topics;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus: (event: Event) => void;
 }) {
   const t = useTranslations("Session");
   const locale = useLocale();
-  const topics = useLessonTopics(props.outline, open, props.snapshot.manifest);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -476,7 +478,7 @@ export function OutlineSheet({
           className="bcn-sheet fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col gap-5 overflow-y-auto rounded-t-xl border-t border-line bg-panel p-4 text-ink shadow-lift"
         >
           <SheetHeader title={<Dialog.Title className="min-w-0 flex-1 ps-3 text-xl font-bold text-ink">{t("outlineTitle")}</Dialog.Title>} />
-          <OutlineContent {...props} topics={topics} onDone={() => onOpenChange(false)} />
+          <OutlineContent {...props} onDone={() => onOpenChange(false)} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

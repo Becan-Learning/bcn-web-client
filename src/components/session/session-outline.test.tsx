@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { OutlineRail, OutlineSheet, OutlineTrack, PACE_SETTLE_MS, type OutlineActions } from "./session-outline";
-import type { OutlineSource } from "./use-lesson-topics";
+import { useLessonTopics, type OutlineSource } from "./use-lesson-topics";
 
 /* فهرس الفصل بأشكاله: العمود المطويّ (دوائر الدروس) يمتدّ إلى لوح الفهرس من 768px، والمسار والورقة على الجوال. */
 
@@ -24,12 +24,12 @@ const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   loading: false, playback: null, error: null, discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, slide: null,
   ...over,
 });
-const topic = (slug: string, title: string) => ({ slug, title: { ar: title, en: title }, checkpoint: false, duration_ms: {}, slide: null }) as never;
-const lessonOne = { format: 2, lesson: "l1", release: "R1", title: { ar: "الأول", en: "First" }, voice_key: "v", stage: "0.3.0", images: [], slide: null,
+const topic = (slug: string, title: string) => ({ slug, title: { ar: title, en: title }, checkpoint: false, duration_ms: {}, slide: null, slides: [] }) as never;
+const lessonOne = { format: 3, lesson: "l1", release: "R1", title: { ar: "الأول", en: "First" }, voice_key: "v", stage: "0.3.0", images: [], slide: null,
   topics: [topic("a", "Alpha"), topic("b", "Beta")] } as never;
 const lessonTwo = { ...(lessonOne as object), lesson: "l2", release: "R2", title: { ar: "الثاني", en: "Second" }, topics: [topic("c", "Gamma")] } as never;
 const outline = (loadLesson = vi.fn(async () => lessonTwo)): OutlineSource => ({
-  chapter: { format: 2, course_id: "c", chapter_id: "ch_1", lessons: [
+  chapter: { format: 3, course_id: "c", chapter_id: "ch_1", lessons: [
     { slug: "l1", release: "R1", title: { ar: "الأول", en: "First" } },
     { slug: "l2", release: "R2", title: { ar: "الثاني", en: "Second" } },
   ] },
@@ -53,9 +53,10 @@ function mountRail(locale: "ar" | "en" = "en", snap = snapshot(), source = outli
 function RailIn({ lang, ...props }: { snap: SessionSnapshot; source: OutlineSource; a: OutlineActions; lang: "ar" | "en" }) {
   const [expanded, setExpanded] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
+  const topics = useLessonTopics(props.source, expanded, props.snap.manifest);
   return (
     <OutlineRail
-      snapshot={props.snap} lang={lang} outline={props.source} actions={props.a} expanded={expanded}
+      snapshot={props.snap} lang={lang} outline={props.source} actions={props.a} topics={topics} expanded={expanded}
       onExpand={(element) => { opener.current = element; setExpanded(true); }}
       onFold={() => setExpanded(false)} returnFocus={() => opener.current}
     />
@@ -290,12 +291,13 @@ describe("on a phone", () => {
     const [open, setOpen] = useState(false);
     const opener = useRef<HTMLElement | null>(null);
     const snap = snapshot();
+    const topics = useLessonTopics(source, open, snap.manifest);
     return (
       <>
         <OutlineTrack snapshot={snap} lang="en" outline={source} actions={a} open={open} onOpen={(element) => { opener.current = element; setOpen(true); }} />
         <OutlineSheet
           open={open} onOpenChange={setOpen} onCloseAutoFocus={(event) => { event.preventDefault(); opener.current?.focus(); }}
-          snapshot={snap} lang="en" outline={source} actions={a}
+          snapshot={snap} lang="en" outline={source} actions={a} topics={topics}
         />
       </>
     );

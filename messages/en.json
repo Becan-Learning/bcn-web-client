@@ -904,6 +904,17 @@
       "previous": "Previous slide",
       "next": "Next slide",
       "pageOf": "{number} of {total}"
+    },
+    "short": {
+      "begin": "Start",
+      "continueFrom": "Continue",
+      "startLessonOver": "Start over",
+      "chooseLesson": "Choose lesson",
+      "nextLesson": "Next lesson",
+      "backCourse": "Course",
+      "skip": "Skip",
+      "restartTopic": "Redo at new pace",
+      "backToPlace": "Go back"
     }
   },
   "Legal": {

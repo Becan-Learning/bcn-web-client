@@ -9,24 +9,35 @@ import { ChatIcon, PauseIcon, PlayIcon, SlidesIcon } from "@/components/becan/ic
 import { canRestartAtNewPace } from "./session-outline";
 import { useReducedMotion } from "./use-reduced-motion";
 
-/* شريط التحكّم تحت المسرح: كبسولة واحدة في الوسط تلتفّ على محتواها وتتّسع وتضيق بحركة (`layout` من Motion، وبلا حركة حين
-   يطلب النظام تقليلها) مع مجيء أزرارها وذهابها. ترتيبها المنطقي (ينعكس في RTL): «اسأل»، ثم زرّ التشغيل والإيقاف (أو وجه بيكان
-   حين لا شيء يُوقَف)، ثم الأزرار التي يطلبها الموقف الآن («ابدأ»، «كمّل»، «الدرس التالي»، «ارجع لمكانك»…) العابرة منها أولًا
-   كي لا تزيح ما بعدها، ثم الشرائح. على 390px تلتفّ أزرار الموقف إلى سطر ثانٍ داخل الكبسولة فتصير مستطيلًا مدوَّرًا لا حبّة،
-   ولا يتجاوز العرض. فوقها سطر الحالة (حالة السؤال والباقي من الحصة)، وصفّ لما ليس زرًّا: حقل رقم سؤال الفهم وتلميح «انقر
-   الإجابة» وأزرار الاختيار لقارئ الشاشة. الفعل في الثلث السفلي (النمط ١٠).
+/* شريط التحكّم تحت المسرح: ثلاثة أسطح على صفّ واحد وزرّ التشغيل والإيقاف (أو وجه بيكان حين لا شيء يُوقَف) في **منتصفه
+   تمامًا دائمًا**، فاصلًا بين جانبين: شبكة `1fr auto 1fr` يلتصق كل جانب منها بالمنتصف. **جانب البداية** (يمين في RTL ويسار في
+   LTR) للأزرار الدائمة: «اسأل» الأبعد عن المنتصف ثم «الشرائح» بجانبه، وأي زرّ دائم جديد يُضاف في مصفوفة `permanent` بعد
+   «الشرائح» فيقع أقرب إلى المنتصف. **جانب النهاية** لكل ما يظهر ويزول بحسب الموقف («ابدأ»، «كمّل»، «من الأول»، «الدرس التالي»،
+   «المقرر»، «ارجع لمكانك»، «أعده بالوتيرة الجديدة»، «تخطَّ»، «كمّل» في النقاش…): العابر منها أولًا بجانب المنتصف ثم الأزرار
+   الثابتة، والكهرماني آخرها وأبعدها. لا يتحرك شيء في الجانب الدائم ولا في المنتصف حين تأتي أزرار الموقف وتذهب؛ سطح الموقف
+   وحده يتّسع وتضيق حافته الخارجية بحركة (`layout` من Motion، وبلا حركة حين يطلب النظام تقليلها).
 
-   «اسأل» زرّ واحد: يفتح لوح المحادثة (يطويه إن كان مفتوحًا) ويضع التركيز في صندوق الكتابة داخله؛ والكتابة أو الصوت يُختاران في
-   اللوح (`ask-chat.tsx`). إنهاء الحصة في الشريط العلوي لا هنا، والفهرس من عموده (أو مسار الدروس على الجوال) لا من الكبسولة.
+   حين لا يتّسع جانب النهاية لأزراره (الجوال، أو زوج طويل مثل «الدرس التالي» و«المقرر») ينزل سطح الموقف إلى سطر ثانٍ
+   تحت الأول في الوسط، ويبقى السطر الأول بجانبه الدائم ومنتصفه في مكانهما. يُقاس عرض الأزرار الطبيعي مقابل ما يبقى بين
+   المنتصف وحافة الشريط (`useStacked`) فلا تعتمد النقطة على عرض الشاشة بل على ما يُعرض فعلًا. فوق ذلك سطر الحالة (حالة السؤال
+   والباقي من الحصة)، وصفّ لما ليس زرًّا: حقل رقم سؤال الفهم وتلميح «انقر الإجابة» وأزرار الاختيار لقارئ الشاشة. الفعل في
+   الثلث السفلي (النمط ١٠).
+
+   أزرار الموقف بتسمية قصيرة ظاهرة (`Session.short.*`) واسمها الكامل في `aria-label` و`title`، فلا يضيع شيء على قارئ الشاشة
+   ولا على من يمرّر المؤشّر. «اسأل» زرّ واحد: يفتح لوح المحادثة (يطويه إن كان مفتوحًا) ويضع التركيز في صندوق الكتابة داخله؛
+   والكتابة أو الصوت يُختاران في اللوح (`ask-chat.tsx`). إنهاء الحصة في الشريط العلوي لا هنا، والفهرس من عموده (أو مسار الدروس
+   على الجوال) لا من الشريط.
 
    زرّ كهرماني واحد في كل لحظة (النمط ٨): ما يتقدّم به الطالب الآن («ابدأ»، «كمّل»، «الدرس التالي»…)؛ وحين لا يطلب الموقف
    شيئًا يصير «اسأل» هو الكهرماني. وأثناء السؤال المنطوق «أرسل سؤالك» في اللوح هو الكهرماني الوحيد فيهبط ما في الشريط إلى
-   محدّد الإطار. الباقي محدّد الإطار أو أيقونات على سطح الكبسولة.
+   محدّد الإطار. الباقي محدّد الإطار أو أيقونات على سطحه.
 
    ما يُعرض مشتقّ من لقطة الجلسة وحدها: التحية تنتظر البدء أو المتابعة، ونهاية الدرس تنتظر المتابعة، وسؤال الفهم ينتظر نقرة
    على المسرح أو رقمًا في الحقل، ونهاية الفصل تعيد إلى المقرر. الأزرار العابرة («ارجع لمكانك»، «أعد الموضوع») قبل الثابتة، وإن
    زالت وهي على التركيز انتقل التركيز إلى «وقّف» أو «اسأل». */
 
+/* سطح من أسطح الشريط الثلاثة (البداية والمنتصف والنهاية): ارتفاع واحد لتبدو كشريط واحد */
+const SURFACE = "flex min-h-[50px] items-center justify-center rounded-pill border border-line bg-panel shadow-lift md:min-h-[54px]";
 const PRIMARY =
   "inline-flex min-h-11 items-center justify-center rounded-pill bg-pressable px-5 font-semibold text-on-pressable";
 const SECONDARY =
@@ -114,6 +125,10 @@ export function SessionControls({
   const t = useTranslations("Session");
   const reduce = useReducedMotion();
   const askButton = useRef<HTMLButtonElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const centre = useRef<HTMLDivElement>(null);
+  const situation = useRef<HTMLDivElement>(null);
+  const stacked = useStacked(grid, centre, situation);
   const pauseButton = useRef<HTMLButtonElement>(null);
   const slidesButton = useRef<HTMLButtonElement>(null);
   /* زرّ عابر يزول وهو على التركيز (انتهت مهلة الرجوع، أو لحقت الوتيرة): التركيز إلى زرّ ثابت لا إلى `body` */
@@ -156,49 +171,54 @@ export function SessionControls({
   const above: ReactNode[] = [];
   let primary = false;
   if (canRestartAtNewPace(snapshot)) {
-    inside.push(<TransientButton key="restart" tone="secondary" onLost={keepFocus} onClick={actions.restartTopic}>{t("restartTopic")}</TransientButton>);
+    inside.push(<TransientButton key="restart" tone="secondary" label={t("restartTopic")} onLost={keepFocus} onClick={actions.restartTopic}>{t("short.restartTopic")}</TransientButton>);
   }
   if (snapshot.back) {
-    inside.push(<TransientButton key="back" tone="secondary" onLost={keepFocus} onClick={actions.back}>{t("backToPlace")}</TransientButton>);
+    inside.push(<TransientButton key="back" tone="secondary" label={t("backToPlace")} onLost={keepFocus} onClick={actions.back}>{t("short.backToPlace")}</TransientButton>);
   }
   /* التحية: لا استئناف فـ«ابدأ»؛ استئناف فـ«كمّل» أو إعادة الدرس؛ وفصل مُنهى «اختر درسًا» من الفهرس أو إعادة الدرس */
   if (phase === "greeting" && !snapshot.resume) {
     primary = true;
-    inside.push(<Pill key="begin" tone={MAIN} onClick={actions.start}>{t("begin")}</Pill>);
+    inside.push(<Pill key="begin" tone={MAIN} label={t("begin")} onClick={actions.start}>{t("short.begin")}</Pill>);
   }
   if (phase === "greeting" && snapshot.resume && !snapshot.resume.finished) {
     primary = true;
     inside.push(
-      <Pill key="over" tone="secondary" onClick={actions.startOver}>{t("startLessonOver")}</Pill>,
-      <Pill key="continue" tone={MAIN} onClick={actions.continue}>{t("continueFrom")}</Pill>,
+      <Pill key="over" tone="secondary" label={t("startLessonOver")} onClick={actions.startOver}>{t("short.startLessonOver")}</Pill>,
+      <Pill key="continue" tone={MAIN} label={t("continueFrom")} onClick={actions.continue}>{t("short.continueFrom")}</Pill>,
     );
   }
   if (chapterFinished) {
     primary = true;
     if (navigable) {
       inside.push(
-        <Pill key="over" tone="secondary" onClick={actions.startOver}>{t("startLessonOver")}</Pill>,
-        <Pill key="choose" tone={MAIN} onClick={openOutline}>{t("chooseLesson")}</Pill>,
+        <Pill key="over" tone="secondary" label={t("startLessonOver")} onClick={actions.startOver}>{t("short.startLessonOver")}</Pill>,
+        <Pill key="choose" tone={MAIN} label={t("chooseLesson")} onClick={openOutline}>{t("short.chooseLesson")}</Pill>,
       );
     } else {
-      inside.push(<Pill key="over" tone={MAIN} onClick={actions.startOver}>{t("startLessonOver")}</Pill>);
+      inside.push(<Pill key="over" tone={MAIN} label={t("startLessonOver")} onClick={actions.startOver}>{t("short.startLessonOver")}</Pill>);
     }
   }
   if (phase === "lesson-end") {
     primary = true;
     inside.push(
-      <Pill key="next" tone={MAIN} onClick={actions.continue}>
-        {snapshot.next ? t("nextLesson", { lesson: snapshot.next.title[lang] }) : t("continue")}
+      <Pill
+        key="next"
+        tone={MAIN}
+        label={snapshot.next ? t("nextLesson", { lesson: snapshot.next.title[lang] }) : t("continue")}
+        onClick={actions.continue}
+      >
+        {snapshot.next ? t("short.nextLesson") : t("continue")}
       </Pill>,
     );
   }
   if (phase === "chapter-end") {
     primary = true;
-    inside.push(<Pill key="course" tone={MAIN} onClick={actions.backToCourse}>{t("backCourse")}</Pill>);
+    inside.push(<Pill key="course" tone={MAIN} label={t("backCourse")} onClick={actions.backToCourse}>{t("short.backCourse")}</Pill>);
   }
   if (discussing && !awaiting) {
     primary = true;
-    inside.push(<TransientButton key="go-on" tone={MAIN} onLost={keepFocus} onClick={actions.continue}>{t("continue")}</TransientButton>);
+    inside.push(<TransientButton key="go-on" tone={MAIN} label={t("continue")} onLost={keepFocus} onClick={actions.continue}>{t("continue")}</TransientButton>);
   }
   if (awaiting && checkpoint) {
     if (checkpoint.type === "number" && checkpoint.field) {
@@ -223,15 +243,48 @@ export function SessionControls({
         </div>,
       );
     }
-    inside.push(<Pill key="skip" tone="secondary" onClick={actions.skip}>{t("skip")}</Pill>);
+    inside.push(<Pill key="skip" tone="secondary" label={t("skip")} onClick={actions.skip}>{t("short.skip")}</Pill>);
     if (discussing) {
       primary = true;
-      inside.push(<TransientButton key="go-on" tone={MAIN} onLost={keepFocus} onClick={actions.continue}>{t("continue")}</TransientButton>);
+      inside.push(<TransientButton key="go-on" tone={MAIN} label={t("continue")} onLost={keepFocus} onClick={actions.continue}>{t("continue")}</TransientButton>);
     }
   }
 
   const speaking = isSpeaking(snapshot);
   const showPause = pausable && snapshot.discussion === null;
+
+  /* جانب البداية: الأزرار الدائمة، الأبعد عن المنتصف أولًا. زرّ دائم جديد يُضاف بعد «الشرائح» فيقع أقرب إلى المنتصف. */
+  const permanent: { key: string; attrs?: { "data-tour": string }; node: ReactNode }[] = tools
+    ? [
+        {
+          key: "ask",
+          attrs: { "data-tour": "ask" },
+          node: (
+            <IconBtn
+              ref={askButton}
+              tool="ask"
+              label={t("ask.open")}
+              text={t("ask.open")}
+              onClick={(event) => tools.onChat(event.currentTarget)}
+              active={tools.chat}
+              disabled={!askable}
+              dim={askable && ask.blocked}
+              variant={askable && !recording && !primary && !tools.chat ? "primary" : "outlined"}
+            >
+              <ChatIcon />
+            </IconBtn>
+          ),
+        },
+        {
+          key: "slides",
+          node: (
+            <IconBtn ref={slidesButton} label={t("slides")} onClick={tools.onSlides} active={tools.slides}>
+              <SlidesIcon />
+            </IconBtn>
+          ),
+        },
+      ]
+    : [];
 
   return (
     <Bar>
@@ -244,70 +297,62 @@ export function SessionControls({
       {above.length > 0 ? <Row>{above}</Row> : null}
 
       {tools || inside.length > 0 ? (
-        /* الكبسولة تلتفّ على محتواها وتتّسع وتضيق مع أزرارها؛ نصف القطر ثابت بالبكسل (28 ≥ نصف ارتفاع الصفّ) كي يصحّحه
-           Motion أثناء الحركة: حبّة بصفّ واحد، ومستطيل مدوَّر إن التفّت الأزرار */
-        <Lay
-          reduce={reduce}
-          className="relative flex max-w-full flex-wrap items-center justify-center gap-1 border border-line bg-panel px-1 py-0.5 shadow-lift md:px-1.5 md:py-1"
-          style={{ borderRadius: 28 }}
-          capsule
+        <div
+          ref={grid}
+          data-stacked={stacked}
+          className="grid w-full max-w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-x-2 gap-y-2"
         >
           {tools ? (
-            <Lay reduce={reduce} data-tour="ask" className="flex items-center">
-              <IconBtn
-                ref={askButton}
-                tool="ask"
-                label={t("ask.open")}
-                text={t("ask.open")}
-                onClick={(event) => tools.onChat(event.currentTarget)}
-                active={tools.chat}
-                disabled={!askable}
-                dim={askable && ask.blocked}
-                variant={askable && !recording && !primary && !tools.chat ? "primary" : "outlined"}
-              >
-                <ChatIcon />
-              </IconBtn>
+            <>
+              {/* جانب البداية: الدائم. الأول في DOM هو الأبعد عن المنتصف، والأخير الأقرب إليه */}
+              <div className={`${SURFACE} col-start-1 row-start-1 justify-self-end gap-1 px-1 md:px-1.5`}>
+                {permanent.map((item) => <div key={item.key} {...item.attrs} className="flex items-center">{item.node}</div>)}
+              </div>
+
+              {/* المنتصف: يفصل الجانبين ولا يتحرك */}
+              <div ref={centre} className={`${SURFACE} col-start-2 row-start-1 p-0.5 md:p-1`}>
+                {showPause ? (
+                  <button
+                    ref={pauseButton}
+                    data-session-pause
+                    data-tour="pause"
+                    type="button"
+                    onClick={actions.togglePause}
+                    aria-label={speaking ? t("pause") : t("play")}
+                    title={speaking ? t("pause") : t("play")}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-ink text-ground transition-transform motion-safe:active:scale-95"
+                  >
+                    {speaking ? <PauseIcon className="h-5 w-5 md:h-4 md:w-4" /> : <PlayIcon className="h-5 w-5 md:h-4 md:w-4" />}
+                  </button>
+                ) : (
+                  /* لا شيء يُوقَف: وجه بيكان كما في الشريط القديم، يتكلّم ما دام مقطع يُسمع */
+                  <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-2">
+                    <BecanGlyph speaking={speaking} className="h-6 w-8" />
+                  </span>
+                )}
+              </div>
+            </>
+          ) : null}
+
+          {inside.length > 0 ? (
+            /* جانب النهاية: ما يطلبه الموقف الآن. الأقرب إلى المنتصف أولًا والكهرماني آخرًا. نصف القطر ثابت بالبكسل (28 ≥ نصف
+               ارتفاع الصفّ) كي يصحّحه Motion أثناء الحركة. نازلًا إلى سطر ثانٍ يلتفّ عند الضيق القاهر */
+            <Lay
+              reduce={reduce}
+              ref={situation}
+              data-situation
+              className={`${SURFACE} max-w-full gap-1 px-1 md:px-1.5 ${
+                !tools || stacked ? "col-span-3 row-start-2 flex-wrap justify-self-center" : "col-start-3 row-start-1 justify-self-start"
+              } ${tools ? "" : "row-start-1"}`}
+              style={{ borderRadius: 28 }}
+              capsule
+            >
+              {inside.map((item) => (
+                <Lay key={(item as { key: string }).key} reduce={reduce} className="flex max-w-full items-center">{item}</Lay>
+              ))}
             </Lay>
           ) : null}
-
-          {tools ? (
-            showPause ? (
-              <Lay reduce={reduce} className="flex items-center">
-                <button
-                  ref={pauseButton}
-                  data-session-pause
-                  data-tour="pause"
-                  type="button"
-                  onClick={actions.togglePause}
-                  aria-label={speaking ? t("pause") : t("play")}
-                  title={speaking ? t("pause") : t("play")}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-ink text-ground transition-transform motion-safe:active:scale-95"
-                >
-                  {speaking ? <PauseIcon className="h-5 w-5 md:h-4 md:w-4" /> : <PlayIcon className="h-5 w-5 md:h-4 md:w-4" />}
-                </button>
-              </Lay>
-            ) : (
-              /* لا شيء يُوقَف: وجه بيكان كما في الشريط القديم، يتكلّم ما دام مقطع يُسمع */
-              <Lay reduce={reduce} className="flex items-center">
-                <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-2">
-                  <BecanGlyph speaking={speaking} className="h-6 w-8" />
-                </span>
-              </Lay>
-            )
-          ) : null}
-
-          {inside.map((item) => (
-            <Lay key={(item as { key: string }).key} reduce={reduce} className="flex max-w-full items-center">{item}</Lay>
-          ))}
-
-          {tools ? (
-            <Lay reduce={reduce} className="flex items-center">
-              <IconBtn ref={slidesButton} label={t("slides")} onClick={tools.onSlides} active={tools.slides}>
-                <SlidesIcon />
-              </IconBtn>
-            </Lay>
-          ) : null}
-        </Lay>
+        </div>
       ) : null}
 
       {jumpFailed ? <p role="alert" className="text-center text-sm leading-base text-ink-2">{t("jumpFailed")}</p> : null}
@@ -315,7 +360,47 @@ export function SessionControls({
   );
 }
 
-/** عنصر في الكبسولة بحركة موضعه (أو مقاسه للكبسولة نفسها) حين يتغيّر ما حوله؛ بلا حركة حين يطلب النظام تقليلها */
+/** هل ينزل سطح الموقف إلى سطر ثانٍ؟ حين يزيد عرض أزراره الطبيعي (مجموع عروضها وفجواتها وحشوه) عمّا بين المنتصف وحافة الشريط.
+    القياس لا يتأثر بالنزول نفسه فلا تذبذب. يُعاد عند كل رسم (الأزرار تتبدّل) وعند تغيّر عرض الشريط. */
+function useStacked(
+  grid: React.RefObject<HTMLDivElement | null>,
+  centre: React.RefObject<HTMLDivElement | null>,
+  situation: React.RefObject<HTMLDivElement | null>,
+): boolean {
+  const [stacked, setStacked] = useState(false);
+  const observer = useRef<ResizeObserver | null>(null);
+  const latest = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
+    const g = grid.current;
+    const c = centre.current;
+    const s = situation.current;
+    if (!g || !c || !s) return;
+    const measure = () => {
+      const px = (value: string) => parseFloat(value) || 0;
+      const gs = getComputedStyle(g);
+      const ss = getComputedStyle(s);
+      const kids = [...s.children] as HTMLElement[];
+      const natural =
+        kids.reduce((width, kid) => width + kid.offsetWidth, 0) +
+        px(ss.columnGap) * Math.max(0, kids.length - 1) +
+        px(ss.paddingInlineStart) + px(ss.paddingInlineEnd) + px(ss.borderInlineStartWidth) + px(ss.borderInlineEndWidth);
+      const room = (g.clientWidth - c.offsetWidth - 2 * px(gs.columnGap)) / 2;
+      setStacked(natural > room);
+    };
+    latest.current = measure;
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    observer.current ??= new ResizeObserver(() => latest.current());
+    observer.current.disconnect();
+    observer.current.observe(g);
+    observer.current.observe(s);
+    for (const kid of s.children) observer.current.observe(kid);
+  });
+  useLayoutEffect(() => () => observer.current?.disconnect(), []);
+  return stacked;
+}
+
+/** عنصر في سطح الموقف بحركة موضعه (أو مقاسه للكبسولة نفسها) حين يتغيّر ما حوله؛ بلا حركة حين يطلب النظام تقليلها */
 function Lay({
   reduce,
   capsule = false,
@@ -391,12 +476,14 @@ export function IconBtn({
 
 type Tone = "main" | "secondary";
 
-/** زرّ موقف داخل الكبسولة: بارتفاع أزرارها (44px للّمس، 32px للفأرة)، كهرماني للأساسي ومحدّد الإطار لغيره. يلتفّ نصّه الطويل. */
-function Pill({ tone, ref, className, children, ...props }: React.ComponentProps<"button"> & { tone: Tone }) {
+/** زرّ موقف في سطح الموقف: كلمته قصيرة، واسمه الكامل `label` في `aria-label` و`title`؛ بارتفاع أزرارها (44px للّمس، 32px للفأرة)، كهرماني للأساسي ومحدّد الإطار لغيره. يلتفّ نصّه الطويل. */
+function Pill({ tone, label, ref, className, children, ...props }: React.ComponentProps<"button"> & { tone: Tone; label: string }) {
   return (
     <button
       ref={ref}
       type="button"
+      aria-label={label}
+      title={label}
       {...props}
       className={`group/pill flex min-h-11 max-w-full shrink-0 items-center justify-center rounded-pill focus-visible:outline-none pointer-fine:md:min-h-8 ${className ?? ""}`}
     >

@@ -14,7 +14,7 @@ export type TopicsEntry = { status: "ready"; topics: LessonTopic[] } | { status:
 
 /**
  * مواضيع دروس الفصل لفهرس الحصة. الدرس الجاري يأخذ مواضيعه من لقطة الجلسة (`current`)، والبقية تُجلب
- * مرة واحدة حين يُفتح الفهرس أول مرة وتُحفظ؛ أثناء الجلب لا مدخل (تحميل)، وبعد الفشل مدخل `error`
+ * مرة واحدة حين يُفتح الفهرس أو تُعرض السلايدات أول مرة (`enabled`) وتُحفظ؛ أثناء الجلب لا مدخل (تحميل)، وبعد الفشل مدخل `error`
  * يعيد `retry` جلبه.
  */
 export function useLessonTopics(outline: OutlineSource | undefined, enabled: boolean, current: LessonManifest | null) {
@@ -52,3 +52,6 @@ export function useLessonTopics(outline: OutlineSource | undefined, enabled: boo
 
   return { topicsOf, retry };
 }
+
+/** ما يعيده `useLessonTopics`: يُنشأ مرة واحدة في الشاشة ويُمرَّر إلى الفهرس (العمود والورقة) وإلى السلايدات. */
+export type LessonTopicsState = ReturnType<typeof useLessonTopics>;

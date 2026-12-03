@@ -1,7 +1,7 @@
-import type { SessionSnapshot, SlidePage } from "@becan/player";
+import { topicForSlide, type Lang, type LessonTopic, type SessionSnapshot, type SlidePage } from "@becan/player";
 import { chapterBasePath } from "./content";
 
-/* منطق الشرائح النقيّ: صفحة المصدر من لقطة الجلسة ورابط ملفها، ونسبة البطاقة، والشريحة الحالية، وعلامة كل بطاقة،
+/* منطق السلايدات النقيّ: صفحة المصدر من لقطة الجلسة ورابط ملفها، ونسبة البطاقة، والسلايد الحالي، وعلامة كل بطاقة،
    وإزاحة التوسيط. المكوّن (`slides-pdf.tsx`) يرسم فقط. */
 
 /** صفحة المصدر التي تُعرض بجانب المسرح: ملف PDF منشور في `base/sources/{file}` بجانب `chapter.json`، والصفحة من 1. */
@@ -9,8 +9,8 @@ export type { SlidePage };
 
 /**
  * الصفحة المعروضة الآن من لقطة الجلسة (`snapshot().slide`): للموضوع الجاري وإلا لدرسه؛ null بلا مصدر (ودروس نُشرت قبل
- * الشرائح تُقرأ null). أثناء جلبٍ (`loading`: النواة بلا مشغّل بعد، أو قفزة تحمّل درسها) قد تُقرأ null لحظة، فتبقى
- * الصفحة السابقة بدل أن تومض رسالة «لا شرائح».
+ * السلايدات تُقرأ null). أثناء جلبٍ (`loading`: النواة بلا مشغّل بعد، أو قفزة تحمّل درسها) قد تُقرأ null لحظة، فتبقى
+ * الصفحة السابقة بدل أن تومض رسالة «لا سلايدات».
  */
 export function shownSlide(previous: SlidePage | null, snapshot: SessionSnapshot | null): SlidePage | null {
   if (!snapshot || snapshot.loading) return snapshot?.slide ?? previous;
@@ -24,7 +24,7 @@ export function slideFileUrl(jsonOrigin: string, courseId: string, chapterNumber
   return `${jsonOrigin}/${chapterBasePath(courseId, chapterNumber)}sources/${path}`;
 }
 
-/* الشرائح المعتادة 4:3؛ تُستعمل إلى أن تُقرأ نسبة الملف الحقيقية */
+/* السلايدات المعتادة 4:3؛ تُستعمل إلى أن تُقرأ نسبة الملف الحقيقية */
 export const DEFAULT_SLIDE_RATIO = 4 / 3;
 
 /* نسبة العرض إلى الارتفاع من صفحة الملف، أو الافتراضية إن لم تصلح الأبعاد */
@@ -37,11 +37,11 @@ export function slideRatio(width: number, height: number): number {
 export type PickedSlide = { page: number; agentPage: number | null };
 
 export type CurrentSlide = {
-  /* الشريحة التي يُفتح عليها العمود الآن: اختيار الطالب أو شريحة المعلّم */
+  /* السلايد الذي يُفتح عليه العمود الآن: اختيار الطالب أو سلايد المعلّم */
   page: number;
-  /* شريحة المعلّم (من `scroll`)، أو null قبل أن يطلب شريحة */
+  /* سلايد المعلّم (من `scroll`)، أو null قبل أن يطلب سلايد */
   tutorPage: number | null;
-  /* الطالب اختار شريحة وما زال اختياره قائمًا */
+  /* الطالب اختار سلايد وما زال اختياره قائمًا */
   pickedActive: boolean;
 };
 
@@ -66,9 +66,9 @@ export function currentSlide({
 }
 
 /* علامة البطاقة:
-   now    — الشريحة التي يشرحها المعلّم: إطار جوزي + وسم «الآن»
-   picked — شريحة اختارها الطالب وليست شريحة المعلّم: إطار محايد بلا وسم
-   start  — لم يطلب المعلّم شريحة بعد وشريحة 1 مفتوحة: إطار جوزي بلا وسم
+   now    — السلايد الذي يشرحه المعلّم: إطار جوزي + وسم «الآن»
+   picked — سلايد اختاره الطالب وليس سلايد المعلّم: إطار محايد بلا وسم
+   start  — لم يطلب المعلّم سلايد بعد وسلايد 1 مفتوح: إطار جوزي بلا وسم
    other  — غيرها: خافتة */
 export type SlideMark = "now" | "picked" | "start" | "other";
 
@@ -97,4 +97,37 @@ export function isWithin(
   itemSize: number,
 ): boolean {
   return itemStart >= containerStart && itemStart + itemSize <= containerStart + containerSize;
+}
+
+/** إلى أين يقفز «اشرح السلايد»: بداية الموضوع الذي يشرح السلايد، وعنوانه بلغة الشرح للاسم والتلميح. */
+export type ExplainTarget = { lesson: string; topic: string; title: string };
+
+/** مواضيع درس كما يجلبها فهرس الحصة (`useLessonTopics`): جاهزة أو فشل جلبها؛ غيابها تحميل. */
+export type LessonTopicsEntry = { status: "ready"; topics: readonly LessonTopic[] } | { status: "error" };
+
+/**
+ * هدف «اشرح السلايد» لسلايد، أو null فلا يظهر الزرّ: أول موضوع بترتيب التدريس في الفصل يشرح السلايد (`topicForSlide`)؛
+ * null حين لا موضوع يشرحه، أو حين هو الموضوع الجاري نفسه (القفز إليه إعادةٌ لما يُسمع الآن)، أو ما دامت مواضيع درسٍ
+ * من الفصل لم تصل بعد (قد يكون الموضوع الأول في درس لم يُجلب فيُقفز إلى موضوع لاحق خطأً).
+ * `lessons` دروس الفصل بترتيبها (`chapter.json`) و`topicsOf` مواضيع الدرس (الجاري من اللقطة والبقية مما جُلب).
+ */
+export function explainTarget({ lessons, topicsOf, slide, playing, lang }: {
+  lessons: readonly { slug: string }[];
+  topicsOf: (lesson: string) => LessonTopicsEntry | undefined;
+  slide: SlidePage;
+  /** الموضع الجاري من اللقطة؛ بلا موضوع (`null`) في الترحيب أو بين الدروس */
+  playing: { lesson: string | null; topic: string | null } | null;
+  lang: Lang;
+}): ExplainTarget | null {
+  const taught: { lesson: string; topics: readonly LessonTopic[] }[] = [];
+  for (const { slug } of lessons) {
+    const entry = topicsOf(slug);
+    if (entry?.status !== "ready") return null;
+    taught.push({ lesson: slug, topics: entry.topics });
+  }
+  const hit = topicForSlide(taught, slide);
+  if (!hit) return null;
+  if (playing && playing.lesson === hit.lesson && playing.topic === hit.topic) return null;
+  const topic = taught.find((l) => l.lesson === hit.lesson)?.topics.find((t) => t.slug === hit.topic);
+  return topic ? { ...hit, title: topic.title[lang] } : null;
 }

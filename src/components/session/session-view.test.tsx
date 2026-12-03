@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import type { Session, SessionEvent, SessionSnapshot } from "@becan/player";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { ContentNotFoundError } from "@/lib/session/content";
@@ -31,7 +31,20 @@ const timeClient = vi.hoisted(() => ({
 vi.mock("@/lib/session/session-time-client", () => ({ createSessionTimeClient: () => timeClient }));
 /* العارض الحقيقي (pdf.js) لا يعمل في jsdom: بديل يقول أيّ ملف وأيّ صفحة يعرض */
 vi.mock("./slides-pdf", () => ({
-  SlidesPdf: ({ url, tutorPage }: { url: string; tutorPage: number | null }) => <p data-testid="slides-pdf">{`${url}#${tutorPage}`}</p>,
+  SlidesPdf: ({ url, tutorPage, explain }: {
+    url: string;
+    tutorPage: number | null;
+    explain?: { targetFor: (page: number) => { lesson: string; topic: string; title: string } | null; onExplain: (to: { lesson: string; topic: string }) => void };
+  }) => (
+    <div>
+      <p data-testid="slides-pdf">{`${url}#${tutorPage}`}</p>
+      {/* «اشرح السلايد» كما يحلّها الشاشة: الهدف لكل صفحة، وزرّ يقفز إليه */}
+      {[1, 2, 3, 4, 9].map((page) => {
+        const to = explain?.targetFor(page);
+        return to ? <button key={page} data-testid={`explain-${page}`} onClick={() => explain!.onExplain(to)}>{`${to.lesson}/${to.topic}/${to.title}`}</button> : null;
+      })}
+    </div>
+  ),
 }));
 
 const opened = {
@@ -113,13 +126,15 @@ const trackToggle = (locale: "ar" | "en" = "en") => {
 };
 const stageOf = (container: HTMLElement) => container.querySelector('svg[data-tour="stage"]') as SVGSVGElement;
 
+/** ما يشرحه كل موضوع من السلايدات، بمفتاح `درس/موضوع`؛ يُصفَّر قبل كل اختبار */
+const taughtSlides: Record<string, { file: string; pages: number[] }[]> = {};
 const lessonFile = (slug: string, topics: string[]) => ({
-  format: 2, lesson: slug, release: `R-${slug}`, title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, voice_key: "v", stage: "0.3.0", images: [],
-  topics: topics.map((t) => ({ slug: t, title: { ar: `موضوع ${t}`, en: `Topic ${t}` }, checkpoint: false, duration_ms: {} })),
+  format: 3, lesson: slug, release: `R-${slug}`, title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, voice_key: "v", stage: "0.3.0", images: [],
+  topics: topics.map((t) => ({ slug: t, title: { ar: `موضوع ${t}`, en: `Topic ${t}` }, checkpoint: false, duration_ms: {}, slides: taughtSlides[`${slug}/${t}`] ?? [] })),
 });
 /** فصل من درسين؛ مواضيع الدرس الثاني من `lesson.json` عبر محمِّل إصداره كما تقرؤه النواة */
 const loaded = {
-  chapter: { format: 2, course_id: "calc", chapter_id: "ch_3", lessons: [
+  chapter: { format: 3, course_id: "calc", chapter_id: "ch_3", lessons: [
     { slug: "one", release: "R-one", title: { ar: "درس one", en: "Lesson one" } },
     { slug: "two", release: "R-two", title: { ar: "درس two", en: "Lesson two" } },
   ] },
@@ -131,6 +146,7 @@ const loaded = {
 } as never;
 
 beforeEach(() => {
+  for (const key of Object.keys(taughtSlides)) delete taughtSlides[key];
   markTourSeen("acc1");
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
@@ -480,7 +496,7 @@ describe("asking by typing", () => {
     await open();
     await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
     fake.emit(topicSnapshot());
-    /* اللوح يُفتح هنا بنقرة على المسرح (شريحة ثم تزول) لا من «اسأل»: «اسأل» يضع التركيز في الصندوق وهذا نيّة تنادي المدرّس،
+    /* اللوح يُفتح هنا بنقرة على المسرح (سلايد ثم يزول) لا من «اسأل»: «اسأل» يضع التركيز في الصندوق وهذا نيّة تنادي المدرّس،
        وما تحته من اختبارات يبدأ قبل النيّة. فتح «اسأل» وتركيزه في اختبارات اللوح أدناه. */
     fake.emit(topicSnapshot({ chip: { id: "x", chain: ["x"], meaning: "choice", text: "x" } }));
     fake.emit(topicSnapshot());
@@ -775,7 +791,7 @@ describe("asking by typing", () => {
       expect(bar().contains(send)).toBe(false);
       expect(bar().contains(cancel)).toBe(false);
       expect(within(panel()).queryByRole("textbox")).toBeNull();
-      /* الشريط باقٍ بأزراره (اسأل، الشرائح) وكهرمانيّ الشاشة الوحيد «أرسل سؤالك» */
+      /* الشريط باقٍ بأزراره (اسأل، السلايدات) وكهرمانيّ الشاشة الوحيد «أرسل سؤالك» */
       expect(within(bar()).getByRole("button", { name: ar.Session.ask.open })).toBeTruthy();
       expect(within(bar()).getByRole("button", { name: ar.Session.slides })).toBeTruthy();
       expect(document.querySelectorAll(".bg-pressable")).toHaveLength(1);
@@ -1213,13 +1229,70 @@ describe("the classic layout around the Stage", () => {
     expect((await screen.findByTestId("slides-pdf")).textContent).toBe("/cdn/courses/calc/ch_3/base/sources/revenue.pdf#3");
     emit(inTopic({ slide: { file: "revenue.pdf", page: 7 } }));
     expect(screen.getByTestId("slides-pdf").textContent).toBe("/cdn/courses/calc/ch_3/base/sources/revenue.pdf#7");
-    /* قفزة تحمّل درسها: لا وميض لرسالة «لا شرائح» */
+    /* قفزة تحمّل درسها: لا وميض لرسالة «لا سلايدات» */
     emit(inTopic({ loading: true, slide: null }));
     expect(screen.getByTestId("slides-pdf").textContent).toBe("/cdn/courses/calc/ch_3/base/sources/revenue.pdf#7");
     /* موضوع بلا مصدر: الرسالة الهادئة */
     emit(inTopic({ slide: null }));
     expect(screen.queryByTestId("slides-pdf")).toBeNull();
     expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
+  });
+
+  describe("Explain slide", () => {
+    /* درس one (الجاري) يشرح a الصفحتين 1–2 وb الصفحة 3، ودرس two (يُجلب) يشرح x الصفحتين 3–4 */
+    const deck = (...pages: number[]) => [{ file: "revenue.pdf", pages }];
+    beforeEach(() => {
+      taughtSlides["one/a"] = deck(1, 2);
+      taughtSlides["one/b"] = deck(3);
+      taughtSlides["two/x"] = deck(3, 4);
+    });
+    const slideOn = (page: number) => inTopic({ slide: { file: "revenue.pdf", page } });
+
+    it("resolves each page to the first Topic that teaches it, and not to the Topic that is playing or to untaught pages", async () => {
+      let arrive!: () => void;
+      const gate = new Promise<void>((resolve) => { arrive = resolve; });
+      (loaded as unknown as { player: { loadLesson: Mock } }).player.loadLesson.mockImplementationOnce(async (loader: { lesson: string }) => {
+        await gate;
+        return lessonFile(loader.lesson, ["x", "y"]);
+      });
+      const { emit } = await playing();
+      emit(slideOn(3));
+      await screen.findByTestId("slides-pdf");
+      /* مواضيع الدرس الثاني لم تصل بعد: لا زرّ ولو كان الموضوع الأول في الدرس الجاري */
+      expect(screen.queryByTestId("explain-3")).toBeNull();
+      await act(async () => { arrive(); });
+      expect((await screen.findByTestId("explain-3")).textContent).toBe("one/b/Topic b");
+      expect(screen.getByTestId("explain-4").textContent).toBe("two/x/Topic x");
+      expect(screen.queryByTestId("explain-1")).toBeNull();
+      expect(screen.queryByTestId("explain-2")).toBeNull();
+      expect(screen.queryByTestId("explain-9")).toBeNull();
+    });
+
+    it("gives the title in the Explanation language", async () => {
+      const { emit } = await playing("ar");
+      emit(slideOn(3));
+      expect((await screen.findByTestId("explain-3")).textContent).toBe("one/b/موضوع b");
+    });
+
+    it("hides the Slides of the Topic that plays next once it is playing", async () => {
+      const { emit } = await playing();
+      emit(slideOn(3));
+      await screen.findByTestId("explain-3");
+      emit(inTopic({ topic: "b", slide: { file: "revenue.pdf", page: 3 } }));
+      expect(screen.queryByTestId("explain-3")).toBeNull();
+      expect((await screen.findByTestId("explain-1")).textContent).toBe("one/a/Topic a");
+    });
+
+    it("Jumps like the outline does, and says so in the bar when the core refuses", async () => {
+      const { session, emit } = await playing();
+      emit(slideOn(3));
+      await userEvent.click(await screen.findByTestId("explain-4"));
+      expect(session.jump).toHaveBeenCalledExactlyOnceWith({ lesson: "two", topic: "x" });
+      expect(screen.queryByRole("alert")).toBeNull();
+      session.jump.mockRejectedValueOnce(new Error("NotInChapter"));
+      await userEvent.click(screen.getByTestId("explain-4"));
+      expect((await screen.findByRole("alert")).textContent).toBe(en.Session.jumpFailed);
+    });
   });
 
   it("hides and shows the slides from the bar", async () => {
@@ -1305,7 +1378,7 @@ describe("the classic layout around the Stage", () => {
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.ask.open }));
-    /* شريحة لا تُرى لا تُرسل مع سؤال بالصوت لاحق */
+    /* سلايد لا يُرى لا يُرسل مع سؤال بالصوت لاحق */
     expect(session.removeChip).toHaveBeenCalledOnce();
   });
 
@@ -1491,7 +1564,7 @@ describe("the classic layout around the Stage", () => {
     const main = view.container.querySelector("main")!;
     expect(main.hasAttribute("dir")).toBe(false);
     for (const element of main.querySelectorAll("div, aside, nav, section")) expect(element.hasAttribute("dir")).toBe(false);
-    /* العمود أولًا في الشجرة فيقع على حافة البداية، ثم المسرح، ثم الشرائح */
+    /* العمود أولًا في الشجرة فيقع على حافة البداية، ثم المسرح، ثم السلايدات */
     const order = [screen.getByRole("navigation", { name: t.outlineList }), view.container.querySelector("svg[data-tour='stage']")!, screen.getByText(t.Slides.none)];
     expect(order[0]!.compareDocumentPosition(order[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(order[1]!.compareDocumentPosition(order[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

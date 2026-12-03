@@ -10,7 +10,7 @@ import { reachedAllowanceQuota, type UsedUpQuota } from "@/lib/allowance/present
 import { ContentNotFoundError, type ContentOrigins } from "@/lib/session/content";
 import { openSession, type OpenedSession } from "@/lib/session/open-session";
 import { createProgressWriter } from "@/lib/session/progress";
-import { shownSlide, slideFileUrl, type SlidePage } from "@/lib/session/slides";
+import { explainTarget, shownSlide, slideFileUrl, type SlidePage } from "@/lib/session/slides";
 import { CloseIcon } from "@/components/becan/icons";
 import { createAckPlayer } from "@/lib/session/ack-clip";
 import { createAskFlow, type AskFlow } from "@/lib/session/ask-flow";
@@ -38,6 +38,8 @@ import { SessionComingSoon, SessionShell as Shell, SessionUsedUp } from "./sessi
 import { isPausable, isSpeaking, SessionControls, type SessionActions, type SessionTools } from "./session-controls";
 import { OutlineRail, OutlineSheet, OutlineTrack } from "./session-outline";
 import { SlidesPane } from "./slides-pane";
+import type { SlidesExplain } from "./slides-pdf";
+import { useLessonTopics } from "./use-lesson-topics";
 import { useIsMobile } from "./use-is-mobile";
 import { LanguageChoice, RotateNotice } from "./session-parts";
 import { TopBar, type Phase } from "./top-bar";
@@ -283,7 +285,7 @@ function Playing({
   const lang = sessionLang(language);
   const { json: jsonOrigin, media: mediaOrigin } = origins;
   const sessionId = opened.sessionId;
-  /* سؤال الشريحة بلا كلمات بلغة الحصة لا بلغة الواجهة: النصّان من الرسائل، والاختيار بلغة الحصة */
+  /* سؤال السلايد بلا كلمات بلغة الحصة لا بلغة الواجهة: النصّان من الرسائل، والاختيار بلغة الحصة */
   const explain = useRef({ ar: t("ask.explainThis.ar"), en: t("ask.explainThis.en") });
   /* `signIn` والنصّان يتبعان الموجّه واللغة: في مراجع لا في تبعيات الأثر، فلا تُبنى النواة من جديد لتغيّر هوية الدالة */
   const signInRef = useRef(signIn);
@@ -446,7 +448,7 @@ function Playing({
   }
 
   const sentence = snapshot?.playback?.sentence?.text ?? "";
-  /* النقر على المسرح: اختيار إجابة في سؤال الفهم؛ وعلى أي جزء آخر النواة توقف الشرح وتفتح نقاشًا وتجعل الجزء شريحة
+  /* النقر على المسرح: اختيار إجابة في سؤال الفهم؛ وعلى أي جزء آخر النواة توقف الشرح وتفتح نقاشًا وتجعل الجزء سلايد
      (`snapshot.chip`) تُرسل مع السؤال. النقر وحده لا يُنادي المدرّس: النيّة تركيز صندوق الكتابة (ADR 0003). */
   /* جولة أول حصة: حين يظهر الشريط بما فيه «اسأل» (بعد بدء التحية، وقبل خطأ أو نهاية) */
   const tourReady = snapshot !== null && ask !== null && !snapshot.error && !snapshot.loading && snapshot.ended === null && snapshot.phase !== "time-up";
@@ -478,7 +480,7 @@ function Playing({
   }, [chatShown]);
   /* المسوّدة في الشاشة لا في الصندوق: تبقى إن أُغلق اللوح وفُتح */
   const [draft, setDraft] = useState("");
-  /* إغلاق اللوح باليد (×، Escape، «اسأل»): الشريحة المحدّدة تُزال، فلا تُرسل وهي لا تُرى مع سؤال بالصوت لاحق، وسؤال منطوق مفتوح
+  /* إغلاق اللوح باليد (×، Escape، «اسأل»): السلايد المحدَّد يُزال، فلا يُرسل وهو لا يُرى مع سؤال بالصوت لاحق، وسؤال منطوق مفتوح
      يُلغى لأن مسجّله يزول معه. والتركيز إلى من فتحه، وإلا (فُتح وحده بنقرة على المسرح) إلى «اسأل» في الشريط، وإلا «وقّف» */
   const closeChat = () => {
     if (snapshot?.chip) ask?.flow.removeChip();
@@ -490,7 +492,7 @@ function Playing({
     target?.focus();
   };
 
-  /* الشرائح بجانب المسرح، مفتوحة أول الحصة: صفحة المصدر من النواة، والسابقة تبقى أثناء جلبٍ فلا تومض «لا شرائح» */
+  /* السلايدات بجانب المسرح، مفتوحة أول الحصة: صفحة المصدر من النواة، والسابقة تبقى أثناء جلبٍ فلا تومض «لا سلايدات» */
   const [slidesOpen, setSlidesOpen] = useState(true);
   const [slide, setSlide] = useState<SlidePage | null>(null);
   const nextSlide = shownSlide(slide, snapshot);
@@ -572,12 +574,30 @@ function Playing({
     element.style.cursor = point.allowed && engine.current?.tapAt(point.x, point.y) ? "pointer" : "";
   };
 
-  /* على الجوال لا يتّسع العمود السفلي للمحادثة والشرائح معًا: المحادثة تأخذه كله ما دامت مفتوحة (المسرح يحتفظ بحجمه)؛
-     والشرائح تعود حين تُغلق */
+  /* على الجوال لا يتّسع العمود السفلي للمحادثة والسلايدات معًا: المحادثة تأخذه كله ما دامت مفتوحة (المسرح يحتفظ بحجمه)؛
+     والسلايدات تعود حين تُغلق */
   const chatOnPhone = mobile && chatShown;
   const slidesShown = slidesOpen && !chatOnPhone;
-  /* العمود الجانبي (الشرائح أو المحادثة): على الجوال يملأ ما بين المسرح والشريط، وبدونه يملأ المسرح ما بقي */
+  /* العمود الجانبي (السلايدات أو المحادثة): على الجوال يملأ ما بين المسرح والشريط، وبدونه يملأ المسرح ما بقي */
   const aside = slidesShown || chatShown;
+
+  /* مواضيع دروس الفصل مرة واحدة للفهرس وللسلايدات («اشرح السلايد» يبحث فيها عن أول موضوع يشرح السلايد): تُجلب حين يُفتح الفهرس
+     أو يُعرض سلايد، ولا جلب جديد للسلايدات */
+  const topics = useLessonTopics(outline, outlineOpen || (slidesShown && slide !== null), snapshot?.manifest ?? null);
+  /* «اشرح السلايد» قفزة كقفزة الفهرس: بلا «ارجع لمكانك»، ورفض النواة تقوله الشريط كما هناك */
+  const slidesExplain: SlidesExplain | undefined = slide
+    ? {
+        targetFor: (page) =>
+          explainTarget({
+            lessons: outline.chapter.lessons,
+            topicsOf: topics.topicsOf,
+            slide: { file: slide.file, page },
+            playing: snapshot ? { lesson: snapshot.lesson, topic: snapshot.topic } : null,
+            lang,
+          }),
+        onExplain: ({ lesson, topic }) => outlineActions.jump({ lesson, topic }),
+      }
+    : undefined;
 
   return (
     <Shell reduce={reduce}>
@@ -601,6 +621,7 @@ function Playing({
             lang={lang}
             outline={outline}
             actions={outlineActions}
+            topics={topics}
             expanded={!mobile && outlineOpen}
             onExpand={toggleOutline}
             onFold={() => setOutlineOpen(false)}
@@ -609,11 +630,11 @@ function Playing({
         ) : null}
 
         {/* المسرح وشريطه — 3 من 5 عرضًا بعد العمود من 768px، ولا ينزل عن 20rem. على الجوال يتفكّك الغلاف (`contents`) فيصير المسرح
-            والشرائح والشريط صفًّا واحدًا بهذا الترتيب: المسرح فالشرائح فالشريط (التحكّم في متناول الإبهام) */}
+            والسلايدات والشريط صفًّا واحدًا بهذا الترتيب: المسرح فالسلايدات فالشريط (التحكّم في متناول الإبهام) */}
         <div className="contents md:flex md:min-h-0 md:min-w-[20rem] md:flex-[3] md:flex-col">
           {/* المسرح ونصّه المنطوق تحته: إطار المسرح يملأ كل ما بين أعلى المساحة والنصّ، بأي نسبة (لا نسبة ثابتة على العنصر)، والرسم
               يتوسّطه بنسبة `viewBox` المحرّك (`xMidYMid meet`) فما زاد خلفية المسرح داخل الإطار لا فراغ خارجه. على الجوال الإطار بعرض الشاشة
-              ونسبة الرسم (4:3 قبل أن يرسم المحرّك أول إطار)، وإن لم يبقَ عمود لشرائح أو محادثة ملأ هو ما بقي */}
+              ونسبة الرسم (4:3 قبل أن يرسم المحرّك أول إطار)، وإن لم يبقَ عمود لسلايدات أو محادثة ملأ هو ما بقي */}
           <div className={`flex flex-col gap-2 ${CAPTION_H} ${aside ? "shrink-0 md:min-h-0 md:flex-1" : "min-h-0 flex-1"}`}>
             {/* الإطار والحجم على غلاف لا على الـsvg: المحرّك يكتب `class="bcn-stage"` على الـsvg عند إنشائه فيمحو أي صنف وضعناه عليه.
                 الـsvg يُنسَّق من الغلاف بمحدّدات الأبناء (`[&>svg]`) وخلفيته لون المسرح `--c-bg` الذي يضبطه المحرّك على الـsvg نفسه، فيملأ الإطار
@@ -677,7 +698,7 @@ function Playing({
           </div>
         </div>
 
-        {/* 2 من 5 بعد المسرح: لوح المحادثة فوق الشرائح حين يُفتح، والشرائح تملأ ما بقي. ولا ينزل عن 19rem فتبقى الشريحة مقروءة
+        {/* 2 من 5 بعد المسرح: لوح المحادثة فوق السلايدات حين يُفتح، والسلايدات تملأ ما بقي. ولا ينزل عن 19rem فيبقى السلايد مقروءة
             عند 768px. على الجوال تحت المسرح وفوق الشريط وتملأ ما بينهما */}
         {aside ? (
           <aside className="order-2 flex min-h-0 w-full min-w-0 flex-1 flex-col gap-2 md:order-none md:min-w-[19rem] md:flex-[2]">
@@ -712,7 +733,7 @@ function Playing({
             ) : null}
             {slidesShown ? (
               <div className="flex min-h-0 flex-1 flex-col">
-                <SlidesPane slide={slide} url={slideUrl} />
+                <SlidesPane slide={slide} url={slideUrl} explain={slidesExplain} />
               </div>
             ) : null}
           </aside>
@@ -732,6 +753,7 @@ function Playing({
           lang={lang}
           outline={outline}
           actions={outlineActions}
+          topics={topics}
         />
       ) : null}
       <SessionTour accountId={accountId} root={view} ready={tourReady} />

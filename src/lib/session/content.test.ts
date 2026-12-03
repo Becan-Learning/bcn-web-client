@@ -29,9 +29,9 @@ describe("createContentLoader", () => {
   const origins = { json: "/cdn", media: "https://cdn.example.com" };
 
   it("reads JSON from the JSON origin and points audio straight at the media origin", async () => {
-    const fetchImpl = vi.fn(async () => json({ format: 2 }));
+    const fetchImpl = vi.fn(async () => json({ format: 3 }));
     const loader = createContentLoader(origins, "demo-ifrs", 18, fetchImpl);
-    expect(await loader.json("chapter", "chapter.json")).toEqual({ format: 2 });
+    expect(await loader.json("chapter", "chapter.json")).toEqual({ format: 3 });
     expect(String((fetchImpl.mock.calls[0] as unknown[])[0])).toBe(new URL("/cdn/courses/demo-ifrs/ch_18/base/chapter.json", location.href).href);
     expect(loader.audioUrl("chapter", "five/20261202-0558/intro/ar.mp3"))
       .toBe("https://cdn.example.com/courses/demo-ifrs/ch_18/base/five/20261202-0558/intro/ar.mp3");
@@ -58,7 +58,7 @@ describe("createContentLoader", () => {
     const seen: [string, RequestCache | undefined][] = [];
     const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       seen.push([String(input), init?.cache]);
-      return new Response(JSON.stringify({ format: 2 }), { status: 200 });
+      return new Response(JSON.stringify({ format: 3 }), { status: 200 });
     });
     const loader = createContentLoader({ json: "/cdn", media: "https://cdn.example.com" }, "demo-ifrs", 18, fetchImpl);
     await loader.json("chapter", "chapter.json");

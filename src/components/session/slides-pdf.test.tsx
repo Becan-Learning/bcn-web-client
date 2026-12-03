@@ -6,10 +6,10 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
-import { SlidesPdf } from "./slides-pdf";
+import { SlidesPdf, type SlidesExplain } from "./slides-pdf";
 import { SlidesPane } from "./slides-pane";
 
-/* لوح الشرائح الحقيقي، وreact-pdf مستبدل عند حدّ الوحدة: الملف «يُحمَّل» حين يقرّر الاختبار، والصفحة عنصر يقول رقمها. */
+/* لوح السلايدات الحقيقي، وreact-pdf مستبدل عند حدّ الوحدة: الملف «يُحمَّل» حين يقرّر الاختبار، والصفحة عنصر يقول رقمها. */
 
 const pdf = vi.hoisted(() => ({ pages: 6, ready: true, listeners: new Set<() => void>() }));
 vi.mock("react-pdf", () => ({
@@ -39,10 +39,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(tutorPage: number | null, locale: "ar" | "en" = "en") {
+function mount(tutorPage: number | null, locale: "ar" | "en" = "en", explain?: SlidesExplain) {
   const tree = (page: number | null) => (
     <NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="UTC">
-      <SlidesPdf url="/cdn/courses/c/ch_1/base/sources/deck.pdf" tutorPage={page} />
+      <SlidesPdf url="/cdn/courses/c/ch_1/base/sources/deck.pdf" tutorPage={page} explain={explain} />
     </NextIntlClientProvider>
   );
   const view = render(tree(tutorPage));
@@ -99,8 +99,109 @@ describe("the slides pane", () => {
 
   it("uses Latin digits in Arabic", () => {
     mount(2, "ar");
-    expect(screen.getByRole("button", { name: "الشريحة 2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "السلايد 2" })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/[٠-٩]/);
+  });
+});
+
+describe("Explain slide", () => {
+  /* pages 1, 2 and 5 are taught (by Topics of different titles); 3 and 4 are not, or only by the playing Topic */
+  const taught: Record<number, { lesson: string; topic: string; title: string }> = {
+    1: { lesson: "l1", topic: "a", title: "Alpha" },
+    2: { lesson: "l1", topic: "b", title: "Beta" },
+    5: { lesson: "l2", topic: "c", title: "Gamma" },
+  };
+  const setup = (locale: "ar" | "en" = "en") => {
+    const onExplain = vi.fn();
+    const targetFor = vi.fn((page: number) => taught[page] ?? null);
+    const view = mount(3, locale, { targetFor, onExplain });
+    return { onExplain, targetFor, ...view };
+  };
+  const explainButtons = () => screen.queryAllByRole("button", { name: new RegExp(`^${en.Session.Slides.explain}`) });
+
+  it("is on no card until the student picks one, and never on the tutor's own Slide", async () => {
+    setup();
+    expect(explainButtons()).toHaveLength(0);
+    await userEvent.click(card(3));
+    expect(explainButtons()).toHaveLength(0);
+  });
+
+  it("is only on the picked card, in the thin row above the page, and moves with the pick", async () => {
+    setup();
+    await userEvent.click(card(1));
+    const [button] = explainButtons();
+    expect(explainButtons()).toHaveLength(1);
+    const item = card(1).closest("li")!;
+    const header = within(item).getByText(en.Session.Slides.explain).closest("div")!;
+    expect(header.contains(button!)).toBe(true);
+    expect(header.contains(card(1))).toBe(false);
+    expect(header.className).not.toMatch(/absolute/);
+    await userEvent.click(card(2));
+    expect(explainButtons()).toHaveLength(1);
+    expect(within(card(2).closest("li")!).getByRole("button", { name: /Explain slide/ })).toBeTruthy();
+    expect(within(card(1).closest("li")!).queryByRole("button", { name: /Explain slide/ })).toBeNull();
+  });
+
+  it("says Explain slide, names the Topic it starts at in its accessible name and tooltip, and is not amber", async () => {
+    setup();
+    await userEvent.click(card(2));
+    const button = screen.getByRole("button", { name: "Explain slide — starts at: Beta" });
+    expect(button.textContent).toBe("Explain slide");
+    expect(button.getAttribute("title")).toBe("Explain slide — starts at: Beta");
+    expect(button.innerHTML).not.toMatch(/amber/);
+    expect(button.innerHTML).toContain("bg-ink");
+  });
+
+  it("speaks Arabic with the Topic title in the Explanation language", async () => {
+    const onExplain = vi.fn();
+    mount(3, "ar", { targetFor: (page) => (page === 1 ? { lesson: "l1", topic: "a", title: "الألف" } : null), onExplain });
+    await userEvent.click(screen.getByRole("button", { name: "السلايد 1" }));
+    const button = screen.getByRole("button", { name: "اشرح السلايد — يبدأ من: الألف" });
+    expect(button.textContent).toBe("اشرح السلايد");
+  });
+
+  it("is hidden when no Topic teaches the page or the playing Topic does (the lookup says null)", async () => {
+    const { targetFor } = setup();
+    await userEvent.click(card(4));
+    expect(targetFor).toHaveBeenCalledWith(4);
+    expect(explainButtons()).toHaveLength(0);
+    await userEvent.click(card(5));
+    expect(explainButtons()).toHaveLength(1);
+  });
+
+  it("is hidden when the pane is given no way to explain", async () => {
+    mount(3);
+    await userEvent.click(card(1));
+    expect(explainButtons()).toHaveLength(0);
+  });
+
+  it("jumps to the Topic the lookup found when pressed", async () => {
+    const { onExplain } = setup();
+    await userEvent.click(card(5));
+    await userEvent.click(screen.getByRole("button", { name: "Explain slide — starts at: Gamma" }));
+    expect(onExplain).toHaveBeenCalledTimes(1);
+    expect(onExplain).toHaveBeenCalledWith({ lesson: "l2", topic: "c", title: "Gamma" });
+  });
+
+  it("is in the zoomed view's top row for a page that is not the tutor's, closes the zoom and jumps when pressed", async () => {
+    const { onExplain } = setup();
+    await userEvent.click(screen.getByRole("button", { name: "Enlarge slide 2" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Explain slide — starts at: Beta" })).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Explain slide — starts at: Beta" }));
+    expect(onExplain).toHaveBeenCalledWith({ lesson: "l1", topic: "b", title: "Beta" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("has none in the zoomed view of the tutor's own Slide, and follows the page while browsing", async () => {
+    setup();
+    await userEvent.click(screen.getByRole("button", { name: "Enlarge slide 3" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("button", { name: /Explain slide/ })).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: en.Session.Slides.previous }));
+    expect(within(dialog).getByRole("button", { name: "Explain slide — starts at: Beta" })).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: en.Session.Slides.previous }));
+    expect(within(dialog).getByRole("button", { name: "Explain slide — starts at: Alpha" })).toBeTruthy();
   });
 });
 

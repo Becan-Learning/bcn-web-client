@@ -3,7 +3,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { DirectionProvider } from "@/components/direction-provider";
 import allMessages from "../../messages/ar.json";
-import { pickMessages } from "@/i18n/segments";
+import { pickNamespaces, ROOT_NOT_FOUND_NAMESPACES } from "@/i18n/segments";
 import { elMessiri, ibmPlexSansArabic } from "./fonts";
 import LocaleNotFound from "./[locale]/not-found";
 import "@/styles/globals.css";
@@ -25,9 +25,9 @@ import "@/styles/globals.css";
 const NOT_FOUND_TIME_ZONE = "UTC";
 const NOT_FOUND_NOW = new Date(0);
 const NOT_FOUND_FORMATS = {};
-/* ما يلزم عنصر الـ404 وحده: مقطع `[locale]` نفسه (`i18n/segments.ts`)، فهذا العنصر هو `[locale]/not-found.tsx`.
-   وهو يُرسَل في حمولة كل صفحة، فكلّ بايت هنا يُدفع في كل مكان. */
-const NOT_FOUND_MESSAGES = pickMessages(allMessages, "[locale]");
+/* ما تقرؤه مكوّنات العميل في عنصر الـ404 وحده (`ROOT_NOT_FOUND_NAMESPACES` في `i18n/segments.ts`، ويحسبه الاختبار من
+   الاستيرادات). وهو يُرسَل في حمولة كل صفحة، فكلّ بايت هنا يُدفع في كل مكان. */
+const NOT_FOUND_MESSAGES = pickNamespaces(allMessages, ROOT_NOT_FOUND_NAMESPACES);
 
 export default function NotFound() {
   return (

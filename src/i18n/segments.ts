@@ -6,7 +6,9 @@ import type messages from "../../messages/ar.json";
    الخادم لا تحتاج شيئًا منه: تقرأ بـ`getTranslations` وترسل نصًّا مرسومًا. فلا يُشحن إلا ما يقرؤه **مكوّن عميل**
    قد يُرسَم تحت المقطع.
 
-   - `[locale]` مزوّد التخطيط الجذري: ما يلزم كل صفحة (الرأس ومبدّل اللغة وشريط الانقطاع) وشاشتا الخطأ والـ404.
+   - `[locale]` مزوّد التخطيط الجذري (`[locale]/layout.tsx`): ما يلزم كل صفحة (الرأس ومبدّل اللغة وشريط الانقطاع) وشاشة
+     الخطأ `error.tsx` وشاشة الـ404 `[locale]/not-found.tsx`. ما يقرؤه مكوّنٌ عميل يستورده هذا التخطيط يُحسب هنا أيضًا.
+   - الـ404 الجذرية (`app/not-found.tsx`) ومزوّدها الخاص خارج `[locale]`: قائمتها `ROOT_NOT_FOUND_NAMESPACES` أدناه.
    - ما سواه مقطع له `layout.tsx` يلفّ أبناءه بـ`<SegmentMessages scope="…">`، فيحمل مزوّده **المقطع نفسه وكل
      ما فوقه** (المزوّد المتداخل يستبدل رسائل أبيه ولا يدمجها). فالقائمة هنا **إضافات** المقطع فوق أبيه.
    - المفتاح مسار المقطع من `src/app`، كما هو في المجلّد (بأقواسه).
@@ -14,7 +16,9 @@ import type messages from "../../messages/ar.json";
    **لا تعدّل هذه القائمة بالتخمين.** `segment-messages.test.ts` يمشي على الاستيرادات من كل ملف مسار عبر مكوّنات
    العميل ويفشل في الاتجاهين: فضاء يقرؤه عميلٌ ولم يُعلَن (يظهر المفتاح الخام أو يرمي)، وفضاء مُعلَن ولا يقرؤه أحد
    (يُشحن بلا فائدة). حين يبدأ مكوّن عميل بقراءة فضاء جديد: أعلنه في أخفض مقطع يغطّي كل المسارات التي يُرسَم عليها،
-   وإن لم يكن لذلك المقطع `layout.tsx` فأنشئه بسطر `SegmentMessages` كما في `sign-in/layout.tsx`. */
+   وإن لم يكن لذلك المقطع `layout.tsx` فأنشئه بسطر `SegmentMessages` كما في `sign-in/layout.tsx`؛ وإن كان له تخطيط فلُفَّ
+   `children` فيه بـ`SegmentMessages` ولا تُنشئ ثانيًا (يجوز أن يعمل التخطيط خادميًّا قبل ذلك، لكن مكوّنًا عميلًا يرسمه
+   التخطيط نفسه يقع فوق مزوّده فيأخذ رسائل أبيه). */
 
 export type Namespace = keyof typeof messages;
 export type Messages = typeof messages;
@@ -39,6 +43,11 @@ export const SEGMENT_NAMESPACES = {
 
 export type Scope = keyof typeof SEGMENT_NAMESPACES;
 
+/* ما تقرؤه مكوّنات العميل في شاشة الـ404 الجذرية: `[locale]` كلّه إلا `Error` (تقرؤه `error.tsx` وحدها). الـ404 ترسمها Next
+   داخل شجرة كل صفحة (بالعربية دائمًا) فتُشحن هذه الرسائل مع كل صفحة ولو بالإنجليزية؛ فلا يدخلها إلا ما يقرؤه عنصرها فعلًا.
+   الاختبار يحسبها من الاستيرادات في الاتجاهين (`segment-messages.test.ts`). */
+export const ROOT_NOT_FOUND_NAMESPACES = ["Brand", "LanguageSwitcher", "NotFound", "OfflineBar", "SiteFooter", "SiteHeader", "SupportButton"] as const satisfies readonly Namespace[];
+
 /** فضاءات أسماء المقطع كلّها: إضافاته وإضافات كل مقطع معلَن فوقه. */
 export function namespacesOf(scope: Scope): Namespace[] {
   const parts = scope.split("/");
@@ -50,9 +59,14 @@ export function namespacesOf(scope: Scope): Namespace[] {
   return [...out];
 }
 
+/** من الرسائل الكاملة لا يبقى إلا الفضاءات المذكورة. */
+export function pickNamespaces(all: Messages, namespaces: readonly Namespace[]): Partial<Messages> {
+  const picked: Partial<Messages> = {};
+  for (const ns of namespaces) Object.assign(picked, { [ns]: all[ns] });
+  return picked;
+}
+
 /** من الرسائل الكاملة لا يبقى إلا ما يحمله المقطع (انظر أعلاه). */
 export function pickMessages(all: Messages, scope: Scope): Partial<Messages> {
-  const picked: Partial<Messages> = {};
-  for (const ns of namespacesOf(scope)) Object.assign(picked, { [ns]: all[ns] });
-  return picked;
+  return pickNamespaces(all, namespacesOf(scope));
 }

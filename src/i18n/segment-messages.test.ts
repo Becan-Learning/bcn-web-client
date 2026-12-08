@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import ar from "../../messages/ar.json";
 import en from "../../messages/en.json";
 import { createWalker, type Host } from "./message-readers.test-helper";
-import { namespacesOf, pickMessages, SEGMENT_NAMESPACES, type Scope } from "./segments";
+import { namespacesOf, pickMessages, ROOT_NOT_FOUND_NAMESPACES, SEGMENT_NAMESPACES, type Scope } from "./segments";
 
 /* الحارس: كل ما يقرؤه مكوّن عميل من `messages/` يصل المتصفّح، ولا يصل غيره.
 
@@ -36,15 +36,16 @@ const routeFiles = listFiles(appRoot)
   .sort();
 const rel = (f: string) => f.slice(appRoot.length + 1);
 
-/* ملفّان يرسمان مزوّدهما بأنفسهما خارج `[locale]/layout.tsx`: شاشة الـ404 الجذرية (تأخذ مقطع `[locale]`
-   لأنها ترسم `[locale]/not-found.tsx` نفسه) و`global-error` (يحمّل `Error` وحده عند العطل). */
-const OWN_PROVIDER: Record<string, readonly string[]> = {
-  "not-found.tsx": namespacesOf("[locale]"),
-  "global-error.tsx": ["Error"],
-};
+/* ملفّان يرسمان مزوّدهما بأنفسهما خارج `[locale]/layout.tsx`: شاشة الـ404 الجذرية (قائمتها `ROOT_NOT_FOUND_NAMESPACES`
+   في `segments.ts`) و`global-error` (يبني رسائله من استيراد فضاءاته بالاسم من ملف الرسائل). كلاهما يُقارَن بما
+   يقرؤه عميله في الاتجاهين، لا بقائمة تُكتب هنا. */
+const OWN_PROVIDER = ["not-found.tsx", "global-error.tsx"];
 
-/** المقطع الذي يغطّي الملف: أقرب مقطع مُعلَن فوق مجلّده. تخطيط المقطع نفسه لا يقع تحت مزوّده (هو الذي يرسمه). */
+/** المقطع الذي يغطّي الملف: أقرب مقطع مُعلَن فوق مجلّده. تخطيط المقطع نفسه لا يقع تحت مزوّده (هو الذي يرسمه)،
+    إلا `[locale]/layout.tsx`: يرسم `NextIntlClientProvider` حول `children` و`DirectionProvider` بنفسه فما يقرؤه
+    مكوّنٌ عميل فيه يقع تحت مزوّد `[locale]` (والخارج عن المزوّد هناك `Analytics` و`SpeedInsights` وحدهما، ويحرسه اختبار أدناه). */
 function scopeOf(file: string): Scope | null {
+  if (rel(file) === "[locale]/layout.tsx") return "[locale]";
   const parts = rel(file).split("/").slice(0, -1);
   if (file.endsWith("/layout.tsx")) parts.pop();
   for (let i = parts.length; i > 0; i--) {
@@ -84,29 +85,59 @@ describe("what the walker can resolve", () => {
 });
 
 describe("what each route ships to the browser", () => {
-  const covered = routeFiles.filter((f) => !(rel(f) in OWN_PROVIDER) && rel(f) !== "layout.tsx" && rel(f) !== "global-error.tsx");
+  const covered = routeFiles.filter((f) => !OWN_PROVIDER.includes(rel(f)));
 
   it.each(covered.map((f) => [rel(f), f]))("%s: every namespace a client component can read on it is declared", (_name, file) => {
     const scope = scopeOf(file);
     const provided = new Set<string>(scope ? namespacesOf(scope) : []);
     const missing = needsOf(file).filter((ns) => !provided.has(ns));
-    expect(missing, `\n    ${describeReaders(file, missing)}\n    المقطع: ${scope ?? "(لا مقطع: المزوّد الجذري بلا رسائل)"} — أعلن الفضاء في src/i18n/segments.ts`).toEqual([]);
+    expect(missing, `\n    ${describeReaders(file, missing)}\n    المقطع: ${scope ?? "(لا مقطع: لا مزوّد فوق هذا الملف، فلا يقرأ عميلٌ منه شيئًا)"} — أعلن الفضاء في src/i18n/segments.ts`).toEqual([]);
   });
 
-  it.each(Object.entries(OWN_PROVIDER))("%s (own provider) ships exactly what its client components read", (name, shipped) => {
-    const file = `${appRoot}/${name}`;
-    const missing = needsOf(file).filter((ns) => !shipped.includes(ns));
-    expect(missing, `\n    ${describeReaders(file, missing)}`).toEqual([]);
+  it("the root layout has no provider above it, so no client component it renders may read messages", () => {
+    expect(needsOf(`${appRoot}/layout.tsx`)).toEqual([]);
   });
 
-  it("the root not-found screen picks the [locale] scope it renders", () => {
-    expect(readFileSync(`${appRoot}/not-found.tsx`, "utf8")).toMatch(/pickMessages\(\s*\w+,\s*"\[locale\]"\s*\)/);
+  /* المزوّد المحسوب من الملف نفسه: نفتح الاتجاهين، فما يقرؤه عميلٌ ولا يصله، وما يصله ولا يقرؤه أحد. */
+  function bothWays(file: string, shipped: readonly string[], reads: readonly string[]) {
+    const missing = reads.filter((ns) => !shipped.includes(ns)).sort();
+    const unused = shipped.filter((ns) => !reads.includes(ns)).sort();
+    return { missing, unused, readers: describeReaders(file, missing) };
+  }
+
+  it("global-error.tsx ships exactly the namespaces its client component reads (derived from its own imports)", () => {
+    const file = `${appRoot}/global-error.tsx`;
+    const a = analyses.get(file)!;
+    const shipped = [...a.imported.keys()];
+    const reads = [...a.read.keys()];
+    expect(reads, "الماسح لم يجد قراءات: المسار إلى global-error-content انقطع").not.toEqual([]);
+    const { readers, ...diff } = bothWays(file, shipped, reads);
+    expect(diff, `\n    ${readers}\n    missing: يقرؤه عميل ولا يستورده المزوّد من ملف الرسائل. unused: يستورده ولا يقرؤه أحد.`).toEqual({ missing: [], unused: [] });
+  });
+
+  it("the root not-found screen ships exactly the namespaces its client components read (ROOT_NOT_FOUND_NAMESPACES)", () => {
+    const file = `${appRoot}/not-found.tsx`;
+    const { readers, ...diff } = bothWays(file, ROOT_NOT_FOUND_NAMESPACES, needsOf(file));
+    expect(needsOf(file), "الماسح لم يجد قراءات: المسار إلى [locale]/not-found انقطع").not.toEqual([]);
+    expect(diff, `\n    ${readers}\n    missing: يقرؤه عميل ولم يُعلَن في ROOT_NOT_FOUND_NAMESPACES. unused: مُعلَن ولا يقرؤه أحد (يُشحن مع كل صفحة).`).toEqual({ missing: [], unused: [] });
+  });
+
+  it("the root not-found screen builds its messages from ROOT_NOT_FOUND_NAMESPACES", () => {
+    expect(readFileSync(`${appRoot}/not-found.tsx`, "utf8")).toMatch(/pickNamespaces\(\s*\w+,\s*ROOT_NOT_FOUND_NAMESPACES\s*\)/);
   });
 
   it("the root layout picks the [locale] scope and passes locale + messages explicitly", () => {
     const text = readFileSync(`${appRoot}/[locale]/layout.tsx`, "utf8");
     expect(text).toMatch(/pickMessages\(await getMessages\(\{ locale \}\), "\[locale\]"\)/);
     expect(text).toMatch(/<NextIntlClientProvider locale=\{locale\} messages=\{messages\}>/);
+  });
+
+  it("nothing but Analytics and SpeedInsights is rendered in the root layout outside its provider", () => {
+    const text = readFileSync(`${appRoot}/[locale]/layout.tsx`, "utf8");
+    const jsx = text.slice(text.indexOf("<html"), text.lastIndexOf("</html>"));
+    const outside = jsx.slice(0, jsx.indexOf("<NextIntlClientProvider")) + jsx.slice(jsx.indexOf("</NextIntlClientProvider>") + "</NextIntlClientProvider>".length);
+    const tags = new Set([...outside.matchAll(/<([A-Z]\w*)/g)].map((m) => m[1]));
+    expect([...tags].sort()).toEqual(["Analytics", "SpeedInsights"]);
   });
 });
 
@@ -263,6 +294,253 @@ describe("the walker", () => {
   ])("fails loudly on %s", (_name, body, message) => {
     const a = walk({ "/src/app/page.tsx": `"use client";\n${body}` });
     expect(a.problems.map((p) => p.message).join("\n")).toContain(message);
+  });
+
+  /* ما يُمرَّر عبر وحدة محلية: الشكل البسيط اليقيني يُتبَع إلى مواضع النداء، وغيره يُبلَّغ بملف وسطر. */
+  describe("the hook reached through a local module", () => {
+    const hooksPath = "/src/i18n/hooks.ts";
+    const consumer = (imp: string, body: string) => `"use client";\n${imp}\nexport default function P() { ${body} return null; }`;
+
+    it.each([
+      ["a named re-export", { [hooksPath]: `export { useTranslations } from "next-intl";` }, `import { useTranslations } from "@/i18n/hooks";`, `useTranslations("A");`],
+      ["a re-export under another name", { [hooksPath]: `export { useTranslations as useT } from "next-intl";` }, `import { useT } from "@/i18n/hooks";`, `useT("A");`],
+      ["an import exported again", { [hooksPath]: `import { useTranslations } from "next-intl";\nexport { useTranslations };` }, `import { useTranslations } from "@/i18n/hooks";`, `useTranslations("A");`],
+      ["an import exported again under another name", { [hooksPath]: `import { useTranslations } from "next-intl";\nexport { useTranslations as useT };` }, `import { useT } from "@/i18n/hooks";`, `useT("A");`],
+      ["an aliased import exported again", { [hooksPath]: `import { useTranslations as base } from "next-intl";\nexport { base as useT };` }, `import { useT } from "@/i18n/hooks";`, `useT("A");`],
+      ["a re-export that passes through a barrel", { [hooksPath]: `export { useTranslations } from "next-intl";`, "/src/i18n/barrel.ts": `export * from "./hooks";` }, `import { useTranslations } from "@/i18n/barrel";`, `useTranslations("A");`],
+      ["a default re-export", { [hooksPath]: `export { useTranslations as default } from "next-intl";` }, `import useT from "@/i18n/hooks";`, `useT("A");`],
+      ["a member of a namespace import of the module", { [hooksPath]: `export { useTranslations } from "next-intl";` }, `import * as hooks from "@/i18n/hooks";`, `hooks.useTranslations("A");`],
+      ["a re-export from a sub-path of use-intl", { [hooksPath]: `export { useTranslations } from "use-intl/react";` }, `import { useTranslations } from "@/i18n/hooks";`, `useTranslations("A");`],
+    ])("follows %s to its call sites", (_name, extra, imp, body) => {
+      const a = walk({ "/src/app/page.tsx": consumer(imp, body), ...extra });
+      expect(a.problems).toEqual([]);
+      expect(shape(a)).toEqual({ A: 1 });
+    });
+
+    it("counts a namespace read through a re-export once per call site, with the right file", () => {
+      const a = walk({
+        "/src/app/page.tsx": consumer(`import { useTranslations } from "@/i18n/hooks";`, `useTranslations("A.x"); useTranslations("B");`),
+        [hooksPath]: `export { useTranslations } from "next-intl";`,
+      });
+      expect([...a.needs.get("A")!]).toEqual(["src/app/page.tsx:3"]);
+      expect(shape(a)).toEqual({ A: 1, B: 1 });
+    });
+
+    it("still rejects a namespace that does not exist when the hook comes through a re-export", () => {
+      const a = walk({
+        "/src/app/page.tsx": consumer(`import { useTranslations } from "@/i18n/hooks";`, `useTranslations("Nope");`),
+        [hooksPath]: `export { useTranslations } from "next-intl";`,
+      });
+      expect(a.problems.map((p) => p.message).join("\n")).toContain("غير موجود في messages");
+    });
+
+    it.each([
+      ["`export *` from next-intl", `export * from "next-intl";`, 1, "export *"],
+      ["`export *` from use-intl", `\nexport * from "use-intl";`, 2, "export *"],
+      ["`export *` from a sub-path of use-intl", `export * from "use-intl/react";`, 1, "export *"],
+    ])("reports %s at the export, with file and line", (_name, source, line, message) => {
+      const a = walk({
+        "/src/app/page.tsx": consumer(`import { useTranslations } from "@/i18n/hooks";`, `useTranslations("A");`),
+        [hooksPath]: source,
+      });
+      expect(a.problems).toContainEqual({ file: "src/i18n/hooks.ts", line, message: expect.stringContaining(message) });
+      expect(shape(a)).toEqual({});
+    });
+
+    it.each([
+      ["a namespace re-export of next-intl", `export * as intl from "next-intl";`, `import { intl } from "@/i18n/hooks";`, `intl.useTranslations("A");`, "بالاسم الشامل"],
+      ["a re-exported useMessages", `export { useMessages } from "next-intl";`, `import { useMessages } from "@/i18n/hooks";`, `useMessages();`, "useMessages"],
+      ["a re-exported useTranslations used as a value", `export { useTranslations } from "next-intl";`, `import { useTranslations } from "@/i18n/hooks";`, `const hook = useTranslations; hook("A");`, "قيمةً لا نداءً"],
+      ["a re-exported useTranslations without a namespace", `export { useTranslations } from "next-intl";`, `import { useTranslations } from "@/i18n/hooks";`, `useTranslations();`, "بلا فضاء أسماء"],
+      ["a member of a namespace import used as a value", `export { useTranslations } from "next-intl";`, `import * as hooks from "@/i18n/hooks";`, `const hook = hooks.useTranslations; hook("A");`, "قيمةً لا نداءً"],
+    ])("reports %s where it is used", (_name, source, imp, body, message) => {
+      const a = walk({ "/src/app/page.tsx": consumer(imp, body), [hooksPath]: source });
+      expect(a.problems.map((p) => p.message).join("\n")).toContain(message);
+      expect(shape(a)).toEqual({});
+    });
+
+    it("reports the hook exported as a value from a module (`export const`, `export default`)", () => {
+      for (const source of [`import { useTranslations } from "next-intl";\nexport const useT = useTranslations;`, `import { useTranslations } from "next-intl";\nexport default useTranslations;`]) {
+        const a = walk({ "/src/app/page.tsx": consumer(`import { useT } from "@/i18n/hooks"; import U from "@/i18n/hooks";`, `useT("A"); U("B");`), [hooksPath]: source });
+        expect(a.problems.map((p) => `${p.file}:${p.line} ${p.message}`).join("\n")).toContain("src/i18n/hooks.ts:2 `useTranslations` تُستعمل قيمةً");
+      }
+    });
+
+    it("reports a wrapper whose namespace is a parameter, in the wrapper's file and line, and a typed cast too", () => {
+      for (const body of ["return useTranslations(ns);", "return useTranslations(ns as 'A');", "return useTranslations<'A'>(`${ns}`);"]) {
+        const a = walk({
+          "/src/app/page.tsx": consumer(`import { useNs } from "@/i18n/hooks";`, `useNs("A");`),
+          [hooksPath]: `import { useTranslations } from "next-intl";\nexport function useNs(ns: string) { ${body} }`,
+        });
+        expect(a.problems).toContainEqual({ file: "src/i18n/hooks.ts", line: 2, message: expect.stringContaining("بحجّة غير حرفية") });
+      }
+    });
+
+    it("reports a wrapper hook with a defaulted namespace parameter and an arrow wrapper", () => {
+      for (const source of [`import { useTranslations } from "next-intl";\nexport function useNs(ns = "A") { return useTranslations(ns); }`, `import { useTranslations } from "next-intl";\nexport const useNs = (ns: string) => useTranslations(ns);`]) {
+        const a = walk({ "/src/app/page.tsx": consumer(`import { useNs } from "@/i18n/hooks";`, `useNs("A");`), [hooksPath]: source });
+        expect(a.problems.map((p) => p.message).join("\n")).toContain("بحجّة غير حرفية");
+      }
+    });
+
+    it("says nothing about a re-export that only a server component reaches", () => {
+      for (const source of [`export { useTranslations } from "next-intl";`, `export * from "next-intl";`, `import { useTranslations } from "next-intl";\nexport const useT = useTranslations;`]) {
+        const a = walk({
+          "/src/app/page.tsx": `import { useTranslations, useT } from "@/i18n/hooks"; export default function P() { useTranslations("A"); return null; }`,
+          [hooksPath]: source,
+        });
+        expect(a.problems).toEqual([]);
+        expect(shape(a)).toEqual({});
+      }
+    });
+
+    it("follows a messages namespace re-exported from the JSON by a local module", () => {
+      const a = walk({
+        "/src/app/page.tsx": consumer(`import { Error as e } from "@/i18n/msgs";`, `e.title;`),
+        "/src/i18n/msgs.ts": `export { Error } from "../../messages/ar.json";`,
+        "/messages/ar.json": "{}",
+      });
+      expect(a.problems).toEqual([]);
+      expect(shape(a)).toEqual({ Error: 1 });
+    });
+  });
+
+  describe("sub-paths of the intl packages", () => {
+    it.each([
+      ["use-intl/react", `import { useTranslations } from "use-intl/react"; export function P() { useTranslations("A"); return null; }`],
+      ["use-intl", `import { useTranslations } from "use-intl"; export function P() { useTranslations("A"); return null; }`],
+    ])("resolves useTranslations from %s", (_name, body) => {
+      const a = walk({ "/src/app/page.tsx": `"use client";\n${body}` });
+      expect(a.problems).toEqual([]);
+      expect(shape(a)).toEqual({ A: 1 });
+    });
+
+    it.each([
+      ["useMessages from use-intl/react", `import { useMessages } from "use-intl/react"; export function P() { useMessages(); return null; }`, "useMessages"],
+      ["createTranslator from use-intl/core", `import { createTranslator } from "use-intl/core"; export function P() { createTranslator({ locale: "ar" }); return null; }`, "createTranslator"],
+      ["a namespace import of use-intl/react", `import * as intl from "use-intl/react"; export function P() { intl.useTranslations("A"); return null; }`, "بالاسم الشامل"],
+      ["an unknown sub-path of next-intl", `import { useTranslations } from "next-intl/react"; export function P() { useTranslations("A"); return null; }`, "مسار فرعي"],
+      ["an unknown sub-path of use-intl", `import { useTranslations } from "use-intl/internal"; export function P() { useTranslations("A"); return null; }`, "مسار فرعي"],
+      ["an unknown sub-path imported only for effect", `import "next-intl/react"; export function P() { return null; }`, "مسار فرعي"],
+      ["an unknown sub-path re-exported", `export { useTranslations } from "next-intl/react";`, "مسار فرعي"],
+    ])("fails loudly on %s", (_name, body, message) => {
+      const a = walk({ "/src/app/page.tsx": `"use client";\n${body}` });
+      expect(a.problems.map((p) => p.message).join("\n")).toContain(message);
+    });
+
+    it.each([
+      ["next-intl/server", `import { getTranslations } from "next-intl/server"; export async function P() { await getTranslations("A"); return null; }`],
+      ["next-intl/navigation", `import { createNavigation } from "next-intl/navigation"; export const { Link } = createNavigation();`],
+      ["next-intl/routing", `import { defineRouting } from "next-intl/routing"; export const routing = defineRouting({ locales: ["ar"], defaultLocale: "ar" });`],
+      ["use-intl/format-message", `import { formatMessage } from "use-intl/format-message"; export function P() { formatMessage("x"); return null; }`],
+    ])("ignores %s, which reads nothing from the client provider", (_name, body) => {
+      for (const directive of [`"use client";\n`, ""]) {
+        const a = walk({ "/src/app/page.tsx": `${directive}${body}` });
+        expect(a.problems).toEqual([]);
+        expect(shape(a)).toEqual({});
+      }
+    });
+  });
+
+  describe("other ways to load a module", () => {
+    const y = client("export function Y() { useTranslations('B'); return null; }");
+
+    it("follows `require()` of a client component", () => {
+      const a = walk({
+        "/src/app/page.tsx": `const { Y } = require("./y");\nexport default function P() { return <Y />; }`,
+        "/src/app/y.tsx": y,
+      });
+      expect(a.problems).toEqual([]);
+      expect(shape(a)).toEqual({ B: 1 });
+    });
+
+    it("follows `require()` inside a client component", () => {
+      const a = walk({
+        "/src/app/page.tsx": `"use client";\nexport default function P() { const m = require("./y"); return m.Y(); }`,
+        "/src/app/y.tsx": y,
+      });
+      expect(shape(a)).toEqual({ B: 1 });
+    });
+
+    it("follows `import x = require()` of a client component", () => {
+      const a = walk({
+        "/src/app/page.tsx": `import m = require("./y");\nexport default function P() { return m.Y(); }`,
+        "/src/app/y.tsx": y,
+      });
+      expect(a.problems).toEqual([]);
+      expect(shape(a)).toEqual({ B: 1 });
+    });
+
+    it.each([
+      ["a `require()` that does not resolve", `"use client";\nexport function P() { return require("./missing"); }`, "تعذّر حلّ الاستيراد"],
+      ["a `require()` with a computed specifier", `"use client";\nexport function P() { const n = "./y"; return require(n); }`, "`require()` بمحدِّد غير حرفي"],
+      ["a `require()` of next-intl", `"use client";\nexport function P() { const { useTranslations } = require("next-intl"); return useTranslations("A"); }`, "next-intl"],
+      ["an `import()` of next-intl", `"use client";\nexport async function P() { const { useTranslations } = await import("next-intl"); return useTranslations("A"); }`, "next-intl"],
+      ["an `import()` of an unknown sub-path", `"use client";\nexport async function P() { return import("use-intl/internal"); }`, "مسار فرعي"],
+      ["an `import()` of the whole messages file", `"use client";\nexport async function P() { return import("../../messages/ar.json"); }`, "لملف الرسائل كلّه"],
+      ["an `import x = require()` of next-intl", `"use client";\nimport intl = require("next-intl");\nexport function P() { return intl.useTranslations("A"); }`, "بالاسم الشامل"],
+      ["an `import x = require()` that does not resolve", `"use client";\nimport m = require("./missing");\nexport function P() { return m.x; }`, "تعذّر حلّ الاستيراد"],
+    ])("fails loudly on %s", (_name, source, message) => {
+      const a = walk({ "/src/app/page.tsx": source, "/messages/ar.json": "{}" });
+      expect(a.problems.map((p) => p.message).join("\n")).toContain(message);
+    });
+
+    it("does not report a `require()` of a plain package or an asset", () => {
+      const a = walk({ "/src/app/page.tsx": `"use client";\nexport function P() { require("./theme.css"); return require("clsx"); }` });
+      expect(a.problems).toEqual([]);
+    });
+
+    it("follows a side-effect import to what the module runs at load time", () => {
+      const a = walk({
+        "/src/app/page.tsx": `import "./register";\nexport default function P() { return null; }`,
+        "/src/app/register.ts": `import { Y } from "./y";\nregistry.push(Y);`,
+        "/src/app/y.tsx": y,
+      });
+      expect(a.problems).toEqual([]);
+      expect(shape(a)).toEqual({ B: 1 });
+    });
+
+    it("follows a side-effect import through another side-effect import", () => {
+      const a = walk({
+        "/src/app/page.tsx": `"use client";\nimport "./outer";\nexport default function P() { return null; }`,
+        "/src/app/outer.ts": `import "./inner";`,
+        "/src/app/inner.tsx": `import { Y } from "./y";\nexport const node = <Y />;`,
+        "/src/app/y.tsx": y,
+      });
+      expect(a.problems).toEqual([]);
+      expect(shape(a)).toEqual({ B: 1 });
+    });
+
+    it("does not count components a side-effect-imported module only declares", () => {
+      const a = walk({
+        "/src/app/page.tsx": `import "./lib";\nexport default function P() { return null; }`,
+        "/src/app/lib.tsx": y,
+      });
+      expect(a.problems).toEqual([]);
+      expect(shape(a)).toEqual({});
+    });
+
+    it("reports a problem found at the top level of a side-effect-imported client module", () => {
+      const a = walk({
+        "/src/app/page.tsx": `import "./boot";\nexport default function P() { return null; }`,
+        "/src/app/boot.tsx": client("useTranslations();"),
+      });
+      expect(a.problems).toContainEqual({ file: "src/app/boot.tsx", line: 3, message: expect.stringContaining("بلا فضاء أسماء") });
+    });
+
+    it("reports a side-effect import that does not resolve, and ignores styles and packages", () => {
+      const bad = walk({ "/src/app/page.tsx": `"use client";\nimport "./missing";\nexport default function P() { return null; }` });
+      expect(bad.problems).toContainEqual({ file: "src/app/page.tsx", line: 2, message: expect.stringContaining("تعذّر حلّ الاستيراد") });
+      const fine = walk({ "/src/app/page.tsx": `"use client";\nimport "./theme.css";\nimport "server-only";\nexport default function P() { return null; }` });
+      expect(fine.problems).toEqual([]);
+    });
+
+    it("does not report a side-effect import that only a server component reaches", () => {
+      const a = walk({
+        "/src/app/page.tsx": `import "./missing";\nexport default function P() { return null; }`,
+      });
+      expect(a.problems).toEqual([]);
+    });
   });
 
   it("does not report problems from code that never runs on the client", () => {

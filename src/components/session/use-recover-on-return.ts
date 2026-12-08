@@ -11,12 +11,15 @@ import { useEffect, useRef } from "react";
  *   بزرّه اليدوي إلى أن يسبق `offline` حدث `online` جديد.
  * - لا تضاعف: بعد المحاولة يُعدّ الشريط غير منقطع في اللحظة نفسها (قبل إعادة الرسم)، فحدثان متتاليان لا ينتجان محاولتين، والمحاولة
  *   الجارية (الشريط زال) لا تُعاد.
- * - الزرّ اليدوي كما هو: نداؤه `retry` نفسه.
+ * - لا محاولة آلية والطالب في نقاش أو إجابة حيّة تجري (`hold`، من `snapshot.discussion`): إعادة بناء النواة تتلف تدفّق «اسأل» وتغلق رابط الغرفة،
+ *   فيُقطع الجواب لأن الطالب بدّل التبويب وعاد. الحدث يُتجاهل ولا يُستهلك تسليحه، ولا تُؤجَّل المحاولة إلى ما بعد النقاش: زوال النقاش لا يُطلق
+ *   شيئًا، ويبقى الشريط بزرّه اليدوي حتى تأتي عودة جديدة.
+ * - الزرّ اليدوي كما هو: نداؤه `retry` نفسه، بقرار الطالب.
  */
-export function useRecoverOnReturn(cut: boolean, retry: () => void) {
-  const live = useRef({ cut, retry });
+export function useRecoverOnReturn(cut: boolean, retry: () => void, hold = false) {
+  const live = useRef({ cut, retry, hold });
   useEffect(() => {
-    live.current = { cut, retry };
+    live.current = { cut, retry, hold };
   });
 
   useEffect(() => {
@@ -27,7 +30,7 @@ export function useRecoverOnReturn(cut: boolean, retry: () => void) {
       live.current.retry();
     };
     const onOnline = () => {
-      if (!onlineArmed || !live.current.cut) return;
+      if (!onlineArmed || !live.current.cut || live.current.hold) return;
       onlineArmed = false;
       attempt();
     };
@@ -39,7 +42,7 @@ export function useRecoverOnReturn(cut: boolean, retry: () => void) {
         visibleArmed = true;
         return;
       }
-      if (!visibleArmed || !live.current.cut || navigator.onLine === false) return;
+      if (!visibleArmed || !live.current.cut || live.current.hold || navigator.onLine === false) return;
       visibleArmed = false;
       attempt();
     };

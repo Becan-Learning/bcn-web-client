@@ -21,11 +21,11 @@ vi.mock("@becan/player", () => ({
   }),
 }));
 
-import { createPlayback } from "./play-session";
+import { createPlayback, releasePlayback } from "./play-session";
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal("Audio", class { src = ""; play = async () => {}; });
+  vi.stubGlobal("Audio", class { src = ""; play = async () => {}; pause() {} removeAttribute() {} load() {} });
   base.load.mockClear();
 });
 afterEach(() => {
@@ -60,5 +60,53 @@ describe("the page's audio clock", () => {
     base.position = 2500;
     expect(clock.positionMs).toBe(2500);
     expect(clock.durationMs).toBe(1234);
+  });
+
+  it("leaves no timer to reject after the student left, since the removed source never settles the load", async () => {
+    const playback = createPlayback();
+    const outcome = vi.fn();
+    void playback.clock.load("https://cdn.example.com/a.mp3").then(outcome, outcome);
+    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.audioReady - 1_000);
+    releasePlayback(playback);
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.audioReady * 2);
+    expect(outcome).not.toHaveBeenCalled();
+  });
+
+  it("limits only the newest load: a file the next one replaced is not rejected on its own clock", async () => {
+    const { clock } = createPlayback();
+    const first = vi.fn();
+    const second = vi.fn();
+    void clock.load("https://cdn.example.com/a.mp3").then(first, first);
+    await vi.advanceTimersByTimeAsync(10_000);
+    void clock.load("https://cdn.example.com/b.mp3").then(second, second);
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.audioReady - 1);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(second).toHaveBeenCalledOnce();
+    expect(second.mock.calls[0][0]).toBeInstanceOf(StepTimeoutError);
+    expect(first).not.toHaveBeenCalled();
+  });
+
+  it("still lets the replaced file settle with the element: it follows the element's own result, not a timer", async () => {
+    const pending: Array<(value?: void) => void> = [];
+    base.load.mockImplementation(() => new Promise<void>((resolve) => { pending.push(resolve); }));
+    const { clock } = createPlayback();
+    const first = clock.load("https://cdn.example.com/a.mp3");
+    void clock.load("https://cdn.example.com/b.mp3");
+    pending[0]();
+    await expect(first).resolves.toBeUndefined();
+    base.load.mockImplementation(() => new Promise(() => {}));
+  });
+});
+
+describe("the stage fonts' address", () => {
+  it("carries the vendored bcn-stage version, from the same place the folder's name comes from", async () => {
+    const { STAGE_FONTS_URL } = await import("./play-session");
+    const installed = JSON.parse((await import("node:fs")).readFileSync("node_modules/@becan/stage/package.json", "utf8")).version;
+    expect(STAGE_FONTS_URL).toBe(`/stage-fonts/${installed}/`);
+    expect(STAGE_FONTS_URL).not.toContain("undefined");
   });
 });

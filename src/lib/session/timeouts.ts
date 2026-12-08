@@ -22,6 +22,9 @@ export const TIMEOUTS_MS = {
   audioReady: 30_000,
   /* كتابة نقطة الاستئناف والإيقاع: جسم من سطر واحد */
   progressWrite: 10_000,
+  /* قراءة المنحة بعد رفض `used-up` (`GET /me/allowance`): جسم صغير، وخادم يقرأ ولا يقفل. بإشارة `timeoutSignal` لا `AbortSignal.timeout`: مؤقّت هذه داخل Node
+     فلا تحكمه مؤقّتات الاختبار المزيّفة (المزلق في STATE). كانت 5 ثوانٍ في `session-view.tsx` */
+  allowanceRead: 5_000,
   /* نبضة الحصة و`end` (`session-time-client.ts`): جسمهما سطر واحد كذلك. خارج مسار الفتح، تُجمَع هنا مع بقية المُهَل لا غير؛ القيمة كانت 10 ثوانٍ */
   heartbeat: 10_000,
 } as const;
@@ -30,7 +33,8 @@ export type TimeoutStep = keyof typeof TIMEOUTS_MS;
 
 /** انتهت مهلة خطوة. `step` اسمها للسجل. */
 export class StepTimeoutError extends Error {
-  constructor(readonly step: TimeoutStep, readonly ms: number) {
+  /** `repeated`: انتهت مهلة هذه الخطوة نفسها مرتين متتاليتين (`chapter-files.ts`): الانتظار الثاني لم يُجدِ، فتبقى إعادة تحميل الصفحة */
+  constructor(readonly step: TimeoutStep, readonly ms: number, readonly repeated = false) {
     super(`The "${step}" step did not finish within ${ms} ms`);
     this.name = "StepTimeoutError";
   }
@@ -49,13 +53,18 @@ export function timeoutSignal(step: TimeoutStep): AbortSignal {
   return controller.signal;
 }
 
+/** مهلة جارية: `promise` يُرفض بعد المهلة أو يتبع العمل، و`cancel` يمسح المؤقّت فقط (الوعد يتبع العمل بعدها ولا يُرفض بالمهلة). */
+export type Deadline<T> = { promise: Promise<T>; cancel: () => void };
+
 /**
  * ينتظر عملًا لا يُلغى بحدٍّ أقصى: يُرفض بـ`StepTimeoutError` بعد المهلة، ويبقى العمل نفسه يجري (رفضه المتأخر يُبتلع هنا).
+ * من يهمل الانتظار (مالكه ذهب أو حلّ محلّه عمل أحدث) يستدعي `cancel` فلا يبقى مؤقّت يُرفض بعد ذهابه.
  */
-export function withDeadline<T>(step: TimeoutStep, work: Promise<T>): Promise<T> {
+export function startDeadline<T>(step: TimeoutStep, work: Promise<T>): Deadline<T> {
   const ms = TIMEOUTS_MS[step];
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new StepTimeoutError(step, ms)), ms);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const promise = new Promise<T>((resolve, reject) => {
+    timer = setTimeout(() => reject(new StepTimeoutError(step, ms)), ms);
     work.then(
       (value) => {
         clearTimeout(timer);
@@ -67,4 +76,9 @@ export function withDeadline<T>(step: TimeoutStep, work: Promise<T>): Promise<T>
       },
     );
   });
+  return { promise, cancel: () => clearTimeout(timer) };
+}
+
+export function withDeadline<T>(step: TimeoutStep, work: Promise<T>): Promise<T> {
+  return startDeadline(step, work).promise;
 }

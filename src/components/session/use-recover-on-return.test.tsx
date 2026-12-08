@@ -3,8 +3,8 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRecoverOnReturn } from "./use-recover-on-return";
 
-function Probe({ cut, retry }: { cut: boolean; retry: () => void }) {
-  useRecoverOnReturn(cut, retry);
+function Probe({ cut, retry, hold }: { cut: boolean; retry: () => void; hold?: boolean }) {
+  useRecoverOnReturn(cut, retry, hold);
   return null;
 }
 
@@ -125,5 +125,34 @@ describe("recovering when the network returns", () => {
     fire("offline");
     fire("online");
     expect(second).toHaveBeenCalledOnce();
+  });
+
+  describe("while the student is in a Discussion (the retry would cut a live answer)", () => {
+    it("does not retry on `online` or on the tab's return", () => {
+      const retry = vi.fn();
+      render(<Probe cut hold retry={retry} />);
+      fire("online");
+      visibility("hidden");
+      visibility("visible");
+      expect(retry).not.toHaveBeenCalled();
+    });
+
+    it("adds no delayed attempt when the Discussion ends while still cut", () => {
+      const retry = vi.fn();
+      const view = render(<Probe cut hold retry={retry} />);
+      fire("online");
+      view.rerender(<Probe cut hold={false} retry={retry} />);
+      expect(retry).not.toHaveBeenCalled();
+    });
+
+    it("answers a return that comes after the Discussion ended, like any other", () => {
+      const retry = vi.fn();
+      const view = render(<Probe cut hold retry={retry} />);
+      fire("online");
+      view.rerender(<Probe cut hold={false} retry={retry} />);
+      fire("offline");
+      fire("online");
+      expect(retry).toHaveBeenCalledOnce();
+    });
   });
 });

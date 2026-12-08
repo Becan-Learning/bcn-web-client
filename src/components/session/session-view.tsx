@@ -7,7 +7,7 @@ import type { Stage as StageEngine } from "@becan/stage";
 import { useRouter } from "@/i18n/navigation";
 import { readSessionAllowance } from "@/lib/allowance/client";
 import { reachedAllowanceQuota, type UsedUpQuota } from "@/lib/allowance/presentation";
-import { needsPageReload } from "@/lib/session/chapter-files";
+import { isPoisonedChunk, needsPageReload } from "@/lib/session/chapter-files";
 import { ContentNotFoundError, type ContentOrigins } from "@/lib/session/content";
 import { dataSaverOn, whenIdle } from "@/lib/session/idle";
 import { reloadPage } from "@/lib/session/reload-page";
@@ -21,6 +21,7 @@ import { loadRoomContract } from "@/lib/session/room-contract";
 import { callTutor } from "@/lib/session/tutor-dispatch";
 import { createTutorLink, type TutorLink } from "@/lib/session/tutor-link";
 import { acquireLivekitMic, connectLivekitRoom, createAgentAudio } from "@/lib/session/tutor-room";
+import { timeoutSignal } from "@/lib/session/timeouts";
 import { useSessionTime } from "@/lib/session/use-session-time";
 import {
   getExplanationLanguage,
@@ -122,8 +123,8 @@ export function SessionView(props: SessionViewProps) {
     });
   }, [jsonOrigin, mediaOrigin, courseSlug, chapterNo]);
 
-  /* فشلٌ لا يشفى بمحاولة في الصفحة نفسها (قطعة المسرح فشلت أو علقت، `needsPageReload`): الضغطة التالية تعيد تحميل الصفحة، وهذا آمن لأنه قبل
-     `POST /sessions`. إن لم يكن متّصلًا فلا: الصفحة لن تعود، فتجرّب المحاولة هنا */
+  /* فشلٌ لا يشفى بمحاولة في الصفحة نفسها (`needsPageReload`) ولم يُعَد تحميل الصفحة عنده لأن المتصفح بلا اتصال، أو علقت وحدة المسرح مرتين متتاليتين:
+     الضغطة التالية تعيد تحميل الصفحة، وهذا آمن لأنه قبل `POST /sessions`. بلا اتصال لا: الصفحة لن تعود، فتجرّب المحاولة هنا */
   const reloadOnRetry = useRef(false);
 
   /* الجلب قبل `POST /sessions`: فصل بلا `chapter.json` «قريبًا» ولا تُفتح له حصة */
@@ -156,7 +157,7 @@ export function SessionView(props: SessionViewProps) {
       }
       if (outcome.kind === "used-up") {
         /* الخادم قد يرفض (مثلًا بحدّ أدنى للبدء) والصفحة رأت البدء متاحًا: الحالة تُعرض من الناتج نفسه بأرقام الاستخدام الحالية */
-        const allowance = await readSessionAllowance(AbortSignal.timeout(5_000));
+        const allowance = await readSessionAllowance(timeoutSignal("allowanceRead"));
         if (!allowance) throw new Error("Allowance unreadable after a used-up refusal");
         setQuota(reachedAllowanceQuota(allowance));
         setStage("used-up");
@@ -171,6 +172,14 @@ export function SessionView(props: SessionViewProps) {
         return;
       }
       console.error("Failed to open the session:", error);
+      /* قطعة رفضها وقت التشغيل لا تُفتح بغير تحميل الصفحة (فشل التسخين قبل الضغط أو فشل الآن): الضغطة نفسها تعيد التحميل بدل «جرّب مرة ثانية»
+         التي تنتظر ضغطة أخرى. لا حلقة: لا شيء بعد التحميل يفتح بلا ضغطة، فوراء كل إعادة تحميل ضغطة. وتبقى الشاشة «جارٍ التحضير» حتى يبدأ
+         التحميل. **لا يُكمَل الفتح وحده بعد التحميل** (عَلَم في `sessionStorage` مثلًا): ضغطة الطالب هي ما يفتح عنصر الصوت للتشغيل (سفاري يشترط
+         لمسة)، وفتحٌ بلا لمسة يبدأ عدّاد المنحة بصوت قد لا يُشغَّل. */
+      if (isPoisonedChunk(error) && navigator.onLine !== false) {
+        reloadPage();
+        return;
+      }
       reloadOnRetry.current = needsPageReload(error);
       setLocked(null);
       setFailed(true);
@@ -463,8 +472,9 @@ function Playing({
     };
   }, [onExit]);
 
-  /* شريط الانقطاع يضغط «حاول مرة ثانية» وحده حين تعود الشبكة (`online`) أو يعود التبويب ظاهرًا، مرة لكل عودة */
-  useRecoverOnReturn(snapshot?.error != null, actions.retry);
+  /* شريط الانقطاع يضغط «حاول مرة ثانية» وحده حين تعود الشبكة (`online`) أو يعود التبويب ظاهرًا، مرة لكل عودة، إلا والطالب في نقاش (`discussion`، وفيه
+     الإجابة الحيّة): لا يُقطع الجواب بإعادة بناء النواة */
+  useRecoverOnReturn(snapshot?.error != null, actions.retry, snapshot?.discussion != null);
 
   /* فهرس الفصل: دروسه من `chapter.json`، ومواضيع غير الجاري من `lesson.json` بالمحمِّل نفسه الذي تقرأ به النواة */
   const outlineSource = useMemo<OutlineSource>(() => ({

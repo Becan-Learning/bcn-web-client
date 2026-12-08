@@ -1,55 +1,89 @@
-import { renderToStaticMarkup } from "react-dom/server";
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { WHATSAPP } from "@/lib/data/support";
 import { TopBar } from "./top-bar";
 
-function render(locale: "ar" | "en", phase: "idle" | "cut" | "live", exit?: "leave" | "end") {
-  return renderToStaticMarkup(
-    <NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="UTC">
+afterEach(cleanup);
+
+function mount(locale: "ar" | "en", phase: "idle" | "cut" | "live", exit?: "leave" | "end") {
+  const messages = locale === "ar" ? ar : en;
+  return render(
+    <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
       <TopBar phase={phase} courseName="Calculus" chapterNo={3} exit={exit} onExit={() => {}} />
     </NextIntlClientProvider>,
   );
 }
 
+/* الاسم الكامل نصّ للقارئ (`sr-only`) و`title`، لا `aria-label`: الاسم الظاهر على `wide` («مساعدة») يطابق ما يُرى */
+const supportLink = () => screen.getByRole("link", { name: new RegExp(en.Session.supportLabel) });
+
 describe("TopBar support link", () => {
-  it.each(["idle", "cut", "live"] as const)("opens WhatsApp in a new tab before the exit button in %s", (phase) => {
-    const html = render("en", phase);
-    const link = html.match(/<a [^>]*>/)?.[0] ?? "";
-    expect(link).toContain(`href="https://wa.me/${WHATSAPP}?text=`);
-    expect(link).toContain('target="_blank"');
-    expect(link).toContain('rel="noopener noreferrer"');
-    expect(link).toContain('aria-label="Contact support on WhatsApp"');
-    expect(link).toContain('title="Contact support on WhatsApp"');
-    expect(html.indexOf("<a ")).toBeLessThan(html.indexOf("<button"));
+  it.each(["idle", "cut", "live"] as const)("opens WhatsApp in a new tab in %s", (phase) => {
+    mount("en", phase);
+    const link = supportLink();
+    expect(link.getAttribute("href")).toContain(`https://wa.me/${WHATSAPP}?text=`);
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link.getAttribute("title")).toBe(en.Session.supportLabel);
   });
 
   it("prefills the course and chapter number in both locales", () => {
-    const text = (locale: "ar" | "en") =>
-      decodeURIComponent(render(locale, "live").match(/href="[^"]*\?text=([^"]+)"/)?.[1] ?? "");
+    const text = (locale: "ar" | "en") => {
+      mount(locale, "live");
+      const href = screen.getByRole("link").getAttribute("href") ?? "";
+      cleanup();
+      return decodeURIComponent(href.match(/\?text=(.+)$/)?.[1] ?? "");
+    };
     expect(text("en")).toBe("Hello, I have a question during my session: Calculus, chapter 3");
     expect(text("ar")).toBe("السلام عليكم، عندي سؤال أثناء حصة Calculus — الفصل 3");
   });
 
-  it("uses the same ghost sizing as the exit button", () => {
-    const html = render("ar", "idle");
-    const ghost = "h-11 w-11 shrink-0 items-center justify-center rounded-pill text-ink-2 hover:bg-panel pointer-fine:md:h-8 pointer-fine:md:w-8";
-    expect(html.split(ghost).length - 1).toBe(2);
+  it("names the link for a screen reader and shows the short word Help on a wide screen", () => {
+    mount("en", "live");
+    const link = supportLink();
+    expect(link.textContent).toContain(en.Session.supportLabel);
+    expect(link.textContent).toContain(en.Session.help);
   });
 
-  it("renders the × labelled Exit by default (before a session is open)", () => {
-    const html = render("en", "idle");
-    expect(html).toContain(`aria-label="${en.Session.exit}"`);
-    expect(html).not.toContain(`aria-label="${en.Session.end}"`);
+  it("keeps the support link and the exit button touch-sized (44px) alike", () => {
+    mount("ar", "idle");
+    const exit = screen.getByRole("button");
+    const link = screen.getByRole("link");
+    for (const control of [exit, link]) {
+      expect(control.className).toContain("h-11");
+      expect(control.className).toContain("w-11");
+    }
+  });
+});
+
+describe("TopBar exit", () => {
+  it("is the first control, labelled Exit by default (before a session is open)", () => {
+    mount("en", "idle");
+    const exit = screen.getByRole("button", { name: en.Session.exit });
+    expect(exit.getAttribute("title")).toBe(en.Session.exit);
+    expect(screen.queryByRole("button", { name: en.Session.end })).toBeNull();
+    const controls = screen.getAllByRole("button");
+    expect(controls[0]).toBe(exit);
   });
 
-  it("renders the End-session button instead of the × when it ends a running session, with the same sizing", () => {
-    const html = render("en", "live", "end");
-    expect(html).toContain(`aria-label="${en.Session.end}"`);
-    expect(html).not.toContain(`aria-label="${en.Session.exit}"`);
-    const ghost = "h-11 w-11 shrink-0 items-center justify-center rounded-pill text-ink-2 hover:bg-panel pointer-fine:md:h-8 pointer-fine:md:w-8";
-    expect(html.split(ghost).length - 1).toBe(2);
+  it("is labelled End session when it ends a running session", () => {
+    mount("en", "live", "end");
+    const exit = screen.getByRole("button", { name: en.Session.end });
+    expect(exit.getAttribute("title")).toBe(en.Session.end);
+    expect(screen.queryByRole("button", { name: en.Session.exit })).toBeNull();
+  });
+});
+
+describe("TopBar before a session opens", () => {
+  it("announces the preparing state as a live status and says nothing when idle", () => {
+    mount("en", "idle");
+    expect(screen.getByRole("status").textContent).toBe("");
+    cleanup();
+    mount("en", "cut");
+    expect(screen.getByRole("status").textContent).toBe(en.Session.phase.cut);
   });
 });

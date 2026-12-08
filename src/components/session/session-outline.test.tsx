@@ -7,16 +7,16 @@ import type { SessionSnapshot } from "@becan/player";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
-import { OutlineRail, OutlineSheet, OutlineTrack, PACE_SETTLE_MS, type OutlineActions } from "./session-outline";
+import { Outline, canRestartAtNewPace, type OutlineActions } from "./session-outline";
+import type { OutlineModel } from "./session-screen";
 import { useLessonTopics, type OutlineSource } from "./use-lesson-topics";
 
-/* فهرس الفصل بأشكاله: العمود المطويّ (دوائر الدروس) يمتدّ إلى لوح الفهرس من 768px، والمسار والورقة على الجوال. */
+/* فهرس الفصل بشكليه: العمود الثابت (`wide`) ولوحه الطافي، والورقة (`sheet`) على `compact` وبملء الشاشة. الوتيرة في شريط التحكّم
+   لا هنا (`session-controls.test.tsx`). */
 
 afterEach(cleanup);
-let wide = false;
 beforeEach(() => {
-  wide = false;
-  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width") ? wide : false, addEventListener: () => {}, removeEventListener: () => {} }));
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
 });
 
 const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
@@ -38,291 +38,243 @@ const outline = (loadLesson = vi.fn(async () => lessonTwo)): OutlineSource => ({
 const actions = (): OutlineActions & { [K in keyof OutlineActions]: ReturnType<typeof vi.fn> } =>
   ({ jump: vi.fn(), setPace: vi.fn(), restartTopic: vi.fn() }) as never;
 
-function mountRail(locale: "ar" | "en" = "en", snap = snapshot(), source = outline(), a = actions(), lang: "ar" | "en" = locale) {
+
+const NOW_LABEL = "Explaining now";
+
+/** الفهرس كما تشغّله الشاشة (`useOutlineState`): حالة الفتح، ومن فتحه يستعيد التركيز عند الإغلاق، والمواضيع تُجلب مع العمود دائمًا
+    ومع الورقة حين تُفتح */
+function Screen({
+  arrangement,
+  snap,
+  source,
+  a,
+  lang,
+  live = false,
+  locale,
+}: {
+  arrangement: "wide" | "sheet";
+  snap: SessionSnapshot;
+  source: OutlineSource;
+  a: OutlineActions;
+  lang: "ar" | "en";
+  live?: boolean;
+  locale: "ar" | "en";
+}) {
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  const topics = useLessonTopics(source, arrangement === "wide" || open, snap.manifest);
+  const openFrom = (element: HTMLElement) => {
+    opener.current = element;
+    setOpen(true);
+  };
+  const model: OutlineModel = { open, setOpen, openFrom, opener: () => opener.current, source, actions: a, topics, live, nowLabel: NOW_LABEL };
+  return (
+    <div dir={locale === "ar" ? "rtl" : "ltr"}>
+      <button type="button" onClick={(event) => openFrom(event.currentTarget)}>Open from the bar</button>
+      <Outline model={model} arrangement={arrangement} snapshot={snap} lang={lang} courseName="Calculus" chapterNo={1} />
+    </div>
+  );
+}
+
+function mount(arrangement: "wide" | "sheet", { locale = "en", snap = snapshot(), source = outline(), a = actions(), lang = locale, live = false }: {
+  locale?: "ar" | "en";
+  snap?: SessionSnapshot;
+  source?: OutlineSource;
+  a?: ReturnType<typeof actions>;
+  lang?: "ar" | "en";
+  live?: boolean;
+} = {}) {
   const messages = locale === "ar" ? ar : en;
-  const view = render(
+  render(
     <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
-      <div dir={locale === "ar" ? "rtl" : "ltr"}>
-        <RailIn snap={snap} source={source} a={a} lang={lang} />
-      </div>
+      <Screen arrangement={arrangement} snap={snap} source={source} a={a} lang={lang} live={live} locale={locale} />
     </NextIntlClientProvider>,
   );
-  return { a, t: messages.Session, view };
-}
-/** العمود كما تشغّله الشاشة: حالة الفتح، ومن فتحه يستعيد التركيز عند الطيّ */
-function RailIn({ lang, ...props }: { snap: SessionSnapshot; source: OutlineSource; a: OutlineActions; lang: "ar" | "en" }) {
-  const [expanded, setExpanded] = useState(false);
-  const opener = useRef<HTMLElement | null>(null);
-  const topics = useLessonTopics(props.source, expanded, props.snap.manifest);
-  return (
-    <OutlineRail
-      snapshot={props.snap} lang={lang} outline={props.source} actions={props.a} topics={topics} expanded={expanded}
-      onExpand={(element) => { opener.current = element; setExpanded(true); }}
-      onFold={() => setExpanded(false)} returnFocus={() => opener.current}
-    />
-  );
+  return { a, t: messages.Session };
 }
 
-const expand = () => userEvent.click(screen.getByRole("button", { name: en.Session.openOutline }));
+const railButton = () => screen.getByRole("button", { name: en.Session.outline });
 const panel = () => screen.getByRole("region", { name: en.Session.outlineTitle });
 
-describe("the folded rail", () => {
-  it("is folded by default: the old Lessons column with one numbered circle per Lesson, the current one marked, and no outline yet", () => {
-    const loadLesson = vi.fn(async () => lessonTwo);
-    mountRail("en", snapshot(), outline(loadLesson));
+describe("the wide rail", () => {
+  it("is a fixed column with the Outline button and the Chapter's position, and the panel is closed", async () => {
+    mount("wide");
     const rail = screen.getByRole("navigation", { name: en.Session.outlineList });
-    expect(within(rail).getByText(en.Session.lessonsShort)).toBeTruthy();
-    expect(within(rail).getByText("1/2")).toBeTruthy();
-    const pips = within(rail).getAllByRole("button").slice(1);
-    expect(pips.map((pip) => pip.getAttribute("aria-label"))).toEqual(["1. First — Studying now", "2. Second — Not started"]);
-    expect(pips[0]!.getAttribute("aria-current")).toBe("step");
-    expect(screen.getByRole("button", { name: en.Session.openOutline }).getAttribute("aria-expanded")).toBe("false");
+    expect(within(rail).getByRole("button", { name: en.Session.outline }).getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("region")).toBeNull();
-    expect(loadLesson).not.toHaveBeenCalled();
+    /* مواضيع الفصل كلها (الجاري من اللقطة والبقية مجلوبة): موضع الطالب مكتوبًا لقارئ الشاشة */
+    expect(await within(rail).findByRole("img", { name: "Topic 1 of 3 in this chapter" })).toBeTruthy();
+    expect(within(rail).getByText("1/3")).toBeTruthy();
   });
 
-  it("jumps to a Lesson's start from its circle", async () => {
-    const { a } = mountRail();
-    await userEvent.click(screen.getByRole("button", { name: "2. Second — Not started" }));
-    expect(a.jump).toHaveBeenCalledExactlyOnceWith({ lesson: "l2" });
+  it("says how many topics there are when none is playing", async () => {
+    mount("wide", { snap: snapshot({ phase: "greeting", lesson: "l1", topic: null }) });
+    expect(await screen.findByRole("img", { name: "3 topics in this chapter" })).toBeTruthy();
   });
 
-  it("marks every Lesson finished, with a check and not by colour alone, once the Chapter is", () => {
-    mountRail("en", snapshot({ phase: "greeting", topic: null, resume: { lesson: "l2", topic: "c", finished: true } }));
-    expect(screen.getByRole("button", { name: "2. Second — Finished" }).querySelector("svg")).toBeTruthy();
+  it("fetches the Lessons that are not playing as soon as it is shown, once each", async () => {
+    const loadLesson = vi.fn(async () => lessonTwo);
+    mount("wide", { source: outline(loadLesson) });
+    await screen.findByRole("img", { name: "Topic 1 of 3 in this chapter" });
+    expect(loadLesson).toHaveBeenCalledOnce();
   });
 });
 
-describe("the expanded outline", () => {
-  it("expands in place of the rail into the outline: Pace, then every Lesson with its Topics, the others fetched on expanding", async () => {
-    const loadLesson = vi.fn(async () => lessonTwo);
-    mountRail("en", snapshot(), outline(loadLesson));
-    await expand();
-    expect(screen.queryByRole("navigation", { name: en.Session.outlineList })?.closest("section")).toBe(panel());
-    expect(within(panel()).getByRole("radiogroup", { name: en.Session.pace })).toBeTruthy();
+describe("the floating panel", () => {
+  it("opens beside the rail on a click with the chapter summary, every Lesson and its Topics, and marks the Topic playing", async () => {
+    mount("wide", { live: true });
+    await userEvent.click(railButton());
+    expect(railButton().getAttribute("aria-expanded")).toBe("true");
+    expect(within(panel()).getByRole("heading", { name: en.Session.outlineTitle })).toBeTruthy();
+    expect(within(panel()).getByText("Chapter 1 · 2 lessons · 3 topics")).toBeTruthy();
     expect(await within(panel()).findByRole("button", { name: "Gamma" })).toBeTruthy();
-    expect(loadLesson).toHaveBeenCalledOnce();
-    expect(within(panel()).getByRole("button", { name: "Alpha" }).getAttribute("aria-current")).toBe("true");
-    expect(within(panel()).getByRole("button", { name: "Beta" }).hasAttribute("aria-current")).toBe(false);
+    const alpha = within(panel()).getByRole("button", { name: /Alpha/ });
+    expect(alpha.getAttribute("aria-current")).toBe("step");
+    expect(alpha.textContent).toContain(NOW_LABEL);
+    expect(within(panel()).getByRole("button", { name: /Beta/ }).hasAttribute("aria-current")).toBe(false);
     expect(within(panel()).getByRole("button", { name: "Start lesson: Second" })).toBeTruthy();
   });
 
-  it("is a panel in the page, not a dialog: focus goes to its fold button, Escape folds it and gives focus back to the rail's button", async () => {
-    mountRail();
-    const trigger = screen.getByRole("button", { name: en.Session.openOutline });
-    await userEvent.click(trigger);
+  it("is a panel in the page, not a dialog: a keyboard open moves focus into it, and Escape folds it and gives focus back to the rail's button", async () => {
+    mount("wide");
+    railButton().focus();
+    await userEvent.keyboard("{Enter}");
     expect(screen.queryByRole("dialog")).toBeNull();
-    const fold = screen.getByRole("button", { name: en.Session.closeOutline });
-    expect(fold.getAttribute("aria-expanded")).toBe("true");
-    expect(document.activeElement).toBe(fold);
+    const close = within(panel()).getByRole("button", { name: en.Session.closeOutline });
+    expect(document.activeElement).toBe(close);
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("region")).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.openOutline }));
+    expect(document.activeElement).toBe(railButton());
   });
 
-  it("fetches the other Lessons once, however often it expands", async () => {
-    const loadLesson = vi.fn(async () => lessonTwo);
-    mountRail("en", snapshot(), outline(loadLesson));
-    for (let i = 0; i < 2; i++) {
-      await expand();
-      await screen.findByRole("button", { name: "Gamma" });
-      await userEvent.click(screen.getByRole("button", { name: en.Session.closeOutline }));
-    }
-    expect(loadLesson).toHaveBeenCalledOnce();
+  it("keeps focus on the rail's button when a pointer opens it, and Escape from there folds it", async () => {
+    mount("wide");
+    await userEvent.click(railButton());
+    expect(document.activeElement).toBe(railButton());
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("region")).toBeNull();
   });
 
-  it("jumps to a Topic's start or a Lesson's start; folds afterwards on a tablet, where it floats over the Stage, and stays open where it is docked", async () => {
-    const { a } = mountRail();
-    await expand();
-    await userEvent.click(await screen.findByRole("button", { name: "Gamma" }));
+  it("folds on the close button, and a click on the rail's button again", async () => {
+    mount("wide");
+    await userEvent.click(railButton());
+    await userEvent.click(screen.getByRole("button", { name: en.Session.closeOutline }));
+    expect(screen.queryByRole("region")).toBeNull();
+    await userEvent.click(railButton());
+    expect(screen.getByRole("region")).toBeTruthy();
+    await userEvent.click(railButton());
+    expect(screen.queryByRole("region")).toBeNull();
+  });
+
+  it("folds on a click anywhere outside the button and the panel", async () => {
+    mount("wide");
+    await userEvent.click(railButton());
+    await userEvent.click(within(panel()).getByRole("heading"));
+    expect(screen.getByRole("region")).toBeTruthy();
+    await userEvent.click(document.body);
+    expect(screen.queryByRole("region")).toBeNull();
+  });
+
+  it("opens when the mouse rests on the button and folds a moment after it leaves both the button and the panel", async () => {
+    mount("wide");
+    await userEvent.hover(railButton());
+    await waitFor(() => expect(screen.getByRole("region")).toBeTruthy(), { timeout: 1000 });
+    await userEvent.unhover(railButton());
+    await waitFor(() => expect(screen.queryByRole("region")).toBeNull(), { timeout: 1500 });
+  });
+
+  it("stays open when the mouse moves from the button onto the panel", async () => {
+    mount("wide");
+    await userEvent.hover(railButton());
+    await waitFor(() => expect(screen.getByRole("region")).toBeTruthy(), { timeout: 1000 });
+    await userEvent.unhover(railButton());
+    await userEvent.hover(panel());
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(screen.getByRole("region")).toBeTruthy();
+  });
+
+  it("keeps a panel the mouse opened on the first click, and folds it on the next", async () => {
+    mount("wide");
+    await userEvent.hover(railButton());
+    await waitFor(() => expect(screen.getByRole("region")).toBeTruthy(), { timeout: 1000 });
+    await userEvent.click(railButton());
+    expect(screen.getByRole("region")).toBeTruthy();
+    await userEvent.click(railButton());
+    expect(screen.queryByRole("region")).toBeNull();
+  });
+
+  it("jumps to a Topic's start or a Lesson's start, and folds so the Stage shows again", async () => {
+    const { a } = mount("wide");
+    await userEvent.click(railButton());
+    await userEvent.click(await within(panel()).findByRole("button", { name: "Gamma" }));
     expect(a.jump).toHaveBeenCalledExactlyOnceWith({ lesson: "l2", topic: "c" });
     expect(screen.queryByRole("region")).toBeNull();
 
-    wide = true;
-    await expand();
-    await userEvent.click(await screen.findByRole("button", { name: "Start lesson: Second" }));
+    await userEvent.click(railButton());
+    await userEvent.click(within(panel()).getByRole("button", { name: "Start lesson: Second" }));
     expect(a.jump).toHaveBeenLastCalledWith({ lesson: "l2" });
-    expect(panel()).toBeTruthy();
+    expect(screen.queryByRole("region")).toBeNull();
   });
 
   it("marks the Lesson, not a Topic, as current at a Lesson's intro", async () => {
-    mountRail("en", snapshot({ phase: "intro", topic: null }));
-    await expand();
-    expect(screen.getByRole("button", { name: "Start lesson: First" }).getAttribute("aria-current")).toBe("true");
-    expect(screen.getByRole("button", { name: "Alpha" }).hasAttribute("aria-current")).toBe(false);
+    mount("wide", { snap: snapshot({ phase: "intro", topic: null }) });
+    await userEvent.click(railButton());
+    expect(within(panel()).getByRole("button", { name: "Start lesson: First" }).getAttribute("aria-current")).toBe("true");
+    expect(within(panel()).getByRole("button", { name: "Alpha" }).hasAttribute("aria-current")).toBe(false);
   });
 
   it("says when a Lesson's Topics did not load and fetches them again on retry, leaving the Lesson itself jumpable", async () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     const loadLesson = vi.fn().mockRejectedValueOnce(new Error("network")).mockResolvedValue(lessonTwo);
-    const { a } = mountRail("en", snapshot(), outline(loadLesson));
-    await expand();
-    expect((await screen.findByRole("alert")).textContent).toBe(en.Session.topicsFailed);
-    await userEvent.click(screen.getByRole("button", { name: en.Session.retry }));
-    expect(await screen.findByRole("button", { name: "Gamma" })).toBeTruthy();
+    const { a } = mount("wide", { source: outline(loadLesson) });
+    await userEvent.click(railButton());
+    expect((await within(panel()).findByRole("alert")).textContent).toBe(en.Session.topicsFailed);
+    await userEvent.click(within(panel()).getByRole("button", { name: en.Session.retry }));
+    expect(await within(panel()).findByRole("button", { name: "Gamma" })).toBeTruthy();
     expect(loadLesson).toHaveBeenCalledTimes(2);
-    await userEvent.click(screen.getByRole("button", { name: "Start lesson: Second" }));
+    await userEvent.click(within(panel()).getByRole("button", { name: "Start lesson: Second" }));
     expect(a.jump).toHaveBeenCalledWith({ lesson: "l2" });
     consoleError.mockRestore();
   });
 
-  it("labels the list landmark differently from the panel, and announces the loading of Topics politely", async () => {
+  it("announces the loading of Topics politely, and stops when they arrive", async () => {
     let finish!: (m: never) => void;
     const loadLesson = vi.fn(() => new Promise<never>((resolve) => { finish = resolve; }));
-    mountRail("en", snapshot(), outline(loadLesson as never));
-    await expand();
-    expect(within(panel()).getByRole("navigation", { name: en.Session.outlineList })).toBeTruthy();
-    const live = panel().querySelector('[aria-live="polite"]');
-    expect(live?.textContent).toBe(en.Session.topicsLoading);
+    mount("wide", { source: outline(loadLesson as never) });
+    await userEvent.click(railButton());
+    const live = () => panel().querySelector('[aria-live="polite"]');
+    expect(live()?.textContent).toBe(en.Session.topicsLoading);
     finish(lessonTwo);
-    await waitFor(() => expect(panel().querySelector('[aria-live="polite"]')?.textContent).toBe(""));
+    await waitFor(() => expect(live()?.textContent).toBe(""));
   });
 });
 
-describe("the Pace in the outline", () => {
-  it("lists the three Paces with the Session's Pace checked, and changes it", async () => {
-    const { a } = mountRail();
-    await expand();
-    const group = screen.getByRole("radiogroup", { name: en.Session.pace });
-    expect(within(group).getAllByRole("radio").map((r) => r.textContent)).toEqual(["Detailed", "Standard", "Revision"]);
-    expect(within(group).getByRole("radio", { name: "Standard" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText(en.Session.paceHint)).toBeTruthy();
-    await userEvent.click(within(group).getByRole("radio", { name: "Revision" }));
-    await waitFor(() => expect(a.setPace).toHaveBeenCalledExactlyOnceWith("revision"));
-    expect(panel()).toBeTruthy();
+describe("the sheet", () => {
+  it("renders nothing until it is opened, and then is a dialog with the course, the chapter, the explanation language and the support link", async () => {
+    mount("sheet");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Open from the bar" }));
+    const dialog = screen.getByRole("dialog", { name: en.Session.outlineTitle });
+    expect(within(dialog).getByText("Calculus · Chapter 1")).toBeTruthy();
+    expect(within(dialog).getByText(en.Session.explainedIn.en)).toBeTruthy();
+    const help = within(dialog).getByRole("link", { name: en.Session.help });
+    expect(help.getAttribute("target")).toBe("_blank");
+    expect(help.getAttribute("href")).toContain("https://wa.me/");
   });
 
-  it("changes the Pace by keyboard", async () => {
-    const { a } = mountRail();
-    await expand();
-    screen.getByRole("radio", { name: "Standard" }).focus();
-    await userEvent.keyboard("{ArrowRight}");
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Revision" })));
-    await userEvent.keyboard(" ");
-    await waitFor(() => expect(a.setPace).toHaveBeenCalledExactlyOnceWith("revision"));
+  it("fetches the other Lessons only once it opens", async () => {
+    const loadLesson = vi.fn(async () => lessonTwo);
+    mount("sheet", { source: outline(loadLesson) });
+    expect(loadLesson).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Open from the bar" }));
+    expect(await screen.findByRole("button", { name: "Gamma" })).toBeTruthy();
+    expect(loadLesson).toHaveBeenCalledOnce();
   });
 
-  it("changes the Pace once when the choice moves across the options, with the last stop's value", async () => {
-    const { a } = mountRail();
-    await expand();
-    for (const name of ["Detailed", "Revision", "Detailed", "Revision"]) await userEvent.click(screen.getByRole("radio", { name }));
-    expect(screen.getByRole("radio", { name: "Revision" }).getAttribute("aria-checked")).toBe("true");
-    expect(a.setPace).not.toHaveBeenCalled();
-    await waitFor(() => expect(a.setPace).toHaveBeenCalledOnce());
-    expect(a.setPace).toHaveBeenCalledWith("revision");
-    await new Promise((resolve) => setTimeout(resolve, PACE_SETTLE_MS + 100));
-    expect(a.setPace).toHaveBeenCalledOnce();
-  });
-
-  it("writes nothing when the choice settles back on the Session's own Pace", async () => {
-    const { a } = mountRail();
-    await expand();
-    await userEvent.click(screen.getByRole("radio", { name: "Revision" }));
-    await userEvent.click(screen.getByRole("radio", { name: "Standard" }));
-    await new Promise((resolve) => setTimeout(resolve, PACE_SETTLE_MS + 100));
-    expect(a.setPace).not.toHaveBeenCalled();
-  });
-
-  it("takes an unsettled choice as the decision when the outline folds", async () => {
-    const { a } = mountRail();
-    await expand();
-    await userEvent.click(screen.getByRole("radio", { name: "Detailed" }));
-    await userEvent.keyboard("{Escape}");
-    expect(a.setPace).toHaveBeenCalledExactlyOnceWith("detailed");
-  });
-
-  it("keeps 44px touch targets on the Pace options at every width", async () => {
-    mountRail();
-    await expand();
-    for (const radio of screen.getAllByRole("radio")) {
-      expect(radio.className).toContain("h-11");
-      expect(radio.className).not.toMatch(/md:h-/);
-    }
-  });
-
-  it("offers to restart the Topic when its Pace differs from the Session's", async () => {
-    const { a } = mountRail("en", snapshot({ pace: "revision", topicPace: "standard" }));
-    await expand();
-    await userEvent.click(within(panel()).getByRole("button", { name: en.Session.restartTopic }));
-    expect(a.restartTopic).toHaveBeenCalledOnce();
-  });
-});
-
-describe("right-to-left and left-to-right", () => {
-  /* الاتجاه يرثه العمود من الصفحة: لا `dir` ثابت عليه، ولا خاصية فيزيائية (يسار/يمين) في أصنافه */
-  const physical = /(^|\s)(ml|mr|pl|pr|left|right|border-l|border-r|rounded-l|rounded-r|text-left|text-right)-/;
-
-  it.each(["ar", "en"] as const)("in %s: sits on the start edge with logical properties only, and its chevron points where the panel opens", async (locale) => {
-    const t = (locale === "ar" ? ar : en).Session;
-    mountRail(locale, snapshot(), outline(), actions(), locale);
-    const rail = screen.getByRole("navigation", { name: t.outlineList });
-    const open = screen.getByRole("button", { name: t.openOutline });
-    /* مطويًّا: يشير إلى نهاية السطر (حيث يمتدّ اللوح)، بدوران يتبع الاتجاه */
-    expect(open.querySelector("svg")!.getAttribute("class")).toContain("ltr:-rotate-90 rtl:rotate-90");
-    for (const element of [rail, ...rail.querySelectorAll("*")]) {
-      expect(element.getAttribute("class") ?? "").not.toMatch(physical);
-      expect(element.hasAttribute("dir")).toBe(false);
-    }
-    await userEvent.click(open);
-    const section = screen.getByRole("region", { name: t.outlineTitle });
-    expect(section.className).toContain("start-0");
-    /* ممدودًا: زرّ الطيّ يشير إلى البداية */
-    expect(screen.getByRole("button", { name: t.closeOutline }).querySelector("svg")!.getAttribute("class")).toContain("ltr:rotate-90 rtl:-rotate-90");
-    for (const element of [section, ...section.querySelectorAll("*")]) {
-      expect(element.getAttribute("class") ?? "").not.toMatch(physical);
-    }
-    /* الأرقام لاتينية، والعناوين تبدأ من بداية السطر */
-    expect(within(section).getByRole("button", { name: t.jumpLesson.replace("{lesson}", locale === "ar" ? "الثاني" : "Second") }).textContent).toMatch(/^2/);
-    expect(section.textContent).not.toMatch(/[٠-٩]/);
-  });
-
-  it("gives a Lesson title in the other language its own direction inside the page's", async () => {
-    mountRail("en", snapshot(), outline(), actions(), "ar");
-    await userEvent.click(screen.getByRole("button", { name: en.Session.openOutline }));
-    const title = await screen.findByText("الثاني");
-    expect(title.getAttribute("lang")).toBe("ar");
-    expect(title.getAttribute("dir")).toBe("rtl");
-    expect(title.className).toContain("text-start");
-  });
-});
-
-describe("on a phone", () => {
-  function Phone({ a, source }: { a: OutlineActions; source: OutlineSource }) {
-    const [open, setOpen] = useState(false);
-    const opener = useRef<HTMLElement | null>(null);
-    const snap = snapshot();
-    const topics = useLessonTopics(source, open, snap.manifest);
-    return (
-      <>
-        <OutlineTrack snapshot={snap} lang="en" outline={source} actions={a} open={open} onOpen={(element) => { opener.current = element; setOpen(true); }} />
-        <OutlineSheet
-          open={open} onOpenChange={setOpen} onCloseAutoFocus={(event) => { event.preventDefault(); opener.current?.focus(); }}
-          snapshot={snap} lang="en" outline={source} actions={a} topics={topics}
-        />
-      </>
-    );
-  }
-  const mountPhone = (a = actions()) => {
-    render(
-      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-        <Phone a={a} source={outline()} />
-      </NextIntlClientProvider>,
-    );
-    return a;
-  };
-
-  it("shows the Lessons as a track of circles that jump to a Lesson", async () => {
-    const a = mountPhone();
-    const track = screen.getByRole("list", { name: en.Session.outlineList });
-    expect(within(track).getAllByRole("button")).toHaveLength(2);
-    await userEvent.click(within(track).getByRole("button", { name: "2. Second — Not started" }));
-    expect(a.jump).toHaveBeenCalledWith({ lesson: "l2" });
-  });
-
-  it("opens the outline as a sheet that traps focus, closes on a jump and gives focus back", async () => {
-    const a = mountPhone();
-    const trigger = screen.getByRole("button", { name: en.Session.openOutline });
-    await userEvent.click(trigger);
+  it("traps focus, closes on a jump to a Topic and gives focus back to what opened it", async () => {
+    const { a } = mount("sheet");
+    const opener = screen.getByRole("button", { name: "Open from the bar" });
+    await userEvent.click(opener);
     const dialog = screen.getByRole("dialog", { name: en.Session.outlineTitle });
     expect(dialog.contains(document.activeElement)).toBe(true);
     for (let i = 0; i < 8; i++) {
@@ -332,15 +284,117 @@ describe("on a phone", () => {
     await userEvent.click(await within(dialog).findByRole("button", { name: "Gamma" }));
     expect(a.jump).toHaveBeenCalledWith({ lesson: "l2", topic: "c" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(document.activeElement).toBe(trigger);
+    expect(document.activeElement).toBe(opener);
   });
 
-  it("takes an unsettled Pace as the decision when the sheet closes on Escape", async () => {
-    const a = mountPhone();
-    await userEvent.click(screen.getByRole("button", { name: en.Session.openOutline }));
-    await userEvent.click(screen.getByRole("radio", { name: "Detailed" }));
+  it("closes on Escape and on its close button, returning focus to the opener each time", async () => {
+    mount("sheet");
+    const opener = screen.getByRole("button", { name: "Open from the bar" });
+    await userEvent.click(opener);
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(a.setPace).toHaveBeenCalledExactlyOnceWith("detailed");
+    expect(document.activeElement).toBe(opener);
+    await userEvent.click(opener);
+    await userEvent.click(screen.getByRole("button", { name: en.Session.closeOutline }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("shows the Chapter's progress and the Lessons with Topics, the playing Topic marked", async () => {
+    mount("sheet", { live: true });
+    await userEvent.click(screen.getByRole("button", { name: "Open from the bar" }));
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByText("Topic 1 of 3 in this chapter")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: /Alpha/ }).getAttribute("aria-current")).toBe("step");
+    expect(within(dialog).getAllByRole("list").length).toBeGreaterThan(1);
+  });
+});
+
+describe("right-to-left and left-to-right", () => {
+  /* الاتجاه يرثه العمود من الصفحة: لا `dir` ثابت عليه، ولا خاصية فيزيائية (يسار/يمين) في أصنافه */
+  const physical = /(^|\s)(ml|mr|pl|pr|left|right|border-l|border-r|rounded-l|rounded-r|text-left|text-right)-/;
+
+  it.each(["ar", "en"] as const)("in %s: the rail and the panel use logical properties only and no fixed direction, with Latin digits", async (locale) => {
+    const t = (locale === "ar" ? ar : en).Session;
+    mount("wide", { locale });
+    const rail = screen.getByRole("navigation", { name: t.outlineList });
+    for (const element of [rail, ...rail.querySelectorAll("*")]) {
+      expect(element.getAttribute("class") ?? "").not.toMatch(physical);
+      expect(element.hasAttribute("dir")).toBe(false);
+    }
+    await userEvent.click(screen.getByRole("button", { name: t.outline }));
+    const section = screen.getByRole("region", { name: t.outlineTitle });
+    expect(section.className).toContain("start-[calc(100%+1rem)]");
+    await within(section).findByRole("button", { name: "Gamma" });
+    for (const element of [section, ...section.querySelectorAll("*")]) {
+      expect(element.getAttribute("class") ?? "").not.toMatch(physical);
+    }
+    expect(section.textContent).not.toMatch(/[٠-٩]/);
+  });
+
+  it("gives a Lesson title in the other language its own direction inside the page's", async () => {
+    mount("wide", { locale: "en", lang: "ar" });
+    await userEvent.click(railButton());
+    const title = await screen.findByText("الثاني");
+    expect(title.getAttribute("lang")).toBe("ar");
+    expect(title.getAttribute("dir")).toBe("rtl");
+  });
+});
+
+describe("where each Topic stands in the outline (before, now, after)", () => {
+  /** موضع الموضوع كما يراه الطالب: الجاري `aria-current="step"`، وما قبله قرص ممتلئ، وما بعده دائرة فارغة */
+  const place = (title: string) => {
+    const row = within(screen.getByRole("dialog")).getByRole("button", { name: new RegExp(title) });
+    if (row.getAttribute("aria-current") === "step") return "now";
+    const marker = row.querySelector('[aria-hidden="true"]');
+    return marker?.querySelector(".border-ink-2") ? "before" : marker?.querySelector(".border-ink-3") || marker?.classList.contains("border-ink-3") ? "after" : "unknown";
+  };
+  const places = async (snap: SessionSnapshot) => {
+    /* كل درس يُجلب بمواضيعه هو، والجاري يأخذها من اللقطة */
+    mount("sheet", { snap, source: outline(vi.fn(async (lesson: { slug: string }) => (lesson.slug === "l1" ? lessonOne : lessonTwo)) as never) });
+    await userEvent.click(screen.getByRole("button", { name: "Open from the bar" }));
+    for (const name of ["Alpha", "Beta", "Gamma"]) await within(screen.getByRole("dialog")).findByRole("button", { name: new RegExp(name) });
+    return { alpha: place("Alpha"), beta: place("Beta"), gamma: place("Gamma") };
+  };
+
+  it("marks the Topics before the playing one, the playing one, and the ones after it, across Lessons", async () => {
+    expect(await places(snapshot({ topic: "a" }))).toEqual({ alpha: "now", beta: "after", gamma: "after" });
+  });
+
+  it("moves the mark to the next Topic in the same Lesson", async () => {
+    expect(await places(snapshot({ topic: "b" }))).toEqual({ alpha: "before", beta: "now", gamma: "after" });
+  });
+
+  it("marks every Topic of an earlier Lesson as before when a later Lesson is playing", async () => {
+    expect(await places(snapshot({ lesson: "l2", manifest: lessonTwo, topic: "c" }))).toEqual({ alpha: "before", beta: "before", gamma: "now" });
+  });
+
+  it("marks the earlier Lessons before and the playing Lesson with the later ones after, while a Lesson plays its introduction (no Topic)", async () => {
+    expect(await places(snapshot({ lesson: "l2", manifest: lessonTwo, topic: null }))).toEqual({ alpha: "before", beta: "before", gamma: "after" });
+    cleanup();
+    expect(await places(snapshot({ phase: "greeting", lesson: "l1", topic: null }))).toEqual({ alpha: "after", beta: "after", gamma: "after" });
+  });
+
+  it("marks the whole Lesson before, and the next one after, at a Lesson end", async () => {
+    expect(await places(snapshot({ phase: "lesson-end", topic: null }))).toEqual({ alpha: "before", beta: "before", gamma: "after" });
+  });
+
+  it("marks every Topic before and none as now at the Chapter end", async () => {
+    expect(await places(snapshot({ phase: "chapter-end", lesson: "l2", manifest: lessonTwo, topic: null }))).toEqual({ alpha: "before", beta: "before", gamma: "before" });
+    expect(screen.getByRole("dialog").querySelector('[aria-current="step"]')).toBeNull();
+  });
+
+  it("counts the position in the Chapter from the playing Topic", async () => {
+    mount("wide", { snap: snapshot({ topic: "b" }) });
+    expect(await screen.findByRole("img", { name: "Topic 2 of 3 in this chapter" })).toBeTruthy();
+  });
+});
+
+describe("canRestartAtNewPace", () => {
+  it("is true only when the playing Topic's Pace differs from the Session's", () => {
+    expect(canRestartAtNewPace(snapshot({ pace: "revision", topicPace: "standard" }))).toBe(true);
+    expect(canRestartAtNewPace(snapshot({ pace: "standard", topicPace: "standard" }))).toBe(false);
+    expect(canRestartAtNewPace(snapshot({ pace: "revision", topicPace: null }))).toBe(false);
+    expect(canRestartAtNewPace(snapshot({ pace: "revision", topic: null, topicPace: "standard" }))).toBe(false);
   });
 });

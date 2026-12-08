@@ -8,7 +8,7 @@ import { useCallback, useSyncExternalStore } from "react";
    الترطيب عند من فعّل «تقليل الحركة».
 
    لقطة الخادم false وتُستعمل أثناء الترطيب نفسه، ثم يصحّح React القيمة
-   برسمٍ ثانٍ — النمط نفسه في use-is-mobile. */
+   برسمٍ ثانٍ — النمط نفسه في use-session-layout. */
 const REDUCE_MQ = "(prefers-reduced-motion: reduce)";
 
 export function useReducedMotion() {

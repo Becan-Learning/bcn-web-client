@@ -14,7 +14,7 @@ import {
 } from "@/components/becan/icons";
 import { PrimaryButton, QuietLink, Section } from "@/components/becan/kit";
 import { BecanMorph } from "@/components/becan/becan-morph";
-import { getPlans, getViewer } from "@/lib/plans/server";
+import { getPlans } from "@/lib/plans/server";
 import { PlanCard } from "@/app/[locale]/plans/plan-card";
 import { FAQ } from "@/lib/data/faq";
 import { FaqItem } from "@/app/[locale]/faq/faq-item";
@@ -485,15 +485,20 @@ export async function Proof() {
    والمقارنة الكاملة خلف رابط «قارن الباقات» تحت الشبكة. والمجانية
    تقود الزائر إلى `/join` والطالب إلى مقرراته، كما في `/plans`.
 
+   **القسم ثابت (لا قراءة للكوكي هنا)**: يُرسم زرّ الباقة المجانية
+   بنسخة الزائر، ويبدّله مكوّن عميل (`ViewerSwap`) بنسخة الطالب بعد
+   التركيب. هذا هو كل ما يغيّره الطالب في اللاندينج؛ لا وسم «الحالية»
+   هنا فلا حاجة إلى باقته. قراءة `getViewer()` هنا كانت تجعل الصفحة
+   كلّها ديناميكية.
+
    **لا عدد فصول في البطاقة**، والدقائق وترجمتها إلى ساعات باقيتان —
    البريف يشترط الترجمة. والباقات من الخادم (`getPlans`): إن تعذّرت
    قراءتها يختفي القسم كلّه ولا تتأثر بقية الصفحة. */
 
 export async function Pricing() {
-  const [t, result, viewer] = await Promise.all([
+  const [t, result] = await Promise.all([
     getTranslations("Landing.Sections"),
     getPlans(),
-    getViewer(),
   ]);
   if (!result.ok) return null;
   return (
@@ -510,9 +515,9 @@ export async function Pricing() {
           <li key={plan.id}>
             <PlanCard
               plan={plan}
-              href={plan.price === 0 ? (viewer.signedIn ? "/home" : "/join") : `/checkout?plan=${plan.id}`}
+              href={plan.price === 0 ? "/join" : `/checkout?plan=${plan.id}`}
               showBadge={plan.featured}
-              freeAction={viewer.signedIn ? "home" : "start"}
+              freeAction="viewer"
             />
           </li>
         ))}

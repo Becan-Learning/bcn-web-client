@@ -7,8 +7,9 @@ import en from "../../../../messages/en.json";
 import type { PlanView } from "@/lib/plans/view";
 import { Pricing } from "./sections";
 
-const mocks = vi.hoisted(() => ({ plans: vi.fn(), viewer: vi.fn() }));
-vi.mock("@/lib/plans/server", () => ({ getPlans: mocks.plans, getViewer: mocks.viewer }));
+const mocks = vi.hoisted(() => ({ plans: vi.fn() }));
+/* لا `getViewer` هنا عمدًا: قراءته (ترويسات الطلب) تجعل اللاندينج ديناميكية. */
+vi.mock("@/lib/plans/server", () => ({ getPlans: mocks.plans }));
 vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace: string) => createTranslator({ locale: "ar", messages: ar, namespace } as never),
 }));
@@ -24,7 +25,6 @@ const plan = (id: string, price: number): PlanView => ({ id, name: { ar: id, en:
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.viewer.mockResolvedValue({ signedIn: false, planId: null });
 });
 
 describe("landing Pricing section", () => {
@@ -38,19 +38,12 @@ describe("landing Pricing section", () => {
     expect(en.Landing.Sections.pricingNote).toContain("30 days");
   });
 
-  it("sends paid tiers to checkout and the free tier to /join for a visitor", async () => {
+  it("sends paid tiers to checkout and the free tier to /join, leaving the signed-in swap to the card", async () => {
     mocks.plans.mockResolvedValue({ ok: true, plans: [plan("free", 0), plan("lite", 90), plan("pro", 149)] });
     const html = renderToStaticMarkup(await Pricing());
-    expect(html).toContain('data-plan="free" data-href="/join" data-free-action="start"');
+    expect(html).toContain('data-plan="free" data-href="/join" data-free-action="viewer"');
     expect(html).toContain('data-plan="lite" data-href="/checkout?plan=lite"');
     expect(html).toContain('data-plan="pro" data-href="/checkout?plan=pro"');
-  });
-
-  it("sends the free tier to /home for a signed-in student", async () => {
-    mocks.plans.mockResolvedValue({ ok: true, plans: [plan("free", 0), plan("lite", 90)] });
-    mocks.viewer.mockResolvedValue({ signedIn: true, planId: "free" });
-    const html = renderToStaticMarkup(await Pricing());
-    expect(html).toContain('data-plan="free" data-href="/home" data-free-action="home"');
   });
 
   it("adds one compare link to /plans under the grid", async () => {

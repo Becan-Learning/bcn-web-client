@@ -76,7 +76,7 @@ export function HighlightSvg() {
   );
 }
 
-export function Highlight() {
+function Highlight() {
   return (
     <span aria-hidden="true" className={highlightBox}>
       <HighlightSvg />
@@ -212,7 +212,7 @@ export function PageShell({
   );
 }
 
-export function SiteFooter() {
+function SiteFooter() {
   const t = useTranslations("SiteFooter");
   return (
     <footer data-theme="dark" className="mt-auto bg-aubergine-deep">
@@ -379,14 +379,6 @@ export function Section({
 
 export function Eyebrow({ children }: { children: React.ReactNode }) {
   return <p className="text-sm font-semibold text-ink-2">{children}</p>;
-}
-
-export function PageTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h1 className="mt-3 font-display text-5xl leading-tight font-bold text-ink md:text-6xl xl:text-7xl">
-      {children}
-    </h1>
-  );
 }
 
 /** الزر الكهرماني الأساسي — واحد لكل شاشة. */

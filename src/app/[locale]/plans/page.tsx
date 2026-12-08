@@ -97,9 +97,8 @@ export default async function PlansPage(props: PageProps<"/[locale]/plans">) {
             <li key={plan.id}>
               <PlanCard
                 plan={plan}
-                href={plan.price === 0 ? (viewer.signedIn ? "/home" : "/join") : `/checkout?plan=${plan.id}`}
                 current={viewer.planId === plan.id}
-                freeAction={viewer.signedIn ? "home" : "start"}
+                viewer={viewer.signedIn ? "student" : "guest"}
               />
             </li>
           ))}

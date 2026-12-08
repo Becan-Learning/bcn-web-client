@@ -1,10 +1,16 @@
+import type { SessionSnapshot } from "@becan/player";
 import { describe, expect, it, vi } from "vitest";
 import {
   clipProgress,
   createProgressFeed,
   isPausable,
+  isNavigable,
+  isOver,
   isSpeaking,
   offersContinue,
+  phaseOf,
+  placeKey,
+  tourReady,
   sameScreen,
 } from "./screen-snapshot";
 import { checkpointView, inLesson, playback, snapshot } from "./fixtures/snapshot-fixture";
@@ -208,5 +214,64 @@ describe("createProgressFeed", () => {
     feed.subscribe(() => { seen = feed.get(); });
     feed.set(0.7);
     expect(seen).toBe(0.7);
+  });
+});
+
+describe("phaseOf: the explanation's state for the bar and the buttons", () => {
+  const speaking = playback({ playing: true, positionMs: 2_000 });
+  it.each([
+    ["connecting", null],
+    ["cut", inLesson({ error: "audio failed", playback: speaking })],
+    ["connecting", inLesson({ loading: true, playback: speaking })],
+    ["question", snapshot({ phase: "checkpoint", playback: playback({ phase: "checkpoint", checkpoint: checkpointView() }) })],
+    ["live", inLesson({ playback: speaking })],
+    ["live", inLesson({ playback: playback({ playing: false, generic: { id: "g" } as never, positionMs: 2_000 }) })],
+    ["paused", inLesson({ playback: playback({ playing: false, positionMs: 2_000 }) })],
+    ["idle", inLesson({ playback: playback({ playing: false, positionMs: 10_000 }) })],
+    ["idle", snapshot({ playback: null })],
+  ] as const)("is %s for %#", (phase, snap) => {
+    expect(phaseOf(snap as SessionSnapshot | null)).toBe(phase);
+  });
+
+  it("says cut before connecting, and connecting before a question", () => {
+    expect(phaseOf(inLesson({ error: "x", loading: true }))).toBe("cut");
+    expect(phaseOf(inLesson({ loading: true, playback: playback({ phase: "checkpoint", checkpoint: checkpointView() }) }))).toBe("connecting");
+  });
+});
+
+describe("isOver and isNavigable", () => {
+  it("is over once the Session ended or its time is up, and not before the first snapshot", () => {
+    expect(isOver(null)).toBe(false);
+    expect(isOver(inLesson())).toBe(false);
+    expect(isOver(inLesson({ ended: "time_up" }))).toBe(true);
+    expect(isOver(snapshot({ phase: "time-up" }))).toBe(true);
+  });
+
+  it("navigates only with a snapshot, no cut and a Session still going", () => {
+    expect(isNavigable(null)).toBe(false);
+    expect(isNavigable(inLesson())).toBe(true);
+    expect(isNavigable(inLesson({ error: "audio failed" }))).toBe(false);
+    expect(isNavigable(inLesson({ ended: "idle" }))).toBe(false);
+    expect(isNavigable(snapshot({ phase: "time-up" }))).toBe(false);
+  });
+});
+
+describe("tourReady: when the bar with Ask first shows", () => {
+  it("waits for Ask and a first snapshot that is not loading, cut or over", () => {
+    expect(tourReady(inLesson(), true)).toBe(true);
+    expect(tourReady(inLesson(), false)).toBe(false);
+    expect(tourReady(null, true)).toBe(false);
+    expect(tourReady(inLesson({ loading: true }), true)).toBe(false);
+    expect(tourReady(inLesson({ error: "x" }), true)).toBe(false);
+    expect(tourReady(inLesson({ ended: "closed" }), true)).toBe(false);
+    expect(tourReady(snapshot({ phase: "time-up" }), true)).toBe(false);
+  });
+});
+
+describe("placeKey", () => {
+  it("is the Lesson and the Topic in one key, the same for the same place and different for another", () => {
+    expect(placeKey("l1", "a")).toBe(placeKey("l1", "a"));
+    expect(placeKey("l1", "a")).not.toBe(placeKey("l1", "b"));
+    expect(placeKey("l1", null)).not.toBe(placeKey("l1", "a"));
   });
 });

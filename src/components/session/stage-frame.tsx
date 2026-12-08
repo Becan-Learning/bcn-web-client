@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Lang } from "@becan/player";
 import type { ProgressFeed } from "@/lib/session/screen-snapshot";
+import { directionOf } from "@/i18n/direction";
 
 /* المسرح وما حوله في كل ترتيبات الشاشة: الإطار، والنصّ المنطوق، وعنوان الموضوع، وخطّ التقدّم. مقاساتها ومواضعها من الترتيب
    (`session-layout.tsx`). */
@@ -58,7 +59,7 @@ export function StageFrame({ stage, className, children }: { stage: StageHandle;
     يقفز شيء حين تأتي أو تزول. */
 export function Caption({ text, lang, className, inert }: { text: string; lang: Lang; className: string; inert: boolean }) {
   return (
-    <p lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} inert={inert} className={`shrink-0 overflow-y-auto text-center leading-[1.75] text-ink-2 ${className}`}>
+    <p lang={lang} dir={directionOf(lang)} inert={inert} className={`shrink-0 overflow-y-auto text-center leading-[1.75] text-ink-2 ${className}`}>
       {text}
     </p>
   );
@@ -72,7 +73,7 @@ export function StageHeading({ kicker, title, lang }: { kicker: string; title: s
       <p className="truncate text-xs leading-snug text-ink-2 wide:text-[0.8125rem] wide:leading-base">{kicker}</p>
       <h1
         lang={lang}
-        dir={lang === "ar" ? "rtl" : "ltr"}
+        dir={directionOf(lang)}
         title={title}
         className="truncate text-lg font-bold leading-snug tracking-tight text-ink wide:text-[1.75rem] wide:leading-tight board:text-[0.9375rem]"
       >

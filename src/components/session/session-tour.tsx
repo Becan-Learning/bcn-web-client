@@ -5,6 +5,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Popover } from "radix-ui";
 import { CloseIcon } from "@/components/becan/icons";
 import { hasSeenTour, markTourSeen } from "@/lib/session/tour";
+import { directionOf } from "@/i18n/direction";
 
 /* جولة أول حصة: ثلاث خطوات (اسأل · النقر على المسرح · الإيقاف) تشير كلٌّ إلى عنصرها في الشاشة، وتُعرض مرة واحدة لكل حساب.
 
@@ -87,7 +88,7 @@ function Tour({ root, onClose }: { root: RefObject<HTMLElement | null>; onClose:
         <Popover.Content
           data-theme="dark"
           data-surface="session"
-          dir={locale === "ar" ? "rtl" : "ltr"}
+          dir={directionOf(locale)}
           side={side}
           sideOffset={offset}
           align="center"

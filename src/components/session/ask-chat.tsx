@@ -6,6 +6,7 @@ import type { Lang, SessionSnapshot } from "@becan/player";
 import { CloseIcon, MicIcon } from "@/components/becan/icons";
 import type { AskFlow, AskState, ChatTurn, ControlSummary, VoiceFailure } from "@/lib/session/ask-flow";
 import type { TutorLink } from "@/lib/session/tutor-link";
+import { directionOf } from "@/i18n/direction";
 import { firstSentence } from "./first-sentence";
 
 /* «اسأل» (W4، W6): زرّ «اسأل» واحد في كبسولة الشريط يفتح لوح المحادثة ويضع التركيز في صندوق الكتابة (ما يأتي من تركيز الصندوق
@@ -307,7 +308,7 @@ export function AskTranscript({
   useEffect(() => {
     if (!announce && region.current) region.current.scrollTop = region.current.scrollHeight;
   }, [turns, announce]);
-  const dir = lang === "ar" ? "rtl" : "ltr";
+  const dir = directionOf(lang);
   return (
     <div
       ref={region}

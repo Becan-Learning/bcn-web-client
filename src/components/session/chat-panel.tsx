@@ -10,6 +10,7 @@ import type { Arrangement } from "./use-session-layout";
 
 /* لوح المحادثة («اسأل المدرّس»): رأسه (العنوان، والباقي من الإجابات الحيّة، والإغلاق)، والمحادثة، وفي أسفله «كمّل» حين يعرضه النقاش
    (الكهرماني الوحيد حينها) وصندوق الكتابة. يأخذ التركيز حين يُفتح وصندوق الكتابة معطّل (`panel`)، ويُغلق بـEscape. شكله من الترتيب:
+   الورقة (`compact`) شجرةٌ أخرى (مقبض السحب وحركة الصعود) فتُختار في JS، وما سواها أصناف بمتغيّرات الترتيب:
 
    - `wide`: لوحٌ في العمود الجانبي فوق السلايدات، يُطوى إلى رأسه حين يطلب الطالب السلايدات فوقه (`collapsed`).
    - `compact`: ورقة من الأسفل تقف تحت السبورة فتغطّي ما تحتها وتبقى الإجابة الحيّة المرسومة ظاهرة؛ تُسحب من رأسها إلى الأسفل
@@ -82,24 +83,20 @@ export function ChatPanel({
       className={`flex min-h-0 flex-col focus-visible:outline-offset-[-2px] ${className} ${
         sheet
           ? "bcn-sheet relative z-20 h-[max(calc(100%-var(--keyboard,0px)),14rem)] mb-[var(--keyboard,0px)] self-end rounded-t-[1.5rem] bg-surface-3 shadow-lift"
-          : `overflow-hidden animate-board-in ${arrangement === "wide" ? `rounded-lg border border-line bg-panel ${collapsed ? "shrink-0" : "flex-1"}` : "rounded-lg bg-surface-3"}`
+          : `overflow-hidden rounded-lg animate-board-in wide:border wide:border-line wide:bg-panel board:bg-surface-3 ${collapsed ? "wide:shrink-0" : "wide:flex-1"}`
       }`}
     >
       {sheet ? (
         <SheetGrab drag={drag}>{heading}</SheetGrab>
       ) : (
-        <div className={`flex shrink-0 items-center ${collapsed ? "" : "border-b border-line"} ${arrangement === "wide" ? "gap-3 py-3 pe-2.5 ps-5" : "gap-2 py-1.5 pe-1.5 ps-4"}`}>
+        <div className={`flex shrink-0 items-center wide:gap-3 wide:py-3 wide:pe-2.5 wide:ps-5 board:gap-2 board:py-1.5 board:pe-1.5 board:ps-4 ${collapsed ? "" : "border-b border-line"}`}>
           {heading}
         </div>
       )}
       {collapsed ? null : (
         <>
-          {chat.transcript(sheet ? "min-h-16 flex-1 border-t border-line px-4 py-3.5" : arrangement === "wide" ? "min-h-16 flex-1 px-5 py-4" : "min-h-12 flex-1 px-4 py-3")}
-          <div
-            className={`flex shrink-0 flex-col gap-2.5 border-t border-line ${
-              sheet ? "px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]" : arrangement === "wide" ? "px-5 pb-4 pt-3.5" : "px-3 pb-3 pt-2.5"
-            }`}
-          >
+          {chat.transcript("flex-1 compact:min-h-16 compact:border-t compact:border-line compact:px-4 compact:py-3.5 wide:min-h-16 wide:px-5 wide:py-4 board:min-h-12 board:px-4 board:py-3")}
+          <div className="flex shrink-0 flex-col gap-2.5 border-t border-line compact:px-4 compact:pt-2.5 compact:pb-[max(1rem,env(safe-area-inset-bottom))] wide:px-5 wide:pb-4 wide:pt-3.5 board:px-3 board:pb-3 board:pt-2.5">
             {status ? <div className="contents text-center text-[0.8125rem] leading-snug text-ink-2">{status}</div> : null}
             {chat.continueHere ? (
               <button

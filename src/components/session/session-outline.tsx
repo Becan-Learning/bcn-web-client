@@ -7,14 +7,20 @@ import { motion } from "motion/react";
 import type { Lang, Pace, SessionSnapshot } from "@becan/player";
 import { Chevron, CloseIcon, GlobeIcon, ListIcon, WhatsappIcon } from "@/components/becan/icons";
 import { whatsappHref } from "@/lib/data/support";
+import { placeKey } from "@/lib/session/screen-snapshot";
+import { directionOf } from "@/i18n/direction";
+import { PulseDot } from "./pulse-dot";
 import type { OutlineModel } from "./session-screen";
 import { SheetGrab, useSheetDrag } from "./sheet-grab";
 import type { OutlineSource } from "./use-lesson-topics";
+import type { Arrangement } from "./use-session-layout";
 
 /* فهرس الفصل: دروسه ومواضيعه، والقفز إلى أي بداية (الدرس يبدأ بمقدّمته، والموضوع بلا مقدّمة). القائمة نفسها (`TopicList`)
    وشرائط التقدّم (`ChapterProgress`) في كل ترتيب، والفرق الغلاف وحده:
 
-   - `wide` **العمود الثابت ولوحه الطافي**: عمود بعرض ثابت لا يتغيّر (زرّ «الفهرس»، وشرائح مواضيع الفصل، وموضع الموضوع)، والفهرس
+   شكله من ترتيب الشاشة (`outlineShape`):
+
+   - `rail` (`wide`) **العمود الثابت ولوحه الطافي**: عمود بعرض ثابت لا يتغيّر (زرّ «الفهرس»، وشرائح مواضيع الفصل، وموضع الموضوع)، والفهرس
      لوحٌ يطفو بجانبه فوق المسرح فلا يتحرّك شيء ولا يتغيّر مقاسه. يُفتح بإقامة المؤشّر الدقيق على الزرّ (150ms) أو بالنقر وEnter،
      ويُغلق وحده بعد 400ms من خروج المؤشّر من الزرّ واللوح معًا، وفور القفز، وبـEscape و× والنقر خارجه. المفتوح من لوحة المفاتيح
      ينقل التركيز إليه، والإغلاق يعيده إلى الزرّ.
@@ -24,6 +30,14 @@ import type { OutlineSource } from "./use-lesson-topics";
 
    الوتيرة في شريط التحكّم لا في الفهرس. عناوين الدروس والمواضيع محتوى بلغة الشرح (`lang`) وما سواها بلغة الواجهة؛ الاتجاه يرثه
    كل شيء من الصفحة (خصائص منطقية وحدها). */
+
+/** شكل الفهرس: `rail` العمود ولوحه الطافي، و`sheet` الورقة */
+export type OutlineShape = "rail" | "sheet";
+
+/** شكل الفهرس في كل ترتيب: العمود على `wide` وحده، والورقة على `compact` والسبورة بملء الشاشة */
+export function outlineShape(arrangement: Arrangement): OutlineShape {
+  return arrangement === "wide" ? "rail" : "sheet";
+}
 
 export type OutlineActions = {
   jump: (to: { lesson: string; topic?: string }) => void;
@@ -68,7 +82,7 @@ function useChapterTopics(snapshot: SessionSnapshot, outline: OutlineSource, top
     return {
       flat,
       current: flat.findIndex((x) => x.place === "now"),
-      places: new Map(flat.map((x) => [`${x.lesson}/${x.slug}`, x.place])),
+      places: new Map(flat.map((x) => [placeKey(x.lesson, x.slug), x.place])),
     };
   }, [lesson, topic, phase, outline, topicsOf]);
 }
@@ -97,7 +111,7 @@ function ChapterProgress({ chapter, live, className }: { chapter: ChapterTopics;
     <div className={`flex shrink-0 flex-col gap-2.5 ${className}`}>
       <div aria-hidden="true" className="grid gap-1" style={{ gridTemplateColumns: `repeat(${chapter.flat.length}, minmax(0, 1fr))` }}>
         {chapter.flat.map((topic) => (
-          <span key={`${topic.lesson}/${topic.slug}`} className={`h-1 rounded-sm ${segmentSkin(topic.place, live)}`} />
+          <span key={placeKey(topic.lesson, topic.slug)} className={`h-1 rounded-sm ${segmentSkin(topic.place, live)}`} />
         ))}
       </div>
       <p className="text-sm text-ink-2">{position}</p>
@@ -126,8 +140,8 @@ function TopicList({
   const t = useTranslations("Session");
   const format = useFormatter();
   const number = (value: number) => format.number(value, { numberingSystem: "latn" });
-  const contentDir = lang === "ar" ? "rtl" : "ltr";
-  const placeOf = (lesson: string, slug: string) => chapter.places.get(`${lesson}/${slug}`) ?? "after";
+  const contentDir = directionOf(lang);
+  const placeOf = (lesson: string, slug: string) => chapter.places.get(placeKey(lesson, slug)) ?? "after";
   return (
     <>
       <p aria-live="polite" className="sr-only">
@@ -181,10 +195,7 @@ function TopicList({
                         >
                           <span aria-hidden="true" className="flex w-5 shrink-0 justify-center">
                             {now ? (
-                              <span className="relative flex h-2.5 w-2.5">
-                                {live ? <span className="absolute inset-0 rounded-pill bg-live motion-safe:animate-speak" /> : null}
-                                <span className={`relative h-2.5 w-2.5 rounded-pill ${live ? "bg-live" : "bg-ink-2"}`} />
-                              </span>
+                              <PulseDot live={live} pulse={live} className="h-2.5 w-2.5" />
                             ) : place === "before" ? (
                               /* قبل الجاري بترتيب التدريس: قرص ممتلئ لا علامة «أنهيته» (النواة لا تعرف ما سمعه الطالب موضوعًا موضوعًا) */
                               <span className="flex h-5 w-5 items-center justify-center rounded-pill border-2 border-ink-2">
@@ -233,8 +244,7 @@ export function Outline({
   chapterNo,
 }: {
   model: OutlineModel;
-  /** `wide` العمود ولوحه الطافي، و`sheet` الورقة */
-  arrangement: "wide" | "sheet";
+  arrangement: Arrangement;
   snapshot: SessionSnapshot;
   lang: Lang;
   courseName: string;
@@ -250,12 +260,13 @@ export function Outline({
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   const panelId = useId();
-  const float = useFloat(model, arrangement === "wide", button, panel);
+  const shape = outlineShape(arrangement);
+  const float = useFloat(model, shape === "rail", button, panel);
   const drag = useSheetDrag(() => model.setOpen(false));
   const titleId = useId();
   const { flat, current } = chapter;
   const total = flat.length;
-  const sheet = arrangement === "sheet";
+  const sheet = shape === "sheet";
 
   /* القفز يغلق الفهرس فيعود المسرح ظاهرًا */
   const jump = (to: { lesson: string; topic?: string }) => {
@@ -284,7 +295,7 @@ export function Outline({
           <Dialog.Overlay data-theme="dark" data-surface="session" className="bcn-menu-overlay fixed inset-0 z-40 bg-ground/70" />
           <Dialog.Content
             asChild
-            dir={locale === "ar" ? "rtl" : "ltr"}
+            dir={directionOf(locale)}
             data-theme="dark"
             data-surface="session"
             aria-describedby={undefined}
@@ -296,7 +307,7 @@ export function Outline({
             {/* على التابلت الرأسي بعرض عمود الشاشة في وسطها */}
             <motion.div
               {...drag.sheet}
-              className="bcn-sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] w-full max-w-[44rem] flex-col rounded-t-[1.5rem] bg-surface-3 text-ink shadow-lift"
+              className="bcn-sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] w-full max-w-session-column flex-col rounded-t-[1.5rem] bg-surface-3 text-ink shadow-lift"
             >
               <SheetGrab drag={drag}>
                 <div className="flex min-w-0 flex-1 flex-col leading-snug">
@@ -417,7 +428,7 @@ export function Outline({
   );
 }
 
-/** اللوح الطافي (`wide`): فتحه بالتحويم والنقر، وإغلاقه بالمؤقّت والنقر خارجه، وأين يذهب التركيز. `enabled` في `wide` وحده */
+/** اللوح الطافي (`rail`): فتحه بالتحويم والنقر، وإغلاقه بالمؤقّت والنقر خارجه، وأين يذهب التركيز. `enabled` في `rail` وحده */
 function useFloat(
   model: OutlineModel,
   enabled: boolean,

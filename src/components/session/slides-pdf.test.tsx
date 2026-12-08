@@ -6,8 +6,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
-import { SlidesPdf, type SlidesExplain, type SlidesLayout } from "./slides-pdf";
-import { SlidesPane } from "./slides-pane";
+import { SlidesPdf } from "./slides-pdf";
+import { SlidesPane, slidesShape, type SlidesExplain, type SlidesShape } from "./slides-pane";
 
 /* لوح السلايدات الحقيقي، وreact-pdf مستبدل عند حدّ الوحدة: الملف «يُحمَّل» حين يقرّر الاختبار، والصفحة عنصر يقول رقمها. */
 
@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 type Options = {
-  layout?: SlidesLayout;
+  shape?: SlidesShape;
   locale?: "ar" | "en";
   explain?: SlidesExplain;
   /** صفحات الموضوع الجاري */
@@ -52,10 +52,10 @@ type Options = {
   onShowAll?: () => void;
 };
 
-function mount(tutorPage: number | null, { layout = "wide", locale = "en", explain, pages = [], onShowAll = () => {} }: Options = {}) {
+function mount(tutorPage: number | null, { shape = "panel", locale = "en", explain, pages = [], onShowAll = () => {} }: Options = {}) {
   const tree = (page: number | null) => (
     <NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="UTC">
-      <SlidesPdf url="/cdn/courses/c/ch_1/base/sources/deck.pdf" tutorPage={page} explain={explain} layout={layout} pages={pages} onShowAll={onShowAll} />
+      <SlidesPdf url="/cdn/courses/c/ch_1/base/sources/deck.pdf" tutorPage={page} explain={explain} shape={shape} pages={pages} onShowAll={onShowAll} />
     </NextIntlClientProvider>
   );
   const view = render(tree(tutorPage));
@@ -152,7 +152,7 @@ describe("the wide slides pane", () => {
 
 describe("the strip slides pane", () => {
   it("puts the current slide first, marked current and Now, then the topic's slides", () => {
-    mount(3, { layout: "strip", pages: [2, 3, 5] });
+    mount(3, { shape: "strip", pages: [2, 3, 5] });
     const items = thumbs(en.Session.slides).getAllByRole("listitem");
     expect(items).toHaveLength(3);
     const [first] = within(items[0]!).getAllByRole("button");
@@ -163,19 +163,19 @@ describe("the strip slides pane", () => {
   });
 
   it("says where the current slide sits among the topic's slides", () => {
-    mount(5, { layout: "strip", pages: [2, 3, 5] });
+    mount(5, { shape: "strip", pages: [2, 3, 5] });
     expect(screen.getByText("3 of 3 in this topic")).toBeTruthy();
   });
 
   it("follows the tutor's page when it changes", () => {
-    const view = mount(3, { layout: "strip" });
+    const view = mount(3, { shape: "strip" });
     view.rerender(4);
     expect(screen.getByText(`${en.Session.Slides.now} · Slide 4`)).toBeTruthy();
     expect(screen.queryByText(`${en.Session.Slides.now} · Slide 3`)).toBeNull();
   });
 
   it("enlarges a thumbnail when it is tapped, and leaves the student on that slide when the zoom closes", async () => {
-    mount(3, { layout: "strip" });
+    mount(3, { shape: "strip" });
     await userEvent.click(stripThumb(5));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByTestId("page-5")).toBeTruthy();
@@ -192,7 +192,7 @@ describe("the zoomed slide when the slides go away under it", () => {
   const tree = (withSlides: boolean) => (
     <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
       <button data-session-pause>Pause</button>
-      {withSlides ? <SlidesPdf url="/cdn/courses/c/ch_1/base/sources/deck.pdf" tutorPage={3} layout="strip" pages={[]} onShowAll={() => {}} /> : null}
+      {withSlides ? <SlidesPdf url="/cdn/courses/c/ch_1/base/sources/deck.pdf" tutorPage={3} shape="strip" pages={[]} onShowAll={() => {}} /> : null}
     </NextIntlClientProvider>
   );
 
@@ -208,7 +208,7 @@ describe("the zoomed slide when the slides go away under it", () => {
     render(
       <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
         <button data-session-pause>Pause</button>
-        <SlidesPdf url="/cdn/courses/c/ch_1/base/sources/deck.pdf" tutorPage={3} layout="card" pages={[]} onShowAll={() => {}} />
+        <SlidesPdf url="/cdn/courses/c/ch_1/base/sources/deck.pdf" tutorPage={3} shape="card" pages={[]} onShowAll={() => {}} />
       </NextIntlClientProvider>,
     );
     await userEvent.click(screen.getByRole("button", { name: "Enlarge slide 3" }));
@@ -223,7 +223,7 @@ describe("the zoomed slide when the slides go away under it", () => {
 describe("the card slides pane", () => {
   it("shows one small slide with the hint, and All slides asks for the pane back", async () => {
     const onShowAll = vi.fn();
-    mount(3, { layout: "card", onShowAll });
+    mount(3, { shape: "card", onShowAll });
     expect(screen.getByText(`${en.Session.Slides.now} · Slide 3`)).toBeTruthy();
     expect(screen.getByText(en.Session.Slides.compactHint)).toBeTruthy();
     expect(screen.getAllByTestId(/^page-/)).toHaveLength(1);
@@ -232,7 +232,7 @@ describe("the card slides pane", () => {
   });
 
   it("enlarges the slide when it is tapped", async () => {
-    mount(3, { layout: "card" });
+    mount(3, { shape: "card" });
     await userEvent.click(screen.getByRole("button", { name: "Enlarge slide 3" }));
     expect(within(await screen.findByRole("dialog")).getByTestId("page-3")).toBeTruthy();
   });
@@ -240,7 +240,7 @@ describe("the card slides pane", () => {
 
 describe("the enlarged view", () => {
   it("steps with the previous and next buttons, disabled at both ends", async () => {
-    mount(1, { layout: "card" });
+    mount(1, { shape: "card" });
     await userEvent.click(screen.getByRole("button", { name: "Enlarge slide 1" }));
     const dialog = await screen.findByRole("dialog");
     const previous = within(dialog).getByRole("button", { name: en.Session.Slides.previous });
@@ -257,7 +257,7 @@ describe("the enlarged view", () => {
     ["en", "ArrowRight", "ArrowLeft"],
     ["ar", "ArrowLeft", "ArrowRight"],
   ] as const)("goes forward with %s's end-ward arrow", async (locale, forward, backward) => {
-    mount(3, { layout: "card", locale });
+    mount(3, { shape: "card", locale });
     await userEvent.click(screen.getByRole("button", { name: locale === "ar" ? "كبّر السلايد 3" : "Enlarge slide 3" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.keyboard(`{${forward}}`);
@@ -329,7 +329,7 @@ describe("Explain slide", () => {
   });
 
   it("is on a strip thumbnail the tutor is not on, and appears on the current one once the student has picked it", async () => {
-    const { onExplain } = setup({ layout: "strip" });
+    const { onExplain } = setup({ shape: "strip" });
     const items = thumbs(en.Session.slides).getAllByRole("listitem");
     expect(explainButtons(items[0]!)).toHaveLength(0);
     await userEvent.click(within(thumbs(en.Session.slides).getAllByRole("listitem")[2]!).getByRole("button", { name: /^Explain slide/ }));
@@ -337,7 +337,7 @@ describe("Explain slide", () => {
   });
 
   it("is in the zoomed view's top row for a page that is not the tutor's, closes the zoom and jumps when pressed", async () => {
-    const { onExplain } = setup({ layout: "strip" });
+    const { onExplain } = setup({ shape: "strip" });
     await userEvent.click(stripThumb(2));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Explain slide — starts at: Beta" }));
@@ -346,7 +346,7 @@ describe("Explain slide", () => {
   });
 
   it("has none in the zoomed view of the tutor's own slide, and follows the page while browsing", async () => {
-    setup({ layout: "strip" });
+    setup({ shape: "strip" });
     /* في `strip` رأس البطاقة ومصغّرها الأول كلاهما يكبّر السلايد الجاري */
     await userEvent.click(screen.getAllByRole("button", { name: "Enlarge slide 3" })[0]!);
     const dialog = await screen.findByRole("dialog");
@@ -372,7 +372,7 @@ describe("the slides column", () => {
   it("shows the quiet message with no source page, and the viewer on the page's file", async () => {
     const tree = (slide: { file: string; page: number } | null) => (
       <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-        <SlidesPane slide={slide} url={slide ? `/cdn/x/${slide.file}` : null} layout="wide" pages={[]} onHide={() => {}} onShowAll={() => {}} />
+        <SlidesPane slide={slide} url={slide ? `/cdn/x/${slide.file}` : null} shape="panel" pages={[]} onHide={() => {}} onShowAll={() => {}} />
       </NextIntlClientProvider>
     );
     const view = render(tree(null));
@@ -386,7 +386,7 @@ describe("the slides column", () => {
     const onHide = vi.fn();
     render(
       <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-        <SlidesPane slide={null} url={null} layout="wide" pages={[2, 3]} onHide={onHide} onShowAll={() => {}} />
+        <SlidesPane slide={null} url={null} shape="panel" pages={[2, 3]} onHide={onHide} onShowAll={() => {}} />
       </NextIntlClientProvider>,
     );
     expect(screen.getByRole("heading", { name: en.Session.slides })).toBeTruthy();
@@ -398,10 +398,19 @@ describe("the slides column", () => {
   it("on a compact screen has no header or hide button, only the strip", () => {
     render(
       <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-        <SlidesPane slide={null} url={null} layout="strip" pages={[]} onHide={() => {}} onShowAll={() => {}} />
+        <SlidesPane slide={null} url={null} shape="strip" pages={[]} onHide={() => {}} onShowAll={() => {}} />
       </NextIntlClientProvider>,
     );
     expect(screen.queryByRole("heading", { name: en.Session.slides })).toBeNull();
     expect(screen.queryByRole("button", { name: en.Session.Slides.hide })).toBeNull();
+  });
+});
+
+describe("slidesShape: the pane's shape in each arrangement", () => {
+  it("is the strip card on a compact screen, the panel on a wide one, and the small card there when the chat opens over it", () => {
+    expect(slidesShape("compact", false)).toBe("strip");
+    expect(slidesShape("compact", true)).toBe("strip");
+    expect(slidesShape("wide", false)).toBe("panel");
+    expect(slidesShape("wide", true)).toBe("card");
   });
 });

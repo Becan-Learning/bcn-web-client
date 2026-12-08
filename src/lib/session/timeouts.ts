@@ -25,8 +25,9 @@ export const TIMEOUTS_MS = {
   /* قراءة المنحة بعد رفض `used-up` (`GET /me/allowance`): جسم صغير، وخادم يقرأ ولا يقفل. بإشارة `timeoutSignal` لا `AbortSignal.timeout`: مؤقّت هذه داخل Node
      فلا تحكمه مؤقّتات الاختبار المزيّفة (المزلق في STATE). كانت 5 ثوانٍ في `session-view.tsx` */
   allowanceRead: 5_000,
-  /* نبضة الحصة و`end` (`session-time-client.ts`): جسمهما سطر واحد كذلك. خارج مسار الفتح، تُجمَع هنا مع بقية المُهَل لا غير؛ القيمة كانت 10 ثوانٍ */
-  heartbeat: 10_000,
+  /* مكالمتا زمن الحصة، النبضة و`end` (`session-time-client.ts`): جسمهما سطر واحد كذلك. خارج مسار الفتح، تُجمَع هنا مع بقية المُهَل لا
+     غير؛ القيمة كانت 10 ثوانٍ */
+  sessionTime: 10_000,
 } as const;
 
 export type TimeoutStep = keyof typeof TIMEOUTS_MS;

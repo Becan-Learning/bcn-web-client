@@ -4,36 +4,14 @@ import { act, cleanup, render, renderHook, screen } from "@testing-library/react
 import type { SessionSnapshot } from "@becan/player";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AskFlow, AskState } from "@/lib/session/ask-flow";
-import { checkpointView, inLesson, playback, snapshot } from "@/lib/session/fixtures/snapshot-fixture";
+import { inLesson, snapshot } from "@/lib/session/fixtures/snapshot-fixture";
 import type { SessionActions } from "./session-controls";
-import { phaseOf, useChatPanel, useOutlineState, useSlidesState } from "./use-session-panels";
+import { useChatPanel, useOutlineState, useSlidesState } from "./use-session-panels";
 
 /* منطق ألواح الحصة الجارية (`use-session-panels.ts`): ما يفتح كل لوح وما يغلقه، وإلى أين يعود التركيز. ما تراه الشاشة كاملةً من
    هذه الأزرار في `session-view.test.tsx`؛ هنا الفروع نفسها. */
 
 afterEach(cleanup);
-
-describe("phaseOf: the explanation's state for the bar and the buttons", () => {
-  const speaking = playback({ playing: true, positionMs: 2_000 });
-  it.each([
-    ["connecting", null],
-    ["cut", inLesson({ error: "audio failed", playback: speaking })],
-    ["connecting", inLesson({ loading: true, playback: speaking })],
-    ["question", snapshot({ phase: "checkpoint", playback: playback({ phase: "checkpoint", checkpoint: checkpointView() }) })],
-    ["live", inLesson({ playback: speaking })],
-    ["live", inLesson({ playback: playback({ playing: false, generic: { id: "g" } as never, positionMs: 2_000 }) })],
-    ["paused", inLesson({ playback: playback({ playing: false, positionMs: 2_000 }) })],
-    ["idle", inLesson({ playback: playback({ playing: false, positionMs: 10_000 }) })],
-    ["idle", snapshot({ playback: null })],
-  ] as const)("is %s for %#", (phase, snap) => {
-    expect(phaseOf(snap as SessionSnapshot | null)).toBe(phase);
-  });
-
-  it("says cut before connecting, and connecting before a question", () => {
-    expect(phaseOf(inLesson({ error: "x", loading: true }))).toBe("cut");
-    expect(phaseOf(inLesson({ loading: true, playback: playback({ phase: "checkpoint", checkpoint: checkpointView() }) }))).toBe("connecting");
-  });
-});
 
 /* ————— لوح المحادثة ————— */
 

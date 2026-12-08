@@ -6,9 +6,11 @@ import { DropdownMenu } from "radix-ui";
 import { parseNumber, type CheckpointView, type Lang, type Pace, type SessionSnapshot } from "@becan/player";
 import { BecanGlyph } from "@/components/becan/becan-face";
 import { ChatIcon, CheckIcon, PauseIcon, PlayIcon } from "@/components/becan/icons";
-import { isPausable, isSpeaking, offersContinue } from "@/lib/session/screen-snapshot";
+import { isPausable, isSpeaking, offersContinue, type Phase } from "@/lib/session/screen-snapshot";
+import { directionOf } from "@/i18n/direction";
 import { canRestartAtNewPace, PACES } from "./session-outline";
-import type { Phase } from "./top-bar";
+import { AFTER_TRANSIENT, focusFirst } from "./focus-fallback";
+import { PulseDot } from "./pulse-dot";
 
 /* أزرار الحصة: ما يُعرض مشتقّ من لقطة الجلسة وحدها (`useSituation`)، و`ControlsBar` (`controls-bar.tsx`) يرتّبه في كل ترتيب.
    هنا النموذج والأزرار نفسها.
@@ -209,11 +211,7 @@ export function ControlsGroup({ className, children }: { className: string; chil
 
 /** زرّ عابر زال وهو على التركيز: إلى زرّ ثابت في الشريط نفسه («وقّف»، ثم «اسأل»، ثم «السلايدات») لا إلى `body` */
 function focusSteady(from: HTMLElement) {
-  const group = from.closest("[data-controls]");
-  const steady = ["[data-session-pause]", '[data-tool="ask"]:not(:disabled)', '[data-tool="slides"]']
-    .map((selector) => group?.querySelector<HTMLElement>(selector))
-    .find((element) => element);
-  steady?.focus();
+  focusFirst(AFTER_TRANSIENT, from.closest("[data-controls]"));
 }
 
 /** زرّ موقف: كلمته قصيرة، واسمه الكامل `label` في `aria-label` و`title`؛ كهرماني للأساسي ومحدّد الإطار لغيره. يلتفّ نصّه الطويل. */
@@ -301,14 +299,7 @@ export function PhaseStatus({ phase, sub = null, ref }: { phase: Phase; sub?: st
   const label = phase === "idle" ? "" : t(`phase.${phase}`);
   return (
     <p ref={ref} role="status" className="flex min-w-0 items-center gap-3">
-      {label ? (
-        <span aria-hidden="true" className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
-          {live || phase === "connecting" ? (
-            <span className={`absolute h-2.5 w-2.5 rounded-pill motion-safe:animate-speak ${live ? "bg-live" : "bg-ink-2"}`} />
-          ) : null}
-          <span className={`relative h-2.5 w-2.5 rounded-pill ${live ? "bg-live" : "bg-ink-2"}`} />
-        </span>
-      ) : null}
+      {label ? <PulseDot live={live} pulse={live || phase === "connecting"} className="h-2.5 w-2.5" /> : null}
       <span className="flex min-w-0 flex-col leading-snug">
         <span className={`text-sm font-semibold ${live ? "text-live" : "text-ink"}`}>{label}</span>
         {sub ? <span className="text-xs text-ink-2">{sub}</span> : null}
@@ -335,7 +326,7 @@ export function PaceMenu({
   const locale = useLocale();
   const name = t(`paceOptions.${pace}`);
   return (
-    <DropdownMenu.Root dir={locale === "ar" ? "rtl" : "ltr"}>
+    <DropdownMenu.Root dir={directionOf(locale)}>
       <DropdownMenu.Trigger aria-label={t("paceNow", { pace: name })} title={t("pace")} className={className}>
         {children(name)}
       </DropdownMenu.Trigger>
@@ -464,7 +455,7 @@ export function ChoiceButtons({
       role="group"
       aria-label={checkpoint.question}
       lang={lang}
-      dir={lang === "ar" ? "rtl" : "ltr"}
+      dir={directionOf(lang)}
       className={badges ? "flex flex-col gap-2" : "flex flex-wrap gap-2"}
     >
       {checkpoint.choices.map((choice) => (
@@ -507,7 +498,7 @@ export function NumberAnswer({
   const t = useTranslations("Session");
   const [text, setText] = useState("");
   const [invalid, setInvalid] = useState(false);
-  const dir = lang === "ar" ? "rtl" : "ltr";
+  const dir = directionOf(lang);
   const { label, unit } = checkpoint.field ?? { label: "", unit: "" };
 
   return (

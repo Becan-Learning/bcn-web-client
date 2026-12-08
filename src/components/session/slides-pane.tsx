@@ -3,15 +3,33 @@
 import dynamic from "next/dynamic";
 import { useFormatter, useTranslations } from "next-intl";
 import { PanelHideIcon } from "@/components/becan/icons";
-import type { SlidePage } from "@/lib/session/slides";
-import type { SlidesExplain, SlidesLayout } from "./slides-pdf";
+import type { ExplainTarget, SlidePage } from "@/lib/session/slides";
+import type { Arrangement } from "./use-session-layout";
 
 /* السلايدات بجانب المسرح أو تحته: صفحة المصدر التي يشرحها الدرس الآن (`snapshot().slide`). العارض (pdf.js) ثقيل ولا يعمل
    على الخادم، فيُحمَّل كسولًا حين توجد صفحة تُعرض؛ وبلا مصدر للموضوع ولا لدرسه رسالة هادئة مكانه.
 
-   على `compact` بطاقة بشريط أفقي (`strip`، في `slides-pdf.tsx`). على `wide` لوحٌ برأسه («السلايدات»، كم منها لهذا الموضوع، وزرّ
-   الإخفاء) والسلايد الجاري كبيرًا وشريط مصغّرات تحته (`wide`)، أو بطاقة صغيرة حين تفتح المحادثة فوقه (`card`). العارض نفسه في
-   المكان نفسه من الشجرة في كل شكل فلا يُعاد تحميل الملف ولا يضيع اختيار الطالب حين تُفتح المحادثة وتُغلق أو يتبدّل الترتيب. */
+   شكله من ترتيب الشاشة (`slidesShape`): على `compact` بطاقة بشريط أفقي (`strip`). على `wide` لوحٌ برأسه («السلايدات»، كم منها لهذا
+   الموضوع، وزرّ الإخفاء) والسلايد الجاري كبيرًا وشريط مصغّرات تحته (`panel`)، أو بطاقة صغيرة حين تفتح المحادثة فوقه (`card`). العارض
+   نفسه في المكان نفسه من الشجرة في كل شكل فلا يُعاد تحميل الملف ولا يضيع اختيار الطالب حين تُفتح المحادثة وتُغلق أو يتبدّل الترتيب. */
+
+/** شكل لوح السلايدات: `panel` السلايد الجاري كبيرًا وتحته مصغّرات الموضوع؛ `card` بطاقة صغيرة للسلايد الجاري حين تأخذ المحادثة
+    العمود (وكلاهما على `wide`)؛ `strip` بطاقة `compact`: السلايد الجاري أولًا في شريط أفقي وبعده سلايدات الموضوع. التكبير والاختيار
+    واحد في الثلاثة. */
+export type SlidesShape = "panel" | "card" | "strip";
+
+/** شكل السلايدات في كل ترتيب: `strip` على `compact`، وعلى `wide` لوح إلا والمحادثة مفتوحة فوقه (`chatOver`) فبطاقة. لا سلايدات في
+    السبورة بملء الشاشة (`useSlidesState` يخفيها)، فشكلها هناك لا يُرسم. */
+export function slidesShape(arrangement: Arrangement, chatOver: boolean): SlidesShape {
+  if (arrangement === "compact") return "strip";
+  return chatOver ? "card" : "panel";
+}
+
+/** «اشرح السلايد»: هدف القفز لصفحة (أول موضوع يشرحها)، أو null فلا زرّ؛ والقفز نفسه كقفز الفهرس. */
+export type SlidesExplain = {
+  targetFor: (page: number) => ExplainTarget | null;
+  onExplain: (target: ExplainTarget) => void;
+};
 
 const SlidesPdf = dynamic(() => import("./slides-pdf").then((m) => m.SlidesPdf), {
   ssr: false,
@@ -27,7 +45,7 @@ export function SlidesPane({
   slide,
   url,
   explain,
-  layout,
+  shape,
   pages,
   onHide,
   onShowAll,
@@ -35,10 +53,10 @@ export function SlidesPane({
   slide: SlidePage | null;
   url: string | null;
   explain?: SlidesExplain;
-  layout: SlidesLayout;
+  shape: SlidesShape;
   /** صفحات الملف التي يشرحها الموضوع الجاري (`LessonTopic.slides`)؛ فارغة فالصفحات التالية للجاري */
   pages: readonly number[];
-  /** زرّ الإخفاء في رأس اللوح (`wide`) */
+  /** زرّ الإخفاء في رأس اللوح (`panel`) */
   onHide: () => void;
   /** «كل السلايدات» في البطاقة الصغيرة (`card`) */
   onShowAll: () => void;
@@ -46,16 +64,16 @@ export function SlidesPane({
   const t = useTranslations("Session");
   const format = useFormatter();
   const count = pages.length;
-  const wide = layout === "wide";
+  const panel = shape === "panel";
   /* الغلاف نفسه في كل شكل (البطاقة بشريطها على `compact` تسطح نفسها) فيبقى العارض في مكانه من الشجرة */
   return (
     <section
       aria-label={t("slides")}
       className={`flex min-h-0 flex-col ${
-        layout === "strip" ? "flex-1" : `rounded-lg border border-line bg-panel ${wide ? "flex-1 gap-3.5 p-4" : "shrink-0 p-3"}`
+        shape === "strip" ? "flex-1" : `rounded-lg border border-line bg-panel ${panel ? "flex-1 gap-3.5 p-4" : "shrink-0 p-3"}`
       }`}
     >
-      {wide ? (
+      {panel ? (
         <div className="flex shrink-0 items-center gap-3">
           <div className="flex min-w-0 flex-1 flex-col leading-snug">
             <h2 className="text-base font-semibold text-ink">{t("slides")}</h2>
@@ -77,10 +95,10 @@ export function SlidesPane({
         </div>
       ) : null}
       {!slide || !url ? (
-        <SlidesMessage text={t("Slides.none")} compact={layout === "strip"} />
+        <SlidesMessage text={t("Slides.none")} compact={shape === "strip"} />
       ) : (
         /* ملف آخر لوحٌ جديد: لا يرث عدد صفحات الملف السابق ولا اختيار الطالب فيه */
-        <SlidesPdf key={url} url={url} tutorPage={slide.page} explain={explain} layout={layout} pages={pages} onShowAll={onShowAll} />
+        <SlidesPdf key={url} url={url} tutorPage={slide.page} explain={explain} shape={shape} pages={pages} onShowAll={onShowAll} />
       )}
     </section>
   );

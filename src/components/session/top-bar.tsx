@@ -5,6 +5,8 @@ import { useFormatter, useTranslations } from "next-intl";
 import type { Lang } from "@becan/player";
 import { Chevron, ClockIcon, GlobeIcon, WhatsappIcon } from "@/components/becan/icons";
 import { whatsappHref } from "@/lib/data/support";
+import type { Phase } from "@/lib/session/screen-snapshot";
+import { PulseDot } from "./pulse-dot";
 
 /* الشريط العلوي لشاشة الجلسة في كل ترتيب: قبل أن تُفتح حصة (والشاشة تُرسم على الخادم، فترتيبه بمتغيّرات CSS لا بـJS)، وفي الحصة
    الجارية. لا يتفاعل عدا الخروج والدعم. زرّ الخروج نوعان: يعود إلى المقرر فورًا (قبل أن تُفتح حصة، أو بعد أن انتهت)، و«إنهاء
@@ -18,10 +20,6 @@ import { whatsappHref } from "@/lib/data/support";
 
 /** ما يفعله زرّ الخروج: `leave` يترك الشاشة فورًا، و`end` يطلب إنهاء حصة جارية */
 type ExitKind = "leave" | "end";
-
-/** ما يُقال عن الشرح: `idle` بلا نصّ (انتظار زرّ)، و`live` الشرح الصوتي، و`paused` وقّفه الطالب،
-    و`question` سؤال الفهم ينتظر إجابة، و`connecting` تجهيز، و`cut` تعذّر المتابعة. */
-export type Phase = "idle" | "connecting" | "live" | "paused" | "question" | "cut";
 
 /** الحصة الجارية في الشريط */
 type InSession = {
@@ -86,7 +84,7 @@ export function TopBar({
   const n = (chunks: ReactNode) => <strong className="font-semibold text-ink">{chunks}</strong>;
 
   return (
-    <header className="flex shrink-0 items-center gap-1.5 pb-2 pe-3 ps-1.5 pt-[max(0.625rem,env(safe-area-inset-top))] compact:mx-auto compact:w-full compact:max-w-[44rem] wide:h-[4.25rem] wide:gap-4 wide:border-b wide:border-line wide:px-6 wide:py-0">
+    <header className="flex shrink-0 items-center gap-1.5 pb-2 pe-3 ps-1.5 pt-[max(0.625rem,env(safe-area-inset-top))] compact:mx-auto compact:w-full compact:max-w-session-column wide:h-[4.25rem] wide:gap-4 wide:border-b wide:border-line wide:px-6 wide:py-0">
       <button
         type="button"
         data-tool="exit"
@@ -109,10 +107,7 @@ export function TopBar({
         <p role="status" className="contents">
           {phase === "idle" ? null : (
             <span className={`${CHIP} wide:bg-transparent wide:px-0 wide:text-sm`}>
-              <span aria-hidden="true" className="relative flex h-2 w-2 shrink-0 items-center justify-center">
-                {phase === "connecting" ? <span className="absolute h-2 w-2 rounded-pill bg-ink-2 motion-safe:animate-speak" /> : null}
-                <span className="relative h-2 w-2 rounded-pill bg-ink-2" />
-              </span>
+              <PulseDot live={false} pulse={phase === "connecting"} className="h-2 w-2" />
               {t(`phase.${phase}`)}
             </span>
           )}

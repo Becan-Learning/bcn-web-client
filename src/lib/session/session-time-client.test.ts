@@ -61,7 +61,7 @@ describe("a heartbeat that hangs", () => {
     const client = createSessionTimeClient(hang as never);
     const beat = client.heartbeat("s1", 30);
     const end = client.end("s1", "student");
-    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.heartbeat);
+    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.sessionTime);
     expect(await beat).toEqual({ kind: "failed" });
     expect(await end).toBe(false);
   });

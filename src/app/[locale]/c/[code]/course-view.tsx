@@ -14,6 +14,7 @@ import { ArrowForward } from "@/components/becan/icons";
 import { SubjectIcon } from "@/app/[locale]/courses/subject-icon";
 import type { Chapter, Course } from "@/lib/courses/schema";
 import { TONES } from "@/lib/courses/presentation";
+import { directionOf } from "@/i18n/direction";
 
 /* صفحة المقرر قابلة للتصفّح، وفتح الفصل يتطلّب تسجيلًا نشطًا في المقرر. */
 
@@ -226,7 +227,7 @@ export function CourseView({
             </Dialog.Trigger>
             <Dialog.Portal>
               <Dialog.Overlay className="fixed inset-0 z-40 bg-ground/80" />
-              <Dialog.Content dir={locale === "ar" ? "rtl" : "ltr"} data-theme="light"
+              <Dialog.Content dir={directionOf(locale)} data-theme="light"
                 onOpenAutoFocus={(event) => { event.preventDefault(); cancelRef.current?.focus(); }}
                 className="fixed top-1/2 start-1/2 z-50 w-[calc(100%_-_2rem)] max-w-md -translate-y-1/2 rounded-xl border border-line bg-surface p-6 ltr:-translate-x-1/2 rtl:translate-x-1/2">
                 <Dialog.Title className="font-display text-2xl font-bold text-ink">{t("unenrollTitle")}</Dialog.Title>

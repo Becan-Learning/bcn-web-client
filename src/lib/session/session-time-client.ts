@@ -34,7 +34,7 @@ export function createSessionTimeClient(fetchImpl: typeof fetch = (...args) => f
       body: JSON.stringify(body),
       cache: "no-store",
       keepalive,
-      signal: timeoutSignal("heartbeat"),
+      signal: timeoutSignal("sessionTime"),
     });
 
   return {

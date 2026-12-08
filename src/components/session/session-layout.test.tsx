@@ -1,0 +1,254 @@
+// @vitest-environment jsdom
+import { createRef, useState } from "react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { NextIntlClientProvider } from "next-intl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import en from "../../../messages/en.json";
+import { createProgressFeed } from "@/lib/session/screen-snapshot";
+import { SessionLayout } from "./session-layout";
+import type { SessionScreen } from "./session-screen";
+import type { Arrangement } from "./use-session-layout";
+
+/* شجرة الحصة الجارية بحسب الترتيب، و`useFullBoard` (ملء الشاشة للسبورة) كما تدفعه الأزرار والمتصفح. النموذج مصنوع باليد بلا لقطة
+   فلا فهرس ولا شريط ولا سلايدات؛ ما تحت الاختبار هنا الشجرة وزرّا الدخول والخروج. */
+
+const t = en.Session;
+
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  delete (document as { fullscreenElement?: unknown }).fullscreenElement;
+  delete (document.documentElement as { requestFullscreen?: unknown }).requestFullscreen;
+  delete (document as { exitFullscreen?: unknown }).exitFullscreen;
+  delete (window.screen as { orientation?: unknown }).orientation;
+});
+
+/** ما يُعرض: ترتيب الشاشة من المقاس، والسبورة بملء الشاشة بحالة الاختبار نفسها (كما تفعل `Playing`) */
+function Harness({ media = "compact", chat = false, onExpanded }: { media?: Arrangement; chat?: boolean; onExpanded?: (value: boolean) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const arrangement = expanded ? "board" : media;
+  const screenModel: SessionScreen = {
+    arrangement,
+    courseName: "Calculus",
+    chapterNo: 3,
+    snapshot: null,
+    lang: "en",
+    phase: "live",
+    heading: { kicker: "Lesson 1 · Topic 2 of 3", title: "Accrual basis" },
+    caption: "A sentence.",
+    stage: { svg: document.createElementNS("http://www.w3.org/2000/svg", "svg"), handlers: {} },
+    progress: createProgressFeed(),
+    secondsLeft: 600,
+    over: false,
+    supportHint: false,
+    requestExit: () => {},
+    leave: () => {},
+    controls: null,
+    stageHint: false,
+    askStatus: null,
+    chat: {
+      shown: chat, leftText: null, close: () => {}, continueHere: false, recording: false, onContinue: () => {}, collapsed: false, expand: () => {},
+      transcript: () => <p>transcript</p>, composer: <input aria-label="composer" />,
+    },
+    slides: { shown: false, slide: null, url: null, explain: undefined, pages: [], hide: () => {}, showAll: () => {}, card: false },
+    outline: null,
+    board: { expanded, setExpanded: (value) => { setExpanded(value); onExpanded?.(value); } },
+  };
+  return <SessionLayout screen={screenModel} view={createRef()} chatPanel={createRef()} />;
+}
+
+function mount(props: Parameters<typeof Harness>[0] = {}) {
+  return render(
+    <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+      <Harness {...props} />
+    </NextIntlClientProvider>,
+  );
+}
+
+const enter = () => screen.getByRole("button", { name: t.fullBoard });
+const exitButton = () => screen.queryByRole("button", { name: t.exitFullBoard });
+
+describe("the tree in each arrangement", () => {
+  it.each(["compact", "wide"] as const)("draws the top bar with the course and one h1 for the Topic in %s", (media) => {
+    mount({ media });
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Accrual basis");
+  });
+
+  it("puts the Topic heading in the top bar on a compact screen and above the Stage on a wide one", () => {
+    mount({ media: "compact" });
+    expect(within(screen.getByRole("banner")).getByRole("heading", { level: 1 })).toBeTruthy();
+    cleanup();
+    mount({ media: "wide" });
+    expect(within(screen.getByRole("banner")).queryByRole("heading", { level: 1 })).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
+  });
+
+  it("draws no top bar on the full-screen board, and still has the one h1", async () => {
+    mount();
+    await userEvent.click(enter());
+    expect(screen.queryByRole("banner")).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("keeps the same Stage frame element when the arrangement changes, so the Stage is not re-created", async () => {
+    mount();
+    const frame = document.querySelector('main [data-tour="stage"]');
+    await userEvent.click(enter());
+    expect(document.querySelector('main [data-tour="stage"]')).toBe(frame);
+  });
+
+  it("offers the full-board button on the Stage in the compact and wide arrangements, and not in the board itself", async () => {
+    mount({ media: "wide" });
+    expect(enter()).toBeTruthy();
+    expect(enter().closest('[data-tour="stage"]')).not.toBeNull();
+    await userEvent.click(enter());
+    expect(screen.queryByRole("button", { name: t.fullBoard })).toBeNull();
+  });
+
+  it("shows the spoken sentence under the Stage, and hides it behind the chat in the full-screen board", async () => {
+    mount({ chat: true });
+    await userEvent.click(enter());
+    const caption = screen.getByText("A sentence.");
+    expect(caption.className).toContain("board:landscape:hidden");
+  });
+});
+
+describe("the full-screen board (useFullBoard)", () => {
+  function fullscreen(options: { grant?: boolean; reject?: boolean } = {}) {
+    let element: Element | null = null;
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => element });
+    const request = vi.fn(async () => {
+      if (options.reject) throw new Error("denied");
+      element = document.documentElement;
+    });
+    (document.documentElement as { requestFullscreen?: unknown }).requestFullscreen = request;
+    const exit = vi.fn(async () => { element = null; });
+    (document as { exitFullscreen?: unknown }).exitFullscreen = exit;
+    const lock = vi.fn(async () => {});
+    const unlock = vi.fn();
+    Object.defineProperty(window.screen, "orientation", { configurable: true, value: { lock, unlock } });
+    return { request, exit, lock, unlock, leaveByBrowser: () => { element = null; document.dispatchEvent(new Event("fullscreenchange")); } };
+  }
+
+  it("goes full screen in the press itself, hides the navigation UI, and then locks the orientation to landscape", async () => {
+    const fs = fullscreen();
+    mount();
+    expect(exitButton()).toBeNull();
+    await userEvent.click(enter());
+    expect(fs.request).toHaveBeenCalledExactlyOnceWith({ navigationUI: "hide" });
+    await waitFor(() => expect(fs.lock).toHaveBeenCalledExactlyOnceWith("landscape"));
+    expect(exitButton()).toBeTruthy();
+  });
+
+  it("leaves with its Exit button: unlocks the orientation, leaves full screen and returns to the arrangement it came from", async () => {
+    const fs = fullscreen();
+    mount({ media: "wide" });
+    await userEvent.click(enter());
+    await waitFor(() => expect(fs.lock).toHaveBeenCalled());
+    await userEvent.click(exitButton()!);
+    expect(fs.unlock).toHaveBeenCalledOnce();
+    expect(fs.exit).toHaveBeenCalledOnce();
+    expect(exitButton()).toBeNull();
+    expect(screen.getByRole("banner")).toBeTruthy();
+    expect(enter()).toBeTruthy();
+  });
+
+  it("follows the browser out of full screen (the system button or Escape) and leaves the board too", async () => {
+    const fs = fullscreen();
+    mount();
+    await userEvent.click(enter());
+    await waitFor(() => expect(fs.lock).toHaveBeenCalled());
+    act(() => fs.leaveByBrowser());
+    expect(exitButton()).toBeNull();
+    expect(screen.getByRole("banner")).toBeTruthy();
+  });
+
+  it("does not take Escape itself while the browser has it in full screen, since the browser handles that", async () => {
+    const fs = fullscreen();
+    mount();
+    await userEvent.click(enter());
+    await waitFor(() => expect(fs.lock).toHaveBeenCalled());
+    await userEvent.keyboard("{Escape}");
+    expect(exitButton()).toBeTruthy();
+  });
+
+  it("fills the page without the Fullscreen API, and Escape leaves it", async () => {
+    const onExpanded = vi.fn();
+    mount({ onExpanded });
+    await userEvent.click(enter());
+    expect(exitButton()).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    expect(exitButton()).toBeNull();
+    expect(onExpanded).toHaveBeenLastCalledWith(false);
+  });
+
+  it("works on without full screen when the browser refuses it, and Escape then leaves", async () => {
+    const fs = fullscreen({ reject: true });
+    mount();
+    await userEvent.click(enter());
+    await waitFor(() => expect(fs.request).toHaveBeenCalled());
+    expect(fs.lock).not.toHaveBeenCalled();
+    expect(exitButton()).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    expect(exitButton()).toBeNull();
+  });
+
+  it("asks for nothing when the page is already full screen, and leaves that full screen alone on exit", async () => {
+    const fs = fullscreen();
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => document.documentElement });
+    mount();
+    await userEvent.click(enter());
+    expect(fs.request).not.toHaveBeenCalled();
+    await userEvent.click(exitButton()!);
+    expect(fs.exit).not.toHaveBeenCalled();
+    expect(fs.unlock).not.toHaveBeenCalled();
+  });
+
+  it("gives full screen back if the student left the board before the browser accepted the request", async () => {
+    let accept!: () => void;
+    const fs = fullscreen();
+    let element: Element | null = null;
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => element });
+    fs.request.mockImplementation(() => new Promise<void>((resolve) => { accept = () => { element = document.documentElement; resolve(); }; }));
+    mount();
+    await userEvent.click(enter());
+    await userEvent.click(exitButton()!);
+    await act(async () => { accept(); });
+    await waitFor(() => expect(fs.exit).toHaveBeenCalled());
+    expect(fs.lock).not.toHaveBeenCalled();
+  });
+
+  it("ignores a refused orientation lock", async () => {
+    const fs = fullscreen();
+    fs.lock.mockRejectedValue(new Error("not supported"));
+    mount();
+    await userEvent.click(enter());
+    await waitFor(() => expect(fs.lock).toHaveBeenCalled());
+    expect(exitButton()).toBeTruthy();
+  });
+
+  it("leaves full screen and unlocks the orientation when the student leaves the Session", async () => {
+    const fs = fullscreen();
+    const view = mount();
+    await userEvent.click(enter());
+    await waitFor(() => expect(fs.lock).toHaveBeenCalled());
+    view.unmount();
+    expect(fs.unlock).toHaveBeenCalledOnce();
+    expect(fs.exit).toHaveBeenCalledOnce();
+  });
+
+  it("does not touch full screen it did not ask for when the Session is left", () => {
+    const fs = fullscreen();
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => document.documentElement });
+    mount().unmount();
+    expect(fs.exit).not.toHaveBeenCalled();
+    expect(fs.unlock).not.toHaveBeenCalled();
+  });
+});

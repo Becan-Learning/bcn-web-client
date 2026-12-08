@@ -35,13 +35,17 @@ export function clipProgress(snapshot: SessionSnapshot): number | null {
   return p?.clip && p.durationMs > 0 ? Math.min(1, Math.max(0, p.positionMs / p.durationMs)) : null;
 }
 
+/** أعمق ما تبنيه النواة من جديد مع كل لقطة: اللقطة ← `playback` ← `checkpoint` ← `choices` ← الاختيار ← حقوله. دون هذا العمق
+    تُقارن اختيارات سؤال الفهم بالهوية فلا تتساوى لقطتان أبدًا، ويُعاد رسم الشاشة مع كل إطار ما دام السؤال معروضًا. */
+const DEPTH = 5;
+
 /**
  * هل اللقطتان سواء في كل ما يُرسم؟ الموضع وعدد العمليات المرسومة لا يُقارنان، وبلوغ آخر المقطع يُقارن مكانهما. النواة تبني بعض
  * الكائنات من جديد مع كل لقطة (الجملة، سؤال الفهم، النقاش، «ارجع لمكانك») فتُقارن بمحتواها إلى عمق محدود، وما ثبتت هويته
  * (ملف الدرس، المقطع) يُقارن بالهوية وحدها.
  */
 export function sameScreen(a: SessionSnapshot, b: SessionSnapshot): boolean {
-  return similar({ ...a, playback: visible(a.playback) }, { ...b, playback: visible(b.playback) }, 4);
+  return similar({ ...a, playback: visible(a.playback) }, { ...b, playback: visible(b.playback) }, DEPTH);
 }
 
 function visible(playback: SessionSnapshot["playback"]) {

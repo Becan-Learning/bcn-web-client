@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSessionTimeClient } from "./session-time-client";
+import { TIMEOUTS_MS } from "./timeouts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -45,5 +46,23 @@ describe("session time client", () => {
     const odd = createSessionTimeClient(vi.fn(async () => json({ state: "weird", secondsLeft: 1 })));
     expect(await odd.heartbeat("s1", 1)).toEqual({ kind: "failed" });
     error.mockRestore();
+  });
+});
+
+describe("a heartbeat that hangs", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("fails after its limit instead of holding the chain, for the heartbeat and for end", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const hang = vi.fn((_url: unknown, init?: RequestInit) => new Promise<Response>((_, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+    }));
+    const client = createSessionTimeClient(hang as never);
+    const beat = client.heartbeat("s1", 30);
+    const end = client.end("s1", "student");
+    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.heartbeat);
+    expect(await beat).toEqual({ kind: "failed" });
+    expect(await end).toBe(false);
   });
 });

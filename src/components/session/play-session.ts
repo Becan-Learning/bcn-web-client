@@ -1,37 +1,34 @@
-import { createWebAudioClock, type AudioClock, type ChapterManifest, type Loader, type Session, type SessionEvent } from "@becan/player";
-import { createContentLoader, contentImageUrl, type ContentOrigins } from "@/lib/session/content";
+import { createWebAudioClock, type AudioClock, type Session, type SessionEvent } from "@becan/player";
+import { createChapterFiles, type LoadedChapter } from "@/lib/session/chapter-files";
+import { contentImageUrl, type ContentOrigins } from "@/lib/session/content";
+import { withDeadline } from "@/lib/session/timeouts";
 import type { OpenedSession } from "@/lib/session/open-session";
 import { sessionLang, type ExplanationLanguage } from "./explanation-language";
 import { SILENT_WAV } from "./silent-wav";
 
 /* توصيل الجلسة بالمتصفح: نواة الجلسة والمسرح من إصدار bcn-stage المضمَّن في `vendor/`
-   (ADR 0014). الوحدتان تُحمَّلان عند فتح الحصة لا مع الصفحة — المسرح يحمل MathJax.
+   (ADR 0014). وحدة المسرح لا تُحمَّل مع الصفحة — تحمل MathJax وقطعتها نحو 700 كيلوبايت مضغوطة — بل تُسخَّن حين تُركَّب الشاشة والفتح ممكن
+   (`warmChapterFiles`) أو تُحمَّل عند الضغط (`loadChapterFiles`)؛ المنطق في `lib/session/chapter-files.ts`.
    النواة لا تعرف الخادم: ما تُصدره من أحداث يمرّ إلى `createProgressWriter`. */
 
-type StageModule = typeof import("@becan/stage");
 type Stage = import("@becan/stage").Stage;
-type PlayerModule = typeof import("@becan/player");
+
+export type { LoadedChapter };
 
 /** خطوط المسرح يخدمها التطبيق من `public/stage-fonts/` (يحدّثها `scripts/update-stage.sh`). فشل التحميل لا يُحفظ في الحزمة: المحاولة التالية تعيد الوجوه الفاشلة. */
 export const STAGE_FONTS_URL = "/stage-fonts/";
 
-export type LoadedChapter = {
-  stage: StageModule;
-  player: PlayerModule;
-  loader: Loader;
-  chapter: ChapterManifest;
-};
+const files = createChapterFiles({
+  importStage: () => import("@becan/stage"),
+  importPlayer: () => import("@becan/player"),
+  fontsUrl: STAGE_FONTS_URL,
+});
 
-/**
- * يحمّل الوحدتين وخطوط المسرح و`chapter.json`. يُرفض بـ`ContentNotFoundError` إن لم يُنشر محتوى القاعدة،
- * وبغيره إن تعذّر الجلب أو كان `format` غير ما يشغّله المشغّل.
- */
-export async function loadChapterFiles(origins: ContentOrigins, courseId: string, chapterNumber: number): Promise<LoadedChapter> {
-  const [stage, player] = await Promise.all([import("@becan/stage"), import("@becan/player")]);
-  const loader = createContentLoader(origins, courseId, chapterNumber);
-  const [chapter] = await Promise.all([player.loadChapter(loader), stage.loadStageFonts(STAGE_FONTS_URL)]);
-  return { stage, player, loader, chapter };
-}
+/** يحمّل الوحدتين وخطوط المسرح و`chapter.json` عند الضغط (ما سُخِّن يُشارَك لا يُنزَّل ثانيةً). يُرفض بـ`ContentNotFoundError` إن لم يُنشر محتوى القاعدة. */
+export const loadChapterFiles = files.load;
+
+/** يبدأ تحميل ما يلزم الضغط دون انتظاره ولا يرمي. لا يرسل `POST /sessions`. */
+export const warmChapterFiles = files.warm;
 
 /** المسرح الداكن: سطح الجلسة. اتجاهه من لغة الشرح لا من لغة الواجهة. */
 export function startPlayback(
@@ -83,7 +80,7 @@ export function createPlayback(): Playback {
      يشترط ذلك). الفشل لا يضرّ: يحاول التشغيل الأول مرة أخرى بضغطة الطالب. */
   audio.src = SILENT_WAV;
   audio.play().catch(() => undefined);
-  return { audio, clock: createWebAudioClock(audio) };
+  return { audio, clock: boundedLoads(createWebAudioClock(audio)) };
 }
 
 /** يوقف الصوت ويفكّ المصدر عند ترك الحصة. */
@@ -91,4 +88,26 @@ export function releasePlayback({ audio }: Playback) {
   audio.pause();
   audio.removeAttribute("src");
   audio.load();
+}
+
+/**
+ * ساعة الصوت بمهلة لجاهزية كل ملف: `load` يُحلّ عند `canplay` أو يُرفض عند `error` فقط، فاتصال معلّق بلا خطأ يبقي النواة في «تحميل» للأبد
+ * (لا مؤقّت في المشغّل). عند المهلة يُرفض فتضع النواة خطأها ويظهر شريط الانقطاع و«حاول مرة ثانية». العنصر لا يُلغى (التحميل يبقى في
+ * الخلفية)؛ يستبدله `load` التالي. الخصائص (`positionMs`…) تُمرَّر حيّةً لا تُنسخ.
+ */
+function boundedLoads(clock: AudioClock): AudioClock {
+  return {
+    load: (url) => withDeadline("audioReady", clock.load(url)),
+    play: () => clock.play(),
+    pause: () => clock.pause(),
+    seek: (ms) => clock.seek(ms),
+    get positionMs() {
+      return clock.positionMs;
+    },
+    get durationMs() {
+      return clock.durationMs;
+    },
+    onPosition: (listener) => clock.onPosition(listener),
+    onEnded: (listener) => clock.onEnded(listener),
+  };
 }

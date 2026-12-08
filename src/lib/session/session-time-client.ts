@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { HeartbeatReply } from "@becan/player";
+import { timeoutSignal } from "./timeouts";
 
 /* مكالمتا زمن الحصة (hand-off §2): `POST /sessions/:id/heartbeat` و`POST /sessions/:id/end`.
    طلب POST عادي بكوكيز الجلسة (لا beacon ولا شيء يعتمد على الكوكي وحده). `keepalive` يُبقي الطلب
@@ -25,8 +26,6 @@ export type SessionTimeClient = {
   end(sessionId: string, reason: EndReason): Promise<boolean>;
 };
 
-const TIMEOUT_MS = 10_000;
-
 export function createSessionTimeClient(fetchImpl: typeof fetch = (...args) => fetch(...args)): SessionTimeClient {
   const post = (sessionId: string, action: "heartbeat" | "end", body: unknown, keepalive: boolean) =>
     fetchImpl(`/api/v1/sessions/${encodeURIComponent(sessionId)}/${action}`, {
@@ -35,7 +34,7 @@ export function createSessionTimeClient(fetchImpl: typeof fetch = (...args) => f
       body: JSON.stringify(body),
       cache: "no-store",
       keepalive,
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: timeoutSignal("heartbeat"),
     });
 
   return {

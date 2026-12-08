@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { chapterBasePath, ContentNotFoundError, createContentLoader, hasBaseContent } from "./content";
+import { StepTimeoutError, TIMEOUTS_MS } from "./timeouts";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -42,7 +43,7 @@ describe("createContentLoader", () => {
     const fetchImpl = vi.fn(async () => json({}));
     const direct = createContentLoader({ json: "https://cdn.example.com", media: "https://cdn.example.com" }, "demo-ifrs", 18, fetchImpl);
     await direct.json("chapter", "chapter.json");
-    expect(fetchImpl).toHaveBeenCalledWith("https://cdn.example.com/courses/demo-ifrs/ch_18/base/chapter.json", { cache: "no-cache" });
+    expect(fetchImpl).toHaveBeenCalledWith("https://cdn.example.com/courses/demo-ifrs/ch_18/base/chapter.json", { cache: "no-cache", signal: expect.any(AbortSignal) });
   });
 
   it.each([404, 403])("rejects a missing file (%i) with ContentNotFoundError, and any other failure with a plain error", async (status) => {
@@ -67,5 +68,46 @@ describe("createContentLoader", () => {
       [new URL("/cdn/courses/demo-ifrs/ch_18/base/chapter.json", location.href).href, "no-cache"],
       [new URL("/cdn/courses/demo-ifrs/ch_18/base/five-step-model/20261202-1923/lesson.json", location.href).href, undefined],
     ]);
+  });
+});
+
+describe("the JSON files' time limit", () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const origins = { json: "/cdn", media: "https://cdn.example.com" };
+  /** اتصال معلّق: لا يرد حتى تُلغى الإشارة، وحينها يُرفض كما يفعل `fetch` */
+  const hanging = () => vi.fn((_input: unknown, init?: RequestInit) => new Promise<Response>((_, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+  }));
+
+  it.each(["chapter.json", "five-step-model/20261202-1923/lesson.json", "five-step-model/20261202-1923/five-steps/ar-standard.json"])(
+    "gives up on a stalled %s after the JSON limit, so the opening or a Topic ends in an error instead of hanging",
+    async (path) => {
+      vi.useFakeTimers();
+      const loader = createContentLoader(origins, "demo-ifrs", 18, hanging());
+      const caught = loader.json("chapter", path).catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.json - 1);
+      let settled = false;
+      void caught.then(() => { settled = true; });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await caught).toBeInstanceOf(StepTimeoutError);
+    },
+  );
+
+  it("keeps the limit running while the player reads the body, which is where a half-sent file stalls", async () => {
+    vi.useFakeTimers();
+    const fetchImpl = vi.fn(async (_input: unknown, init?: RequestInit) => {
+      const body = new ReadableStream({
+        start(controller) {
+          init?.signal?.addEventListener("abort", () => controller.error(init.signal!.reason));
+        },
+      });
+      return new Response(body, { status: 200 });
+    });
+    const loader = createContentLoader(origins, "demo-ifrs", 18, fetchImpl);
+    const caught = loader.json("chapter", "chapter.json").catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.json);
+    expect(await caught).toBeInstanceOf(StepTimeoutError);
   });
 });

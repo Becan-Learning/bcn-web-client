@@ -7,7 +7,10 @@ import type { Stage as StageEngine } from "@becan/stage";
 import { useRouter } from "@/i18n/navigation";
 import { readSessionAllowance } from "@/lib/allowance/client";
 import { reachedAllowanceQuota, type UsedUpQuota } from "@/lib/allowance/presentation";
+import { needsPageReload } from "@/lib/session/chapter-files";
 import { ContentNotFoundError, type ContentOrigins } from "@/lib/session/content";
+import { dataSaverOn, whenIdle } from "@/lib/session/idle";
+import { reloadPage } from "@/lib/session/reload-page";
 import { openSession, type OpenedSession } from "@/lib/session/open-session";
 import { createProgressWriter } from "@/lib/session/progress";
 import { clipProgress, createProgressFeed, isSpeaking, offersContinue, sameScreen } from "@/lib/session/screen-snapshot";
@@ -30,7 +33,7 @@ import {
 } from "./explanation-language";
 import { AskComposer, AskStatus, AskTranscript, useAskState, useLiveAnswersLeft } from "./ask-chat";
 import { EndSessionDialog } from "./end-session-dialog";
-import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, type LoadedChapter, type Playback } from "./play-session";
+import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, warmChapterFiles, type LoadedChapter, type Playback } from "./play-session";
 import { RemainingMinutes } from "./remaining-minutes";
 import type { SessionActions, SessionTools } from "./session-controls";
 import { LanguageChoice } from "./session-parts";
@@ -42,6 +45,7 @@ import type { SlidesExplain } from "./slides-pdf";
 import { createStageSvg } from "./stage-frame";
 import { TopBar } from "./top-bar";
 import { useLessonTopics, type OutlineSource } from "./use-lesson-topics";
+import { useRecoverOnReturn } from "./use-recover-on-return";
 import { useReducedMotion } from "./use-reduced-motion";
 import { phaseOf, useChatPanel, useOutlineState, useSlidesState, useStageHandlers } from "./use-session-panels";
 import { useArrangement } from "./use-session-layout";
@@ -106,9 +110,31 @@ export function SessionView(props: SessionViewProps) {
   const courseHref = `/c/${courseSlug}`;
   const exit = useCallback(() => router.push(courseHref), [router, courseHref]);
 
+  /* الشاشة تُركَّب هنا والفتح ممكن (البوابات في الصفحة؛ «قريبًا» والاستنفاد وتسجيل الدخول لا تُركّبها): تُسخَّن وحدة المسرح وخطوطها و`chapter.json`
+     وقت الفراغ فيجدها الضغط جاهزة أو في الطريق. لا `POST /sessions` هنا (يفتح حصة ويبدأ عدّاد المنحة): مكانه بعد الضغط. لا تسخين بعد بدء
+     الفتح، ولا مع توفير البيانات. أصول الشبكة والفصل قيم أولية فلا يعيد `router.refresh()` الجدولة. */
+  const openStarted = useRef(false);
+  const { json: jsonOrigin, media: mediaOrigin } = origins;
+  useEffect(() => {
+    if (dataSaverOn()) return;
+    return whenIdle(() => {
+      if (!openStarted.current) warmChapterFiles({ json: jsonOrigin, media: mediaOrigin }, courseSlug, chapterNo);
+    });
+  }, [jsonOrigin, mediaOrigin, courseSlug, chapterNo]);
+
+  /* فشلٌ لا يشفى بمحاولة في الصفحة نفسها (قطعة المسرح فشلت أو علقت، `needsPageReload`): الضغطة التالية تعيد تحميل الصفحة، وهذا آمن لأنه قبل
+     `POST /sessions`. إن لم يكن متّصلًا فلا: الصفحة لن تعود، فتجرّب المحاولة هنا */
+  const reloadOnRetry = useRef(false);
+
   /* الجلب قبل `POST /sessions`: فصل بلا `chapter.json` «قريبًا» ولا تُفتح له حصة */
   const open = async () => {
     if (stage !== "idle") return;
+    if (reloadOnRetry.current && navigator.onLine !== false) {
+      reloadPage();
+      return;
+    }
+    reloadOnRetry.current = false;
+    openStarted.current = true;
     setLocked(language);
     setFailed(false);
     setStage("opening");
@@ -145,6 +171,7 @@ export function SessionView(props: SessionViewProps) {
         return;
       }
       console.error("Failed to open the session:", error);
+      reloadOnRetry.current = needsPageReload(error);
       setLocked(null);
       setFailed(true);
       setStage("idle");
@@ -435,6 +462,9 @@ function Playing({
       backToCourse: onExit,
     };
   }, [onExit]);
+
+  /* شريط الانقطاع يضغط «حاول مرة ثانية» وحده حين تعود الشبكة (`online`) أو يعود التبويب ظاهرًا، مرة لكل عودة */
+  useRecoverOnReturn(snapshot?.error != null, actions.retry);
 
   /* فهرس الفصل: دروسه من `chapter.json`، ومواضيع غير الجاري من `lesson.json` بالمحمِّل نفسه الذي تقرأ به النواة */
   const outlineSource = useMemo<OutlineSource>(() => ({

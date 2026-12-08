@@ -9,16 +9,19 @@ import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { ContentNotFoundError } from "@/lib/session/content";
 import { openSession } from "@/lib/session/open-session";
+import { reloadPage } from "@/lib/session/reload-page";
+import { StepTimeoutError } from "@/lib/session/timeouts";
 import { MicError } from "@/lib/session/tutor-room";
 import { markTourSeen } from "@/lib/session/tour";
 import { playback as playbackSnapshot } from "@/lib/session/fixtures/snapshot-fixture";
 import { SessionView } from "./session-view";
-import { createPlayback, loadChapterFiles, releasePlayback, startPlayback } from "./play-session";
+import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, warmChapterFiles } from "./play-session";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router, Link: (props: ComponentProps<"a">) => <a {...props} /> }));
-vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
+vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), warmChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
 vi.mock("@/lib/session/open-session", () => ({ openSession: vi.fn() }));
+vi.mock("@/lib/session/reload-page", () => ({ reloadPage: vi.fn() }));
 const tutor = vi.hoisted(() => ({
   dispatch: vi.fn(async (): Promise<unknown> => ({ kind: "ok", token: "jwt", serverUrl: "wss://lk.example.com" })),
 }));
@@ -1176,6 +1179,228 @@ describe("outcomes that are not a Session", () => {
     await screen.findByRole("alert");
     expect(screen.getByRole("button", { name: "English" }).getAttribute("aria-pressed")).toBe("true");
     error.mockRestore();
+  });
+});
+
+/** `requestIdleCallback` يدويّ: ما سُجّل لا يجري حتى يقول الاختبار إن المتصفح فرغ */
+function stubIdle() {
+  const queue = new Map<number, () => void>();
+  let next = 0;
+  vi.stubGlobal("requestIdleCallback", (task: () => void) => { queue.set(++next, task); return next; });
+  vi.stubGlobal("cancelIdleCallback", (handle: number) => { queue.delete(handle); });
+  return { pending: () => queue.size, run: () => { for (const [handle, task] of [...queue]) { queue.delete(handle); task(); } } };
+}
+const setSaveData = (value: boolean | undefined) => {
+  Object.defineProperty(navigator, "connection", { configurable: true, value: value === undefined ? undefined : { saveData: value } });
+};
+
+describe("warming before the click", () => {
+  afterEach(() => { setSaveData(undefined); });
+  const sessionRequests = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/sessions"));
+
+  it("warms the chapter, the engine and the fonts when the browser is idle, and never opens a Session by itself", () => {
+    const idle = stubIdle();
+    mount();
+    expect(warmChapterFiles).not.toHaveBeenCalled();
+    idle.run();
+    expect(warmChapterFiles).toHaveBeenCalledExactlyOnceWith({ json: "/cdn", media: "https://cdn.example.com" }, "calc", 3);
+    expect(openSession).not.toHaveBeenCalled();
+    expect(loadChapterFiles).not.toHaveBeenCalled();
+    expect(sessionRequests()).toHaveLength(0);
+  });
+
+  it("does not warm when the browser asks to save data", () => {
+    const idle = stubIdle();
+    setSaveData(true);
+    mount();
+    expect(idle.pending()).toBe(0);
+    idle.run();
+    expect(warmChapterFiles).not.toHaveBeenCalled();
+  });
+
+  it("warms when data saving is off or unreported", () => {
+    const idle = stubIdle();
+    setSaveData(false);
+    mount();
+    idle.run();
+    expect(warmChapterFiles).toHaveBeenCalledOnce();
+  });
+
+  it("does not warm once opening has started, and the click still loads and opens the Session", async () => {
+    const idle = stubIdle();
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    mount();
+    await open();
+    idle.run();
+    expect(warmChapterFiles).not.toHaveBeenCalled();
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+    expect(loadChapterFiles).toHaveBeenCalledOnce();
+    expect(openSession).toHaveBeenCalledOnce();
+  });
+
+  it("drops the warm when the screen goes away before the browser is idle", () => {
+    const idle = stubIdle();
+    mount().unmount();
+    idle.run();
+    expect(warmChapterFiles).not.toHaveBeenCalled();
+  });
+
+  it("opens exactly as before whether the warm finished, is in flight or failed (the click only awaits the loader)", async () => {
+    const idle = stubIdle();
+    vi.mocked(warmChapterFiles).mockImplementation(() => { throw new Error("must not matter"); });
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    mount();
+    expect(() => idle.run()).toThrow("must not matter");
+    await open();
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+    vi.mocked(warmChapterFiles).mockReset();
+  });
+
+  it("sends POST /sessions only after the files have loaded, on the click", async () => {
+    const idle = stubIdle();
+    let finishLoading!: (value: typeof loaded) => void;
+    vi.mocked(loadChapterFiles).mockReturnValue(new Promise((resolve) => { finishLoading = resolve; }));
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    mount();
+    idle.run();
+    expect(openSession).not.toHaveBeenCalled();
+    await open();
+    expect(openSession).not.toHaveBeenCalled();
+    finishLoading(loaded);
+    await waitFor(() => expect(openSession).toHaveBeenCalledOnce());
+  });
+});
+
+describe("when opening stalls or fails", () => {
+  beforeEach(() => { vi.spyOn(console, "error").mockImplementation(() => {}); });
+  afterEach(() => { vi.restoreAllMocks(); Object.defineProperty(navigator, "onLine", { configurable: true, value: true }); });
+
+  it.each(["json", "openSession"] as const)("lands in the failure state when the %s step times out, and the retry opens the Session", async (step) => {
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    if (step === "json") vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError("json", 15_000));
+    else vi.mocked(openSession).mockResolvedValueOnce({ kind: "failed" });
+    mount();
+    await open();
+    expect((await screen.findByRole("alert")).textContent).toBe(ar.Session.connectionFailed);
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it.each(["engine", "fonts"] as const)("reloads the page on the retry after a stalled %s, since the runtime keeps a stalled load for the page's life", async (step) => {
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError(step, 1));
+    mount();
+    await open();
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).toHaveBeenCalledOnce();
+    expect(loadChapterFiles).toHaveBeenCalledOnce();
+    expect(openSession).not.toHaveBeenCalled();
+  });
+
+  it("reloads after a chunk the runtime gave up on", async () => {
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(Object.assign(new Error("Failed to load chunk"), { name: "ChunkLoadError" }));
+    mount();
+    await open();
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).toHaveBeenCalledOnce();
+  });
+
+  it("tries in place instead of reloading when the browser is offline, where a reload would lose the page", async () => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError("engine", 1));
+    mount();
+    await open();
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).not.toHaveBeenCalled();
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+  });
+
+  it("forgets the reload once a try in place has been made", async () => {
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError("engine", 1)).mockRejectedValueOnce(new Error("network"));
+    mount();
+    await open();
+    await screen.findByRole("alert");
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    await waitFor(() => expect(loadChapterFiles).toHaveBeenCalledTimes(2));
+    await screen.findByRole("alert");
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).not.toHaveBeenCalled();
+    await waitFor(() => expect(loadChapterFiles).toHaveBeenCalledTimes(3));
+  });
+});
+
+describe("the cut bar when the network returns", () => {
+  /* ما تبقّى من `mockReturnValueOnce` يتسرّب إلى الاختبار التالي */
+  afterEach(() => { vi.mocked(startPlayback).mockReset(); });
+  async function cutSession() {
+    const first = fakeSession(), second = fakeSession();
+    vi.mocked(startPlayback).mockReturnValueOnce(first.session).mockReturnValueOnce(second.session).mockReturnValue(fakeSession().session);
+    mount();
+    await open();
+    await waitFor(() => expect(first.session.greet).toHaveBeenCalled());
+    return { first, second };
+  }
+  const online = () => act(() => { window.dispatchEvent(new Event("online")); });
+
+  it("presses Retry once on `online`, rebuilding the core at the same place and without a second POST /sessions", async () => {
+    const { first, second } = await cutSession();
+    first.emit(snapshot({ error: "audio failed" }));
+    await screen.findByRole("button", { name: ar.Session.retry });
+    online();
+    await waitFor(() => expect(second.session.greet).toHaveBeenCalledOnce());
+    expect(first.session.dispose).toHaveBeenCalledOnce();
+    expect(startPlayback).toHaveBeenCalledTimes(2);
+    expect(openSession).toHaveBeenCalledOnce();
+  });
+
+  it("does nothing on `online` when the screen is not cut", async () => {
+    const { first } = await cutSession();
+    first.emit(snapshot());
+    online();
+    online();
+    expect(startPlayback).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the manual button when the automatic attempt fails, and does not loop", async () => {
+    const { first, second } = await cutSession();
+    first.emit(snapshot({ error: "audio failed" }));
+    await screen.findByRole("button", { name: ar.Session.retry });
+    online();
+    await waitFor(() => expect(second.session.greet).toHaveBeenCalledOnce());
+    second.emit(snapshot({ error: "still down" }));
+    const button = await screen.findByRole("button", { name: ar.Session.retry });
+    online();
+    expect(startPlayback).toHaveBeenCalledTimes(2);
+    await userEvent.click(button);
+    await waitFor(() => expect(startPlayback).toHaveBeenCalledTimes(3));
+  });
+
+  it("also retries once when the tab becomes visible again while cut", async () => {
+    const { first, second } = await cutSession();
+    first.emit(snapshot({ error: "audio failed" }));
+    await screen.findByRole("button", { name: ar.Session.retry });
+    act(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(startPlayback).toHaveBeenCalledOnce();
+    act(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(second.session.greet).toHaveBeenCalledOnce());
+    expect(startPlayback).toHaveBeenCalledTimes(2);
   });
 });
 

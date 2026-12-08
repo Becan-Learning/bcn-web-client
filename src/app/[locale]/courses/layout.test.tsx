@@ -10,9 +10,9 @@ const layout = () => CoursesLayout({ children: "page", params: Promise.resolve({
 beforeEach(() => vi.clearAllMocks());
 
 describe("Courses layout, the status check that runs before the loading skeleton streams", () => {
-  it("passes the page through when the catalog can be read", async () => {
+  it("renders the page under the segment's messages when the catalog can be read", async () => {
     backend.courses.mockResolvedValue({ ok: true, data: [] });
-    expect(await layout()).toBe("page");
+    expect(await layout()).toMatchObject({ props: { scope: "[locale]/courses", locale: "ar", children: "page" } });
   });
   it.each([
     [{ ok: false, kind: "network" }],

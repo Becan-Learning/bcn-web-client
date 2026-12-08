@@ -2,7 +2,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { DirectionProvider } from "@/components/direction-provider";
-import messages from "../../messages/ar.json";
+import allMessages from "../../messages/ar.json";
+import { pickMessages } from "@/i18n/segments";
 import { elMessiri, ibmPlexSansArabic } from "./fonts";
 import LocaleNotFound from "./[locale]/not-found";
 import "@/styles/globals.css";
@@ -24,6 +25,9 @@ import "@/styles/globals.css";
 const NOT_FOUND_TIME_ZONE = "UTC";
 const NOT_FOUND_NOW = new Date(0);
 const NOT_FOUND_FORMATS = {};
+/* ما يلزم عنصر الـ404 وحده: مقطع `[locale]` نفسه (`i18n/segments.ts`)، فهذا العنصر هو `[locale]/not-found.tsx`.
+   وهو يُرسَل في حمولة كل صفحة، فكلّ بايت هنا يُدفع في كل مكان. */
+const NOT_FOUND_MESSAGES = pickMessages(allMessages, "[locale]");
 
 export default function NotFound() {
   return (
@@ -35,7 +39,7 @@ export default function NotFound() {
       <body className="min-h-full flex flex-col bg-ground font-sans">
         <NextIntlClientProvider
           locale="ar"
-          messages={messages}
+          messages={NOT_FOUND_MESSAGES}
           timeZone={NOT_FOUND_TIME_ZONE}
           now={NOT_FOUND_NOW}
           formats={NOT_FOUND_FORMATS}

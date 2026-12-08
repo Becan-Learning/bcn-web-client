@@ -46,9 +46,9 @@ export function ignoreOutage(error: unknown): null {
   throw error;
 }
 
-/** قراءة تبدأ قبل أن يُحتاج جوابها: إن رفضت ولم يصل إليها `await` (لأن فرعًا سابقًا رمى أو
-    حوّل) فلا تظهر «unhandled rejection». ومن ينتظر المرجَع يرى الرفض كما هو. */
-export function early<T>(promise: Promise<T>): Promise<T> {
+/** يعلّم وعدًا بدأ مبكرًا «معالَجًا»: إن رفض ولم يصل إليه `await` (لأن فرعًا سابقًا رمى أو حوّل)
+    فلا تظهر «unhandled rejection». ومن ينتظر المرجَع يرى الرفض كما هو. */
+export function markHandled<T>(promise: Promise<T>): Promise<T> {
   promise.catch(() => {});
   return promise;
 }

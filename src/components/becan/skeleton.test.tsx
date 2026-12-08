@@ -8,6 +8,7 @@ import CoursesLoading from "@/app/[locale]/courses/loading";
 import HomeLoading from "@/app/[locale]/home/loading";
 import CourseLoading from "@/app/[locale]/c/[code]/loading";
 import SessionLoading from "@/app/[locale]/session/[code]/[n]/loading";
+import { Skeleton } from "@/components/becan/skeleton";
 import { SettingsSkeleton } from "@/app/[locale]/settings/_skeleton";
 
 vi.mock("next-intl/server", () => ({
@@ -53,6 +54,23 @@ describe("loading skeletons", () => {
     const out = await html(<SessionLoading />);
     expect(out).toContain('data-theme="dark" data-surface="session"');
     expect(out).not.toContain("<header />");
+  });
+  it("keeps a main landmark on the session skeleton that is not hidden, with every decorative block hidden inside it", async () => {
+    const out = await html(<SessionLoading />);
+    const main = out.match(/<main[^>]*>/)![0];
+    expect(main).not.toContain("aria-hidden");
+    const blocks = out.match(/<div[^>]*animate-pulse[^>]*>/g) ?? [];
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const block of blocks) expect(block).toContain('aria-hidden="true"');
+    expect(out).not.toMatch(/<div[^>]*aria-hidden="true"[^>]*><div/);
+  });
+  it("paints the blocks on the dark surface from the shared Skeleton, with the surface tone", async () => {
+    const out = await html(<SessionLoading />);
+    expect(out).toContain("bg-surface");
+    expect(out).not.toContain("bg-tint-aubergine");
+    const light = await html(<Skeleton />);
+    expect(light).toContain("bg-tint-aubergine");
+    expect(light).not.toContain("bg-surface");
   });
   it("has both languages' messages", () => {
     expect(en.Loading.status).toBeTruthy();

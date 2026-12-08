@@ -1,11 +1,10 @@
 "use client";
 
-import { startTransition } from "react";
-import { useRouter } from "next/navigation";
 import { NextIntlClientProvider, useTranslations } from "next-intl";
 import { Error as ar } from "../../messages/ar.json";
 import { Error as en } from "../../messages/en.json";
 import { PrimaryButton } from "@/components/becan/kit";
+import { useRetry } from "@/components/becan/use-retry";
 
 /* متن `global-error.tsx`: الرسالة (`Error` من `messages/` بلغتَيها) والمزوّد وزرّ المحاولة. في وحدة مستقلة
    لأن `global-error` يدخل حزمة كل صفحة، والرسائل بلغتَيها نحو 130KB خام: تُحمَّل هذه الوحدة عند العطل وحده. */
@@ -27,12 +26,7 @@ export default function GlobalErrorContent(props: Props) {
 
 function Content({ locale, error, reset }: Props) {
   const t = useTranslations("Error");
-  const router = useRouter();
-  /* كما في `[locale]/error.tsx`: `reset` وحده لا يعيد القراءة من الخادم. */
-  const retry = () => startTransition(() => {
-    router.refresh();
-    reset();
-  });
+  const retry = useRetry(reset);
   const prefix = locale === "en" ? "/en" : "";
   const link = (href: string, chunks: React.ReactNode) => (
     <a href={`${prefix}${href}`} className="font-semibold text-pressable underline underline-offset-4">{chunks}</a>

@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { SettingsCard, SettingsShell } from "../_shell";
 import { DeleteForm } from "./delete-form";
 import { requireAccount } from "@/lib/auth/session";
+import { markHandled } from "@/lib/auth/backend-outage";
 import { accountReturnPath } from "@/lib/auth/next-path";
 import { getAllowance } from "@/lib/allowance/server";
 import { formatRenewalDate } from "@/lib/allowance/format";
@@ -38,13 +39,17 @@ export default async function DeletePage(props: PageProps<"/[locale]/settings/de
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   const sp = await props.searchParams;
-  await requireAccount(locale, accountReturnPath("/settings/delete", sp));
+  /* القراءتان لا تنتظران الحساب (الوسيط ضمن وجود الكوكي) فتبدآن معه؛ والحساب يُنتظر أولًا ليسبق تحويلُ غير المسجَّل. */
+  const accountRead = markHandled(requireAccount(locale, accountReturnPath("/settings/delete", sp)));
+  const allowanceRead = markHandled(getAllowance());
+  const plansRead = markHandled(getPlans());
+  await accountRead;
   const googleError = (Array.isArray(sp.error) ? sp.error[0] : sp.error) || "";
   const [t, format, allowance, plans] = await Promise.all([
     getTranslations("Settings.Delete"),
     getFormatter({ locale }),
-    getAllowance(),
-    getPlans(),
+    allowanceRead,
+    plansRead,
   ]);
   /* تحذير الاشتراك المدفوع لمن باقته الحالية بسعر أكبر من صفر وحدهم. */
   const paid = allowance.ok ? currentPaidPlan(allowance.data.plan.id, plans.ok ? plans.plans : null) : null;

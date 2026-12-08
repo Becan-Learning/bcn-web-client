@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackendUnavailableError } from "./backend-outage";
-import { getAccount, getAccountFromCookie, requestHasSessionCookie } from "./session";
+import { getAccount, getAccountFromHeaders, requestHasSessionCookie } from "./session";
 
 vi.mock("server-only", () => ({}));
 const incoming = vi.hoisted(() => vi.fn());
@@ -38,7 +38,23 @@ describe("getAccount", () => {
     expect(request).toHaveBeenCalledOnce();
     const [url, init] = request.mock.calls[0];
     expect(url).toBe("https://backend.example.com/api/auth/get-session");
-    expect(init).toMatchObject({ headers: { cookie }, cache: "no-store" });
+    expect(init).toMatchObject({ cache: "no-store" });
+    expect(new Headers(init.headers).get("cookie")).toBe(cookie);
+  });
+  it("forwards the student's address with the cookie, so get-session is not rate limited as one shared client", async () => {
+    incoming.mockResolvedValue(new Headers({ cookie: "better-auth.session_token=abc", "x-forwarded-for": "203.0.113.7", "x-forwarded-host": "becan.example", origin: "https://becan.example" }));
+    const request = mockFetch(Response.json(body));
+    await getAccount();
+    const sent = new Headers(request.mock.calls[0][1].headers);
+    expect(sent.get("x-forwarded-for")).toBe("203.0.113.7");
+    expect(sent.get("cookie")).toBe("better-auth.session_token=abc");
+    expect([...sent.keys()].sort()).toEqual(["cookie", "x-forwarded-for"]);
+  });
+  it("sends no address header when the request arrived without one", async () => {
+    incoming.mockResolvedValue(new Headers({ cookie: "better-auth.session_token=abc" }));
+    const request = mockFetch(Response.json(body));
+    await getAccount();
+    expect(new Headers(request.mock.calls[0][1].headers).has("x-forwarded-for")).toBe(false);
   });
   it("keeps request-reading signals outside the network error handling", async () => {
     incoming.mockRejectedValue(new Error("Dynamic rendering signal"));
@@ -59,13 +75,17 @@ describe("requestHasSessionCookie", () => {
   });
 });
 
-describe("getAccountFromCookie", () => {
-  const cookie = "better-auth.session_token=abc";
+describe("getAccountFromHeaders", () => {
+  const cookie = new Headers({ cookie: "better-auth.session_token=abc", "x-forwarded-for": "203.0.113.7" });
   it("returns null for the backend's explicit 'no session' answers", async () => {
     mockFetch(Response.json(null));
-    expect(await getAccountFromCookie(cookie)).toBeNull();
+    expect(await getAccountFromHeaders(cookie)).toBeNull();
     mockFetch(Response.json({ message: "Unauthorized" }, { status: 401 }));
-    expect(await getAccountFromCookie(cookie)).toBeNull();
+    expect(await getAccountFromHeaders(cookie)).toBeNull();
+  });
+  it("treats a rate-limit 429 as an outage, never as 'signed out', and says so in the error", async () => {
+    mockFetch(Response.json({ message: "Too many requests. Please try again later." }, { status: 429 }));
+    await expect(getAccountFromHeaders(cookie)).rejects.toMatchObject({ failure: { kind: "http", status: 429 } });
   });
   it.each([
     ["a 500", () => new Response("down", { status: 500 })],
@@ -76,7 +96,7 @@ describe("getAccountFromCookie", () => {
     ["a network failure", () => new Error("Unreachable")],
   ])("throws BackendUnavailableError, not 'signed out', for %s", async (_, make) => {
     mockFetch(make());
-    await expect(getAccountFromCookie(cookie)).rejects.toBeInstanceOf(BackendUnavailableError);
+    await expect(getAccountFromHeaders(cookie)).rejects.toBeInstanceOf(BackendUnavailableError);
     expect(console.error).toHaveBeenCalled();
   });
 });

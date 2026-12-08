@@ -255,6 +255,12 @@ describe("Course page when the backend cannot answer", () => {
     backend.account.mockRejectedValue(new BackendUnavailableError({ kind: "network" }));
     await expect(call()).rejects.toBeInstanceOf(BackendUnavailableError);
   });
+  it("shows the error screen, not the guest view, when get-session is rate limited (429)", async () => {
+    backend.account.mockRejectedValue(new BackendUnavailableError({ kind: "http", status: 429 }));
+    const error = await call().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BackendUnavailableError);
+    expect(error).toMatchObject({ failure: { status: 429 } });
+  });
   it("keeps 404 for an unknown course ahead of an Account outage, without an unhandled rejection", async () => {
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);

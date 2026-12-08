@@ -1,8 +1,7 @@
 "use client";
 
-import { startTransition } from "react";
 import { useTranslations } from "next-intl";
-import { Link, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import {
   PageShell,
   PrimaryButton,
@@ -10,6 +9,7 @@ import {
   Section,
   SiteHeader,
 } from "@/components/becan/kit";
+import { useRetry } from "@/components/becan/use-retry";
 
 /* E2 — خطأ عام.
 
@@ -21,9 +21,7 @@ import {
 
    بلا `<html>` و`<body>`: هذا خطأ داخل التخطيط لا `global-error`.
 
-   **إعادة المحاولة تعيد قراءة الخادم**: `reset` وحده يمسح حالة الحدّ في المتصفح فيُعيد رسم الشجرة التي وصلت
-   (وفيها الخطأ نفسه مرميًّا من الخادم) فيعود الخطأ فورًا بلا طلب. لذا `router.refresh()` يطلب شجرة جديدة، و`reset`
-   معه في الانتقال نفسه فلا تُستبدل الشاشة إلا حين تصل الشجرة الجديدة. */
+   **إعادة المحاولة تعيد قراءة الخادم**: انظر `useRetry`. */
 
 export default function ErrorScreen({
   error,
@@ -33,11 +31,7 @@ export default function ErrorScreen({
   reset: () => void;
 }) {
   const t = useTranslations("Error");
-  const router = useRouter();
-  const retry = () => startTransition(() => {
-    router.refresh();
-    reset();
-  });
+  const retry = useRetry(reset);
   return (
     <PageShell>
       <SiteHeader />

@@ -10,7 +10,7 @@ import { getAllowance } from "@/lib/allowance/server";
 import { slotsFull, startDecision } from "@/lib/allowance/rules";
 import { usedUpQuota } from "@/lib/allowance/presentation";
 import { getAccount, requestHasSessionCookie } from "@/lib/auth/session";
-import { early, isOutage, readOrNull } from "@/lib/auth/backend-outage";
+import { isOutage, markHandled, readOrNull } from "@/lib/auth/backend-outage";
 import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
 
 export async function generateMetadata(
@@ -40,8 +40,8 @@ export default async function CoursePage(props: PageProps<"/[locale]/c/[code]">)
      وإن تبيّن أنه غير مسجَّل أُهملتا). الزائر بلا كوكي لا يطلب شيئًا منها. */
   const courseRead = getCourse(code);
   const hasCookie = await requestHasSessionCookie();
-  const accountRead = early(getAccount());
-  const studentRead = hasCookie ? early(Promise.all([getEnrollments(), getAllowance()])) : null;
+  const accountRead = markHandled(getAccount());
+  const studentRead = hasCookie ? markHandled(Promise.all([getEnrollments(), getAllowance()])) : null;
 
   /* غير موجود (404 من الخادم) ← 404؛ انقطاع الخادم ← شاشة الخطأ (`readOrNull` يرمي). */
   const course = readOrNull(await courseRead) ?? notFound();

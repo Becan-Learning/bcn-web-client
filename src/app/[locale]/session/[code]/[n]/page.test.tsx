@@ -358,6 +358,16 @@ describe("Session page reads", () => {
       process.off("unhandledRejection", unhandled);
     }
   });
+  it.each(["ar", "en"] as const)("shows the used-up screen, not coming soon, when the allowance is used up and the early check found no base content in %s", async (locale) => {
+    backend.allowance.mockResolvedValue({ ok: true, data: { ...allowance, usage: { ...allowance.usage, sessions: 6 } } });
+    backend.base.mockResolvedValue(false);
+    const html = await render(locale);
+    const messages = locale === "ar" ? ar : en;
+    const text = (markup: string) => markup.replace(/<[^>]*>/g, " ").replace(/&#x27;/g, "'");
+    expect(text(html)).toContain(locale === "ar" ? "تقدر تبدأ حصتك الجاية في 31 أكتوبر 2026" : "You can start your next session on October 31, 2026");
+    expect(text(html)).not.toContain(messages.Session.comingSoonTitle);
+    expect(html).not.toContain("data-session-view");
+  });
   it("keeps the not-enrolled redirect ahead of the base content result", async () => {
     backend.enrollments.mockResolvedValue({ ok: true, data: [] });
     backend.base.mockResolvedValue(false);

@@ -10,7 +10,7 @@ import { redirect } from "@/i18n/navigation";
 import { contentCdnDirect, contentCdnUrl } from "@/lib/session/cdn-origin";
 import { hasBaseContent } from "@/lib/session/content";
 import { requireAccount } from "@/lib/auth/session";
-import { early, readOrNull } from "@/lib/auth/backend-outage";
+import { markHandled, readOrNull } from "@/lib/auth/backend-outage";
 import { accountReturnPath } from "@/lib/auth/next-path";
 import { getAllowance } from "@/lib/allowance/server";
 import { minutesLeft, nearlyOut, startDecision } from "@/lib/allowance/rules";
@@ -48,13 +48,13 @@ export default async function SessionPage(
   const { code, n } = await props.params;
   /* كل قراءة لا تتوقّف على جواب سابق تبدأ الآن معًا ثم تُنتظر بالترتيب الذي يحتاجه القرار (تحت): الدخول والمقرر
      والتسجيلات والحدود لا يعتمد بعضها على بعض، وفحص ملف القاعدة على الشبكة (HEAD، حتى 3 ثوانٍ) لا يحتاج إلا
-     معرّف المقرر ورقم الفصل وهما في الرابط. `early`: قراءة بدأت ولم يصل إليها `await` (لأن فرع سابق حوّل أو رمى)
+     معرّف المقرر ورقم الفصل وهما في الرابط. `markHandled`: قراءة بدأت ولم يصل إليها `await` (لأن فرع سابق حوّل أو رمى)
      لا يظهر رفضها «unhandled rejection». */
-  const accountRead = early(requireAccount(locale, accountReturnPath(`/session/${code}/${n}`, await props.searchParams)));
-  const courseRead = early(getCourse(code));
-  const enrollmentsRead = early(getEnrollments());
-  const allowanceRead = early(getAllowance());
-  const baseRead = early(startBaseContentCheck(code, n));
+  const accountRead = markHandled(requireAccount(locale, accountReturnPath(`/session/${code}/${n}`, await props.searchParams)));
+  const courseRead = markHandled(getCourse(code));
+  const enrollmentsRead = markHandled(getEnrollments());
+  const allowanceRead = markHandled(getAllowance());
+  const baseRead = markHandled(startBaseContentCheck(code, n));
 
   /* أولًا غير المسجَّل: يُحوَّل إلى الدخول مهما كان ما سواه. وانقطاع الخادم هنا يرمي لا يحوّل. */
   const { user } = await accountRead;

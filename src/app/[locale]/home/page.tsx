@@ -9,7 +9,7 @@ import { requireAccount } from "@/lib/auth/session";
 import { accountReturnPath } from "@/lib/auth/next-path";
 import { getAllowance } from "@/lib/allowance/server";
 import { usedUpQuota } from "@/lib/allowance/presentation";
-import { early } from "@/lib/auth/backend-outage";
+import { markHandled } from "@/lib/auth/backend-outage";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/home">): Promise<Metadata> {
   const { locale } = await params;
@@ -25,9 +25,9 @@ export default async function HomePage(props: PageProps<"/[locale]/home">) {
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   /* القراءتان لا تنتظران الحساب (الوسيط ضمن وجود الكوكي) فتبدآن معه؛ والحساب يُنتظر أولًا ليسبق تحويلُ غير المسجَّل. */
-  const accountRead = early(requireAccount(locale, accountReturnPath("/home", await props.searchParams)));
-  const enrollmentsRead = early(getEnrollments());
-  const allowanceRead = early(getAllowance());
+  const accountRead = markHandled(requireAccount(locale, accountReturnPath("/home", await props.searchParams)));
+  const enrollmentsRead = markHandled(getEnrollments());
+  const allowanceRead = markHandled(getAllowance());
   const { user: account } = await accountRead;
 
   /* تعذّر المقررات أو الحدود تدهور مقصود (رسالة `loadError` وبلا كتلة الحدود)؛ أما تعذّر الحساب فيرمي. */

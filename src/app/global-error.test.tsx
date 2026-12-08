@@ -8,7 +8,7 @@ import en from "../../messages/en.json";
 import GlobalError from "./global-error";
 
 const nav = vi.hoisted(() => ({ refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: nav.refresh }) }));
+vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh: nav.refresh }) }));
 vi.mock("./fonts", () => ({ ibmPlexSansArabic: { variable: "font-plex" }, elMessiri: { variable: "font-messiri" } }));
 vi.mock("@/styles/globals.css", () => ({}));
 /* `next/dynamic` carries the message module in its own chunk; the test loads it in place. */

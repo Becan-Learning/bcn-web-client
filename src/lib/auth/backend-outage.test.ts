@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BackendResult } from "./read-backend";
-import { BackendUnavailableError, early, ignoreOutage, isOutage, readOrNull, readOrThrow } from "./backend-outage";
+import { BackendUnavailableError, markHandled, ignoreOutage, isOutage, readOrNull, readOrThrow } from "./backend-outage";
 
 const ok: BackendResult<string> = { ok: true, data: "data" };
 const failure = (kind: "network" | "http" | "invalid", status?: number, code?: string): BackendResult<string> => ({ ok: false, kind, status, code });
@@ -50,12 +50,12 @@ describe("ignoreOutage", () => {
   });
 });
 
-describe("early", () => {
+describe("markHandled", () => {
   it("does not leave an unhandled rejection when nobody awaits the promise", async () => {
     const unhandled = vi.fn();
     process.on("unhandledRejection", unhandled);
     try {
-      early(Promise.reject(new Error("never awaited")));
+      markHandled(Promise.reject(new Error("never awaited")));
       await new Promise((resolve) => setTimeout(resolve, 10));
       expect(unhandled).not.toHaveBeenCalled();
     } finally {
@@ -63,9 +63,9 @@ describe("early", () => {
     }
   });
   it("still rejects for whoever does await it", async () => {
-    await expect(early(Promise.reject(new Error("awaited later")))).rejects.toThrow("awaited later");
+    await expect(markHandled(Promise.reject(new Error("awaited later")))).rejects.toThrow("awaited later");
   });
   it("passes the value through", async () => {
-    await expect(early(Promise.resolve(7))).resolves.toBe(7);
+    await expect(markHandled(Promise.resolve(7))).resolves.toBe(7);
   });
 });

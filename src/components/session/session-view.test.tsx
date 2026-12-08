@@ -9,15 +9,20 @@ import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { ContentNotFoundError } from "@/lib/session/content";
 import { openSession } from "@/lib/session/open-session";
+import { reloadPage } from "@/lib/session/reload-page";
+import { StepTimeoutError, TIMEOUTS_MS } from "@/lib/session/timeouts";
+import { createChapterFiles } from "@/lib/session/chapter-files";
 import { MicError } from "@/lib/session/tutor-room";
 import { markTourSeen } from "@/lib/session/tour";
+import { playback as playbackSnapshot } from "@/lib/session/fixtures/snapshot-fixture";
 import { SessionView } from "./session-view";
-import { createPlayback, loadChapterFiles, releasePlayback, startPlayback } from "./play-session";
+import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, warmChapterFiles } from "./play-session";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router, Link: (props: ComponentProps<"a">) => <a {...props} /> }));
-vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
+vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), warmChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
 vi.mock("@/lib/session/open-session", () => ({ openSession: vi.fn() }));
+vi.mock("@/lib/session/reload-page", () => ({ reloadPage: vi.fn() }));
 const tutor = vi.hoisted(() => ({
   dispatch: vi.fn(async (): Promise<unknown> => ({ kind: "ok", token: "jwt", serverUrl: "wss://lk.example.com" })),
 }));
@@ -115,15 +120,20 @@ function mount(locale: "ar" | "en" = "ar", minutesRemaining: number | null = nul
 }
 
 const playback = { audio: {}, clock: {} } as never;
-/** زرّ فتح الفهرس في عمود الفهرس (من 768px)؛ الكبسولة لا تحمل زرّ فهرس، والجوال له زرّ المسار */
-const railToggle = (locale: "ar" | "en" = "en") => {
-  const t = (locale === "ar" ? ar : en).Session;
-  return within(screen.getByRole("navigation", { name: t.outlineList })).getByRole("button", { name: t.openOutline });
-};
-const trackToggle = (locale: "ar" | "en" = "en") => {
-  const t = (locale === "ar" ? ar : en).Session;
-  return screen.getAllByRole("button", { name: t.openOutline }).find((b) => !screen.getByRole("navigation", { name: t.outlineList }).contains(b))!;
-};
+/** مقاس الشاشة كما يقرؤه `useArrangement`: `compact` (الافتراضي) و`wide` و`board` (جوال مقلوب أفقيًا). يُبدَّل أثناء الاختبار فيصل الحدث */
+function stubViewport(initial: "compact" | "wide" | "board") {
+  let current = initial;
+  const listeners = new Set<() => void>();
+  const matches = (query: string) => (query.includes("height < 30rem") ? current === "board" : query.includes("width >= 64rem") ? current === "wide" : false);
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() { return matches(query); },
+    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+  }));
+  return { set: (next: typeof initial) => { current = next; act(() => { for (const listener of [...listeners]) listener(); }); } };
+}
+/** زرّ الفهرس: في الشريط السفلي على `compact`، وفي عمود الفهرس على `wide` */
+const outlineButton = (locale: "ar" | "en" = "en") => screen.getByRole("button", { name: (locale === "ar" ? ar : en).Session.outline });
 const stageOf = (container: HTMLElement) => container.querySelector('svg[data-tour="stage"]') as SVGSVGElement;
 
 /** ما يشرحه كل موضوع من السلايدات، بمفتاح `درس/موضوع`؛ يُصفَّر قبل كل اختبار */
@@ -134,6 +144,8 @@ const lessonFile = (slug: string, topics: string[]) => ({
 });
 /** فصل من درسين؛ مواضيع الدرس الثاني من `lesson.json` عبر محمِّل إصداره كما تقرؤه النواة */
 const loaded = {
+  /* نسبة المسرح من المحرّك نفسه: تُقرأ من وحدته المحمَّلة */
+  stage: { STAGE_W: 1000, STAGE_H: 750 },
   chapter: { format: 3, course_id: "calc", chapter_id: "ch_3", lessons: [
     { slug: "one", release: "R-one", title: { ar: "درس one", en: "Lesson one" } },
     { slug: "two", release: "R-two", title: { ar: "درس two", en: "Lesson two" } },
@@ -265,31 +277,33 @@ describe("opening a Session", () => {
     await waitFor(() => expect(session.greet).toHaveBeenCalled());
     emit(snapshot({ phase: "topic" }));
     const svg = stageOf(container);
-    const frame = svg.parentElement!;
-    /* the frame is the bordered, rounded box; the svg inside is stretched over it and takes the Stage's background colour */
+    const host = svg.parentElement!;
+    const frame = host.parentElement!;
+    /* the frame is the bordered, rounded box with the engine's ratio; the host fills it and the svg inside is stretched over it
+       and takes the Stage's background colour */
     expect(frame.className).toContain("rounded-lg");
     expect(frame.className).toContain("border-line");
-    expect(frame.className).toContain("[&>svg]:bg-[var(--c-bg)]");
-    expect(frame.className).toContain("md:flex-1");
+    expect(frame.className).toContain("[aspect-ratio:var(--stage-ratio,4/3)]");
+    expect(host.className).toContain("absolute inset-0");
+    expect(host.className).toContain("[&>svg]:bg-[var(--c-bg)]");
     expect(frame.className).not.toMatch(/aspect-\[1000\/560\]/);
     /* the engine overwrites the svg's class at creation: nothing the layout needs lives there */
     expect(svg.getAttribute("class")).toBeNull();
     /* the spoken sentence sits right under the frame and keeps two lines */
     const caption = frame.nextElementSibling as HTMLElement;
-    expect(caption.className).toContain("h-[var(--caption-h)]");
-    expect(frame.parentElement!.className).toContain("calc(2*0.875rem*1.75)");
+    expect(caption.className).toContain("h-[calc(2*0.875rem*1.75)]");
   });
 
-  it("takes the Stage's ratio from the engine's viewBox for the phone frame", async () => {
+  it("takes the Stage's ratio from the engine's own size, for every arrangement of the screen", async () => {
+    vi.mocked(loadChapterFiles).mockResolvedValue({ ...(loaded as object), stage: { STAGE_W: 1200, STAGE_H: 800 } } as never);
     const { session } = fakeSession();
-    vi.mocked(startPlayback).mockImplementation(((_loaded: unknown, options: { svg: SVGSVGElement }) => {
-      options.svg.setAttribute("viewBox", "0 0 1000 750");
-      return session;
-    }) as never);
+    vi.mocked(startPlayback).mockReturnValue(session);
     const { container } = mount();
     await open();
     await waitFor(() => expect(session.greet).toHaveBeenCalled());
-    expect(stageOf(container).parentElement!.style.getPropertyValue("--stage-ratio")).toBe("1000 / 750");
+    const shell = container.querySelector<HTMLElement>('[data-surface="session"]')!;
+    expect(shell.style.getPropertyValue("--stage-ratio")).toBe("1200 / 800");
+    expect(shell.style.getPropertyValue("--stage-aspect")).toBe("1.5");
   });
 
   it("answers a choice Checkpoint from its keyboard button through the core", async () => {
@@ -303,7 +317,7 @@ describe("opening a Session", () => {
     expect(session.answerChoice).toHaveBeenCalledWith("a");
   });
 
-  it("reads the Resume point and Pace back from POST /sessions: the Greeting offers Continue and the Pace selector shows the stored Pace", async () => {
+  it("reads the Resume point and Pace back from POST /sessions: the Greeting offers Continue and the Pace button shows the stored Pace", async () => {
     vi.mocked(openSession).mockResolvedValue({
       kind: "opened",
       session: { ...opened, resume: { lesson: "one", topic: "y", finished: false }, pace: "revision" },
@@ -322,8 +336,9 @@ describe("opening a Session", () => {
     await userEvent.click(await screen.findByRole("button", { name: en.Session.continueFrom }));
     expect(session.continue).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: en.Session.begin })).toBeNull();
-    await userEvent.click(railToggle());
-    expect(screen.getByRole("radio", { name: "Revision" }).getAttribute("aria-checked")).toBe("true");
+    /* وتيرة الجلسة المخزّنة يقولها زرّ الوتيرة في الشريط */
+    await userEvent.click(screen.getByRole("button", { name: en.Session.paceNow.replace("{pace}", en.Session.paceOptions.revision) }));
+    expect((await screen.findByRole("menuitemradio", { name: "Revision" })).getAttribute("aria-checked")).toBe("true");
   });
 
   it("says so when a Jump from the outline fails in the core", async () => {
@@ -335,9 +350,8 @@ describe("opening a Session", () => {
     await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
     await waitFor(() => expect(session.greet).toHaveBeenCalled());
     emit(snapshot({ phase: "topic", lesson: "one", manifest: lessonFile("one", ["a"]) as never, topic: "a" }));
-    await screen.findAllByRole("button", { name: en.Session.openOutline });
-    await userEvent.click(railToggle());
-    await userEvent.click(await screen.findByRole("button", { name: "Topic a" }));
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
+    await userEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: /Topic a/ }));
     expect((await screen.findByRole("alert")).textContent).toBe(en.Session.jumpFailed);
     consoleError.mockRestore();
   });
@@ -352,10 +366,10 @@ describe("opening a Session", () => {
     const manifest = lessonFile("one", ["a", "b"]) as never;
     emit(snapshot({ phase: "topic", lesson: "one", manifest, topic: "a", pace: "revision", topicPace: "standard", back: { lesson: "one", topic: "a" } }));
 
-    await screen.findAllByRole("button", { name: en.Session.openOutline });
-    await userEvent.click(railToggle());
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
     /* مواضيع الدرس الثاني جُلبت بمحمِّل إصداره، ومواضيع الجاري من اللقطة بلا جلب */
     await userEvent.click(await screen.findByRole("button", { name: "Topic y" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const player = (loaded as unknown as { player: { releaseLoader: ReturnType<typeof vi.fn>; loadLesson: ReturnType<typeof vi.fn> } }).player;
     expect(player.releaseLoader).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "chapter-loader" }), "two", "R-two");
     expect(session.jump).toHaveBeenCalledExactlyOnceWith({ lesson: "two", topic: "y" });
@@ -365,8 +379,8 @@ describe("opening a Session", () => {
     await userEvent.click(screen.getByRole("button", { name: en.Session.restartTopic }));
     expect(session.restartTopic).toHaveBeenCalledOnce();
 
-    await userEvent.click(railToggle());
-    await userEvent.click(await screen.findByRole("radio", { name: "Detailed" }));
+    await userEvent.click(screen.getByRole("button", { name: /Explanation pace/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Detailed" }));
     await waitFor(() => expect(session.setPace).toHaveBeenCalledExactlyOnceWith("detailed"));
   });
 
@@ -614,7 +628,8 @@ describe("asking by typing", () => {
     const chatBox = () => screen.getByRole("textbox", { name: ar.Session.ask.label }) as HTMLInputElement;
     const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask }) as HTMLButtonElement;
     const sendButton = () => screen.getByRole("button", { name: ar.Session.ask.send }) as HTMLButtonElement;
-    const status = () => within(screen.getByRole("group", { name: ar.Session.controls })).getByRole("status");
+    /* حالة «اسأل» في لوح المحادثة ما دام مفتوحًا (يغطّي الشريط على `compact`) */
+    const status = () => within(screen.getByRole("region", { name: ar.Session.chat })).getByRole("status");
     const awaitingCheckpoint = {
       phase: "checkpoint", topic: "a", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
       checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [{ key: "a", text: "A" }] },
@@ -650,7 +665,7 @@ describe("asking by typing", () => {
 
       await userEvent.click(screen.getByRole("button", { name: ar.Session.continue }));
       expect(session.continue).toHaveBeenCalledOnce();
-      expect((railToggle("ar") as HTMLButtonElement).disabled).toBe(false);
+      expect((outlineButton("ar") as HTMLButtonElement).disabled).toBe(false);
     });
 
     it("says the cap in English too", async () => {
@@ -664,7 +679,7 @@ describe("asking by typing", () => {
       await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
       const box = await screen.findByRole("textbox", { name: en.Session.ask.label });
       expect((box as HTMLInputElement).disabled).toBe(true);
-      expect(within(screen.getByRole("group", { name: en.Session.controls })).getByRole("status").textContent).toBe(en.Session.ask.blocked.live_answers_used_up);
+      expect(within(screen.getByRole("region", { name: en.Session.chat })).getByRole("status").textContent).toBe(en.Session.ask.blocked.live_answers_used_up);
     });
 
     it("ignores a tap on the Stage at the cap: no Discussion that cannot be answered", async () => {
@@ -758,8 +773,8 @@ describe("asking by typing", () => {
       rooms.mic.mockReset().mockImplementation(async () => { order.push("mic captured"); return track; });
     });
     const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask });
-    /** منطقة حالة الصندوق (الشريط العلوي له منطقة حالة أخرى) */
-    const status = () => within(screen.getByRole("group", { name: ar.Session.controls })).getByRole("status");
+    /** منطقة حالة «اسأل» في لوح المحادثة (للشريط ولغيره مناطق حالة أخرى) */
+    const status = () => within(screen.getByRole("region", { name: ar.Session.chat })).getByRole("status");
 
     it("captures the mic and calls the tutor inside the press, shows getting ready, and opens the mic only after open", async () => {
       const { session } = await openTopic();
@@ -1066,12 +1081,17 @@ describe("Session time", () => {
     await waitFor(() => expect(timeClient.end).toHaveBeenCalledExactlyOnceWith("s1", "student"));
   });
 
-  it("shows the time left only in the last five minutes", async () => {
+  it("shows the time left in whole minutes from the start of the Session, rounding up, and nothing once it is zero", async () => {
     const { emit } = await mountPlaying();
     emit(snapshot({ secondsLeft: 900 }));
-    expect(screen.queryByText(/باقي في هذي الحصة/)).toBeNull();
+    /* الرقم في وسم بارز داخل الجملة: الشريط العلوي يحمل الصيغتين القصيرة والطويلة وCSS يُظهر إحداهما */
+    expect(screen.getAllByText("15 دقيقةً").length).toBeGreaterThan(0);
     emit(snapshot({ secondsLeft: 61 }));
-    expect(screen.getByText(/باقي في هذي الحصة دقيقتين/)).toBeTruthy();
+    expect(screen.getAllByText("دقيقتين").length).toBeGreaterThan(0);
+    expect(screen.queryByText("15 دقيقةً")).toBeNull();
+    emit(snapshot({ secondsLeft: 0 }));
+    expect(screen.queryByText("دقيقتين")).toBeNull();
+    expect(screen.queryByText(/دقيق/)).toBeNull();
   });
 
   it("sends one more heartbeat when the page is hidden, and no end", async () => {
@@ -1114,6 +1134,24 @@ describe("outcomes that are not a Session", () => {
     await open();
     expect((await screen.findByRole("alert")).textContent).toBe(ar.Session.connectionFailed);
     error.mockRestore();
+  });
+
+  it("reads the usage with the allowance limit from timeouts.ts, which fake timers drive", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      vi.mocked(openSession).mockResolvedValue({ kind: "used-up" });
+      let signal: AbortSignal | null | undefined;
+      vi.mocked(fetch).mockImplementation(async (_url, init) => { signal = init?.signal; return new Response(JSON.stringify(allowance({ sessions: 4, seconds: 3450 })), { status: 200 }); });
+      mount();
+      fireEvent.click(screen.getByRole("button", { name: ar.Session.open }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(signal).toBeInstanceOf(AbortSignal);
+      expect(signal!.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.allowanceRead);
+      expect(signal!.reason).toMatchObject({ name: "StepTimeoutError", step: "allowanceRead" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sends an expired sign-in to sign-in and back to this Chapter, not into the retry loop", async () => {
@@ -1162,6 +1200,497 @@ describe("outcomes that are not a Session", () => {
     error.mockRestore();
   });
 });
+
+/** `requestIdleCallback` يدويّ: ما سُجّل لا يجري حتى يقول الاختبار إن المتصفح فرغ */
+function stubIdle() {
+  const queue = new Map<number, () => void>();
+  let next = 0;
+  vi.stubGlobal("requestIdleCallback", (task: () => void) => { queue.set(++next, task); return next; });
+  vi.stubGlobal("cancelIdleCallback", (handle: number) => { queue.delete(handle); });
+  return { pending: () => queue.size, run: () => { for (const [handle, task] of [...queue]) { queue.delete(handle); task(); } } };
+}
+const setSaveData = (value: boolean | undefined) => {
+  Object.defineProperty(navigator, "connection", { configurable: true, value: value === undefined ? undefined : { saveData: value } });
+};
+
+describe("warming before the click", () => {
+  afterEach(() => { setSaveData(undefined); });
+  const sessionRequests = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/sessions"));
+
+  it("warms the chapter, the engine and the fonts when the browser is idle, and never opens a Session by itself", () => {
+    const idle = stubIdle();
+    mount();
+    expect(warmChapterFiles).not.toHaveBeenCalled();
+    idle.run();
+    expect(warmChapterFiles).toHaveBeenCalledExactlyOnceWith({ json: "/cdn", media: "https://cdn.example.com" }, "calc", 3);
+    expect(openSession).not.toHaveBeenCalled();
+    expect(loadChapterFiles).not.toHaveBeenCalled();
+    expect(sessionRequests()).toHaveLength(0);
+  });
+
+  it("does not warm when the browser asks to save data", () => {
+    const idle = stubIdle();
+    setSaveData(true);
+    mount();
+    expect(idle.pending()).toBe(0);
+    idle.run();
+    expect(warmChapterFiles).not.toHaveBeenCalled();
+  });
+
+  it("warms when data saving is off or unreported", () => {
+    const idle = stubIdle();
+    setSaveData(false);
+    mount();
+    idle.run();
+    expect(warmChapterFiles).toHaveBeenCalledOnce();
+  });
+
+  it("does not warm once opening has started, and the click still loads and opens the Session", async () => {
+    const idle = stubIdle();
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    mount();
+    await open();
+    idle.run();
+    expect(warmChapterFiles).not.toHaveBeenCalled();
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+    expect(loadChapterFiles).toHaveBeenCalledOnce();
+    expect(openSession).toHaveBeenCalledOnce();
+  });
+
+  it("drops the warm when the screen goes away before the browser is idle", () => {
+    const idle = stubIdle();
+    mount().unmount();
+    idle.run();
+    expect(warmChapterFiles).not.toHaveBeenCalled();
+  });
+
+  it("opens exactly as before whether the warm finished, is in flight or failed (the click only awaits the loader)", async () => {
+    const idle = stubIdle();
+    vi.mocked(warmChapterFiles).mockImplementation(() => { throw new Error("must not matter"); });
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    mount();
+    expect(() => idle.run()).toThrow("must not matter");
+    await open();
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+    vi.mocked(warmChapterFiles).mockReset();
+  });
+
+  it("sends POST /sessions only after the files have loaded, on the click", async () => {
+    const idle = stubIdle();
+    let finishLoading!: (value: typeof loaded) => void;
+    vi.mocked(loadChapterFiles).mockReturnValue(new Promise((resolve) => { finishLoading = resolve; }));
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    mount();
+    idle.run();
+    expect(openSession).not.toHaveBeenCalled();
+    await open();
+    expect(openSession).not.toHaveBeenCalled();
+    finishLoading(loaded);
+    await waitFor(() => expect(openSession).toHaveBeenCalledOnce());
+  });
+});
+
+/* ما تتشاركه الشاشة والملفات: `createChapterFiles` الحقيقية خلف `warmChapterFiles` و`loadChapterFiles` (لا محاكاتهما)، ومسرح مزيّف بوعد
+   يتحكّم فيه الاختبار، و`loadChapter` الحقيقية على جلب يحترم إشارة الإلغاء. `POST /sessions` هو `openSession`، يُسجَّل ترتيبه. */
+describe("what the warm and the click share, with the real files", () => {
+  afterEach(() => { vi.useRealTimers(); setSaveData(undefined); vi.mocked(startPlayback).mockReset(); });
+  const chapterJson = { format: 3, course_id: "calc", chapter_id: "ch_3", lessons: [] };
+  const chunkError = () => Object.assign(new Error("Failed to load chunk"), { name: "ChunkLoadError" });
+
+  function rigFiles() {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const timeline: string[] = [];
+    const engine = (() => {
+      let resolve!: (value: unknown) => void, reject!: (error: unknown) => void;
+      const promise = new Promise<unknown>((res, rej) => { resolve = res; reject = rej; });
+      return { promise, resolve, reject };
+    })();
+    const stage = { STAGE_W: 1000, STAGE_H: 750, loadStageFonts: vi.fn(async () => {}) };
+    const importStage = vi.fn(() => { timeline.push("import"); return engine.promise; });
+    const responders: Array<() => void> = [];
+    const fetchImpl = vi.fn((_input: unknown, init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+      timeline.push("fetch");
+      const signal = init!.signal!;
+      signal.addEventListener("abort", () => reject(signal.reason));
+      responders.push(() => resolve(new Response(JSON.stringify(chapterJson), { status: 200 })));
+    }));
+    const files = createChapterFiles({ importStage: importStage as never, importPlayer: () => import("@becan/player"), fontsUrl: "/stage-fonts/", fetchImpl: fetchImpl as never });
+    vi.mocked(warmChapterFiles).mockImplementation(files.warm);
+    vi.mocked(loadChapterFiles).mockImplementation(async (...args) => {
+      const result = await files.load(...args);
+      timeline.push("content");
+      return result;
+    });
+    vi.mocked(openSession).mockImplementation(async () => { timeline.push("post"); return { kind: "opened", session: opened }; });
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    return { timeline, engine, stage, importStage, fetchImpl, responders, session };
+  }
+  const tick = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const press = () => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^(${ar.Session.open}|${ar.Session.retry})$`) }));
+  const posts = (timeline: string[]) => timeline.filter((x) => x === "post").length;
+
+  it("warm in flight, then the click: one import and one fetch for both, and the POST only after the content", async () => {
+    const r = rigFiles();
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    await tick(1_000);
+    expect([...r.timeline].sort()).toEqual(["fetch", "import"]);
+    expect(posts(r.timeline)).toBe(0);
+
+    press();
+    await tick(1_000);
+    expect(r.importStage).toHaveBeenCalledOnce();
+    expect(r.fetchImpl).toHaveBeenCalledOnce();
+    expect(posts(r.timeline)).toBe(0);
+
+    r.responders[0]();
+    r.engine.resolve(r.stage);
+    await tick(0);
+    await tick(10);
+    expect(r.session.greet).toHaveBeenCalledOnce();
+    expect([...r.timeline].sort()).toEqual(["content", "fetch", "import", "post"]);
+    expect(r.timeline.indexOf("content")).toBeLessThan(r.timeline.indexOf("post"));
+    expect(r.importStage).toHaveBeenCalledOnce();
+    expect(r.fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it("warm finished long before the click: nothing more is fetched, and no POST happens until the click", async () => {
+    const r = rigFiles();
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    await tick(100);
+    r.responders[0]();
+    r.engine.resolve(r.stage);
+    await tick(20_000);
+    expect(posts(r.timeline)).toBe(0);
+    expect(vi.mocked(loadChapterFiles)).not.toHaveBeenCalled();
+
+    press();
+    await tick(0);
+    await tick(10);
+    expect(r.session.greet).toHaveBeenCalledOnce();
+    expect(r.importStage).toHaveBeenCalledOnce();
+    expect(r.fetchImpl).toHaveBeenCalledOnce();
+    expect(r.timeline.slice(-2)).toEqual(["content", "post"]);
+    expect(posts(r.timeline)).toBe(1);
+  });
+
+  it("warm failed because the runtime gave up on the chunk: the press reloads the page at once, with no second import and no POST", async () => {
+    const r = rigFiles();
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    r.engine.reject(chunkError());
+    await tick(1_000);
+    expect(reloadPage).not.toHaveBeenCalled();
+
+    press();
+    await tick(0);
+    expect(reloadPage).toHaveBeenCalledOnce();
+    expect(r.importStage).toHaveBeenCalledOnce();
+    expect(posts(r.timeline)).toBe(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("warm stalled, then the click: the click's chapter.json gets its own fetch and time, and the engine's download is rejoined, not restarted", async () => {
+    const r = rigFiles();
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    await tick(TIMEOUTS_MS.json - 1_000);
+    press();
+    await tick(1_000);
+    expect(r.fetchImpl).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await tick(TIMEOUTS_MS.json - 2_000);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(posts(r.timeline)).toBe(0);
+
+    r.responders[1]();
+    r.engine.resolve(r.stage);
+    await tick(0);
+    await tick(10);
+    expect(r.session.greet).toHaveBeenCalledOnce();
+    expect(r.importStage).toHaveBeenCalledOnce();
+    expect(posts(r.timeline)).toBe(1);
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it("an engine that stays slow: the first try ends in the failure state, the retry rejoins the same import and opens, and only one POST is sent", async () => {
+    const r = rigFiles();
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    await tick(100);
+    r.responders[0]();
+    press();
+    await tick(TIMEOUTS_MS.engine + 1);
+    expect(screen.getByRole("alert").textContent).toBe(ar.Session.connectionFailed);
+    expect(posts(r.timeline)).toBe(0);
+
+    press();
+    await tick(1_000);
+    r.responders[1]?.();
+    r.engine.resolve(r.stage);
+    await tick(0);
+    await tick(10);
+    expect(r.session.greet).toHaveBeenCalledOnce();
+    expect(r.importStage).toHaveBeenCalledOnce();
+    expect(reloadPage).not.toHaveBeenCalled();
+    expect(posts(r.timeline)).toBe(1);
+  });
+
+  it("a second stall in a row: the failure state shows, and the press after it reloads", async () => {
+    const r = rigFiles();
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    await tick(100);
+    r.responders[0]();
+    press();
+    await tick(TIMEOUTS_MS.engine + 1);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    press();
+    await tick(100);
+    r.responders[1]();
+    await tick(TIMEOUTS_MS.engine + 1);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(reloadPage).not.toHaveBeenCalled();
+    press();
+    expect(reloadPage).toHaveBeenCalledOnce();
+    expect(posts(r.timeline)).toBe(0);
+  });
+
+  it("no warm at all (data saving): the click alone fetches once, imports once, and POSTs once after the content", async () => {
+    const r = rigFiles();
+    setSaveData(true);
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    await tick(5_000);
+    expect(r.timeline).toEqual([]);
+
+    press();
+    await tick(100);
+    r.responders[0]();
+    r.engine.resolve(r.stage);
+    await tick(0);
+    await tick(10);
+    expect(r.session.greet).toHaveBeenCalledOnce();
+    expect(r.timeline.filter((x) => x === "import")).toHaveLength(1);
+    expect(r.timeline.filter((x) => x === "fetch")).toHaveLength(1);
+    expect(r.timeline.slice(-2)).toEqual(["content", "post"]);
+  });
+});
+
+describe("when opening stalls or fails", () => {
+  beforeEach(() => { vi.spyOn(console, "error").mockImplementation(() => {}); });
+  afterEach(() => { vi.restoreAllMocks(); Object.defineProperty(navigator, "onLine", { configurable: true, value: true }); });
+
+  it.each(["json", "openSession"] as const)("lands in the failure state when the %s step times out, and the retry opens the Session", async (step) => {
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    if (step === "json") vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError("json", 15_000));
+    else vi.mocked(openSession).mockResolvedValueOnce({ kind: "failed" });
+    mount();
+    await open();
+    expect((await screen.findByRole("alert")).textContent).toBe(ar.Session.connectionFailed);
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it.each(["engine", "fonts"] as const)("tries in place after one stalled %s, since a slow download still arrives and a reload would throw it away", async (step) => {
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError(step, 1));
+    mount();
+    await open();
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+    expect(reloadPage).not.toHaveBeenCalled();
+    expect(loadChapterFiles).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["engine", "fonts"] as const)("reloads the page on the retry after a second stalled %s in a row, once it has said so", async (step) => {
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError(step, 1, true));
+    mount();
+    await open();
+    expect((await screen.findByRole("alert")).textContent).toBe(ar.Session.connectionFailed);
+    expect(reloadPage).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).toHaveBeenCalledOnce();
+    expect(loadChapterFiles).toHaveBeenCalledOnce();
+    expect(openSession).not.toHaveBeenCalled();
+  });
+
+  it("reloads on the press itself when the runtime gave up on a chunk, with no failure first and no POST /sessions", async () => {
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(Object.assign(new Error("Failed to load chunk"), { name: "ChunkLoadError" }));
+    mount();
+    await open();
+    await waitFor(() => expect(reloadPage).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(openSession).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it("does not reload on its own when the page loads again: nothing opens until the student presses", async () => {
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(Object.assign(new Error("Failed to load chunk"), { name: "ChunkLoadError" }));
+    mount();
+    await open();
+    await waitFor(() => expect(reloadPage).toHaveBeenCalledOnce());
+    cleanup();
+    vi.mocked(loadChapterFiles).mockClear();
+    vi.mocked(reloadPage).mockClear();
+    mount();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(loadChapterFiles).not.toHaveBeenCalled();
+    expect(reloadPage).not.toHaveBeenCalled();
+    expect(openSession).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the failure state and reloads on the next press when a chunk failed while the browser is offline", async () => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(Object.assign(new Error("Failed to load chunk"), { name: "ChunkLoadError" }));
+    mount();
+    await open();
+    expect((await screen.findByRole("alert")).textContent).toBe(ar.Session.connectionFailed);
+    expect(reloadPage).not.toHaveBeenCalled();
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).toHaveBeenCalledOnce();
+    expect(openSession).not.toHaveBeenCalled();
+  });
+
+  it("tries in place instead of reloading when the browser is offline, where a reload would lose the page", async () => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError("engine", 1, true));
+    mount();
+    await open();
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).not.toHaveBeenCalled();
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+  });
+
+  it("forgets the reload once a try in place has been made", async () => {
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError("engine", 1, true)).mockRejectedValueOnce(new Error("network"));
+    mount();
+    await open();
+    await screen.findByRole("alert");
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    await waitFor(() => expect(loadChapterFiles).toHaveBeenCalledTimes(2));
+    await screen.findByRole("alert");
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).not.toHaveBeenCalled();
+    await waitFor(() => expect(loadChapterFiles).toHaveBeenCalledTimes(3));
+  });
+});
+
+describe("the cut bar when the network returns", () => {
+  /* ما تبقّى من `mockReturnValueOnce` يتسرّب إلى الاختبار التالي */
+  afterEach(() => { vi.mocked(startPlayback).mockReset(); });
+  async function cutSession() {
+    const first = fakeSession(), second = fakeSession();
+    vi.mocked(startPlayback).mockReturnValueOnce(first.session).mockReturnValueOnce(second.session).mockReturnValue(fakeSession().session);
+    mount();
+    await open();
+    await waitFor(() => expect(first.session.greet).toHaveBeenCalled());
+    return { first, second };
+  }
+  const online = () => act(() => { window.dispatchEvent(new Event("online")); });
+
+  it("presses Retry once on `online`, rebuilding the core at the same place and without a second POST /sessions", async () => {
+    const { first, second } = await cutSession();
+    first.emit(snapshot({ error: "audio failed" }));
+    await screen.findByRole("button", { name: ar.Session.retry });
+    online();
+    await waitFor(() => expect(second.session.greet).toHaveBeenCalledOnce());
+    expect(first.session.dispose).toHaveBeenCalledOnce();
+    expect(startPlayback).toHaveBeenCalledTimes(2);
+    expect(openSession).toHaveBeenCalledOnce();
+  });
+
+  it("does nothing on `online` when the screen is not cut", async () => {
+    const { first } = await cutSession();
+    first.emit(snapshot());
+    online();
+    online();
+    expect(startPlayback).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the manual button when the automatic attempt fails, and does not loop", async () => {
+    const { first, second } = await cutSession();
+    first.emit(snapshot({ error: "audio failed" }));
+    await screen.findByRole("button", { name: ar.Session.retry });
+    online();
+    await waitFor(() => expect(second.session.greet).toHaveBeenCalledOnce());
+    second.emit(snapshot({ error: "still down" }));
+    const button = await screen.findByRole("button", { name: ar.Session.retry });
+    online();
+    expect(startPlayback).toHaveBeenCalledTimes(2);
+    await userEvent.click(button);
+    await waitFor(() => expect(startPlayback).toHaveBeenCalledTimes(3));
+  });
+
+  it("also retries once when the tab becomes visible again while cut", async () => {
+    const { first, second } = await cutSession();
+    first.emit(snapshot({ error: "audio failed" }));
+    await screen.findByRole("button", { name: ar.Session.retry });
+    act(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(startPlayback).toHaveBeenCalledOnce();
+    act(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(second.session.greet).toHaveBeenCalledOnce());
+    expect(startPlayback).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not rebuild the core on its own while a Discussion is open, so a Live answer is not cut off; the manual button still does", async () => {
+    const { first, second } = await cutSession();
+    first.emit(snapshot({ error: "audio failed", discussion: { opened: "base", turns: 1 } }));
+    const button = await screen.findByRole("button", { name: ar.Session.retry });
+    online();
+    act(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(first.session.dispose).not.toHaveBeenCalled();
+    expect(startPlayback).toHaveBeenCalledOnce();
+    await userEvent.click(button);
+    await waitFor(() => expect(second.session.greet).toHaveBeenCalledOnce());
+    expect(first.session.dispose).toHaveBeenCalledOnce();
+  });
+
+  it("adds no delayed attempt when the Discussion ends while still cut: the bar keeps its manual button", async () => {
+    const { first } = await cutSession();
+    first.emit(snapshot({ error: "audio failed", discussion: { opened: "base", turns: 1 } }));
+    await screen.findByRole("button", { name: ar.Session.retry });
+    online();
+    first.emit(snapshot({ error: "audio failed", discussion: null }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(startPlayback).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: ar.Session.retry })).toBeTruthy();
+  });
+});
+
 
 describe("the first-time tour", () => {
   beforeEach(() => {
@@ -1408,62 +1937,80 @@ describe("the classic layout around the Stage", () => {
     expect(screen.getByRole("log", { name: en.Session.ask.transcript })).toBe(log);
   });
 
-  it("gives the whole lower half to the chat on a phone while it is open, and brings the slides back after", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener: () => {}, removeEventListener: () => {} }));
+  it("covers the slides and the bar with the chat sheet on a compact screen while it is open, and brings them back after", async () => {
     const { emit } = await playing();
     emit(inTopic());
+    expect(screen.getByText(en.Session.Slides.none).closest("[inert]")).toBeNull();
     await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
     expect(screen.getByRole("region", { name: en.Session.chat })).toBeTruthy();
-    expect(screen.queryByText(en.Session.Slides.none)).toBeNull();
+    /* ما تحت السبورة خارج التركيز وشجرة الوصول ما دامت الورقة تغطّيه */
+    expect(screen.getByText(en.Session.Slides.none).closest("[inert]")).not.toBeNull();
+    expect(screen.getByRole("group", { name: en.Session.controls }).closest("[inert]")).not.toBeNull();
     await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
-    expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
+    expect(screen.getByText(en.Session.Slides.none).closest("[inert]")).toBeNull();
+    expect(screen.getByRole("group", { name: en.Session.controls }).closest("[inert]")).toBeNull();
   });
 
-  it("closes the outline when the width crosses 768px instead of reopening it in the other shape", async () => {
-    let phone = false;
-    const listeners = new Set<() => void>();
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      get matches() { return query.includes("max-width") ? phone : false; },
-      addEventListener: (_: string, l: () => void) => listeners.add(l),
-      removeEventListener: (_: string, l: () => void) => listeners.delete(l),
-    }));
+  it("keeps the slides beside the chat on a wide screen, as a card under it, and the bar still reachable", async () => {
+    stubViewport("wide");
+    const { emit } = await playing();
+    emit(inTopic({ slide: { file: "revenue.pdf", page: 3 } }));
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
+    expect(screen.getByRole("region", { name: en.Session.chat })).toBeTruthy();
+    expect(screen.getByTestId("slides-pdf")).toBeTruthy();
+    expect(screen.getByRole("group", { name: en.Session.controls }).closest("[inert]")).toBeNull();
+  });
+
+  it("closes the outline when the arrangement changes instead of reopening it in the other shape", async () => {
+    const viewport = stubViewport("compact");
     const { emit } = await playing();
     emit(inTopic());
-    await screen.findAllByRole("button", { name: en.Session.openOutline });
-    await userEvent.click(railToggle());
-    expect(screen.getByRole("region", { name: en.Session.outlineTitle })).toBeTruthy();
-    act(() => { phone = true; for (const l of [...listeners]) l(); });
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
+    expect(screen.getByRole("dialog", { name: en.Session.outlineTitle })).toBeTruthy();
+    viewport.set("wide");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("region", { name: en.Session.outlineTitle })).toBeNull();
-    expect(trackToggle().getAttribute("aria-expanded")).toBe("false");
+    expect(outlineButton().getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("has no outline button in the bar, and opens the outline from the rail's own expand, folding back to it", async () => {
+  it("opens the outline as a sheet from the bar's Outline button on a compact screen, giving focus back to it on close", async () => {
     const { emit } = await playing();
     emit(inTopic());
-    await screen.findAllByRole("button", { name: en.Session.openOutline });
-    const bar = screen.getByRole("group", { name: en.Session.controls });
-    expect(within(bar).queryByRole("button", { name: en.Session.openOutline })).toBeNull();
+    const button = await screen.findByRole("button", { name: en.Session.outline });
+    expect(screen.queryByRole("navigation", { name: en.Session.outlineList })).toBeNull();
+    await userEvent.click(button);
+    expect(screen.getByRole("dialog", { name: en.Session.outlineTitle })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: en.Session.outlineTitle })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("has no outline button in the bar on a wide screen, and opens the outline from the rail's own button, folding back to it", async () => {
+    stubViewport("wide");
+    const { emit } = await playing();
+    emit(inTopic());
+    const bar = await screen.findByRole("group", { name: en.Session.controls });
     expect(within(bar).queryByRole("button", { name: en.Session.outline })).toBeNull();
-    /* زرّ العمود (من 768px) وزرّ المسار (الجوال) كلاهما في الشجرة؛ CSS يُظهر واحدًا */
-    expect(screen.getAllByRole("button", { name: en.Session.openOutline })).toHaveLength(2);
-    const rail = railToggle();
+    const rail = within(screen.getByRole("navigation", { name: en.Session.outlineList })).getByRole("button", { name: en.Session.outline });
     await userEvent.click(rail);
     expect(screen.getByRole("region", { name: en.Session.outlineTitle })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: en.Session.closeOutline }));
     expect(screen.queryByRole("region", { name: en.Session.outlineTitle })).toBeNull();
-    expect(document.activeElement).toBe(railToggle());
   });
 
-  it("opens the outline as a sheet on a phone from the track of the Lessons", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener: () => {}, removeEventListener: () => {} }));
+  it("folds the floating outline on Escape and gives focus back to the rail's button", async () => {
+    stubViewport("wide");
     const { emit } = await playing();
     emit(inTopic());
-    await screen.findAllByRole("button", { name: en.Session.openOutline });
-    await userEvent.click(trackToggle());
-    expect(screen.getByRole("dialog", { name: en.Session.outlineTitle })).toBeTruthy();
+    const rail = await screen.findByRole("button", { name: en.Session.outline });
+    rail.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("region", { name: en.Session.outlineTitle })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("region", { name: en.Session.outlineTitle })).toBeNull();
+    expect(document.activeElement).toBe(rail);
   });
 
   it("shows a pointer over a tappable part of the Stage for a mouse only, and clears it on leave", async () => {
@@ -1557,10 +2104,11 @@ describe("the classic layout around the Stage", () => {
   });
 
   it.each(["ar", "en"] as const)("lays the rail, the Stage and the slides in the page's direction in %s, with no fixed direction on the layout", async (locale) => {
+    stubViewport("wide");
     const { emit, view } = await playing(locale);
     emit(inTopic());
     const t = (locale === "ar" ? ar : en).Session;
-    await screen.findAllByRole("button", { name: t.openOutline });
+    await screen.findByRole("navigation", { name: t.outlineList });
     const main = view.container.querySelector("main")!;
     expect(main.hasAttribute("dir")).toBe(false);
     for (const element of main.querySelectorAll("div, aside, nav, section")) expect(element.hasAttribute("dir")).toBe(false);
@@ -1571,3 +2119,70 @@ describe("the classic layout around the Stage", () => {
   });
 });
 
+describe.each(["compact", "wide", "board"] as const)("the %s arrangement of a playing Session", (arrangement) => {
+  beforeEach(() => {
+    stubViewport(arrangement);
+  });
+
+  async function playing() {
+    const fake = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(fake.session);
+    const view = mount("en");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
+    await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
+    return { ...fake, view };
+  }
+  const lesson = lessonFile("one", ["a", "b"]) as never;
+  const speaking = () =>
+    snapshot({ phase: "topic", lesson: "one", topic: "a", manifest: lesson, playback: playbackSnapshot({ playing: true, positionMs: 2_000 }) });
+  const silent = () => snapshot({ phase: "topic", lesson: "one", topic: "a", manifest: lesson });
+  const anchor = (view: { container: HTMLElement }, name: string) => view.container.querySelector(`main [data-tour="${name}"]`);
+
+  it("has the anchors the first-time tour points at: the Ask button, the Stage, the Pause button and the bar", async () => {
+    const { emit, view } = await playing();
+    emit(speaking());
+    await screen.findByRole("button", { name: en.Session.pause });
+    expect(anchor(view, "ask")?.querySelector("button[data-tool='ask']")).not.toBeNull();
+    expect(anchor(view, "stage")).not.toBeNull();
+    expect(anchor(view, "pause")).toBe(screen.getByRole("button", { name: en.Session.pause }));
+    expect(anchor(view, "controls")).toBe(screen.getByRole("group", { name: en.Session.controls }));
+  });
+
+  it("points the tour's Pause step at the bar when nothing can be paused", async () => {
+    const { emit, view } = await playing();
+    emit(silent());
+    await screen.findByRole("button", { name: en.Session.ask.open });
+    expect(anchor(view, "pause")).toBeNull();
+    expect(anchor(view, "controls")).not.toBeNull();
+  });
+
+  it("opens the chat from Ask with focus in the text box, and Escape closes it and gives focus back to Ask", async () => {
+    const { session, emit } = await playing();
+    emit(speaking());
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
+    const panel = screen.getByRole("region", { name: en.Session.chat });
+    expect(document.activeElement).toBe(within(panel).getByRole("textbox", { name: en.Session.ask.label }));
+    expect(session.ask).toHaveBeenCalledOnce();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
+    const ask = screen.getByRole("button", { name: en.Session.ask.open });
+    expect(document.activeElement).toBe(ask);
+    expect(ask.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("closes the chat from its own close button and gives focus back to Ask too", async () => {
+    const { emit } = await playing();
+    emit(speaking());
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
+    await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
+    expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.ask.open }));
+  });
+
+  it("says the one h1 the Topic's title whatever the arrangement", async () => {
+    const { emit } = await playing();
+    emit(speaking());
+    await screen.findByRole("button", { name: en.Session.ask.open });
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Topic a"]);
+  });
+});

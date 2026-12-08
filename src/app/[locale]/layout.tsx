@@ -6,6 +6,7 @@ import { routing } from "@/i18n/routing";
 import { pickMessages } from "@/i18n/segments";
 import { elMessiri, ibmPlexSansArabic } from "@/app/fonts";
 import { DirectionProvider } from "@/components/direction-provider";
+import { directionOf } from "@/i18n/direction";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "@/styles/globals.css";
@@ -45,7 +46,7 @@ export default async function LocaleLayout({
   return (
     <html
       lang={locale}
-      dir={locale === "ar" ? "rtl" : "ltr"}
+      dir={directionOf(locale)}
       className={`${ibmPlexSansArabic.variable} ${elMessiri.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-ground font-sans">

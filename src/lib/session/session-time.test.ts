@@ -1,7 +1,8 @@
 import type { HeartbeatReply, Session, SessionEvent } from "@becan/player";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSessionTime, HEARTBEAT_MS, MAX_COUNTED_SECONDS } from "./session-time";
-import type { HeartbeatResult, SessionTimeClient } from "./session-time-client";
+import { createSessionTimeClient, type HeartbeatResult, type SessionTimeClient } from "./session-time-client";
+import { TIMEOUTS_MS } from "./timeouts";
 
 /* النواة مزيّفة: ثواني تُعدّ يدويًا، وتقرّر هي (لا التطبيق) ما يحدث لردّ الخادم. */
 function fakeCore(counted = 0) {
@@ -328,3 +329,32 @@ describe("ending the Session", () => {
 });
 
 afterEach(() => { vi.clearAllMocks(); });
+
+describe("a heartbeat request that hangs (through the real client)", () => {
+  it("times out, carries its seconds to the next beat and does not stop the following ones", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const bodies: number[] = [];
+    const fetchImpl = vi.fn((_url: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)).countedSeconds);
+      if (bodies.length === 1) {
+        return new Promise<Response>((_, reject) => { init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)); });
+      }
+      return Promise.resolve(new Response(JSON.stringify({ state: "open", secondsLeft: 700 }), { status: 200 }));
+    });
+    const { core, state } = fakeCore();
+    const time = createSessionTime({ sessionId: "s1", client: createSessionTimeClient(fetchImpl as never) });
+    time.bind(core);
+    time.start();
+
+    state.counted = 30;
+    await tick();
+    expect(bodies).toEqual([30]);
+    await tick(TIMEOUTS_MS.sessionTime);
+    expect(core.reportHeartbeat).not.toHaveBeenCalled();
+
+    state.counted = 20;
+    await tick(HEARTBEAT_MS - TIMEOUTS_MS.sessionTime);
+    expect(bodies).toEqual([30, 50]);
+    expect(core.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "open", secondsLeft: 700 });
+  });
+});

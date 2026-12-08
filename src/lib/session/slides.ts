@@ -1,8 +1,8 @@
 import { topicForSlide, type Lang, type LessonTopic, type SessionSnapshot, type SlidePage } from "@becan/player";
 import { chapterBasePath } from "./content";
 
-/* منطق السلايدات النقيّ: صفحة المصدر من لقطة الجلسة ورابط ملفها، ونسبة البطاقة، والسلايد الحالي، وعلامة كل بطاقة،
-   وإزاحة التوسيط. المكوّن (`slides-pdf.tsx`) يرسم فقط. */
+/* منطق السلايدات النقيّ: صفحة المصدر من لقطة الجلسة ورابط ملفها، ونسبة البطاقة، والسلايد الحالي، وعلامة كل بطاقة، وشريط
+   المصغّرات، ومفاتيح التكبير، وإزاحة التوسيط. المكوّنات (`slides-pdf.tsx` وأشكاله) ترسم فقط. */
 
 /** صفحة المصدر التي تُعرض بجانب المسرح: ملف PDF منشور في `base/sources/{file}` بجانب `chapter.json`، والصفحة من 1. */
 export type { SlidePage };
@@ -77,6 +77,58 @@ export function slideMark(p: number, current: CurrentSlide): SlideMark {
   if (current.pickedActive && p === current.page) return "picked";
   if (current.tutorPage === null && !current.pickedActive && p === current.page) return "start";
   return "other";
+}
+
+/* كم صفحة تالية تُعرض في شريط المصغّرات حين لا يُعرف ما يشرحه الموضوع من الملف */
+const NEXT_PAGES = 8;
+
+/** شريط المصغّرات تحت السلايد المعروض (`panel` و`strip`): من أين جاء (`topic` أو `next`)، وموضع المعروض بين سلايدات الموضوع. */
+export type SlideStrip = {
+  pages: number[];
+  /** `topic` صفحات الموضوع الجاري، و`next` الصفحات التالية للمعروض حين لا يبقى من الموضوع شيء */
+  from: "topic" | "next";
+  /** «2 من 4 في هذا الموضوع»؛ null إن لم يكن المعروض منها */
+  inTopic: { number: number; total: number } | null;
+};
+
+/**
+ * صفحات الموضوع الجاري (ومعها صفحة المعلّم إن اختار الطالب غيرها) عدا المعروضة؛ وإن لم يبقَ منها شيء فالصفحات التالية للمعروضة.
+ * صفحات الموضوع خارج الملف تُهمل (`numPages` صفر: لم يُعرف عددها بعد، فلا حدّ أعلى).
+ */
+export function slideStrip({
+  current,
+  topicPages,
+  numPages,
+}: {
+  current: CurrentSlide;
+  topicPages: readonly number[];
+  numPages: number;
+}): SlideStrip {
+  const { page } = current;
+  const inRange = (p: number) => p >= 1 && (numPages === 0 || p <= numPages);
+  const ofTopic = topicPages.filter(inRange);
+  const withTutor = ofTopic.length > 0 && current.tutorPage !== null ? [...ofTopic, current.tutorPage] : ofTopic;
+  const fromTopic = [...new Set(withTutor)].filter((p) => p !== page);
+  const topicIndex = ofTopic.indexOf(page);
+  return {
+    pages:
+      fromTopic.length > 0
+        ? fromTopic
+        : Array.from({ length: NEXT_PAGES }, (_, i) => page + 1 + i).filter((p) => numPages > 0 && p <= numPages),
+    from: fromTopic.length > 0 ? "topic" : "next",
+    inTopic: topicIndex >= 0 ? { number: topicIndex + 1, total: ofTopic.length } : null,
+  };
+}
+
+/** إلى أي صفحة يذهب مفتاح في السلايد المكبَّر، أو null لمفتاح لا يخصّه. الأسهم تتبع لغة الواجهة لا لغة الشرح داخل السبورة: في
+    العربية السهم الأيسر هو التالي. لا يُقصّ هنا (المكبَّر يحصر الصفحة في الملف). */
+export function zoomKeyTarget(key: string, locale: string, zoom: number, numPages: number): number | null {
+  const [next, previous] = locale === "ar" ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
+  if (key === next) return zoom + 1;
+  if (key === previous) return zoom - 1;
+  if (key === "Home") return 1;
+  if (key === "End") return numPages;
+  return null;
 }
 
 /* كم يُزاح التمرير ليقع منتصف العنصر في منتصف الحاوية على محورٍ واحد */

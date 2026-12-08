@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Dialog } from "radix-ui";
 import { Link } from "@/i18n/navigation";
+import { directionOf } from "@/i18n/direction";
 import { CloseIcon, MenuIcon } from "./icons";
 import { LanguageSwitcher } from "./language-switcher";
 
@@ -45,7 +46,7 @@ export function SiteMenu({
       <Dialog.Portal>
         <Dialog.Overlay className="bcn-menu-overlay fixed inset-0 z-40 bg-ground/80" />
         <Dialog.Content
-          dir={locale === "ar" ? "rtl" : "ltr"}
+          dir={directionOf(locale)}
           data-theme="light"
           aria-describedby={undefined}
           className="bcn-menu-panel fixed inset-y-0 end-0 z-50 flex w-[min(20rem,calc(100%_-_3rem))] flex-col gap-2 overflow-y-auto border-s border-line bg-ground p-4 shadow-lift"

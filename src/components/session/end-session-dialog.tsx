@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { AlertDialog } from "radix-ui";
+import { directionOf } from "@/i18n/direction";
 
 /* «أنهِ الحصة؟» (W7): المدرّس سمع أو قرأ طلب الإنهاء (`end_session` من الباب الأمامي) والنواة لا تنهي نفسها، فنسأل الطالب
    على الشاشة قبل أي شيء. نعم: المسار نفسه لخروج الطالب بزرّه (آخر نبضة ثم `end` بسبب `student`) وتغلق غرفة المدرّس؛ لا (أو Escape):
@@ -34,7 +35,7 @@ export function EndSessionDialog({
       <AlertDialog.Portal>
         <AlertDialog.Overlay data-theme="dark" data-surface="session" className="bcn-menu-overlay fixed inset-0 z-40 bg-ground/80" />
         <AlertDialog.Content
-          dir={locale === "ar" ? "rtl" : "ltr"}
+          dir={directionOf(locale)}
           data-theme="dark"
           data-surface="session"
           onCloseAutoFocus={onCloseAutoFocus}

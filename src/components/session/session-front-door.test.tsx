@@ -22,7 +22,7 @@ import { createPlayback, loadChapterFiles, startPlayback } from "./play-session"
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router, Link: (props: ComponentProps<"a">) => <a {...props} /> }));
-vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
+vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), warmChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
 vi.mock("@/lib/session/open-session", () => ({
   openSession: vi.fn(async () => ({
     kind: "opened",
@@ -235,8 +235,10 @@ describe("the front door's controls on the Session screen", () => {
       await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/v1/me/pace")).toBe(true));
       expect(JSON.parse(vi.mocked(fetch).mock.calls.find(([url]) => url === "/api/v1/me/pace")![1]!.body as string)).toEqual({ pace: "revision" });
       expect(await screen.findByRole("button", { name: ar.Session.restartTopic })).toBeTruthy();
-      await userEvent.click(within(screen.getByRole("navigation", { name: ar.Session.outlineList })).getByRole("button", { name: ar.Session.openOutline }));
-      expect(await screen.findByRole("radio", { name: ar.Session.paceOptions.revision, checked: true })).toBeTruthy();
+      /* زرّ الوتيرة في الشريط يسمّي الوتيرة الجديدة، وقائمته تُظهرها مختارة */
+      const paceName = ar.Session.paceNow.replace("{pace}", ar.Session.paceOptions.revision);
+      await userEvent.click(screen.getByRole("button", { name: paceName }));
+      expect(await screen.findByRole("menuitemradio", { name: ar.Session.paceOptions.revision, checked: true })).toBeTruthy();
     });
 
     it.each([

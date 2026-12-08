@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChapterLesson, ChapterManifest, LessonManifest, LessonTopic } from "@becan/player";
 
 /* مصدر الفهرس: `chapter.json` يعطي الدروس وعناوينها، أما مواضيع كل درس فمن `lesson.json` الخاص به
@@ -10,7 +10,7 @@ export type OutlineSource = {
   loadLesson: (lesson: ChapterLesson) => Promise<LessonManifest>;
 };
 
-export type TopicsEntry = { status: "ready"; topics: LessonTopic[] } | { status: "error" };
+type TopicsEntry = { status: "ready"; topics: LessonTopic[] } | { status: "error" };
 
 /**
  * مواضيع دروس الفصل لفهرس الحصة. الدرس الجاري يأخذ مواضيعه من لقطة الجلسة (`current`)، والبقية تُجلب
@@ -46,11 +46,15 @@ export function useLessonTopics(outline: OutlineSource | undefined, enabled: boo
     load(lesson);
   }, [load]);
 
-  /** مواضيع درس: الجاري من اللقطة، وغيره مما جُلب؛ `undefined` ما دام يُجلب. */
-  const topicsOf = (slug: string): TopicsEntry | undefined =>
-    current?.lesson === slug ? { status: "ready", topics: current.topics } : entries[slug];
+  /** مواضيع درس: الجاري من اللقطة، وغيره مما جُلب؛ `undefined` ما دام يُجلب. هويته تثبت ما لم يتغيّر ما يقرؤه، فما يُشتقّ منه
+      في الفهرس والسلايدات يُحفظ ولا يُعاد حسابه مع كل لقطة. */
+  const topicsOf = useCallback(
+    (slug: string): TopicsEntry | undefined =>
+      current?.lesson === slug ? { status: "ready", topics: current.topics } : entries[slug],
+    [current, entries],
+  );
 
-  return { topicsOf, retry };
+  return useMemo(() => ({ topicsOf, retry }), [topicsOf, retry]);
 }
 
 /** ما يعيده `useLessonTopics`: يُنشأ مرة واحدة في الشاشة ويُمرَّر إلى الفهرس (العمود والورقة) وإلى السلايدات. */

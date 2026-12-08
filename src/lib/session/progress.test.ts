@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProgressWriter } from "./progress";
+import { TIMEOUTS_MS } from "./timeouts";
 
 const ok = () => new Response("{}", { status: 200 });
 
@@ -71,5 +72,50 @@ describe("events that are not progress", () => {
     write({ type: "pace", pace: "standard" });
     await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
     expect(fetchImpl).toHaveBeenCalledWith("/api/v1/me/pace", expect.objectContaining({ body: JSON.stringify({ pace: "standard" }) }));
+  });
+});
+
+describe("a write that hangs", () => {
+  afterEach(() => { vi.useRealTimers(); });
+  /** يعلق حتى تُلغى إشارته */
+  const stalls = (init?: RequestInit) => new Promise<Response>((_, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+  });
+
+  it("times out, so it no longer blocks the writes behind it, which still go in the order they were made", async () => {
+    vi.useFakeTimers();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const sent: string[] = [];
+    const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      sent.push(body.topic ?? body.pace);
+      return body.topic === "a" ? stalls(init) : ok();
+    });
+    const write = createProgressWriter("demo-ifrs", 18, fetchImpl as never);
+    write({ type: "resume-point", resume: { lesson: "l", topic: "a", finished: false } });
+    write({ type: "pace", pace: "revision" });
+    write({ type: "resume-point", resume: { lesson: "l", topic: "b", finished: true } });
+
+    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.progressWrite - 1);
+    expect(sent).toEqual(["a"]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sent).toEqual(["a", "revision", "b"]);
+    expect(consoleError).toHaveBeenCalledWith("Progress write failed", expect.objectContaining({ path: "/api/v1/me/progress/demo-ifrs/18" }));
+    consoleError.mockRestore();
+  });
+
+  it("keeps working for writes made long after the hang, and keeps keepalive for the page's exit", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fetchImpl = vi.fn()
+      .mockImplementationOnce(async (_url: unknown, init?: RequestInit) => stalls(init))
+      .mockImplementation(async () => ok());
+    const write = createProgressWriter("demo-ifrs", 18, fetchImpl as never);
+    write({ type: "pace", pace: "detailed" });
+    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.progressWrite);
+    write({ type: "pace", pace: "standard" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl).toHaveBeenLastCalledWith("/api/v1/me/pace", expect.objectContaining({ keepalive: true, body: JSON.stringify({ pace: "standard" }) }));
   });
 });

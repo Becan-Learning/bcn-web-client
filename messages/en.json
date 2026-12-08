@@ -690,10 +690,6 @@
     "supportContext": "Hello, I have a question during my session: {course}, chapter {number}",
     "supportHint": "If anything goes wrong, contact us here",
     "exit": "Exit session",
-    "close": "Close",
-    "rotate": "Rotate your screen",
-    "rotateHint": "For the best experience",
-    "okay": "Okay",
     "explanationLanguage": "Explanation language",
     "languageOptions": {
       "ar": "عربي",
@@ -705,8 +701,6 @@
     "preparingExplanation": "Preparing the explanation…",
     "chapter": "Chapter {number}",
     "courseChapter": "{course} · Chapter {number}",
-    "courseChapterDetail": "{course} · Chapter {number} · {detail}",
-    "topicOf": "Topic {number} of {total}",
     "metadataFallback": "Session — Becan",
     "metadata": "{chapter} — {course} — Becan",
     "duration": "{count, plural, one {<estimate>~{countLabel}</estimate> minute} other {<estimate>~{countLabel}</estimate> minutes}}",
@@ -743,7 +737,6 @@
     },
     "comingSoonTitle": "This chapter’s explanation isn’t ready yet",
     "comingSoonHint": "We haven’t opened a session, so none of your time was used. Go back to the course and try another chapter.",
-    "sessionTimeLeft": "{countLabel} {count, plural, one {minute} other {minutes}} left in this session",
     "ended": {
       "time_up": {
         "title": "Session time is up",
@@ -885,16 +878,7 @@
     "slides": "Slides",
     "loadingSlides": "Loading slides…",
     "end": "End session",
-    "openOutline": "Open the outline",
-    "lessonsShort": "Lessons",
     "lessonPosition": "{number}/{total}",
-    "lessonAccessible": "{number}. {lesson} — {state}",
-    "lessonTitle": "{number}. {lesson}",
-    "lessonState": {
-      "none": "Not started",
-      "now": "Studying now",
-      "done": "Finished"
-    },
     "Slides": {
       "none": "No slides for this part of the explanation.",
       "loadError": "We couldn’t open the slides. Try refreshing the page.",
@@ -908,7 +892,15 @@
       "closeZoom": "Close enlarged view",
       "previous": "Previous slide",
       "next": "Next slide",
-      "pageOf": "{number} of {total}"
+      "pageOf": "{number} of {total}",
+      "hide": "Hide the slides",
+      "forTopic": "{count, plural, one {{countLabel} slide} other {{countLabel} slides}} for this topic · from the chapter slides",
+      "fromChapter": "From the chapter slides",
+      "inTopic": "More in this topic",
+      "upNext": "Next slides",
+      "showAll": "All slides",
+      "compactHint": "The slides come back when you close the chat.",
+      "ofTopic": "{number} of {total} in this topic"
     },
     "short": {
       "begin": "Start",
@@ -920,7 +912,30 @@
       "skip": "Skip",
       "restartTopic": "Redo at new pace",
       "backToPlace": "Go back"
-    }
+    },
+    "help": "Help",
+    "explainedIn": {
+      "ar": "Explained in Arabic",
+      "en": "Explained in English"
+    },
+    "timeLeftBar": "<n>{countLabel} min</n> left in this session",
+    "lessonN": "Lesson {number}",
+    "lessonTopicOf": "Lesson {lesson} · Topic {number} of {total}",
+    "stageHint": "Tap the board to ask about any part",
+    "paceNow": "Explanation pace: {pace}",
+    "topicsShort": "topics",
+    "chapterTopicOf": "Topic {number} of {total} in this chapter",
+    "chapterTopics": "{count, plural, one {{countLabel} topic} other {{countLabel} topics}} in this chapter",
+    "outlineSummary": "Chapter {number} · {lessons, plural, one {{lessonsLabel} lesson} other {{lessonsLabel} lessons}} · {topics, plural, one {{topicsLabel} topic} other {{topicsLabel} topics}}",
+    "goHere": "Go here",
+    "showChat": "Show the chat",
+    "timeLeftChip": "<n>{countLabel}</n> min left",
+    "stageHintShort": "Tap the board to ask about it",
+    "fullBoard": "Show the board full screen",
+    "exitFullBoard": "Exit full screen",
+    "chooseAnswer": "Choose your answer",
+    "orTapBoard": "or tap it on the board",
+    "yourAnswer": "Your answer"
   },
   "Legal": {
     "Privacy": {

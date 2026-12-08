@@ -6,6 +6,7 @@ import type { Lang, SessionSnapshot } from "@becan/player";
 import { CloseIcon, MicIcon } from "@/components/becan/icons";
 import type { AskFlow, AskState, ChatTurn, ControlSummary, VoiceFailure } from "@/lib/session/ask-flow";
 import type { TutorLink } from "@/lib/session/tutor-link";
+import { directionOf } from "@/i18n/direction";
 import { firstSentence } from "./first-sentence";
 
 /* «اسأل» (W4، W6): زرّ «اسأل» واحد في كبسولة الشريط يفتح لوح المحادثة ويضع التركيز في صندوق الكتابة (ما يأتي من تركيز الصندوق
@@ -77,7 +78,7 @@ function AskMicButton({ flow, blocked }: { flow: AskFlow; blocked: boolean }) {
 }
 
 /** أثناء السؤال المنطوق يحلّ محلّ صفّ الكتابة في اللوح: «ألغِ»، ومؤشّر الإصغاء، و«أرسل سؤالك» حين يصغي المدرّس. */
-export function AskRecorder({ flow }: { flow: AskFlow }) {
+function AskRecorder({ flow }: { flow: AskFlow }) {
   const t = useTranslations("Session.ask");
   const { voice } = useAskState(flow);
   const listening = voice.phase === "listening";
@@ -181,7 +182,6 @@ export function AskComposer({
   onText: (text: string) => void;
 }) {
   const t = useTranslations("Session.ask");
-  const format = useFormatter();
   const setText = onText;
   /* تركيز الصندوق نيّة، لا عودة النافذة أو التبويب إلى التركيز وفيها الصندوق نفسه مركَّز: تلك لا تنادي المدرّس
      ولا تفتح نقاشًا. عودة النافذة تُعلَّم حتى تنتهي دورتها، ونقرة أو لمسة أو مفتاح على الصندوق نيّة دائمًا. */
@@ -209,9 +209,6 @@ export function AskComposer({
   };
   const state = useAskState(flow);
   const { blocked } = state;
-  /* العدّ من النواة (يطابق عدّ الخادم: مفتتح الحصة ثم كل `answer_started`)؛ بلا سقف أو بعد القفل لا يُعرض */
-  const left = snapshot.liveAnswersLeft;
-  const showLeft = left !== null && left > 0 && blocked === null;
   const chip = snapshot.chip;
   const canSend = blocked === null && (text.trim() !== "" || chip !== null);
   const chipLabel = chip ? chip.text.trim() || chip.meaning || t("chipFallback") : "";
@@ -275,13 +272,18 @@ export function AskComposer({
           <button type="submit" disabled={!canSend} className={`${SECONDARY} shrink-0 disabled:opacity-60`}>{t("send")}</button>
         </div>
       )}
-      {showLeft ? (
-        <p className="text-sm text-ink-2">
-          {t("left", { count: left, countLabel: format.number(left, { numberingSystem: "latn" }) })}
-        </p>
-      ) : null}
     </form>
   );
+}
+
+/** «باقي لك N إجابات حيّة» في رأس لوح المحادثة. العدّ من النواة (يطابق عدّ الخادم: مفتتح الحصة ثم كل `answer_started`)؛ بلا سقف أو
+    بعد القفل لا شيء */
+export function useLiveAnswersLeft(snapshot: SessionSnapshot | null, blocked: boolean): string | null {
+  const t = useTranslations("Session.ask");
+  const format = useFormatter();
+  const left = snapshot?.liveAnswersLeft ?? null;
+  if (left === null || left <= 0 || blocked) return null;
+  return t("left", { count: left, countLabel: format.number(left, { numberingSystem: "latn" }) });
 }
 
 export function AskTranscript({
@@ -306,7 +308,7 @@ export function AskTranscript({
   useEffect(() => {
     if (!announce && region.current) region.current.scrollTop = region.current.scrollHeight;
   }, [turns, announce]);
-  const dir = lang === "ar" ? "rtl" : "ltr";
+  const dir = directionOf(lang);
   return (
     <div
       ref={region}

@@ -194,6 +194,36 @@ export function ListIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
+/** ساعة — لا تنعكس مع الاتجاه. */
+export function ClockIcon({ className = "h-5 w-5" }: P) {
+  return (
+    <svg {...base} viewBox="0 0 24 24" className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
+/** كرة أرضية — للغة الشرح. */
+export function GlobeIcon({ className = "h-5 w-5" }: P) {
+  return (
+    <svg {...base} viewBox="0 0 24 24" className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
+    </svg>
+  );
+}
+
+/** لوح جانبي يُطوى نحو نهاية السطر — يتبع اتجاه القراءة. */
+export function PanelHideIcon({ className = "h-5 w-5" }: P) {
+  return (
+    <svg {...base} viewBox="0 0 24 24" className={`rtl:-scale-x-100 ${className}`}>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M15 4v16M8 10l2 2-2 2" />
+    </svg>
+  );
+}
+
 export function CloseIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -246,31 +276,13 @@ export function Waveform({
   );
 }
 
-/** جهاز وسهم يدور حوله — «اقلب الشاشة». لا ينعكس مع الاتجاه:
-    دوران الجهاز فيزيائي لا قرائي.
-    spinning: الجهاز ينقلب فعلًا إلى الأفقي ويعود، فالحركة تشرح
-    المطلوب أبلغ من رسم ساكن. */
-export function RotateIcon({
-  className = "h-5 w-5",
-  spinning = false,
-}: P & { spinning?: boolean }) {
+/** عدّاد السرعة — لوتيرة الشرح. لا ينعكس مع الاتجاه: المؤشّر يصعد من البطيء إلى السريع كما في كل عدّاد. */
+export function GaugeIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
-      <rect
-        x="9"
-        y="2"
-        width="6"
-        height="11"
-        rx="1.5"
-        className={spinning ? "animate-flip" : undefined}
-        style={
-          spinning
-            ? { transformBox: "fill-box", transformOrigin: "center" }
-            : undefined
-        }
-      />
-      <path d="M20 11.5a8.5 8.5 0 0 1-8.5 8.5H8.5" />
-      <path d="m10.8 17.6-2.6 2.4 2.6 2.4" />
+      <path d="M4.2 17.5a9 9 0 1 1 15.6 0" />
+      <path d="m12 14 4-5" />
+      <circle cx="12" cy="14" r="1.2" />
     </svg>
   );
 }
@@ -295,15 +307,6 @@ export function ShrinkIcon({ className = "h-4 w-4" }: P) {
       className={`rtl:-scale-x-100 ${className}`}
     >
       <path d="M4 9h5V4M4 4l5 5M20 15h-5v5M20 20l-5-5" />
-    </svg>
-  );
-}
-
-/** باب وسهم إلى الخارج — يتبع اتجاه القراءة. */
-export function LeaveIcon({ className = "h-6 w-6" }: P) {
-  return (
-    <svg {...base} viewBox="0 0 24 24" className={`rtl:-scale-x-100 ${className}`}>
-      <path d="M10 4H4v16h6M9 12h12m-4-4 4 4-4 4" />
     </svg>
   );
 }

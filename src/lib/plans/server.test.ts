@@ -6,6 +6,7 @@ const incoming = vi.hoisted(() => vi.fn());
 const allowance = vi.hoisted(() => vi.fn());
 vi.mock("next/headers", () => ({ headers: incoming }));
 vi.mock("@/lib/allowance/server", () => ({ getAllowance: allowance }));
+vi.mock("@/i18n/navigation", () => ({ redirect: vi.fn() }));
 
 const body = {
   plans: [

@@ -59,6 +59,7 @@ const textOf = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/&#x27;/g
 beforeEach(() => {
   vi.clearAllMocks();
   backend.locale = "ar";
+  backend.account.mockResolvedValue({ user: { name: "Student" } });
   backend.plans.mockResolvedValue({ ok: true, plans: plansList });
 });
 
@@ -198,9 +199,35 @@ describe("Plan page", () => {
     expect(text).not.toContain("38 of 60");
   });
 
-  it("does not request an allowance when the account guard redirects", async () => {
-    backend.account.mockRejectedValueOnce(new Error("Redirect to sign in"));
-    await expect(SubscriptionPage(props("ar"))).rejects.toThrow("Redirect to sign in");
-    expect(backend.allowance).not.toHaveBeenCalled();
+  it("lets the sign-in redirect win, with no unhandled rejection from the reads it abandoned", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      const redirectError = new Error("Redirect to sign in");
+      backend.account.mockRejectedValueOnce(redirectError);
+      backend.allowance.mockRejectedValueOnce(new Error("allowance read broke"));
+      await expect(SubscriptionPage(props("ar"))).rejects.toBe(redirectError);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
+  });
+
+  it("starts the Account, allowance and plans reads together instead of one after another", async () => {
+    const pending = { account: Promise.withResolvers<unknown>(), allowance: Promise.withResolvers<unknown>(), plans: Promise.withResolvers<unknown>() };
+    backend.account.mockReturnValue(pending.account.promise);
+    backend.allowance.mockReturnValue(pending.allowance.promise);
+    backend.plans.mockReturnValue(pending.plans.promise);
+    const page = SubscriptionPage(props("ar"));
+    await vi.waitFor(() => {
+      expect(backend.account).toHaveBeenCalledOnce();
+      expect(backend.allowance).toHaveBeenCalledOnce();
+      expect(backend.plans).toHaveBeenCalledOnce();
+    });
+    pending.account.resolve({ user: { name: "Student" } });
+    pending.allowance.resolve({ ok: true, data: allowance });
+    pending.plans.resolve({ ok: true, plans: plansList });
+    expect(textOf(renderToStaticMarkup(await page))).toContain(ar.Settings.Subscription.minutesLeft);
   });
 });

@@ -35,9 +35,15 @@ it("reads the allowance without caching and forwards only student headers", asyn
 });
 
 it("preserves backend error status and code with a logged failure", async () => {
+  mockFetch(Response.json({ error: { message: "No", code: "FORBIDDEN" } }, { status: 403 }));
+  expect(await getAllowance()).toEqual({ ok: false, kind: "http", status: 403, code: "FORBIDDEN" });
+  expect(console.error).toHaveBeenCalled();
+});
+
+it("preserves a 401 without logging it as a failure: a stale cookie is an expected answer", async () => {
   mockFetch(Response.json({ error: { message: "Sign in", code: "UNAUTHORIZED" } }, { status: 401 }));
   expect(await getAllowance()).toEqual({ ok: false, kind: "http", status: 401, code: "UNAUTHORIZED" });
-  expect(console.error).toHaveBeenCalled();
+  expect(console.error).not.toHaveBeenCalled();
 });
 
 it.each([Response.json({ unexpected: true }), new Response("invalid JSON"), Response.json({ message: "Malformed error" }, { status: 500 })])("rejects malformed responses with a logged typed failure", async (response) => {

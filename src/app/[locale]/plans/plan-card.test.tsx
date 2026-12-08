@@ -16,7 +16,7 @@ const plan = (over: Partial<PlanView> = {}): PlanView => ({ id: "free", name: { 
 const render = (props: Partial<Parameters<typeof PlanCard>[0]>) =>
   renderToStaticMarkup(
     <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
-      <PlanCard plan={plan()} href="/join" {...props} />
+      <PlanCard plan={plan()} {...props} />
     </NextIntlClientProvider>,
   );
 
@@ -26,33 +26,41 @@ beforeEach(() => {
 });
 
 describe("PlanCard free action", () => {
-  it("renders the visitor button for freeAction=viewer, identical to the plain visitor card", () => {
-    expect(render({ freeAction: "viewer" })).toBe(render({ freeAction: "start" }));
-    expect(render({ freeAction: "viewer" })).toContain(`<a href="/join">${ar.PlanCard.startFree}</a>`);
+  it("renders the visitor button for viewer=client, identical to the plain visitor card", () => {
+    expect(render({ viewer: "client" })).toBe(render({ viewer: "guest" }));
+    expect(render({ viewer: "client" })).toContain(`<a href="/join">${ar.PlanCard.startFree}</a>`);
   });
 
   it("swaps to the student button after hydration once an account exists", () => {
     mocks.account.mockReturnValue({ account: { id: "u1" }, isPending: false });
-    const html = render({ freeAction: "viewer" });
+    const html = render({ viewer: "client" });
     expect(html).toContain(`<a href="/home">${ar.PlanCard.goHome}</a>`);
     expect(html).not.toContain("/join");
   });
 
-  it("matches what the server rendered for a student before this change", () => {
+  it("renders the same markup after the swap as a card rendered for a student on the server", () => {
     mocks.account.mockReturnValue({ account: { id: "u1" }, isPending: false });
-    expect(render({ freeAction: "viewer", href: "/join" })).toBe(render({ freeAction: "home", href: "/home" }));
+    expect(render({ viewer: "client" })).toBe(render({ viewer: "student" }));
+  });
+
+  it("owns both free destinations: /join for a guest and /home for a student", () => {
+    expect(render({ viewer: "guest" })).toContain('href="/join"');
+    expect(render({ viewer: "student" })).toContain(`<a href="/home">${ar.PlanCard.goHome}</a>`);
+    expect(render({ viewer: "student" })).not.toContain("/join");
   });
 
   it("keeps the featured free card a primary button in both versions", () => {
-    expect(render({ plan: plan({ featured: true }), freeAction: "viewer" })).toContain('data-primary="true"');
+    expect(render({ plan: plan({ featured: true }), viewer: "client" })).toContain('data-primary="true"');
     mocks.account.mockReturnValue({ account: { id: "u1" }, isPending: false });
-    expect(render({ plan: plan({ featured: true }), freeAction: "viewer" })).toContain('<a href="/home" data-primary="true">');
+    expect(render({ plan: plan({ featured: true }), viewer: "client" })).toContain('<a href="/home" data-primary="true">');
   });
 
-  it("does not swap paid plans", () => {
+  it("sends a paid plan to its checkout and does not swap it, whoever the viewer is", () => {
     mocks.account.mockReturnValue({ account: { id: "u1" }, isPending: false });
-    const html = render({ plan: plan({ id: "lite", price: 90 }), href: "/checkout?plan=lite", freeAction: "viewer" });
-    expect(html).toContain('href="/checkout?plan=lite"');
-    expect(html).not.toContain('href="/home"');
+    for (const viewer of ["guest", "student", "client"] as const) {
+      const html = render({ plan: plan({ id: "lite", price: 90 }), viewer });
+      expect(html).toContain('href="/checkout?plan=lite"');
+      expect(html).not.toContain('href="/home"');
+    }
   });
 });

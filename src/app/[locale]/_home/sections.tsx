@@ -515,9 +515,8 @@ export async function Pricing() {
           <li key={plan.id}>
             <PlanCard
               plan={plan}
-              href={plan.price === 0 ? "/join" : `/checkout?plan=${plan.id}`}
               showBadge={plan.featured}
-              freeAction="viewer"
+              viewer="client"
             />
           </li>
         ))}

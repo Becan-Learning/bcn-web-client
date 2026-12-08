@@ -13,7 +13,7 @@ vi.mock("@/lib/plans/server", () => ({ getPlans: mocks.plans }));
 vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace: string) => createTranslator({ locale: "ar", messages: ar, namespace } as never),
 }));
-vi.mock("@/app/[locale]/plans/plan-card", () => ({ PlanCard: ({ plan, href, freeAction }: { plan: PlanView; href: string; freeAction?: string }) => <article data-plan={plan.id} data-href={href} data-free-action={freeAction} /> }));
+vi.mock("@/app/[locale]/plans/plan-card", () => ({ PlanCard: ({ plan, viewer }: { plan: PlanView; viewer?: string }) => <article data-plan={plan.id} data-viewer={viewer} /> }));
 vi.mock("@/components/becan/kit", () => ({
   Section: ({ children, id }: { children: ReactNode; id?: string }) => <section id={id}>{children}</section>,
   PrimaryButton: () => null,
@@ -38,12 +38,10 @@ describe("landing Pricing section", () => {
     expect(en.Landing.Sections.pricingNote).toContain("30 days");
   });
 
-  it("sends paid tiers to checkout and the free tier to /join, leaving the signed-in swap to the card", async () => {
+  it("renders every card for the client-decided viewer, leaving destinations and the signed-in swap to the card", async () => {
     mocks.plans.mockResolvedValue({ ok: true, plans: [plan("free", 0), plan("lite", 90), plan("pro", 149)] });
     const html = renderToStaticMarkup(await Pricing());
-    expect(html).toContain('data-plan="free" data-href="/join" data-free-action="viewer"');
-    expect(html).toContain('data-plan="lite" data-href="/checkout?plan=lite"');
-    expect(html).toContain('data-plan="pro" data-href="/checkout?plan=pro"');
+    for (const id of ["free", "lite", "pro"]) expect(html).toContain(`data-plan="${id}" data-viewer="client"`);
   });
 
   it("adds one compare link to /plans under the grid", async () => {

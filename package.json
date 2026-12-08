@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "type-check": "tsc --noEmit",
+    "check:static": "node scripts/check-static.mjs",
     "update-stage": "./scripts/update-stage.sh"
   },
   "dependencies": {

@@ -50,7 +50,7 @@ Next.js 16 · TypeScript · Tailwind 4 · Motion (الحزمة `motion`، الا
   ولا وضع مايك مفتوح — [ADR 0003](docs/adr/0003-student-voice-only-through-student-questions.md)
   و[العقد القديم](docs/agent-contract-student-question.md) (مرجعٌ تاريخي: حلّ محلّه عقد الغرفة في W6، [STATE](docs/STATE.md)).
 - **الحساب من Better Auth في الخادم** والويب عميل فقط ([ADR 0004](docs/adr/0004-auth-lives-in-backend-behind-same-origin-proxy.md))؛ الكتالوج والتسجيل في المقررات من الخادم ([المواصفة](docs/specs/courses-enrollment.md))، والويب يحتفظ بقواعد العرض فقط.
-- التحقق: `pnpm lint` ثم `pnpm type-check` ثم `pnpm build`.
+- التحقق: `pnpm lint` ثم `pnpm type-check` ثم `pnpm build` ثم `pnpm check:static` (يفشل إن صارت صفحة ثابتة ديناميكية أو العكس).
 
 ## الهوية — مقفلة، لا تُقترح بدائل
 كل الألوان من متغيرات CSS في `src/styles/tokens.css`.

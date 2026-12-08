@@ -2,6 +2,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { localize } from "@/i18n/localized";
 import { Link } from "@/i18n/navigation";
 import { PrimaryButton } from "@/components/becan/kit";
+import { ViewerSwap } from "@/components/becan/viewer-swap";
 import { coursesLabel, hoursLabel, sessionsLabel } from "@/lib/plans/labels";
 import { formatPrice, type PlanView } from "@/lib/plans/view";
 
@@ -26,22 +27,28 @@ import { formatPrice, type PlanView } from "@/lib/plans/view";
 
    **السعر لدورة الاستخدام (30 يومًا) لا «شهر»**، والأرقام من الخادم. */
 
+/** وجهة المدفوعة وزرّا المجانية — مكانها الوحيد هنا، فلا يعيد كل مستدعٍ تقريرها */
+const CHECKOUT = (planId: string) => `/checkout?plan=${planId}`;
+const FREE_FOR_GUEST = "/join";
+const FREE_FOR_STUDENT = "/home";
+
 export function PlanCard({
   plan,
-  /** المدفوعة إلى الدفع، والمجانية إلى البدء أو إلى المقررات */
-  href,
   /** الوسم يظهر على المميّزة وحدها في اللاندينج، وعلى الكلّ في `/plans` */
   showBadge = true,
   /** باقة الطالب الحالية — لا تُوسم إلا حين يُعرف أنها باقته */
   current = false,
-  /** زرّ الباقة المجانية: الزائر يبدأ، والطالب يرجع إلى مقرراته */
-  freeAction = "start",
+  /** من يُرسم له زرّ الباقة المجانية: الزائر يبدأ (`/join`)، والطالب يرجع
+      إلى مقرراته (`/home`)، والمدفوعة تذهب إلى الدفع في الحالين.
+      `"guest"`/`"student"` لصفحة تعرف قارئها (`/plans`)؛ و`"client"`
+      للصفحات الثابتة: يُرسم زرّ الزائر في HTML ويبدّله عميلٌ بزرّ الطالب
+      بعد التركيب (`ViewerSwap`)، فلا تقرأ الصفحة ترويسات الطلب. */
+  viewer = "guest",
 }: {
   plan: PlanView;
-  href: string;
   showBadge?: boolean;
   current?: boolean;
-  freeAction?: "start" | "home";
+  viewer?: "guest" | "student" | "client";
 }) {
   const t = useTranslations("PlanCard");
   const facts = useTranslations("PlanFacts");
@@ -50,7 +57,21 @@ export function PlanCard({
   const featured = plan.featured;
   const free = plan.price === 0;
   const hours = hoursLabel(facts, plan);
-  const action = free ? t(freeAction === "home" ? "goHome" : "startFree") : t("choose", { plan: name });
+  const actionButton = (to: string, label: string) =>
+    featured ? (
+      <PrimaryButton href={to} className="w-full">
+        {label}
+      </PrimaryButton>
+    ) : (
+      <Link
+        href={to}
+        className="inline-flex h-14 w-full items-center justify-center rounded-pill border border-aubergine-mid px-6 font-semibold text-aubergine-base"
+      >
+        {label}
+      </Link>
+    );
+  const guestButton = () => actionButton(FREE_FOR_GUEST, t("startFree"));
+  const studentButton = () => actionButton(FREE_FOR_STUDENT, t("goHome"));
 
   return (
     <div
@@ -119,17 +140,14 @@ export function PlanCard({
         {current ? (
           <span className="inline-flex h-14 w-full cursor-default items-center justify-center rounded-pill border border-line px-6 font-semibold text-ink-2">
             {t("current")}</span>
-        ) : featured ? (
-          <PrimaryButton href={href} className="w-full">
-            {action}
-          </PrimaryButton>
+        ) : !free ? (
+          actionButton(CHECKOUT(plan.id), t("choose", { plan: name }))
+        ) : viewer === "client" ? (
+          <ViewerSwap guest={guestButton()} student={studentButton()} />
+        ) : viewer === "student" ? (
+          studentButton()
         ) : (
-          <Link
-            href={href}
-            className="inline-flex h-14 w-full items-center justify-center rounded-pill border border-aubergine-mid px-6 font-semibold text-aubergine-base"
-          >
-            {action}
-          </Link>
+          guestButton()
         )}
       </div>
     </div>

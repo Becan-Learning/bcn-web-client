@@ -13,11 +13,16 @@ export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
 
+/* ⚠️ **لا `notFound()` هنا.** حين يرمي مقطعٌ غير معروف (`/foo.bar`) من
+   صفحته أو من مخطط `generateMetadata` يعيد Next حساب البيانات الوصفية
+   بنمط الـ404 فيستدعي `generateMetadata` لكل مخطط مرة ثانية؛ فإن رمى
+   هذا المخطط أيضًا سقط العنوان كلّه ولم يصل عنوان `not-found.tsx`.
+   فيُرجِع فارغًا للغة المجهولة، ويرمي المكوّن أدناه الـ404. */
 export async function generateMetadata({
   params,
 }: LayoutProps<"/[locale]">): Promise<Metadata> {
   const { locale } = await params;
-  if (!hasLocale(routing.locales, locale)) notFound();
+  if (!hasLocale(routing.locales, locale)) return {};
   const t = await getTranslations({ locale, namespace: "Metadata" });
 
   return {

@@ -9,7 +9,8 @@ import { getCourse, getEnrollments } from "@/lib/auth/courses";
 import { getAllowance } from "@/lib/allowance/server";
 import { slotsFull, startDecision } from "@/lib/allowance/rules";
 import { usedUpQuota } from "@/lib/allowance/presentation";
-import { getAccount } from "@/lib/auth/session";
+import { getAccount, requestHasSessionCookie } from "@/lib/auth/session";
+import { isOutage, markHandled, readOrNull } from "@/lib/auth/backend-outage";
 import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
 
 export async function generateMetadata(
@@ -19,7 +20,8 @@ export async function generateMetadata(
   if (!hasLocale(routing.locales, locale)) notFound();
   const t = await getTranslations({ locale, namespace: "Course" });
   const result = await getCourse(code);
-  if (!result.ok) return { title: t("notFoundTitle") };
+  /* الانقطاع لا يُسمّى «غير موجود»: عنوان التخطيط العام، والصفحة تعرض شاشة الخطأ. */
+  if (!result.ok) return isOutage(result) ? {} : { title: t("notFoundTitle") };
   const course = result.data;
   const format = await getFormatter({ locale });
   return {
@@ -34,11 +36,18 @@ export default async function CoursePage(props: PageProps<"/[locale]/c/[code]">)
   setRequestLocale(locale);
 
   const { code } = await props.params;
-  const [result, account] = await Promise.all([getCourse(code), getAccount()]);
-  if (!result.ok) notFound();
-  const course = result.data;
+  /* كل ما لا يتوقّف على جواب سابق يبدأ معًا: المقرر والحساب، وقراءتا الطالب لمن معه كوكي (لا ينتظران الحساب،
+     وإن تبيّن أنه غير مسجَّل أُهملتا). الزائر بلا كوكي لا يطلب شيئًا منها. */
+  const courseRead = getCourse(code);
+  const hasCookie = await requestHasSessionCookie();
+  const accountRead = markHandled(getAccount());
+  const studentRead = hasCookie ? markHandled(Promise.all([getEnrollments(), getAllowance()])) : null;
+
+  /* غير موجود (404 من الخادم) ← 404؛ انقطاع الخادم ← شاشة الخطأ (`readOrNull` يرمي). */
+  const course = readOrNull(await courseRead) ?? notFound();
+  const account = await accountRead;
   /* الحدود مع التسجيلات: الحساب المسجَّل يحتاجها بعد الحصة (كتلة الحدود المستنفدة)، وغير المسجَّل ليعرف أهو غير محدود. */
-  const [enrollments, allowance] = account ? await Promise.all([getEnrollments(), getAllowance()]) : [null, null];
+  const [enrollments, allowance] = account && studentRead ? await studentRead : [null, null];
   const enrollmentError = enrollments !== null && !enrollments.ok;
   const baseState: ViewState = !account ? "guest" : enrollments?.ok && enrollments.data.some((e) => e.course.id === course.id) ? "enrolled" : "new";
 

@@ -26,7 +26,10 @@ export async function readBackend<T>(path: string, schema: z.ZodType<T, z.ZodTyp
   }
   if (!response.ok) {
     const parsed = backendErrorSchema.safeParse(data);
-    console.error("Backend request failed", { path, status: response.status, code: parsed.success ? parsed.data.error.code : undefined });
+    /* 401 من قراءة `/me/*` جوابٌ متوقَّع لا عطل (كوكي منتهٍ والقراءة بدأت قبل أن يُسأل الحساب)، فلا يُسجَّل خطأً. */
+    if (!(response.status === 401 && parsed.success)) {
+      console.error("Backend request failed", { path, status: response.status, code: parsed.success ? parsed.data.error.code : undefined });
+    }
     return parsed.success
       ? { ok: false, kind: "http", status: response.status, code: parsed.data.error.code }
       : { ok: false, kind: "invalid", status: response.status };

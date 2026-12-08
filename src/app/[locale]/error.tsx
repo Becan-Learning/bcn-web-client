@@ -9,6 +9,7 @@ import {
   Section,
   SiteHeader,
 } from "@/components/becan/kit";
+import { useRetry } from "@/components/becan/use-retry";
 
 /* E2 — خطأ عام.
 
@@ -18,7 +19,9 @@ import {
    نصف المحادثة، لكنه مسبوق بسطر يقول ما هو ولمن — فلا يقرأه الطالب
    تعويذة. وإن لم يصل digest فلا يُعرض مكانه فراغ ولا «غير معروف».
 
-   بلا `<html>` و`<body>`: هذا خطأ داخل التخطيط لا `global-error`. */
+   بلا `<html>` و`<body>`: هذا خطأ داخل التخطيط لا `global-error`.
+
+   **إعادة المحاولة تعيد قراءة الخادم**: انظر `useRetry`. */
 
 export default function ErrorScreen({
   error,
@@ -28,6 +31,7 @@ export default function ErrorScreen({
   reset: () => void;
 }) {
   const t = useTranslations("Error");
+  const retry = useRetry(reset);
   return (
     <PageShell>
       <SiteHeader />
@@ -46,7 +50,7 @@ export default function ErrorScreen({
 
           {/* ماذا تفعل الآن */}
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <PrimaryButton onClick={reset} className="w-full sm:w-fit">
+            <PrimaryButton onClick={retry} className="w-full sm:w-fit">
               {t("retry")}
             </PrimaryButton>
 

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
-import { getTranslations, setRequestLocale } from "next-intl/server";
+import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
+import { pickMessages } from "@/i18n/segments";
 import { elMessiri, ibmPlexSansArabic } from "@/app/fonts";
 import { DirectionProvider } from "@/components/direction-provider";
 import { directionOf } from "@/i18n/direction";
@@ -39,6 +40,8 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
+  /* ما يقرؤه عميلٌ في كل صفحة وحده؛ والبقية يضيفها تخطيط المقطع (`i18n/segments.ts`). `locale` صريحة كي لا يُقرأ الطلب. */
+  const messages = pickMessages(await getMessages({ locale }), "[locale]");
 
   return (
     <html
@@ -47,7 +50,7 @@ export default async function LocaleLayout({
       className={`${ibmPlexSansArabic.variable} ${elMessiri.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-ground font-sans">
-        <NextIntlClientProvider>
+        <NextIntlClientProvider locale={locale} messages={messages}>
           <DirectionProvider>{children}</DirectionProvider>
         </NextIntlClientProvider>
         <Analytics />

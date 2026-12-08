@@ -10,9 +10,9 @@ const layout = () => CourseLayout({ children: "page", params: Promise.resolve({ 
 beforeEach(() => vi.clearAllMocks());
 
 describe("Course layout, the existence check that runs before the loading skeleton streams", () => {
-  it("passes the page through for a course the backend knows", async () => {
+  it("renders the page under the segment's messages for a course the backend knows", async () => {
     backend.course.mockResolvedValue({ ok: true, data: { id: "math-101" } });
-    expect(await layout()).toBe("page");
+    expect(await layout()).toMatchObject({ props: { scope: "[locale]/c/[code]", locale: "ar", children: "page" } });
     expect(backend.course).toHaveBeenCalledWith("math-101");
   });
   it.each([404, 403])("answers a real not-found when the backend refuses with %i", async (status) => {

@@ -21,7 +21,7 @@ import { createPlayback, loadChapterFiles, startPlayback } from "./play-session"
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router, Link: (props: ComponentProps<"a">) => <a {...props} /> }));
-vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
+vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), warmChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
 vi.mock("@/lib/session/open-session", () => ({
   openSession: vi.fn(async () => ({
     kind: "opened",

@@ -9,16 +9,20 @@ import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { ContentNotFoundError } from "@/lib/session/content";
 import { openSession } from "@/lib/session/open-session";
+import { reloadPage } from "@/lib/session/reload-page";
+import { StepTimeoutError, TIMEOUTS_MS } from "@/lib/session/timeouts";
+import { createChapterFiles } from "@/lib/session/chapter-files";
 import { MicError } from "@/lib/session/tutor-room";
 import { markTourSeen } from "@/lib/session/tour";
 import { playback as playbackSnapshot } from "@/lib/session/fixtures/snapshot-fixture";
 import { SessionView } from "./session-view";
-import { createPlayback, loadChapterFiles, releasePlayback, startPlayback } from "./play-session";
+import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, warmChapterFiles } from "./play-session";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router, Link: (props: ComponentProps<"a">) => <a {...props} /> }));
-vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
+vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), warmChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
 vi.mock("@/lib/session/open-session", () => ({ openSession: vi.fn() }));
+vi.mock("@/lib/session/reload-page", () => ({ reloadPage: vi.fn() }));
 const tutor = vi.hoisted(() => ({
   dispatch: vi.fn(async (): Promise<unknown> => ({ kind: "ok", token: "jwt", serverUrl: "wss://lk.example.com" })),
 }));
@@ -1132,6 +1136,24 @@ describe("outcomes that are not a Session", () => {
     error.mockRestore();
   });
 
+  it("reads the usage with the allowance limit from timeouts.ts, which fake timers drive", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      vi.mocked(openSession).mockResolvedValue({ kind: "used-up" });
+      let signal: AbortSignal | null | undefined;
+      vi.mocked(fetch).mockImplementation(async (_url, init) => { signal = init?.signal; return new Response(JSON.stringify(allowance({ sessions: 4, seconds: 3450 })), { status: 200 }); });
+      mount();
+      fireEvent.click(screen.getByRole("button", { name: ar.Session.open }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(signal).toBeInstanceOf(AbortSignal);
+      expect(signal!.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.allowanceRead);
+      expect(signal!.reason).toMatchObject({ name: "StepTimeoutError", step: "allowanceRead" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sends an expired sign-in to sign-in and back to this Chapter, not into the retry loop", async () => {
     vi.mocked(openSession).mockResolvedValue({ kind: "signed-out" });
     mount();
@@ -1178,6 +1200,497 @@ describe("outcomes that are not a Session", () => {
     error.mockRestore();
   });
 });
+
+/** `requestIdleCallback` يدويّ: ما سُجّل لا يجري حتى يقول الاختبار إن المتصفح فرغ */
+function stubIdle() {
+  const queue = new Map<number, () => void>();
+  let next = 0;
+  vi.stubGlobal("requestIdleCallback", (task: () => void) => { queue.set(++next, task); return next; });
+  vi.stubGlobal("cancelIdleCallback", (handle: number) => { queue.delete(handle); });
+  return { pending: () => queue.size, run: () => { for (const [handle, task] of [...queue]) { queue.delete(handle); task(); } } };
+}
+const setSaveData = (value: boolean | undefined) => {
+  Object.defineProperty(navigator, "connection", { configurable: true, value: value === undefined ? undefined : { saveData: value } });
+};
+
+describe("warming before the click", () => {
+  afterEach(() => { setSaveData(undefined); });
+  const sessionRequests = () => vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/sessions"));
+
+  it("warms the chapter, the engine and the fonts when the browser is idle, and never opens a Session by itself", () => {
+    const idle = stubIdle();
+    mount();
+    expect(warmChapterFiles).not.toHaveBeenCalled();
+    idle.run();
+    expect(warmChapterFiles).toHaveBeenCalledExactlyOnceWith({ json: "/cdn", media: "https://cdn.example.com" }, "calc", 3);
+    expect(openSession).not.toHaveBeenCalled();
+    expect(loadChapterFiles).not.toHaveBeenCalled();
+    expect(sessionRequests()).toHaveLength(0);
+  });
+
+  it("does not warm when the browser asks to save data", () => {
+    const idle = stubIdle();
+    setSaveData(true);
+    mount();
+    expect(idle.pending()).toBe(0);
+    idle.run();
+    expect(warmChapterFiles).not.toHaveBeenCalled();
+  });
+
+  it("warms when data saving is off or unreported", () => {
+    const idle = stubIdle();
+    setSaveData(false);
+    mount();
+    idle.run();
+    expect(warmChapterFiles).toHaveBeenCalledOnce();
+  });
+
+  it("does not warm once opening has started, and the click still loads and opens the Session", async () => {
+    const idle = stubIdle();
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    mount();
+    await open();
+    idle.run();
+    expect(warmChapterFiles).not.toHaveBeenCalled();
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+    expect(loadChapterFiles).toHaveBeenCalledOnce();
+    expect(openSession).toHaveBeenCalledOnce();
+  });
+
+  it("drops the warm when the screen goes away before the browser is idle", () => {
+    const idle = stubIdle();
+    mount().unmount();
+    idle.run();
+    expect(warmChapterFiles).not.toHaveBeenCalled();
+  });
+
+  it("opens exactly as before whether the warm finished, is in flight or failed (the click only awaits the loader)", async () => {
+    const idle = stubIdle();
+    vi.mocked(warmChapterFiles).mockImplementation(() => { throw new Error("must not matter"); });
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    mount();
+    expect(() => idle.run()).toThrow("must not matter");
+    await open();
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+    vi.mocked(warmChapterFiles).mockReset();
+  });
+
+  it("sends POST /sessions only after the files have loaded, on the click", async () => {
+    const idle = stubIdle();
+    let finishLoading!: (value: typeof loaded) => void;
+    vi.mocked(loadChapterFiles).mockReturnValue(new Promise((resolve) => { finishLoading = resolve; }));
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    mount();
+    idle.run();
+    expect(openSession).not.toHaveBeenCalled();
+    await open();
+    expect(openSession).not.toHaveBeenCalled();
+    finishLoading(loaded);
+    await waitFor(() => expect(openSession).toHaveBeenCalledOnce());
+  });
+});
+
+/* ما تتشاركه الشاشة والملفات: `createChapterFiles` الحقيقية خلف `warmChapterFiles` و`loadChapterFiles` (لا محاكاتهما)، ومسرح مزيّف بوعد
+   يتحكّم فيه الاختبار، و`loadChapter` الحقيقية على جلب يحترم إشارة الإلغاء. `POST /sessions` هو `openSession`، يُسجَّل ترتيبه. */
+describe("what the warm and the click share, with the real files", () => {
+  afterEach(() => { vi.useRealTimers(); setSaveData(undefined); vi.mocked(startPlayback).mockReset(); });
+  const chapterJson = { format: 3, course_id: "calc", chapter_id: "ch_3", lessons: [] };
+  const chunkError = () => Object.assign(new Error("Failed to load chunk"), { name: "ChunkLoadError" });
+
+  function rigFiles() {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const timeline: string[] = [];
+    const engine = (() => {
+      let resolve!: (value: unknown) => void, reject!: (error: unknown) => void;
+      const promise = new Promise<unknown>((res, rej) => { resolve = res; reject = rej; });
+      return { promise, resolve, reject };
+    })();
+    const stage = { STAGE_W: 1000, STAGE_H: 750, loadStageFonts: vi.fn(async () => {}) };
+    const importStage = vi.fn(() => { timeline.push("import"); return engine.promise; });
+    const responders: Array<() => void> = [];
+    const fetchImpl = vi.fn((_input: unknown, init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+      timeline.push("fetch");
+      const signal = init!.signal!;
+      signal.addEventListener("abort", () => reject(signal.reason));
+      responders.push(() => resolve(new Response(JSON.stringify(chapterJson), { status: 200 })));
+    }));
+    const files = createChapterFiles({ importStage: importStage as never, importPlayer: () => import("@becan/player"), fontsUrl: "/stage-fonts/", fetchImpl: fetchImpl as never });
+    vi.mocked(warmChapterFiles).mockImplementation(files.warm);
+    vi.mocked(loadChapterFiles).mockImplementation(async (...args) => {
+      const result = await files.load(...args);
+      timeline.push("content");
+      return result;
+    });
+    vi.mocked(openSession).mockImplementation(async () => { timeline.push("post"); return { kind: "opened", session: opened }; });
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    return { timeline, engine, stage, importStage, fetchImpl, responders, session };
+  }
+  const tick = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const press = () => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^(${ar.Session.open}|${ar.Session.retry})$`) }));
+  const posts = (timeline: string[]) => timeline.filter((x) => x === "post").length;
+
+  it("warm in flight, then the click: one import and one fetch for both, and the POST only after the content", async () => {
+    const r = rigFiles();
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    await tick(1_000);
+    expect([...r.timeline].sort()).toEqual(["fetch", "import"]);
+    expect(posts(r.timeline)).toBe(0);
+
+    press();
+    await tick(1_000);
+    expect(r.importStage).toHaveBeenCalledOnce();
+    expect(r.fetchImpl).toHaveBeenCalledOnce();
+    expect(posts(r.timeline)).toBe(0);
+
+    r.responders[0]();
+    r.engine.resolve(r.stage);
+    await tick(0);
+    await tick(10);
+    expect(r.session.greet).toHaveBeenCalledOnce();
+    expect([...r.timeline].sort()).toEqual(["content", "fetch", "import", "post"]);
+    expect(r.timeline.indexOf("content")).toBeLessThan(r.timeline.indexOf("post"));
+    expect(r.importStage).toHaveBeenCalledOnce();
+    expect(r.fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it("warm finished long before the click: nothing more is fetched, and no POST happens until the click", async () => {
+    const r = rigFiles();
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    await tick(100);
+    r.responders[0]();
+    r.engine.resolve(r.stage);
+    await tick(20_000);
+    expect(posts(r.timeline)).toBe(0);
+    expect(vi.mocked(loadChapterFiles)).not.toHaveBeenCalled();
+
+    press();
+    await tick(0);
+    await tick(10);
+    expect(r.session.greet).toHaveBeenCalledOnce();
+    expect(r.importStage).toHaveBeenCalledOnce();
+    expect(r.fetchImpl).toHaveBeenCalledOnce();
+    expect(r.timeline.slice(-2)).toEqual(["content", "post"]);
+    expect(posts(r.timeline)).toBe(1);
+  });
+
+  it("warm failed because the runtime gave up on the chunk: the press reloads the page at once, with no second import and no POST", async () => {
+    const r = rigFiles();
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    r.engine.reject(chunkError());
+    await tick(1_000);
+    expect(reloadPage).not.toHaveBeenCalled();
+
+    press();
+    await tick(0);
+    expect(reloadPage).toHaveBeenCalledOnce();
+    expect(r.importStage).toHaveBeenCalledOnce();
+    expect(posts(r.timeline)).toBe(0);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("warm stalled, then the click: the click's chapter.json gets its own fetch and time, and the engine's download is rejoined, not restarted", async () => {
+    const r = rigFiles();
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    await tick(TIMEOUTS_MS.json - 1_000);
+    press();
+    await tick(1_000);
+    expect(r.fetchImpl).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await tick(TIMEOUTS_MS.json - 2_000);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(posts(r.timeline)).toBe(0);
+
+    r.responders[1]();
+    r.engine.resolve(r.stage);
+    await tick(0);
+    await tick(10);
+    expect(r.session.greet).toHaveBeenCalledOnce();
+    expect(r.importStage).toHaveBeenCalledOnce();
+    expect(posts(r.timeline)).toBe(1);
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it("an engine that stays slow: the first try ends in the failure state, the retry rejoins the same import and opens, and only one POST is sent", async () => {
+    const r = rigFiles();
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    await tick(100);
+    r.responders[0]();
+    press();
+    await tick(TIMEOUTS_MS.engine + 1);
+    expect(screen.getByRole("alert").textContent).toBe(ar.Session.connectionFailed);
+    expect(posts(r.timeline)).toBe(0);
+
+    press();
+    await tick(1_000);
+    r.responders[1]?.();
+    r.engine.resolve(r.stage);
+    await tick(0);
+    await tick(10);
+    expect(r.session.greet).toHaveBeenCalledOnce();
+    expect(r.importStage).toHaveBeenCalledOnce();
+    expect(reloadPage).not.toHaveBeenCalled();
+    expect(posts(r.timeline)).toBe(1);
+  });
+
+  it("a second stall in a row: the failure state shows, and the press after it reloads", async () => {
+    const r = rigFiles();
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    await tick(100);
+    r.responders[0]();
+    press();
+    await tick(TIMEOUTS_MS.engine + 1);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    press();
+    await tick(100);
+    r.responders[1]();
+    await tick(TIMEOUTS_MS.engine + 1);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(reloadPage).not.toHaveBeenCalled();
+    press();
+    expect(reloadPage).toHaveBeenCalledOnce();
+    expect(posts(r.timeline)).toBe(0);
+  });
+
+  it("no warm at all (data saving): the click alone fetches once, imports once, and POSTs once after the content", async () => {
+    const r = rigFiles();
+    setSaveData(true);
+    const idle = stubIdle();
+    mount();
+    idle.run();
+    await tick(5_000);
+    expect(r.timeline).toEqual([]);
+
+    press();
+    await tick(100);
+    r.responders[0]();
+    r.engine.resolve(r.stage);
+    await tick(0);
+    await tick(10);
+    expect(r.session.greet).toHaveBeenCalledOnce();
+    expect(r.timeline.filter((x) => x === "import")).toHaveLength(1);
+    expect(r.timeline.filter((x) => x === "fetch")).toHaveLength(1);
+    expect(r.timeline.slice(-2)).toEqual(["content", "post"]);
+  });
+});
+
+describe("when opening stalls or fails", () => {
+  beforeEach(() => { vi.spyOn(console, "error").mockImplementation(() => {}); });
+  afterEach(() => { vi.restoreAllMocks(); Object.defineProperty(navigator, "onLine", { configurable: true, value: true }); });
+
+  it.each(["json", "openSession"] as const)("lands in the failure state when the %s step times out, and the retry opens the Session", async (step) => {
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    if (step === "json") vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError("json", 15_000));
+    else vi.mocked(openSession).mockResolvedValueOnce({ kind: "failed" });
+    mount();
+    await open();
+    expect((await screen.findByRole("alert")).textContent).toBe(ar.Session.connectionFailed);
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it.each(["engine", "fonts"] as const)("tries in place after one stalled %s, since a slow download still arrives and a reload would throw it away", async (step) => {
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError(step, 1));
+    mount();
+    await open();
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+    expect(reloadPage).not.toHaveBeenCalled();
+    expect(loadChapterFiles).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["engine", "fonts"] as const)("reloads the page on the retry after a second stalled %s in a row, once it has said so", async (step) => {
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError(step, 1, true));
+    mount();
+    await open();
+    expect((await screen.findByRole("alert")).textContent).toBe(ar.Session.connectionFailed);
+    expect(reloadPage).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).toHaveBeenCalledOnce();
+    expect(loadChapterFiles).toHaveBeenCalledOnce();
+    expect(openSession).not.toHaveBeenCalled();
+  });
+
+  it("reloads on the press itself when the runtime gave up on a chunk, with no failure first and no POST /sessions", async () => {
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(Object.assign(new Error("Failed to load chunk"), { name: "ChunkLoadError" }));
+    mount();
+    await open();
+    await waitFor(() => expect(reloadPage).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(openSession).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it("does not reload on its own when the page loads again: nothing opens until the student presses", async () => {
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(Object.assign(new Error("Failed to load chunk"), { name: "ChunkLoadError" }));
+    mount();
+    await open();
+    await waitFor(() => expect(reloadPage).toHaveBeenCalledOnce());
+    cleanup();
+    vi.mocked(loadChapterFiles).mockClear();
+    vi.mocked(reloadPage).mockClear();
+    mount();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(loadChapterFiles).not.toHaveBeenCalled();
+    expect(reloadPage).not.toHaveBeenCalled();
+    expect(openSession).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the failure state and reloads on the next press when a chunk failed while the browser is offline", async () => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(Object.assign(new Error("Failed to load chunk"), { name: "ChunkLoadError" }));
+    mount();
+    await open();
+    expect((await screen.findByRole("alert")).textContent).toBe(ar.Session.connectionFailed);
+    expect(reloadPage).not.toHaveBeenCalled();
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).toHaveBeenCalledOnce();
+    expect(openSession).not.toHaveBeenCalled();
+  });
+
+  it("tries in place instead of reloading when the browser is offline, where a reload would lose the page", async () => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    const { session } = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(session);
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError("engine", 1, true));
+    mount();
+    await open();
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).not.toHaveBeenCalled();
+    await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
+  });
+
+  it("forgets the reload once a try in place has been made", async () => {
+    vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError("engine", 1, true)).mockRejectedValueOnce(new Error("network"));
+    mount();
+    await open();
+    await screen.findByRole("alert");
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    await waitFor(() => expect(loadChapterFiles).toHaveBeenCalledTimes(2));
+    await screen.findByRole("alert");
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).not.toHaveBeenCalled();
+    await waitFor(() => expect(loadChapterFiles).toHaveBeenCalledTimes(3));
+  });
+});
+
+describe("the cut bar when the network returns", () => {
+  /* ما تبقّى من `mockReturnValueOnce` يتسرّب إلى الاختبار التالي */
+  afterEach(() => { vi.mocked(startPlayback).mockReset(); });
+  async function cutSession() {
+    const first = fakeSession(), second = fakeSession();
+    vi.mocked(startPlayback).mockReturnValueOnce(first.session).mockReturnValueOnce(second.session).mockReturnValue(fakeSession().session);
+    mount();
+    await open();
+    await waitFor(() => expect(first.session.greet).toHaveBeenCalled());
+    return { first, second };
+  }
+  const online = () => act(() => { window.dispatchEvent(new Event("online")); });
+
+  it("presses Retry once on `online`, rebuilding the core at the same place and without a second POST /sessions", async () => {
+    const { first, second } = await cutSession();
+    first.emit(snapshot({ error: "audio failed" }));
+    await screen.findByRole("button", { name: ar.Session.retry });
+    online();
+    await waitFor(() => expect(second.session.greet).toHaveBeenCalledOnce());
+    expect(first.session.dispose).toHaveBeenCalledOnce();
+    expect(startPlayback).toHaveBeenCalledTimes(2);
+    expect(openSession).toHaveBeenCalledOnce();
+  });
+
+  it("does nothing on `online` when the screen is not cut", async () => {
+    const { first } = await cutSession();
+    first.emit(snapshot());
+    online();
+    online();
+    expect(startPlayback).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the manual button when the automatic attempt fails, and does not loop", async () => {
+    const { first, second } = await cutSession();
+    first.emit(snapshot({ error: "audio failed" }));
+    await screen.findByRole("button", { name: ar.Session.retry });
+    online();
+    await waitFor(() => expect(second.session.greet).toHaveBeenCalledOnce());
+    second.emit(snapshot({ error: "still down" }));
+    const button = await screen.findByRole("button", { name: ar.Session.retry });
+    online();
+    expect(startPlayback).toHaveBeenCalledTimes(2);
+    await userEvent.click(button);
+    await waitFor(() => expect(startPlayback).toHaveBeenCalledTimes(3));
+  });
+
+  it("also retries once when the tab becomes visible again while cut", async () => {
+    const { first, second } = await cutSession();
+    first.emit(snapshot({ error: "audio failed" }));
+    await screen.findByRole("button", { name: ar.Session.retry });
+    act(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(startPlayback).toHaveBeenCalledOnce();
+    act(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(second.session.greet).toHaveBeenCalledOnce());
+    expect(startPlayback).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not rebuild the core on its own while a Discussion is open, so a Live answer is not cut off; the manual button still does", async () => {
+    const { first, second } = await cutSession();
+    first.emit(snapshot({ error: "audio failed", discussion: { opened: "base", turns: 1 } }));
+    const button = await screen.findByRole("button", { name: ar.Session.retry });
+    online();
+    act(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(first.session.dispose).not.toHaveBeenCalled();
+    expect(startPlayback).toHaveBeenCalledOnce();
+    await userEvent.click(button);
+    await waitFor(() => expect(second.session.greet).toHaveBeenCalledOnce());
+    expect(first.session.dispose).toHaveBeenCalledOnce();
+  });
+
+  it("adds no delayed attempt when the Discussion ends while still cut: the bar keeps its manual button", async () => {
+    const { first } = await cutSession();
+    first.emit(snapshot({ error: "audio failed", discussion: { opened: "base", turns: 1 } }));
+    await screen.findByRole("button", { name: ar.Session.retry });
+    online();
+    first.emit(snapshot({ error: "audio failed", discussion: null }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(startPlayback).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: ar.Session.retry })).toBeTruthy();
+  });
+});
+
 
 describe("the first-time tour", () => {
   beforeEach(() => {

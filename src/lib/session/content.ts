@@ -1,4 +1,5 @@
 import { createFetchLoader, type Loader } from "@becan/player";
+import { timeoutSignal } from "./timeouts";
 
 /* محتوى القاعدة على الشبكة — العقد: مواصفة حزمة المحتوى في مستودع العمل (§1).
    `courses/{course}/ch_{n}/base/chapter.json` يُشير إلى مجلد إصدار لكل درس.
@@ -59,7 +60,10 @@ export function createContentLoader(
     /* `chapter.json` هو الملف الوحيد الذي يُعاد كتابته (كل نشر يوجّه درسًا إلى إصدار جديد)، والشبكة ترسله بـ`max-age` ثلاثين
        يومًا: بلا `no-cache` يعيد المتصفح نسخته القديمة فتُرفض بصيغة قديمة أو تُفتح إصدارات قديمة. يُسأل الخادم عنه كل مرة،
        وملفات الإصدارات لا تتغيّر أبدًا فتبقى في ذاكرة المتصفح */
-    const response = await fetchImpl(input, String(input).endsWith("/chapter.json") ? { ...init, cache: "no-cache" } : init);
+    /* لكل ملف JSON مهلة (`timeouts.ts`) تشمل قراءة الجسم: المشغّل يقرأه بعد عودة هذه الدالة فتبقى الإشارة حيّة. بدونها يعلق «جارٍ التحضير»
+       أو تحميل الدرس والموضوع على اتصال معلّق بلا خطأ؛ والفشل يصير «تعذّر الاتصال» بمحاولة جديدة */
+    const options = { ...init, signal: timeoutSignal("json") };
+    const response = await fetchImpl(input, String(input).endsWith("/chapter.json") ? { ...options, cache: "no-cache" } : options);
     if (isMissing(response.status)) throw new ContentNotFoundError(String(input));
     return response;
   };

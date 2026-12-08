@@ -5,9 +5,10 @@
 #
 # Downloads becan-stage-<n>.tgz and becan-player-<n>.tgz of the GitHub Release v<n> of
 # Becan-Learning/bcn-stage with your own `gh` login, replaces vendor/ with them, points package.json at
-# them, runs pnpm install and refreshes public/stage-fonts/ (the Stage's own fonts, which the Session screen
-# serves itself). Then run `pnpm lint && pnpm type-check && pnpm test && pnpm build` and commit vendor/,
-# package.json, pnpm-lock.yaml and public/stage-fonts/ together (ADR 0014).
+# them, runs pnpm install and refreshes public/stage-fonts/<n>/ (the Stage's own fonts, which the Session screen
+# serves itself, in a folder named after the release so a browser never pairs a new engine with old cached
+# fonts; the previous release's folder is removed). Then run `pnpm lint && pnpm type-check && pnpm test && pnpm build` and commit vendor/,
+# package.json, pnpm-lock.yaml and public/stage-fonts/<n>/ together (ADR 0014).
 set -euo pipefail
 
 if [ $# -ne 1 ] || ! [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -37,10 +38,11 @@ cp "$tmp/becan-stage-$n.tgz" "$tmp/becan-player-$n.tgz" vendor/
 
 pnpm add "file:vendor/becan-stage-$n.tgz" "file:vendor/becan-player-$n.tgz"
 
-# the Stage's fonts, served from this app's own origin (loadStageFonts in the Session screen)
+# the Stage's fonts, served from this app's own origin (loadStageFonts in the Session screen) in public/stage-fonts/<n>/.
+# The app reads <n> from package.json (src/lib/session/stage-version.ts) and next.config.ts serves the folder as immutable.
 rm -rf public/stage-fonts
-mkdir -p public/stage-fonts
-cp node_modules/@becan/stage/dist/fonts/* public/stage-fonts/
+mkdir -p "public/stage-fonts/$n"
+cp node_modules/@becan/stage/dist/fonts/* "public/stage-fonts/$n/"
 
 echo
-echo "the web client now pins bcn-stage $n (vendor/, package.json, pnpm-lock.yaml, public/stage-fonts/)"
+echo "the web client now pins bcn-stage $n (vendor/, package.json, pnpm-lock.yaml, public/stage-fonts/$n/)"

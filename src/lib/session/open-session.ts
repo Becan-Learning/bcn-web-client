@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Pace, ResumePoint } from "@becan/player";
 import { backendErrorSchema } from "@/lib/courses/schema";
 import type { ExplanationLanguage } from "@/components/session/explanation-language";
+import { timeoutSignal } from "./timeouts";
 
 /* فتح الحصة — `POST /api/v1/sessions` (hand-off §1). لا غرفة ولا وكيل: الخادم يفحص حدود الاستخدام
    ويعيد المنحة ونقطة الاستئناف والإيقاع. يحلّ محلّ طلب رمز LiveKit. */
@@ -38,6 +39,8 @@ export type OpenOutcome =
   | { kind: "not-allowed" }
   | { kind: "failed" };
 
+/* له مهلة (`timeouts.ts`) تشمل قراءة الجسم، وعند انتهائها `failed` كأي تعذّر فيعود الطالب إلى «حاول مرة ثانية». قطع الطلب لا يضرّ حتى لو
+   نفّذه الخادم: `POST /sessions` يكمل الحصة المفتوحة لنفس الفصل فتفتح المحاولة التالية الحصة نفسها لا حصة ثانية. */
 export async function openSession(
   input: { courseId: string; chapterNumber: number; language: ExplanationLanguage },
   fetchImpl: typeof fetch = (...args) => fetch(...args),
@@ -49,6 +52,7 @@ export async function openSession(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
       cache: "no-store",
+      signal: timeoutSignal("openSession"),
     });
   } catch {
     return { kind: "failed" };

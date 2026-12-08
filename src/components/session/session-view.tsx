@@ -7,7 +7,10 @@ import type { Stage as StageEngine } from "@becan/stage";
 import { useRouter } from "@/i18n/navigation";
 import { readSessionAllowance } from "@/lib/allowance/client";
 import { reachedAllowanceQuota, type UsedUpQuota } from "@/lib/allowance/presentation";
+import { isPoisonedChunk, needsPageReload } from "@/lib/session/chapter-files";
 import { ContentNotFoundError, type ContentOrigins } from "@/lib/session/content";
+import { dataSaverOn, whenIdle } from "@/lib/session/idle";
+import { reloadPage } from "@/lib/session/reload-page";
 import { openSession, type OpenedSession } from "@/lib/session/open-session";
 import { createProgressWriter } from "@/lib/session/progress";
 import { clipProgress, createProgressFeed, isSpeaking, offersContinue, sameScreen } from "@/lib/session/screen-snapshot";
@@ -18,6 +21,7 @@ import { loadRoomContract } from "@/lib/session/room-contract";
 import { callTutor } from "@/lib/session/tutor-dispatch";
 import { createTutorLink, type TutorLink } from "@/lib/session/tutor-link";
 import { acquireLivekitMic, connectLivekitRoom, createAgentAudio } from "@/lib/session/tutor-room";
+import { timeoutSignal } from "@/lib/session/timeouts";
 import { useSessionTime } from "@/lib/session/use-session-time";
 import {
   getExplanationLanguage,
@@ -30,7 +34,7 @@ import {
 } from "./explanation-language";
 import { AskComposer, AskStatus, AskTranscript, useAskState, useLiveAnswersLeft } from "./ask-chat";
 import { EndSessionDialog } from "./end-session-dialog";
-import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, type LoadedChapter, type Playback } from "./play-session";
+import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, warmChapterFiles, type LoadedChapter, type Playback } from "./play-session";
 import { RemainingMinutes } from "./remaining-minutes";
 import type { SessionActions, SessionTools } from "./session-controls";
 import { LanguageChoice } from "./session-parts";
@@ -42,6 +46,7 @@ import type { SlidesExplain } from "./slides-pdf";
 import { createStageSvg } from "./stage-frame";
 import { TopBar } from "./top-bar";
 import { useLessonTopics, type OutlineSource } from "./use-lesson-topics";
+import { useRecoverOnReturn } from "./use-recover-on-return";
 import { useReducedMotion } from "./use-reduced-motion";
 import { phaseOf, useChatPanel, useOutlineState, useSlidesState, useStageHandlers } from "./use-session-panels";
 import { useArrangement } from "./use-session-layout";
@@ -106,9 +111,31 @@ export function SessionView(props: SessionViewProps) {
   const courseHref = `/c/${courseSlug}`;
   const exit = useCallback(() => router.push(courseHref), [router, courseHref]);
 
+  /* الشاشة تُركَّب هنا والفتح ممكن (البوابات في الصفحة؛ «قريبًا» والاستنفاد وتسجيل الدخول لا تُركّبها): تُسخَّن وحدة المسرح وخطوطها و`chapter.json`
+     وقت الفراغ فيجدها الضغط جاهزة أو في الطريق. لا `POST /sessions` هنا (يفتح حصة ويبدأ عدّاد المنحة): مكانه بعد الضغط. لا تسخين بعد بدء
+     الفتح، ولا مع توفير البيانات. أصول الشبكة والفصل قيم أولية فلا يعيد `router.refresh()` الجدولة. */
+  const openStarted = useRef(false);
+  const { json: jsonOrigin, media: mediaOrigin } = origins;
+  useEffect(() => {
+    if (dataSaverOn()) return;
+    return whenIdle(() => {
+      if (!openStarted.current) warmChapterFiles({ json: jsonOrigin, media: mediaOrigin }, courseSlug, chapterNo);
+    });
+  }, [jsonOrigin, mediaOrigin, courseSlug, chapterNo]);
+
+  /* فشلٌ لا يشفى بمحاولة في الصفحة نفسها (`needsPageReload`) ولم يُعَد تحميل الصفحة عنده لأن المتصفح بلا اتصال، أو علقت وحدة المسرح مرتين متتاليتين:
+     الضغطة التالية تعيد تحميل الصفحة، وهذا آمن لأنه قبل `POST /sessions`. بلا اتصال لا: الصفحة لن تعود، فتجرّب المحاولة هنا */
+  const reloadOnRetry = useRef(false);
+
   /* الجلب قبل `POST /sessions`: فصل بلا `chapter.json` «قريبًا» ولا تُفتح له حصة */
   const open = async () => {
     if (stage !== "idle") return;
+    if (reloadOnRetry.current && navigator.onLine !== false) {
+      reloadPage();
+      return;
+    }
+    reloadOnRetry.current = false;
+    openStarted.current = true;
     setLocked(language);
     setFailed(false);
     setStage("opening");
@@ -130,7 +157,7 @@ export function SessionView(props: SessionViewProps) {
       }
       if (outcome.kind === "used-up") {
         /* الخادم قد يرفض (مثلًا بحدّ أدنى للبدء) والصفحة رأت البدء متاحًا: الحالة تُعرض من الناتج نفسه بأرقام الاستخدام الحالية */
-        const allowance = await readSessionAllowance(AbortSignal.timeout(5_000));
+        const allowance = await readSessionAllowance(timeoutSignal("allowanceRead"));
         if (!allowance) throw new Error("Allowance unreadable after a used-up refusal");
         setQuota(reachedAllowanceQuota(allowance));
         setStage("used-up");
@@ -145,6 +172,15 @@ export function SessionView(props: SessionViewProps) {
         return;
       }
       console.error("Failed to open the session:", error);
+      /* قطعة رفضها وقت التشغيل لا تُفتح بغير تحميل الصفحة (فشل التسخين قبل الضغط أو فشل الآن): الضغطة نفسها تعيد التحميل بدل «جرّب مرة ثانية»
+         التي تنتظر ضغطة أخرى. لا حلقة: لا شيء بعد التحميل يفتح بلا ضغطة، فوراء كل إعادة تحميل ضغطة. وتبقى الشاشة «جارٍ التحضير» حتى يبدأ
+         التحميل. **لا يُكمَل الفتح وحده بعد التحميل** (عَلَم في `sessionStorage` مثلًا): ضغطة الطالب هي ما يفتح عنصر الصوت للتشغيل (سفاري يشترط
+         لمسة)، وفتحٌ بلا لمسة يبدأ عدّاد المنحة بصوت قد لا يُشغَّل. */
+      if (isPoisonedChunk(error) && navigator.onLine !== false) {
+        reloadPage();
+        return;
+      }
+      reloadOnRetry.current = needsPageReload(error);
       setLocked(null);
       setFailed(true);
       setStage("idle");
@@ -435,6 +471,10 @@ function Playing({
       backToCourse: onExit,
     };
   }, [onExit]);
+
+  /* شريط الانقطاع يضغط «حاول مرة ثانية» وحده حين تعود الشبكة (`online`) أو يعود التبويب ظاهرًا، مرة لكل عودة، إلا والطالب في نقاش (`discussion`، وفيه
+     الإجابة الحيّة): لا يُقطع الجواب بإعادة بناء النواة */
+  useRecoverOnReturn(snapshot?.error != null, actions.retry, snapshot?.discussion != null);
 
   /* فهرس الفصل: دروسه من `chapter.json`، ومواضيع غير الجاري من `lesson.json` بالمحمِّل نفسه الذي تقرأ به النواة */
   const outlineSource = useMemo<OutlineSource>(() => ({

@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { openSession } from "./open-session";
+import { TIMEOUTS_MS } from "./timeouts";
 
 const input = { courseId: "demo-ifrs", chapterNumber: 18, language: "Arabic" } as const;
 const opened = {
@@ -48,5 +49,45 @@ describe("openSession", () => {
     expect(await openSession(input, reply(200, { sessionId: "x" }))).toEqual({ kind: "failed" });
     expect(await openSession(input, reply(200, { ...opened, pace: "fast" }))).toEqual({ kind: "failed" });
     expect(await openSession(input, vi.fn(async () => { throw new TypeError("network"); }))).toEqual({ kind: "failed" });
+  });
+});
+
+describe("openSession on a connection that stalls", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("gives up after its limit and reports a failure the screen can retry, not a hang", async () => {
+    vi.useFakeTimers();
+    const fetchImpl = vi.fn((_url: unknown, init?: RequestInit) => new Promise<Response>((_, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+    }));
+    const outcome = openSession(input, fetchImpl as never);
+    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.openSession - 1);
+    let settled = false;
+    void outcome.then(() => { settled = true; });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await outcome).toEqual({ kind: "failed" });
+  });
+
+  it("also covers a reply whose body never finishes", async () => {
+    vi.useFakeTimers();
+    const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => new Response(new ReadableStream({
+      start(controller) { init?.signal?.addEventListener("abort", () => controller.error(init.signal!.reason)); },
+    }), { status: 200 }));
+    const outcome = openSession(input, fetchImpl as never);
+    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.openSession);
+    expect(await outcome).toEqual({ kind: "failed" });
+  });
+
+  it("can be asked again after a timeout (the server continues the open Session, so nothing is opened twice)", async () => {
+    vi.useFakeTimers();
+    const fetchImpl = vi.fn()
+      .mockImplementationOnce((_url: unknown, init?: RequestInit) => new Promise<Response>((_, reject) => { init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)); }))
+      .mockImplementationOnce(async () => new Response(JSON.stringify(opened), { status: 200 }));
+    const first = openSession(input, fetchImpl as never);
+    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.openSession);
+    expect(await first).toEqual({ kind: "failed" });
+    expect(await openSession(input, fetchImpl as never)).toMatchObject({ kind: "opened" });
   });
 });

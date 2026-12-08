@@ -197,7 +197,15 @@ export const connectLivekitRoom: RoomConnector = async ({ serverUrl, token, audi
     if (!leaving) events.onDisconnected();
   });
 
-  await room.connect(serverUrl, token);
+  try {
+    await room.connect(serverUrl, token);
+  } catch (error) {
+    /* الاتصال فشل: المكتبة تغلق محرّكها لكن الغرفة تبقى بمستمعها على `devicechange` (يُزال بـ`dispose`) ولا يُنادى `disconnect` عليها. تُفكّ هنا
+       فلا تتراكم غرفة لكل محاولة، ثم يصل الخطأ إلى الرابط كما كان */
+    await room.disconnect().catch(() => undefined);
+    await room.dispose().catch(() => undefined);
+    throw error;
+  }
   if (!room.canPlaybackAudio) events.onAudioBlocked(true);
 
   return {

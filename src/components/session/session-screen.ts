@@ -1,18 +1,17 @@
 import type { ReactNode, RefObject } from "react";
-import type { Lang, SessionSnapshot } from "@becan/player";
-import type { ProgressFeed } from "@/lib/session/screen-snapshot";
+import type { ChapterLesson, Lang, LessonTopic, SessionSnapshot } from "@becan/player";
+import { offersContinue, type Phase, type ProgressFeed } from "@/lib/session/screen-snapshot";
 import type { SlidePage } from "@/lib/session/slides";
 import type { ControlsProps } from "./session-controls";
 import type { OutlineActions } from "./session-outline";
-import type { SlidesExplain } from "./slides-pdf";
+import type { SlidesExplain } from "./slides-pane";
 import type { StageHandle } from "./stage-frame";
-import type { Phase } from "./top-bar";
 import type { LessonTopicsState, OutlineSource } from "./use-lesson-topics";
 import type { Arrangement } from "./use-session-layout";
 
-/* ما تعرضه شاشة الحصة الجارية، مشتقًّا مرة واحدة في `Playing` (`session-view.tsx`): الحالة والأفعال كلها هنا، و`SessionLayout`
-   يرتّبها ولا يقرّر شيئًا من منطق الحصة. المراجع إلى عناصر الصفحة خارج النموذج (`LayoutProps`): النموذج يُقرأ أثناء الرسم
-   والمراجع لا تُقرأ فيه. */
+/* ما تعرضه شاشة الحصة الجارية، مشتقًّا مرة واحدة (`useSessionScreen` في `use-session-screen.ts`): الحالة والأفعال كلها هنا،
+   و`SessionLayout` يرتّبها ولا يقرّر شيئًا من منطق الحصة. المراجع إلى عناصر الصفحة خارج النموذج (`LayoutProps`): النموذج يُقرأ
+   أثناء الرسم والمراجع لا تُقرأ فيه. وما يُشتقّ بلا React (موضع الطالب، ومكان «كمّل» والمحادثة، وتلميح السبورة) دوالّ نقيّة هنا. */
 
 export type LayoutProps = {
   screen: SessionScreen;
@@ -116,3 +115,62 @@ export type BoardModel = {
   expanded: boolean;
   setExpanded: (expanded: boolean) => void;
 };
+
+/* ————— ما يُشتقّ بلا React ————— */
+
+/** موضع الطالب في الفصل من اللقطة: رقم الدرس (null قبل أن يُعرف)، ورقم الموضوع بين مواضيع الدرس، وعنوانه (محتوى بلغة الشرح؛
+    عنوان الدرس بلا موضوع، وnull قبل أن يُعرف الدرس)، والموضوع نفسه (سلايداته لشريط المصغّرات). */
+export type ScreenPlace = {
+  lesson: number | null;
+  topic: { number: number; total: number } | null;
+  title: string | null;
+  topicEntry: LessonTopic | null;
+};
+
+export function screenPlace(snapshot: SessionSnapshot | null, lessons: readonly ChapterLesson[], lang: Lang): ScreenPlace {
+  const topics = snapshot?.manifest?.topics ?? [];
+  const topicIndex = snapshot?.topic ? topics.findIndex((x) => x.slug === snapshot.topic) : -1;
+  const topicEntry = topicIndex >= 0 ? topics[topicIndex] : null;
+  const lessonIndex = snapshot ? lessons.findIndex((x) => x.slug === snapshot.lesson) : -1;
+  return {
+    lesson: lessonIndex < 0 ? null : lessonIndex + 1,
+    topic: topicEntry ? { number: topicIndex + 1, total: topics.length } : null,
+    title: topicEntry?.title[lang] ?? snapshot?.manifest?.title[lang] ?? null,
+    topicEntry,
+  };
+}
+
+/** صفحات الملف المعروض التي يشرحها الموضوع الجاري، لشريط المصغّرات */
+export function topicPagesIn(topic: LessonTopic | null, file: string | null): number[] {
+  if (!topic || file === null) return [];
+  return (topic.slides ?? []).filter((range) => range.file === file).flatMap((range) => range.pages);
+}
+
+/** أين المحادثة و«كمّل»: على `wide` تُطوى المحادثة إلى رأسها حين يطلب الطالب السلايدات فوقها؛ و«كمّل» النقاش في اللوح المفتوح (لا
+    يتكرّر الكهرماني في الشريط)، إلا مطويًّا فيبقى في الشريط. */
+export function chatPlacement({
+  arrangement,
+  chatShown,
+  slidesShown,
+  slidesFirst,
+  snapshot,
+}: {
+  arrangement: Arrangement;
+  chatShown: boolean;
+  slidesShown: boolean;
+  slidesFirst: boolean;
+  snapshot: SessionSnapshot | null;
+}): { collapsed: boolean; continueHere: boolean } {
+  const collapsed = arrangement === "wide" && chatShown && slidesShown && slidesFirst;
+  return { collapsed, continueHere: !collapsed && chatShown && snapshot !== null && offersContinue(snapshot) && !snapshot.ended };
+}
+
+/** «اضغط على السبورة لتسأل» حين يُفهم النقر ولا شيء آخر يُقال: «اسأل» جاهز وغير مقفل، واللوح مغلق، والشرح في موضوع أو مقدّمة */
+export function offersStageHint({ askReady, askBlocked, chatShown, snapshot }: {
+  askReady: boolean;
+  askBlocked: boolean;
+  chatShown: boolean;
+  snapshot: SessionSnapshot | null;
+}): boolean {
+  return askReady && !askBlocked && !chatShown && snapshot !== null && (snapshot.phase === "topic" || snapshot.phase === "intro");
+}

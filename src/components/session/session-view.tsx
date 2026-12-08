@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import type { Session, SessionSnapshot } from "@becan/player";
-import type { Stage as StageEngine } from "@becan/stage";
+import type { Session, SessionEvent } from "@becan/player";
 import { useRouter } from "@/i18n/navigation";
 import { readSessionAllowance } from "@/lib/allowance/client";
 import { reachedAllowanceQuota, type UsedUpQuota } from "@/lib/allowance/presentation";
@@ -13,14 +12,7 @@ import { dataSaverOn, whenIdle } from "@/lib/session/idle";
 import { reloadPage } from "@/lib/session/reload-page";
 import { openSession, type OpenedSession } from "@/lib/session/open-session";
 import { createProgressWriter } from "@/lib/session/progress";
-import { clipProgress, createProgressFeed, isSpeaking, offersContinue, sameScreen } from "@/lib/session/screen-snapshot";
-import { explainTarget } from "@/lib/session/slides";
-import { createAckPlayer } from "@/lib/session/ack-clip";
-import { createAskFlow, type AskFlow } from "@/lib/session/ask-flow";
-import { loadRoomContract } from "@/lib/session/room-contract";
-import { callTutor } from "@/lib/session/tutor-dispatch";
-import { createTutorLink, type TutorLink } from "@/lib/session/tutor-link";
-import { acquireLivekitMic, connectLivekitRoom, createAgentAudio } from "@/lib/session/tutor-room";
+import { createProgressFeed, isSpeaking } from "@/lib/session/screen-snapshot";
 import { timeoutSignal } from "@/lib/session/timeouts";
 import { useSessionTime } from "@/lib/session/use-session-time";
 import {
@@ -32,24 +24,22 @@ import {
   subscribeExplanationLanguage,
   type ExplanationLanguage,
 } from "./explanation-language";
-import { AskComposer, AskStatus, AskTranscript, useAskState, useLiveAnswersLeft } from "./ask-chat";
+import { AskTranscript } from "./ask-chat";
 import { EndSessionDialog } from "./end-session-dialog";
-import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, warmChapterFiles, type LoadedChapter, type Playback } from "./play-session";
+import { LanguageChoice } from "./language-choice";
+import { createPlayback, loadChapterFiles, releasePlayback, warmChapterFiles, type LoadedChapter, type Playback } from "./play-session";
 import { RemainingMinutes } from "./remaining-minutes";
-import type { SessionActions, SessionTools } from "./session-controls";
-import { LanguageChoice } from "./session-parts";
-import type { SessionScreen } from "./session-screen";
+import type { SessionActions } from "./session-controls";
 import { SessionLayout } from "./session-layout";
 import { SessionTour } from "./session-tour";
 import { SessionComingSoon, SessionShell as Shell, SessionUsedUp } from "./session-start";
-import type { SlidesExplain } from "./slides-pdf";
 import { createStageSvg } from "./stage-frame";
 import { TopBar } from "./top-bar";
-import { useLessonTopics, type OutlineSource } from "./use-lesson-topics";
 import { useRecoverOnReturn } from "./use-recover-on-return";
 import { useReducedMotion } from "./use-reduced-motion";
-import { phaseOf, useChatPanel, useOutlineState, useSlidesState, useStageHandlers } from "./use-session-panels";
+import { useSessionCore } from "./use-session-core";
 import { useArrangement } from "./use-session-layout";
+import { useSessionScreen } from "./use-session-screen";
 import { useSupportHint } from "./use-support-hint";
 
 /* شاشة الجلسة على نواة الجلسة (bcn-stage): تُفتح الحصة بـ`POST /sessions` ثم تُشغَّل الفصل
@@ -250,8 +240,8 @@ export function SessionView(props: SessionViewProps) {
 }
 
 
-/** الحصة المفتوحة: النواة والمسرح وحالة الشاشة كلها في نموذج واحد (`SessionScreen`)، ثم `SessionLayout` يرتّبه بحسب الشاشة
-    (`useArrangement`). تُنشأ النواة عند التركيب وتُتلف عند الخروج، ولا يُعيد إنشاءها تبدّل الترتيب. */
+/** الحصة المفتوحة: النواة (`useSessionCore`) والمسرح وحالة الشاشة كلها في نموذج واحد (`useSessionScreen`)، ثم `SessionLayout`
+    يرتّبه بحسب الشاشة (`useArrangement`). تُنشأ النواة عند التركيب وتُتلف عند الخروج، ولا يُعيد إنشاءها تبدّل الترتيب. */
 function Playing({
   accountId,
   courseName,
@@ -274,35 +264,17 @@ function Playing({
   onExit: () => void;
 }) {
   const t = useTranslations("Session");
-  const format = useFormatter();
-  const number = (value: number) => format.number(value, { numberingSystem: "latn" });
   const reduce = useReducedMotion();
   /* السبورة بملء الشاشة: الجوال مقلوبًا أفقيًا، أو بزرّها في أي ترتيب (`useFullBoard` في `session-layout.tsx`) */
   const [boardExpanded, setBoardExpanded] = useState(false);
   const media = useArrangement();
   const arrangement = boardExpanded ? "board" : media;
-  const wide = arrangement === "wide";
   /* عنصر المسرح ينشأ مرة واحدة للحصة ويُوضع في إطاره (`StageFrame`) */
   const [svg] = useState(createStageSvg);
   /* موضع المقطع لخطّ التقدّم: يتبع كل إطار خارج React */
   const [progress] = useState(createProgressFeed);
   const view = useRef<HTMLElement>(null);
   const chatPanel = useRef<HTMLElement>(null);
-  const session = useRef<Session | null>(null);
-  /* مسرح الصفحة الحيّ: يُسأل `tapAt` لمؤشّر اليد فوق الأجزاء القابلة للنقر */
-  const engine = useRef<StageEngine | null>(null);
-  const [snapshot, setSnapshot] = useState<SessionSnapshot | null>(null);
-  /* تُنشأ النواة من جديد في مكانها بعد فشل (بلا `POST /sessions` ثانية) من حيث بلغت لا من نقطة الفتح */
-  const [attempt, setAttempt] = useState(0);
-  const latest = useRef<Pick<OpenedSession, "pace" | "resume" | "liveAnswers">>({
-    pace: opened.pace,
-    resume: opened.resume,
-    liveAnswers: opened.liveAnswers,
-  });
-  /* «اسأل»: رابط المدرّس والإطار الذي يربطه بالنواة؛ يُنشآن مع النواة ويُتلفان معها */
-  const [ask, setAsk] = useState<{ flow: AskFlow; link: TutorLink } | null>(null);
-  const askState = useAskState(ask?.flow ?? null);
-  const liveAnswersLeft = useLiveAnswersLeft(snapshot, askState.blocked !== null);
   /* «أنهِ الحصة؟» (W7): المدرّس سمع أمر الإنهاء والنواة تسأل الشاشة (`confirm-end`)؛ لا شيء يتغيّر حتى يؤكّد الطالب */
   const [confirmingEnd, setConfirmingEnd] = useState(false);
   const confirmOpener = useRef<HTMLElement | null>(null);
@@ -314,16 +286,6 @@ function Playing({
     [router, courseSlug, chapterNo],
   );
   const time = useSessionTime(opened.sessionId, { onSignedOut: signIn });
-  const onExit = useCallback(() => {
-    /* خروج والنواة تنهي الحصة بـ`time-up`: حدث `end` يضيع مع الفكّ، فتُحفظ نقطة الاستئناف الحالية هنا */
-    const resume = latest.current.resume;
-    if (resume && session.current?.snapshot().secondsLeft === 0) write({ type: "resume-point", resume });
-    time.leave();
-    leaveCourse();
-  }, [time, write, leaveCourse]);
-  const lang = sessionLang(language);
-  const { json: jsonOrigin, media: mediaOrigin } = origins;
-  const sessionId = opened.sessionId;
   /* سؤال السلايد بلا كلمات بلغة الحصة لا بلغة الواجهة: النصّان من الرسائل، والاختيار بلغة الحصة */
   const explain = useRef({ ar: t("ask.explainThis.ar"), en: t("ask.explainThis.en") });
   /* `signIn` والنصّان يتبعان الموجّه واللغة: في مراجع لا في تبعيات الأثر، فلا تُبنى النواة من جديد لتغيّر هوية الدالة */
@@ -340,102 +302,32 @@ function Playing({
     [STAGE_W, STAGE_H],
   );
 
-  /* تعتمد على قيم أولية لا على كائن `origins`: إعادة رسم الصفحة (`router.refresh()`) لا تُتلف جلسة جارية ولا تعيد التحية.
-     الـsvg في الصفحة هنا: الإطار أدخله في أثر التخطيط قبل هذا الأثر */
-  useEffect(() => {
-    const s = startPlayback(loaded, {
-      svg,
-      clock: playback.clock,
-      language,
-      opened: latest.current,
-      origins: { json: jsonOrigin, media: mediaOrigin },
-      courseId: courseSlug,
-      onStage: (made) => {
-        engine.current = made;
-      },
-      onEvent: (event) => {
-        if (event.type === "resume-point") latest.current = { ...latest.current, resume: event.resume };
-        else if (event.type === "pace") latest.current = { ...latest.current, pace: event.pace };
-        else if (event.type === "confirm-end") {
-          /* من كان عليه التركيز حين فُتحت النافذة يعود إليه التركيز حين تُغلق */
-          if (!confirmOpener.current) confirmOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-          setConfirmingEnd(true);
-        }
-        write(event);
-        time.handleEvent(event);
-      },
-    });
-    session.current = s;
-    const unbind = time.bind(s);
-    /* مقطع عام لم يُحمَّل (تأكيد وتيرة أو «لا أقدر» ناقص في أصوات الدرس): ليس فشل جلسة. الأمر تمّ والشرح عاد إلى مكانه؛
-       لا شريط انقطاع ولا إعادة، والسطر في المحادثة يقول ما حدث. يُسجَّل للمطوّر فقط */
-    let warnedClip: unknown = null;
-    /* النواة تُصدر لقطة مع كل إطار ما دام الصوت يُسمع: خطّ التقدّم يتبعها كلها، والشاشة لا تُعاد إلا حين يتغيّر ما يُرى */
-    let shown: SessionSnapshot | null = null;
-    const off = s.subscribe((snap) => {
-      progress.set(clipProgress(snap));
-      if (!shown || !sameScreen(shown, snap)) {
-        shown = snap;
-        setSnapshot(snap);
-      }
-      const failed = snap.playback?.clipError ?? null;
-      if (failed && failed !== warnedClip) console.warn(`The voice has no usable "${failed.clip}" clip:`, failed.message);
-      warnedClip = failed;
-    });
-    s.greet().catch((error) => console.error("Failed to start the greeting:", error));
+  /* ما تُصدره النواة: إلى الخادم (`write`) وإلى زمن الحصة، و`confirm-end` يفتح نافذة التأكيد. ثابتة الهوية للحصة كلها */
+  const onCoreEvent = useCallback((event: SessionEvent) => {
+    if (event.type === "confirm-end") {
+      /* من كان عليه التركيز حين فُتحت النافذة يعود إليه التركيز حين تُغلق */
+      if (!confirmOpener.current) confirmOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setConfirmingEnd(true);
+    }
+    write(event);
+    time.handleEvent(event);
+  }, [write, time]);
+  const onCoreStopping = useCallback(() => setConfirmingEnd(false), []);
+  const core = useSessionCore({
+    loaded, playback, svg, progress, language, origins, courseSlug, chapterNo, opened, time,
+    explainThis: explain, signIn: signInRef, onEvent: onCoreEvent, onStopping: onCoreStopping,
+  });
+  const { snapshot, session, resumeIfEnding } = core;
 
-    /* المدرّس يُنادى بالنيّة لا بالفتح: الرابط ساكن حتى يركّز الطالب صندوق الكتابة أو يرسل */
-    const link = createTutorLink({
-      dispatch: async () => {
-        const outcome = await callTutor(sessionId, language);
-        if (outcome.kind === "signed-out") signInRef.current();
-        return outcome;
-      },
-      connect: connectLivekitRoom,
-      prepareAudio: createAgentAudio,
-      acquireMic: acquireLivekitMic,
-    });
-    const ack = createAckPlayer({
-      urlFor: (n) => {
-        const voice = s.snapshot().manifest?.voice_key;
-        return voice ? loaded.loader.audioUrl("storage", `voices/${voice}/${lang}/ack-${n}.mp3`) : null;
-      },
-    });
-    let flow: AskFlow | null = null;
-    let cancelled = false;
-    loadRoomContract().then(
-      (contract) => {
-        if (cancelled) return;
-        flow = createAskFlow({
-          session: s, link, contract, ack, lang, explainThis: { get ar() { return explain.current.ar; }, get en() { return explain.current.en; } },
-          /* عنوان هدف القفزة لسطر المحادثة: الدرس من `chapter.json`، والموضوع من قائمة الدرس الجاري إن كان هو الهدف */
-          placeOf: (lesson, topic) => {
-            const snap = s.snapshot();
-            if (topic && snap.lesson === lesson) {
-              const found = snap.manifest?.topics.find((x) => x.slug === topic);
-              if (found) return found.title[lang];
-            }
-            return loaded.chapter.lessons.find((l) => l.slug === lesson)?.title[lang] ?? null;
-          },
-        });
-        setAsk({ flow, link });
-      },
-      (error) => console.error("Failed to load the room contract:", error),
-    );
-    return () => {
-      cancelled = true;
-      engine.current = null;
-      setConfirmingEnd(false);
-      flow?.dispose();
-      link.close();
-      setAsk(null);
-      off();
-      unbind();
-      s.dispose();
-      session.current = null;
-    };
-  }, [svg, progress, loaded, playback, language, lang, jsonOrigin, mediaOrigin, courseSlug, chapterNo, write, time, attempt, sessionId]);
+  const onExit = useCallback(() => {
+    /* خروج والنواة تنهي الحصة بـ`time-up`: حدث `end` يضيع مع الفكّ، فتُحفظ نقطة الاستئناف الحالية هنا */
+    const resume = resumeIfEnding();
+    if (resume) write({ type: "resume-point", resume });
+    time.leave();
+    leaveCourse();
+  }, [time, write, leaveCourse, resumeIfEnding]);
 
+  const retry = core.retry;
   const actions = useMemo<SessionActions>(() => {
     const run = (fn: (s: Session) => unknown) => {
       const s = session.current;
@@ -464,187 +356,41 @@ function Playing({
       restartTopic: () => run((s) => s.restartTopic()),
       answerChoice: (key) => run((s) => s.answerChoice(key)),
       answerNumber: (value, text) => run((s) => s.answerNumber(value, text)),
-      retry: () => {
-        setSnapshot(null);
-        setAttempt((n) => n + 1);
-      },
+      retry,
       backToCourse: onExit,
     };
-  }, [onExit]);
+  }, [onExit, retry, session]);
 
   /* شريط الانقطاع يضغط «حاول مرة ثانية» وحده حين تعود الشبكة (`online`) أو يعود التبويب ظاهرًا، مرة لكل عودة، إلا والطالب في نقاش (`discussion`، وفيه
      الإجابة الحيّة): لا يُقطع الجواب بإعادة بناء النواة */
   useRecoverOnReturn(snapshot?.error != null, actions.retry, snapshot?.discussion != null);
 
-  /* فهرس الفصل: دروسه من `chapter.json`، ومواضيع غير الجاري من `lesson.json` بالمحمِّل نفسه الذي تقرأ به النواة */
-  const outlineSource = useMemo<OutlineSource>(() => ({
-    chapter: loaded.chapter,
-    loadLesson: (lesson) => loaded.player.loadLesson(loaded.player.releaseLoader(loaded.loader, lesson.slug, lesson.release)),
-  }), [loaded]);
-
-  const phase = phaseOf(snapshot);
-  const awaiting = snapshot?.playback?.checkpoint?.awaiting === true;
-
-  /* جولة أول حصة: حين يظهر الشريط بما فيه «اسأل» (بعد بدء التحية، وقبل خطأ أو نهاية) */
-  const tourReady = snapshot !== null && ask !== null && !snapshot.error && !snapshot.loading && snapshot.ended === null && snapshot.phase !== "time-up";
-
-  const chat = useChatPanel(ask?.flow ?? null, askState, snapshot, chatPanel);
-
-  /* لا مكان للسلايدات بجانب السبورة بملء الشاشة، وعلى `compact` يأخذ لوح الإجابة مكانها */
-  const slides = useSlidesState(snapshot, { jsonOrigin, courseSlug, chapterNo }, arrangement === "board" || (arrangement === "compact" && awaiting));
-
-  const navigable = snapshot !== null && !snapshot.error && snapshot.ended === null && snapshot.phase !== "time-up";
-  const outline = useOutlineState(arrangement, snapshot, navigable, actions, session);
-
-  const tools: SessionTools = {
-    chat: chat.shown,
-    onChat: chat.toggle,
-    slides: slides.open,
-    onSlides: slides.toggle,
-    onOutline: navigable ? outline.toggle : undefined,
-  };
-
-  /* إنهاء الحصة من الشريط العلوي: نافذة التأكيد، والتركيز يعود إلى زرّ الشريط حين تُغلق. بعد أن انتهت الحصة (وقت أو خمول) لا شيء
-     يُؤكَّد فيُترك الشاشة مباشرة */
-  const over = snapshot !== null && (snapshot.ended !== null || snapshot.phase === "time-up");
-  const requestExit = (opener: HTMLElement) => {
-    if (over) {
-      onExit();
-      return;
-    }
-    confirmOpener.current = opener;
-    setConfirmingEnd(true);
-  };
-
-  const stage = useStageHandlers(svg, engine, session, !(askState.blocked && !awaiting));
-
-  /* مواضيع دروس الفصل مرة واحدة للفهرس وللسلايدات («اشرح السلايد» يبحث فيها عن أول موضوع يشرح السلايد): تُجلب حين يُفتح الفهرس
-     أو يُعرض سلايد، وعلى `wide` مع الحصة (شرائح عمود الفهرس) */
-  const slide = slides.slide;
-  const topics = useLessonTopics(outlineSource, outline.open || (slides.shown && slide !== null) || (wide && navigable), snapshot?.manifest ?? null);
-  const playingLesson = snapshot?.lesson ?? null;
-  const playingTopic = snapshot?.topic ?? null;
-  const jump = outline.actions.jump;
-  /* «اشرح السلايد» قفزة كقفزة الفهرس: بلا «ارجع لمكانك»، ورفض النواة تقوله الشريط كما هناك */
-  const slidesExplain = useMemo<SlidesExplain | undefined>(
-    () =>
-      slide
-        ? {
-            targetFor: (page) =>
-              explainTarget({
-                lessons: outlineSource.chapter.lessons,
-                topicsOf: topics.topicsOf,
-                slide: { file: slide.file, page },
-                playing: playingLesson === null ? null : { lesson: playingLesson, topic: playingTopic },
-                lang,
-              }),
-            onExplain: ({ lesson, topic }) => jump({ lesson, topic }),
-          }
-        : undefined,
-    [slide, outlineSource, topics.topicsOf, playingLesson, playingTopic, lang, jump],
-  );
-
-  /* موضع الطالب وعنوان الموضوع (`h1` الشاشة الوحيد) من اللقطة؛ وصفحات الموضوع من الملف المعروض لشريط المصغّرات */
-  const manifestTopics = snapshot?.manifest?.topics ?? [];
-  const topicIndex = snapshot?.topic ? manifestTopics.findIndex((x) => x.slug === snapshot.topic) : -1;
-  const topicEntry = topicIndex >= 0 ? manifestTopics[topicIndex] : null;
-  const lessonIndex = snapshot ? loaded.chapter.lessons.findIndex((x) => x.slug === snapshot.lesson) : -1;
-  const kicker =
-    lessonIndex < 0
-      ? t("chapter", { number: number(chapterNo) })
-      : topicEntry
-        ? t("lessonTopicOf", { lesson: number(lessonIndex + 1), number: number(topicIndex + 1), total: number(manifestTopics.length) })
-        : t("lessonN", { number: number(lessonIndex + 1) });
-  const topicPages = useMemo(
-    () => (slide && topicEntry ? (topicEntry.slides ?? []).filter((range) => range.file === slide.file).flatMap((range) => range.pages) : []),
-    [slide, topicEntry],
-  );
-  /* على `wide` المحادثة تأخذ العمود والسلايدات بطاقة صغيرة تحتها، إلا إن طلب الطالب السلايدات فتُطوى المحادثة إلى رأسها. «كمّل»
-     النقاش في اللوح المفتوح (لا يتكرّر الكهرماني في الشريط)، إلا مطويًّا فيبقى في الشريط */
-  const chatCollapsed = wide && chat.shown && slides.shown && chat.slidesFirst;
-  const continueInChat = !chatCollapsed && chat.shown && snapshot !== null && offersContinue(snapshot) && !snapshot.ended;
-  const askStatus = ask ? <AskStatus flow={ask.flow} link={ask.link} /> : null;
-
-  const screen: SessionScreen = {
-    arrangement,
-    courseName,
-    chapterNo,
-    snapshot,
+  const lang = sessionLang(language);
+  const { screen, tourReady } = useSessionScreen({
+    course: { name: courseName, slug: courseSlug, chapterNo, chapterTitle, jsonOrigin: origins.json },
+    loaded,
+    secondsAtOpen: opened.secondsLeft,
     lang,
-    phase,
-    heading: { kicker, title: topicEntry?.title[lang] ?? snapshot?.manifest?.title[lang] ?? chapterTitle },
-    caption: snapshot?.playback?.sentence?.text ?? "",
-    stage,
-    progress,
-    secondsLeft: over ? null : (snapshot?.secondsLeft ?? opened.secondsLeft),
-    over,
     supportHint,
-    requestExit,
-    leave: onExit,
-    controls: snapshot
-      ? {
-          snapshot,
-          lang,
-          actions,
-          tools,
-          phase,
-          continueInChat,
-          jumpFailed: outline.jumpFailed,
-          ask: ask ? { blocked: askState.blocked !== null, recording: chat.voiceBusy, status: askStatus } : undefined,
-        }
-      : null,
-    stageHint: ask !== null && askState.blocked === null && !chat.shown && snapshot !== null && (snapshot.phase === "topic" || snapshot.phase === "intro"),
-    askStatus,
-    chat: {
-      shown: chat.shown,
-      leftText: liveAnswersLeft,
-      close: chat.close,
-      continueHere: continueInChat,
-      recording: chat.voiceBusy,
-      onContinue: () => {
-        chat.continued();
-        actions.continue();
-      },
-      collapsed: chatCollapsed,
-      expand: chat.expand,
-      transcript: (className) => <AskTranscript turns={askState.turns} lang={lang} onRetry={(turn) => ask?.flow.retry(turn)} className={className} />,
-      composer:
-        ask && snapshot && !snapshot.ended ? (
-          <AskComposer flow={ask.flow} snapshot={snapshot} text={chat.draft} onText={chat.setDraft} />
-        ) : null,
-    },
-    slides: {
-      shown: slides.shown,
-      slide,
-      url: slides.url,
-      explain: slidesExplain,
-      pages: topicPages,
-      hide: slides.hide,
-      showAll: chat.showSlides,
-      card: chat.shown && !chat.slidesFirst,
-    },
-    outline:
-      snapshot && navigable
-        ? {
-            open: outline.open,
-            setOpen: outline.setOpen,
-            openFrom: outline.openFrom,
-            opener: outline.opener,
-            source: outlineSource,
-            actions: outline.actions,
-            topics,
-            live: phase === "live",
-            nowLabel: phase === "live" || phase === "paused" || phase === "question" ? t(`phase.${phase}`) : t("Slides.now"),
-          }
-        : null,
+    arrangement,
     board: { expanded: boardExpanded, setExpanded: setBoardExpanded },
-  };
+    svg,
+    progress,
+    chatPanel,
+    core,
+    actions,
+    confirmEnd: (opener) => {
+      confirmOpener.current = opener;
+      setConfirmingEnd(true);
+    },
+    leave: onExit,
+  });
 
   return (
     <Shell reduce={reduce} style={stageRatio} board={arrangement === "board"}>
       <SessionLayout screen={screen} view={view} chatPanel={chatPanel} />
       {/* منطقة الإعلان الدائمة: مرسومة طوال الحصة خارج اللوح، فيُعلَن كل سطر جديد ولو انفتح اللوح معه أو كان مطويًّا */}
-      <AskTranscript turns={askState.turns} lang={lang} announce />
+      <AskTranscript turns={core.askState.turns} lang={lang} announce />
       <SessionTour accountId={accountId} root={view} ready={tourReady} />
       <EndSessionDialog
         open={confirmingEnd && !snapshot?.ended}
@@ -666,4 +412,3 @@ function Playing({
     </Shell>
   );
 }
-

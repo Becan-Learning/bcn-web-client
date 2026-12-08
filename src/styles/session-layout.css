@@ -1,0 +1,289 @@
+/* -------------------------------------------------------------
+   شاشة الحصة الجارية: ترتيب أجزائها بحسب الترتيب (`session-layout.tsx`).
+
+   الشجرة واحدة في كل ترتيب، وهذه القواعد ترتّبها: شبكة بخانات مسمّاة (`rail` الفهرس، `head` العنوان، `stage` المسرح ونصّه
+   المنطوق على `wide`، `caption` النصّ المنطوق، `controls` الشريط، `slides` و`aside` و`chat` الألواح)، وموضع كل جزء ومقاسه فيها.
+   الترتيبات بالمتغيّرات نفسها (`compact` و`wide` و`board` في `globals.css`)، والسبورة بملء الشاشة أفقيًا أو رأسيًا بالاتجاه. ما
+   لا يتغيّر بالترتيب يبقى أصنافًا على العنصر.
+
+   حال الألواح سماتٌ على الشبكة يضعها `SessionLayout`: `data-aside` (عمود جانبي على `wide`: سلايدات أو محادثة)، و`data-chat`
+   (المحادثة مفتوحة: في السبورة بملء الشاشة تأخذ مكان العمودين).
+
+   خارج أي طبقة (كـ`.bcn-sheet`): تغلب أدوات Tailwind على العنصر نفسه كما كانت متغيّراتها تغلب أدواته بلا متغيّر. لذا لا تبقى على
+   عنصر هنا أداةٌ بمتغيّر ترتيب للخاصية نفسها.
+   ------------------------------------------------------------- */
+
+/* ————— المقاسات ————— */
+
+.session-grid {
+  /* عمود المسرح على `wide` وحده يتوسّط ما بقي: أكبر ما يتّسع له الارتفاع بنسبة المحرّك (ناقص العنوان والنصّ المنطوق والسطح
+     وفجواتها، نحو 15rem)، ولا يزيد على ما يبقى بعد عمود الفهرس (4.5rem) والفجوات الثلاث (8.25rem معه) */
+  --stage-col: min(calc(100cqw - 8.25rem), calc((100cqh - 15rem) * var(--stage-aspect, 1.3333)));
+  /* السبورة بملء الشاشة أفقيًا: كل الارتفاع بنسبة المحرّك، ويبقى للعمودين بجانبها 20rem على الأقل أو ربع العرض على الشاشات
+     الكبيرة (فلا يلتفّ زرّ الخروج في عمود ضيّق) */
+  --board-w: min(calc(100cqh * var(--stage-aspect, 1.3333)), calc(100cqw - max(20rem, 25cqw)));
+}
+.session-grid[data-aside] {
+  /* مع العمود الجانبي: ما يبقى بعد عمود الفهرس والفجوتين وأدنى عرض للعمود الجانبي (20rem): 27rem */
+  --stage-col: min(calc(100cqw - 27rem), calc((100cqh - 15rem) * var(--stage-aspect, 1.3333)));
+}
+.session-grid[data-chat] {
+  /* و2rem زيادة لعمود المحادثة (وعمود السبورة معها أعرض بهامش بدايتها) */
+  --board-w: min(calc(100cqh * var(--stage-aspect, 1.3333)), calc(100cqw - max(22rem, 25cqw + 2rem)));
+}
+
+/* ————— الغلاف والشبكة ————— */
+
+.session-main {
+  @variant wide {
+    padding: --spacing(6);
+  }
+  /* حافات الأمان فيزيائية (المزلق 27): الجانبان بأكبر الحافتين فتبقى السبورة في الوسط، والأسفل بحدّ أدنى */
+  @variant board {
+    @media (orientation: landscape) {
+      padding-top: --spacing(3);
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+      padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
+    }
+    @media (orientation: portrait) {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+  }
+}
+
+.session-grid {
+  /* عمود واحد لا يتجاوز عرض الجوال الكبير ويتوسّط على التابلت الرأسي */
+  @variant compact {
+    margin-inline: auto;
+    max-width: --theme(--container-session-column);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "stage" "caption" "slides" "controls";
+  }
+  /* عمود الفهرس | عمود المسرح | العمود الجانبي؛ وبلا عمود جانبي يتوسّط عمود المسرح ما بقي */
+  @variant wide {
+    grid-template-columns: 4.5rem minmax(0, 1fr) var(--stage-col) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "rail . head ." "rail . stage ." "rail . controls .";
+    column-gap: --spacing(5);
+    row-gap: --spacing(3);
+  }
+  /* أفقيًا: عمود البداية (الخروج والعنوان والنصّ المنطوق) | السبورة بكل الارتفاع | عمود الشريط. رأسيًا: السبورة بعرض الشاشة في
+     وسطها والشريط تحتها */
+  @variant board {
+    @media (orientation: landscape) {
+      grid-template-columns: minmax(0, 1fr) var(--board-w) minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas: "head stage controls" "caption stage controls";
+    }
+    @media (orientation: portrait) {
+      grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, 1fr) auto;
+      grid-template-areas: "head" "." "stage" "caption" "." "controls";
+    }
+  }
+}
+.session-grid[data-aside] {
+  @variant wide {
+    grid-template-columns: 4.5rem var(--stage-col) minmax(0, 1fr);
+    grid-template-areas: "rail head aside" "rail stage aside" "rail controls aside";
+  }
+}
+/* المحادثة في السبورة بملء الشاشة: تأخذ مكان العمودين أفقيًا، ومكان الشريط رأسيًا */
+.session-grid[data-chat] {
+  @variant board {
+    @media (orientation: landscape) {
+      grid-template-columns: calc(var(--board-w) + 0.75rem) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-areas: "stage chat";
+    }
+    @media (orientation: portrait) {
+      grid-template-rows: auto auto auto minmax(0, 1fr);
+      grid-template-areas: "head" "stage" "caption" "chat";
+    }
+  }
+}
+
+/* ————— الأجزاء ————— */
+
+/* العنوان: فوق المسرح على `wide` وفي نهاية سطره حالة السؤال أو تلميح النقر؛ في السبورة بملء الشاشة الخروج والعنوان */
+.session-head {
+  @variant wide {
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: --spacing(4);
+  }
+  @variant board {
+    @media (orientation: landscape) {
+      flex-direction: column;
+      padding-inline-start: --spacing(4);
+      padding-inline-end: --spacing(3.5);
+    }
+    @media (orientation: portrait) {
+      align-items: center;
+      gap: --spacing(3);
+      margin-bottom: --spacing(3);
+      padding-inline: --spacing(3);
+    }
+  }
+}
+/* والمحادثة تأخذ مكان العمود أفقيًا فيبقى العنوان (`h1` الشاشة) لقارئ الشاشة */
+.session-grid[data-chat] .session-head {
+  @variant board {
+    @media (orientation: landscape) {
+      @apply sr-only;
+    }
+  }
+}
+
+/* المسرح ونصّه المنطوق: على `wide` خانة واحدة (حاوية بمقاسها، فالإطار يُحتوى بها ولا يُقصّ لو زاد ما فوقه أو تحته)؛ في غيره
+   يذوب الغلاف (`contents`) فلكلٍّ خانته */
+.session-stage-column {
+  @variant wide {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    gap: --spacing(3);
+    container-type: size;
+    grid-area: stage;
+  }
+}
+
+/* إطار المسرح بنسبة المحرّك. `compact`: بعرض العمود ولا يأخذ من الارتفاع ما يحتاجه ما تحته (16rem). `wide`: أكبر ما تتّسع له خانته
+   بعد النصّ تحته (4.25rem). السبورة بملء الشاشة: بعرض عمودها (من الارتفاع) أفقيًا، وبعرض الشاشة رأسيًا */
+.session-stage {
+  @variant compact {
+    width: min(calc(100% - 1rem), calc((100cqh - 16rem) * var(--stage-aspect, 1.3333)));
+    justify-self: center;
+    grid-area: stage;
+  }
+  @variant wide {
+    width: min(100cqw, calc((100cqh - 4.25rem) * var(--stage-aspect, 1.3333)));
+    margin-inline: auto;
+  }
+  @variant board {
+    grid-area: stage;
+    @media (orientation: landscape) {
+      width: 100%;
+      align-self: center;
+    }
+    @media (orientation: portrait) {
+      width: calc(100% - 1rem);
+      justify-self: center;
+    }
+  }
+}
+.session-grid[data-chat] .session-stage {
+  @variant board {
+    @media (orientation: landscape) {
+      width: calc(100% - 0.75rem);
+      margin-inline-start: --spacing(3);
+    }
+  }
+}
+
+/* النصّ المنطوق: سطران محجوزان تحت المسرح (ارتفاع الخط 1.75)؛ وبملء الشاشة أفقيًا يأخذ ما بقي من عمود البداية بطوله ويُمرَّر إن
+   زاد عليه */
+.session-caption {
+  @variant compact {
+    margin-inline: --spacing(5);
+    margin-block: --spacing(1.5);
+    grid-area: caption;
+  }
+  @variant wide {
+    height: calc(2 * 1rem * 1.75);
+    padding-inline: --spacing(2);
+    font-size: var(--text-base);
+    line-height: var(--tw-leading, var(--text-base--line-height));
+  }
+  @variant board {
+    grid-area: caption;
+    @media (orientation: landscape) {
+      height: auto;
+      max-height: 100%;
+      align-self: flex-end;
+      padding-top: --spacing(2.5);
+      padding-inline-start: --spacing(4);
+      padding-inline-end: --spacing(3.5);
+      font-size: 0.8125rem;
+      text-align: start;
+    }
+    @media (orientation: portrait) {
+      margin-inline: --spacing(5);
+      margin-top: --spacing(2);
+    }
+  }
+}
+/* المحادثة تغطّيه في السبورة بملء الشاشة أفقيًا */
+.session-grid[data-chat] .session-caption {
+  @variant board {
+    @media (orientation: landscape) {
+      display: none;
+    }
+  }
+}
+
+/* الشريط: عمود بجانب السبورة بملء الشاشة أفقيًا، وصفّ تحتها رأسيًا */
+.session-controls {
+  @variant board {
+    @media (orientation: landscape) {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      padding-inline-start: --spacing(3.5);
+      padding-inline-end: --spacing(4);
+    }
+    @media (orientation: portrait) {
+      margin-top: --spacing(3);
+      padding-inline: --spacing(3);
+    }
+  }
+}
+
+/* الألواح: عمود جانبي على `wide`؛ وفي غيره يذوب الغلاف (`contents`) فيأخذ كلٌّ خانته */
+.session-aside {
+  @variant wide {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    gap: --spacing(3);
+    grid-area: aside;
+  }
+}
+
+/* لوح المحادثة: على `compact` ورقة تقف تحت السبورة فتغطّي ما تحتها (من خانة النصّ المنطوق إلى الشريط)، وفي السبورة بملء الشاشة
+   خانته `chat` */
+.session-chat {
+  @variant compact {
+    grid-column-start: 1;
+    grid-row-start: 2;
+    grid-row-end: 5;
+  }
+  @variant board {
+    grid-area: chat;
+    @media (orientation: landscape) {
+      margin-inline-start: --spacing(3.5);
+      margin-inline-end: --spacing(4);
+    }
+    @media (orientation: portrait) {
+      margin-inline: --spacing(3);
+    }
+  }
+}
+
+/* السلايدات: بطاقة بشريطها في خانتها على `compact`؛ على `wide` يذوب الغلاف في العمود الجانبي */
+.session-slides {
+  @variant compact {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    padding-inline: --spacing(2);
+    padding-bottom: --spacing(2);
+    grid-area: slides;
+  }
+  @variant wide {
+    display: contents;
+  }
+}

@@ -349,11 +349,11 @@ describe("a heartbeat request that hangs (through the real client)", () => {
     state.counted = 30;
     await tick();
     expect(bodies).toEqual([30]);
-    await tick(TIMEOUTS_MS.heartbeat);
+    await tick(TIMEOUTS_MS.sessionTime);
     expect(core.reportHeartbeat).not.toHaveBeenCalled();
 
     state.counted = 20;
-    await tick(HEARTBEAT_MS - TIMEOUTS_MS.heartbeat);
+    await tick(HEARTBEAT_MS - TIMEOUTS_MS.sessionTime);
     expect(bodies).toEqual([30, 50]);
     expect(core.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "open", secondsLeft: 700 });
   });

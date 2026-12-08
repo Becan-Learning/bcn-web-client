@@ -3,6 +3,7 @@ import { createChapterFiles, type LoadedChapter } from "@/lib/session/chapter-fi
 import { contentImageUrl, type ContentOrigins } from "@/lib/session/content";
 import { startDeadline, type Deadline } from "@/lib/session/timeouts";
 import type { OpenedSession } from "@/lib/session/open-session";
+import { directionOf } from "@/i18n/direction";
 import { sessionLang, type ExplanationLanguage } from "./explanation-language";
 import { SILENT_WAV } from "./silent-wav";
 
@@ -50,7 +51,7 @@ export function startPlayback(
   const lang = sessionLang(options.language);
   let session: Session | null = null;
   const stage = engine.createStage(options.svg, {
-    dir: lang === "ar" ? "rtl" : "ltr",
+    dir: directionOf(lang),
     theme: "dark",
     images: (id) => {
       const image = session?.snapshot().manifest?.images.find((i) => i.id === id);

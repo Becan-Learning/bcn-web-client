@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createRef, useState } from "react";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -71,6 +73,35 @@ function mount(props: Parameters<typeof Harness>[0] = {}) {
 }
 
 const enter = () => screen.getByRole("button", { name: t.fullBoard });
+
+/* ترتيب الأجزاء في ملف الأنماط (`session-layout.css`): نصّ القاعدة داخل محدِّدها ثم داخل كل غلاف متداخل (`@variant` و`@media`)،
+   بحسب الأقواس. القاعدة الأولى بالمحدِّد نفسه التي فيها الغلاف الأول. */
+const layoutCss = readFileSync(join(process.cwd(), "src/styles/session-layout.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+function inside(text: string, head: string): string | null {
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf(`${head} {`, from);
+    if (at < 0) return null;
+    let depth = 0;
+    const open = text.indexOf("{", at);
+    for (let i = open; i < text.length; i++) {
+      if (text[i] === "{") depth += 1;
+      else if (text[i] === "}" && --depth === 0) return text.slice(open + 1, i);
+    }
+    from = at + 1;
+  }
+}
+function rule(selector: string, ...wrappers: string[]): string {
+  let from = 0;
+  for (;;) {
+    const at = layoutCss.indexOf(`\n${selector} {`, from);
+    if (at < 0) throw new Error(`No ${selector} with ${wrappers.join(" ")} in session-layout.css`);
+    let block: string | null = inside(layoutCss.slice(at), `\n${selector}`);
+    for (const wrapper of wrappers) block = block === null ? null : inside(block, wrapper);
+    if (block !== null) return block;
+    from = at + 1;
+  }
+}
 const exitButton = () => screen.queryByRole("button", { name: t.exitFullBoard });
 
 describe("the tree in each arrangement", () => {
@@ -116,7 +147,20 @@ describe("the tree in each arrangement", () => {
     mount({ chat: true });
     await userEvent.click(enter());
     const caption = screen.getByText("A sentence.");
-    expect(caption.className).toContain("board:landscape:hidden");
+    expect(caption.classList).toContain("session-caption");
+    expect(caption.closest(".session-grid")?.hasAttribute("data-chat")).toBe(true);
+    expect(rule(".session-grid[data-chat] .session-caption", "@variant board", "@media (orientation: landscape)")).toContain("display: none;");
+  });
+
+  it("marks the grid with the panels it lays out: an aside for slides or chat, and the chat itself", () => {
+    mount({ media: "wide" });
+    const grid = () => document.querySelector(".session-grid")!;
+    expect(grid().hasAttribute("data-aside")).toBe(false);
+    expect(grid().hasAttribute("data-chat")).toBe(false);
+    cleanup();
+    mount({ media: "wide", chat: true });
+    expect(grid().hasAttribute("data-aside")).toBe(true);
+    expect(grid().hasAttribute("data-chat")).toBe(true);
   });
 });
 
@@ -142,11 +186,12 @@ describe("the safe area in the full-screen board", () => {
   it("pads both inline sides by the larger of the two side insets, whatever the direction, and the bottom by at least the bottom inset", async () => {
     mount();
     await userEvent.click(enter());
-    const classes = screen.getByRole("main").className;
-    expect(classes).toContain("board:landscape:px-[max(env(safe-area-inset-left),env(safe-area-inset-right))]");
-    expect(classes).not.toMatch(/(ps|pe)-\[env\(safe-area-inset-(left|right)\)\]/);
-    expect(classes).toContain("board:landscape:pb-[max(0.75rem,env(safe-area-inset-bottom))]");
-    expect(classes).not.toContain("board:landscape:py-3");
+    expect(screen.getByRole("main").classList).toContain("session-main");
+    const landscape = rule(".session-main", "@variant board", "@media (orientation: landscape)");
+    expect(landscape).toContain("padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));");
+    expect(landscape).not.toMatch(/padding-inline-(start|end):[^;]*safe-area-inset-(left|right)/);
+    expect(landscape).toContain("padding-bottom: max(0.75rem, env(safe-area-inset-bottom));");
+    expect(landscape).not.toMatch(/padding-block|padding:/);
   });
 });
 

@@ -4,28 +4,16 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { Session, SessionSnapshot } from "@becan/player";
 import type { Stage as StageEngine } from "@becan/stage";
 import type { AskFlow, AskState } from "@/lib/session/ask-flow";
-import { isPausable, isSpeaking } from "@/lib/session/screen-snapshot";
+import { placeKey } from "@/lib/session/screen-snapshot";
 import { shownSlide, slideFileUrl, type SlidePage } from "@/lib/session/slides";
 import { isVoiceBusy } from "./ask-chat";
+import { focusAskOrPause } from "./focus-fallback";
 import type { SessionActions } from "./session-controls";
 import type { OutlineActions } from "./session-outline";
 import type { StageHandle } from "./stage-frame";
-import type { Phase } from "./top-bar";
 import type { Arrangement } from "./use-session-layout";
 
-/* حالة ألواح الحصة الجارية (المحادثة، السلايدات، الفهرس) ومعالجات المسرح، يركّبها `Playing` في نموذج الشاشة (`session-screen.ts`). */
-
-/** حالة الشرح للشريط العلوي والأزرار */
-export function phaseOf(snapshot: SessionSnapshot | null): Phase {
-  if (!snapshot) return "connecting";
-  const p = snapshot.playback;
-  if (snapshot.error) return "cut";
-  if (snapshot.loading) return "connecting";
-  if (p?.checkpoint?.awaiting) return "question";
-  if (p && isSpeaking(snapshot)) return "live";
-  if (isPausable(snapshot)) return "paused";
-  return "idle";
-}
+/* حالة ألواح الحصة الجارية (المحادثة، السلايدات، الفهرس) ومعالجات المسرح، يركّبها `useSessionScreen` (`use-session-screen.tsx`) في نموذج الشاشة. */
 
 /**
  * لوح المحادثة (يُفتح من «اسأل»): ينفتح وحده حين ينقر الطالب جزءًا من المسرح أو يصل سطر جديد إلى المحادثة، ويُطوى وحده حين
@@ -117,11 +105,6 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
   };
 }
 
-/** التركيز إلى «اسأل»، وإلا «وقّف»: حين يزول ما كان عليه التركيز ولا مكان آخر يخصّه */
-export function focusAskOrPause() {
-  (document.querySelector<HTMLElement>('[data-tool="ask"]:not(:disabled)') ?? document.querySelector<HTMLElement>("[data-session-pause]"))?.focus();
-}
-
 /**
  * السلايدات مفتوحة أول الحصة: صفحة المصدر من النواة، والسابقة تبقى أثناء جلبٍ فلا تومض «لا سلايدات». `hidden` حين لا مكان لها
  * في الترتيب (على `compact` سؤال الفهم يأخذ مكانها، ولا مكان لها بجانب السبورة بملء الشاشة).
@@ -146,20 +129,21 @@ export function useSlidesState(snapshot: SessionSnapshot | null, source: { jsonO
 }
 
 /**
- * الفهرس: تبدّل الترتيب يبدّل شكله (ورقة، أو عمود ولوح طافٍ) فلا يُفتح بالشكل الآخر وحده، ولا يبقى مفتوحًا فوق شريط الانقطاع ولا بعد نهاية الحصة
+ * الفهرس: تبدّل الترتيب يُغلقه (شكله ورقة أو عمود ولوح طافٍ بحسب الترتيب، فلا يُفتح بالشكل الآخر وحده؛ وكل تبدّل يُغلقه، ولو بين
+ * ترتيبين بالشكل نفسه)، ولا يبقى مفتوحًا فوق شريط الانقطاع ولا بعد نهاية الحصة
  * (`navigable`). قفزة رفضتها النواة (مثلًا موضوع حُذف بعد إعادة النشر) تُقال في الشريط ما دام الموضع لم يتغيّر (`jumpFailed`).
  */
 export function useOutlineState(
-  shape: Arrangement,
+  arrangement: Arrangement,
   snapshot: SessionSnapshot | null,
   navigable: boolean,
   actions: SessionActions,
   session: RefObject<Session | null>,
 ) {
   const [open, setOpen] = useState(false);
-  const [seenShape, setSeenShape] = useState(shape);
-  if (seenShape !== shape) {
-    setSeenShape(shape);
+  const [seenArrangement, setSeenArrangement] = useState(arrangement);
+  if (seenArrangement !== arrangement) {
+    setSeenArrangement(arrangement);
     setOpen(false);
   }
   if (open && snapshot && !navigable) setOpen(false);
@@ -169,14 +153,14 @@ export function useOutlineState(
     setOpen(true);
   };
 
-  const place = `${snapshot?.lesson}/${snapshot?.topic}`;
+  const place = placeKey(snapshot?.lesson, snapshot?.topic);
   const [jumpFailedAt, setJumpFailedAt] = useState<string | null>(null);
   const outlineActions = useMemo<OutlineActions>(() => ({
     jump: (to) => {
       const from = session.current?.snapshot();
       setJumpFailedAt(null);
       void actions.jump(to).then((ok) => {
-        if (!ok) setJumpFailedAt(`${from?.lesson}/${from?.topic}`);
+        if (!ok) setJumpFailedAt(placeKey(from?.lesson, from?.topic));
       });
     },
     setPace: actions.setPace,

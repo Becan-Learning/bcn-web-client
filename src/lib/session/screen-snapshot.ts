@@ -23,6 +23,42 @@ export function isPausable(snapshot: SessionSnapshot): boolean {
   return p.playing || p.positionMs < p.durationMs - END_MS;
 }
 
+/** ما يُقال عن الشرح: `idle` بلا نصّ (انتظار زرّ)، و`live` الشرح الصوتي، و`paused` وقّفه الطالب،
+    و`question` سؤال الفهم ينتظر إجابة، و`connecting` تجهيز، و`cut` تعذّر المتابعة. */
+export type Phase = "idle" | "connecting" | "live" | "paused" | "question" | "cut";
+
+/** حالة الشرح للشريط العلوي والأزرار، من اللقطة وحدها */
+export function phaseOf(snapshot: SessionSnapshot | null): Phase {
+  if (!snapshot) return "connecting";
+  const p = snapshot.playback;
+  if (snapshot.error) return "cut";
+  if (snapshot.loading) return "connecting";
+  if (p?.checkpoint?.awaiting) return "question";
+  if (p && isSpeaking(snapshot)) return "live";
+  if (isPausable(snapshot)) return "paused";
+  return "idle";
+}
+
+/** موضعٌ في الفصل بمفتاح نصّي واحد (`درس/موضوع`): مواضع الفهرس، والموضع الذي رُفضت منه قفزة */
+export function placeKey(lesson: string | null | undefined, topic: string | null | undefined): string {
+  return `${lesson}/${topic}`;
+}
+
+/** انتهت الحصة (وقت أو خمول أو غيرهما): الخروج يترك الشاشة بلا تأكيد، والنواة ترفض كل أمر */
+export function isOver(snapshot: SessionSnapshot | null): boolean {
+  return snapshot !== null && (snapshot.ended !== null || snapshot.phase === "time-up");
+}
+
+/** يُتنقَّل في الفصل (الفهرس، «اشرح السلايد»): لقطة بلا انقطاع والحصة جارية */
+export function isNavigable(snapshot: SessionSnapshot | null): boolean {
+  return snapshot !== null && !snapshot.error && !isOver(snapshot);
+}
+
+/** جولة أول حصة: حين يظهر الشريط بما فيه «اسأل» (بعد بدء التحية، وقبل خطأ أو نهاية) */
+export function tourReady(snapshot: SessionSnapshot | null, askReady: boolean): boolean {
+  return askReady && snapshot !== null && isNavigable(snapshot) && !snapshot.loading;
+}
+
 /** نقاش مفتوح يُستأنف منه الشرح بـ«كمّل» (ADR 0009): في الموضوع والمقدّمة وسؤال الفهم. */
 export function offersContinue(snapshot: SessionSnapshot): boolean {
   const { phase } = snapshot;

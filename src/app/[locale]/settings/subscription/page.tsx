@@ -10,6 +10,7 @@ import { getAllowance } from "@/lib/allowance/server";
 import { formatRenewalDate } from "@/lib/allowance/format";
 import { minutesLeft, usedUp } from "@/lib/allowance/rules";
 import { requireAccount } from "@/lib/auth/session";
+import { markHandled } from "@/lib/auth/backend-outage";
 import { accountReturnPath } from "@/lib/auth/next-path";
 import { getPlans } from "@/lib/plans/server";
 import { currentPaidPlan, formatPrice } from "@/lib/plans/view";
@@ -29,12 +30,16 @@ export default async function SubscriptionPage(
   const { locale } = await props.params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  await requireAccount(locale, accountReturnPath("/settings/subscription", await props.searchParams));
+  /* القراءتان لا تنتظران الحساب (الوسيط ضمن وجود الكوكي) فتبدآن معه؛ والحساب يُنتظر أولًا ليسبق تحويلُ غير المسجَّل. */
+  const accountRead = markHandled(requireAccount(locale, accountReturnPath("/settings/subscription", await props.searchParams)));
+  const allowanceRead = markHandled(getAllowance());
+  const plansRead = markHandled(getPlans());
+  await accountRead;
   const [t, format, result, plans] = await Promise.all([
     getTranslations("Settings.Subscription"),
     getFormatter({ locale }),
-    getAllowance(),
-    getPlans(),
+    allowanceRead,
+    plansRead,
   ]);
 
   if (!result.ok) {

@@ -1,9 +1,8 @@
 import "server-only";
 
-import { headers } from "next/headers";
-import { getSessionCookie } from "better-auth/cookies";
 import { backendUrl } from "@/lib/auth/backend";
 import { getAllowance } from "@/lib/allowance/server";
+import { requestHasSessionCookie } from "@/lib/auth/session";
 import { plansResponseSchema } from "./schema";
 import { toPlanView, type PlanView } from "./view";
 
@@ -35,8 +34,7 @@ export type Viewer = { signedIn: boolean; planId: string | null };
 /* من يرى الصفحة: الزائر بلا كوكي لا يستدعي الخادم أصلًا. وفشل قراءة
    الحدود لا يُسقط الصفحة، فقط لا تُوسَم باقته الحالية. */
 export async function getViewer(): Promise<Viewer> {
-  const cookie = (await headers()).get("cookie");
-  if (!cookie || !getSessionCookie(new Headers({ cookie }))) return { signedIn: false, planId: null };
+  if (!(await requestHasSessionCookie())) return { signedIn: false, planId: null };
   const allowance = await getAllowance();
   return { signedIn: true, planId: allowance.ok ? allowance.data.plan.id : null };
 }

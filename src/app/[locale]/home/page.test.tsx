@@ -6,6 +6,7 @@ import ar from "../../../../messages/ar.json";
 import en from "../../../../messages/en.json";
 import type { Allowance } from "@/lib/allowance/schema";
 import type { Enrollment } from "@/lib/courses/schema";
+import { BackendUnavailableError } from "@/lib/auth/backend-outage";
 import HomePage from "./page";
 import { HomeView } from "./home-view";
 
@@ -120,5 +121,49 @@ describe("Home allowance notice", () => {
     expect(await render()).toContain(ar.Quota.usedUp.limit);
     expect(await render()).not.toContain(ar.Quota.usedUp.limit);
     expect(backend.allowance).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Home page reads", () => {
+  const call = () => HomePage({ params: Promise.resolve({ locale: "ar" }), searchParams: Promise.resolve({}) });
+
+  it("starts the Account, enrollments and allowance reads together instead of one after another", async () => {
+    const pending = { account: Promise.withResolvers<unknown>(), enrollments: Promise.withResolvers<unknown>(), allowance: Promise.withResolvers<unknown>() };
+    backend.account.mockReturnValue(pending.account.promise);
+    backend.enrollments.mockReturnValue(pending.enrollments.promise);
+    backend.allowance.mockReturnValue(pending.allowance.promise);
+    const page = call();
+    await vi.waitFor(() => {
+      expect(backend.account).toHaveBeenCalledOnce();
+      expect(backend.enrollments).toHaveBeenCalledOnce();
+      expect(backend.allowance).toHaveBeenCalledOnce();
+    });
+    pending.account.resolve({ user: { name: "Student" } });
+    pending.enrollments.resolve({ ok: true, data: [enrollment] });
+    pending.allowance.resolve({ ok: true, data: allowance });
+    expect((await page).props).toMatchObject({ name: "Student", enrollments: [enrollment] });
+  });
+  it("throws when the Account session cannot be read instead of sending a signed-in student to sign-in", async () => {
+    backend.account.mockRejectedValue(new BackendUnavailableError({ kind: "network" }));
+    await expect(call()).rejects.toBeInstanceOf(BackendUnavailableError);
+  });
+  it("lets the sign-in redirect win, with no unhandled rejection from the reads it abandoned", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      const redirectError = Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/sign-in;307;" });
+      backend.account.mockRejectedValue(redirectError);
+      backend.enrollments.mockRejectedValue(new Error("enrollments read broke"));
+      backend.allowance.mockRejectedValue(new Error("allowance read broke"));
+      await expect(call()).rejects.toBe(redirectError);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
+  });
+  it("keeps the page's own load error for a failed enrollments read rather than an empty list", async () => {
+    backend.enrollments.mockResolvedValue({ ok: false, kind: "http", status: 500 });
+    expect((await call()).props).toMatchObject({ enrollments: null });
   });
 });

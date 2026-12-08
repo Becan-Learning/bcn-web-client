@@ -249,6 +249,9 @@
     "help": "تكرّر معك؟ <contact>راسلنا</contact> وشوف <status>حالة النظام</status>.",
     "digest": "لو راسلتنا، أرفق هذا الرمز ويوصلنا سجل العطل مباشرة: <code>{digest}</code>"
   },
+  "Loading": {
+    "status": "نجهّز لك الصفحة…"
+  },
   "NotFound": {
     "metadataTitle": "الصفحة مو موجودة — بيكان",
     "title": "الصفحة مو موجودة",

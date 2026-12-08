@@ -1,7 +1,8 @@
 "use client";
 
+import { startTransition } from "react";
 import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import {
   PageShell,
   PrimaryButton,
@@ -18,7 +19,11 @@ import {
    نصف المحادثة، لكنه مسبوق بسطر يقول ما هو ولمن — فلا يقرأه الطالب
    تعويذة. وإن لم يصل digest فلا يُعرض مكانه فراغ ولا «غير معروف».
 
-   بلا `<html>` و`<body>`: هذا خطأ داخل التخطيط لا `global-error`. */
+   بلا `<html>` و`<body>`: هذا خطأ داخل التخطيط لا `global-error`.
+
+   **إعادة المحاولة تعيد قراءة الخادم**: `reset` وحده يمسح حالة الحدّ في المتصفح فيُعيد رسم الشجرة التي وصلت
+   (وفيها الخطأ نفسه مرميًّا من الخادم) فيعود الخطأ فورًا بلا طلب. لذا `router.refresh()` يطلب شجرة جديدة، و`reset`
+   معه في الانتقال نفسه فلا تُستبدل الشاشة إلا حين تصل الشجرة الجديدة. */
 
 export default function ErrorScreen({
   error,
@@ -28,6 +33,11 @@ export default function ErrorScreen({
   reset: () => void;
 }) {
   const t = useTranslations("Error");
+  const router = useRouter();
+  const retry = () => startTransition(() => {
+    router.refresh();
+    reset();
+  });
   return (
     <PageShell>
       <SiteHeader />
@@ -46,7 +56,7 @@ export default function ErrorScreen({
 
           {/* ماذا تفعل الآن */}
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <PrimaryButton onClick={reset} className="w-full sm:w-fit">
+            <PrimaryButton onClick={retry} className="w-full sm:w-fit">
               {t("retry")}
             </PrimaryButton>
 

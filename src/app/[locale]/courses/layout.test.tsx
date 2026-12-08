@@ -1,0 +1,26 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { BackendUnavailableError } from "@/lib/auth/backend-outage";
+import CoursesLayout from "./layout";
+
+const backend = vi.hoisted(() => ({ courses: vi.fn() }));
+vi.mock("@/lib/auth/courses", () => ({ getCourses: backend.courses }));
+
+const layout = () => CoursesLayout({ children: "page", params: Promise.resolve({ locale: "ar" }) });
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("Courses layout, the status check that runs before the loading skeleton streams", () => {
+  it("passes the page through when the catalog can be read", async () => {
+    backend.courses.mockResolvedValue({ ok: true, data: [] });
+    expect(await layout()).toBe("page");
+  });
+  it.each([
+    [{ ok: false, kind: "network" }],
+    [{ ok: false, kind: "http", status: 500 }],
+    [{ ok: false, kind: "http", status: 403 }],
+    [{ ok: false, kind: "invalid", status: 200 }],
+  ])("throws to the error screen for %j, never an empty list", async (failure) => {
+    backend.courses.mockResolvedValue(failure);
+    await expect(layout()).rejects.toBeInstanceOf(BackendUnavailableError);
+  });
+});

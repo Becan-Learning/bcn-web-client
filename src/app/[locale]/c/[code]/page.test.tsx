@@ -6,11 +6,12 @@ import ar from "../../../../../messages/ar.json";
 import en from "../../../../../messages/en.json";
 import type { Course } from "@/lib/courses/schema";
 import type { Allowance } from "@/lib/allowance/schema";
+import { BackendUnavailableError } from "@/lib/auth/backend-outage";
 import CoursePage from "./page";
 
-const backend = vi.hoisted(() => ({ course: vi.fn(), account: vi.fn(), enrollments: vi.fn(), allowance: vi.fn(), refresh: vi.fn() }));
+const backend = vi.hoisted(() => ({ course: vi.fn(), account: vi.fn(), cookie: vi.fn(), enrollments: vi.fn(), allowance: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/lib/auth/courses", () => ({ getCourse: backend.course, getEnrollments: backend.enrollments }));
-vi.mock("@/lib/auth/session", () => ({ getAccount: backend.account }));
+vi.mock("@/lib/auth/session", () => ({ getAccount: backend.account, requestHasSessionCookie: backend.cookie }));
 vi.mock("@/lib/allowance/server", () => ({ getAllowance: backend.allowance }));
 vi.mock("next-intl/server", () => ({ setRequestLocale: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({
@@ -48,6 +49,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   backend.course.mockResolvedValue({ ok: true, data: course });
   backend.account.mockResolvedValue({ id: "student" });
+  backend.cookie.mockResolvedValue(true);
   backend.enrollments.mockResolvedValue({ ok: true, data: [held] });
   backend.allowance.mockResolvedValue({ ok: true, data: allowance });
 });
@@ -103,10 +105,17 @@ describe("Course page slot limit", () => {
   });
   it("does not read student data for a guest", async () => {
     backend.account.mockResolvedValue(null);
+    backend.cookie.mockResolvedValue(false);
     const html = await render();
     expect(html).toContain("/join?course=");
     expect(backend.enrollments).not.toHaveBeenCalled();
     expect(backend.allowance).not.toHaveBeenCalled();
+  });
+  it("shows the guest view, ignoring the student reads, when the cookie is stale", async () => {
+    backend.account.mockResolvedValue(null);
+    const html = await render();
+    expect(html).toContain("/join?course=");
+    expect(html).not.toContain(ar.Course.unenroll);
   });
   it.each(["network", "http", "invalid"])("keeps enrollment available after a %s allowance failure", async (kind) => {
     backend.allowance.mockResolvedValue({ ok: false, kind });
@@ -220,5 +229,68 @@ describe("Course page when the usage limits are used up", () => {
     const html = await render("ar");
     expect(html).not.toMatch(/[٠-٩]/);
     expect(html.match(/data-theme="dark"/g)).toHaveLength(2);
+  });
+});
+
+const call = () => CoursePage({ params: Promise.resolve({ locale: "ar", code: course.id }), searchParams: Promise.resolve({}) });
+const NOT_FOUND = { digest: "NEXT_HTTP_ERROR_FALLBACK;404" };
+
+describe("Course page when the backend cannot answer", () => {
+  it("answers 404 only when the backend says the course does not exist", async () => {
+    backend.course.mockResolvedValue({ ok: false, kind: "http", status: 404, code: "COURSE_NOT_FOUND" });
+    await expect(call()).rejects.toMatchObject(NOT_FOUND);
+  });
+  it.each([
+    [{ ok: false, kind: "network" }],
+    [{ ok: false, kind: "http", status: 500, code: "INTERNAL" }],
+    [{ ok: false, kind: "http", status: 503 }],
+    [{ ok: false, kind: "invalid", status: 200 }],
+  ])("throws to the error screen, never a 404, for %j", async (failure) => {
+    backend.course.mockResolvedValue(failure);
+    const error = await call().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BackendUnavailableError);
+    expect(error).not.toMatchObject(NOT_FOUND);
+  });
+  it("throws when the Account session cannot be read instead of showing a signed-in student the guest view", async () => {
+    backend.account.mockRejectedValue(new BackendUnavailableError({ kind: "network" }));
+    await expect(call()).rejects.toBeInstanceOf(BackendUnavailableError);
+  });
+  it("keeps 404 for an unknown course ahead of an Account outage, without an unhandled rejection", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      backend.course.mockResolvedValue({ ok: false, kind: "http", status: 404 });
+      backend.account.mockRejectedValue(new BackendUnavailableError({ kind: "network" }));
+      await expect(call()).rejects.toMatchObject(NOT_FOUND);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
+  });
+});
+
+describe("Course page read order", () => {
+  it("starts the course, Account and student reads together instead of one after another", async () => {
+    const pending = { course: Promise.withResolvers<unknown>(), account: Promise.withResolvers<unknown>() };
+    backend.course.mockReturnValue(pending.course.promise);
+    backend.account.mockReturnValue(pending.account.promise);
+    const page = call();
+    await vi.waitFor(() => {
+      expect(backend.course).toHaveBeenCalledOnce();
+      expect(backend.account).toHaveBeenCalledOnce();
+      expect(backend.enrollments).toHaveBeenCalledOnce();
+      expect(backend.allowance).toHaveBeenCalledOnce();
+    });
+    pending.course.resolve({ ok: true, data: course });
+    pending.account.resolve({ id: "student" });
+    await page;
+  });
+  it("starts no student read for a request without a session cookie", async () => {
+    backend.cookie.mockResolvedValue(false);
+    backend.account.mockResolvedValue(null);
+    await call();
+    expect(backend.enrollments).not.toHaveBeenCalled();
+    expect(backend.allowance).not.toHaveBeenCalled();
   });
 });

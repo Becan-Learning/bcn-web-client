@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { getInstitutions } from "@/lib/auth/catalog";
 import { getCourses } from "@/lib/auth/courses";
 import { getAccount } from "@/lib/auth/session";
+import { ignoreOutage, readOrThrow } from "@/lib/auth/backend-outage";
 import { Finder } from "./finder";
 import { PageShell, SiteHeader } from "@/components/becan/kit";
 
@@ -21,12 +22,14 @@ export default async function CoursesPage(props: PageProps<"/[locale]/courses">)
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
 
-  const [institutions, courses, account] = await Promise.all([getInstitutions(), getCourses(), getAccount()]);
+  /* القراءات الثلاث معًا. الحساب لا يفيد هنا إلا ليسبق اختيارَ جامعته: تعذّره يعني «بلا اختيار» لا شاشة خطأ،
+     أما قائمة المقررات فصلب الصفحة: تعذّرها خطأ لا قائمة فارغة. */
+  const [institutions, courses, account] = await Promise.all([getInstitutions(), getCourses(), getAccount().catch(ignoreOutage)]);
 
   return (
     <PageShell withFooter>
       <SiteHeader />
-      <Finder institutions={institutions} courses={courses.ok ? courses.data : []} institutionId={account?.user.institutionId} />
+      <Finder institutions={institutions} courses={readOrThrow(courses)} institutionId={account?.user.institutionId} />
     </PageShell>
   );
 }

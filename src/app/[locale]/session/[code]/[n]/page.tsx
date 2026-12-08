@@ -10,6 +10,7 @@ import { redirect } from "@/i18n/navigation";
 import { contentCdnDirect, contentCdnUrl } from "@/lib/session/cdn-origin";
 import { hasBaseContent } from "@/lib/session/content";
 import { requireAccount } from "@/lib/auth/session";
+import { early, readOrNull } from "@/lib/auth/backend-outage";
 import { accountReturnPath } from "@/lib/auth/next-path";
 import { getAllowance } from "@/lib/allowance/server";
 import { minutesLeft, nearlyOut, startDecision } from "@/lib/allowance/rules";
@@ -29,6 +30,14 @@ export async function generateMetadata(
   return { title: t("metadata", { chapter: localize(chapter.title, locale), course: localize(course.name, locale) }) };
 }
 
+/* معرّف مقرر بصيغة الخادم (`catalog.controller`): لا يُبنى منه مسار على الشبكة قبل أن يُثبته الخادم إلا إن وافقها. */
+const COURSE_ID = /^[a-z0-9][a-z0-9_-]{0,79}$/;
+
+async function startBaseContentCheck(code: string, n: string): Promise<boolean | null> {
+  if (!COURSE_ID.test(code) || !/^[1-9]\d{0,3}$/.test(n)) return null;
+  return hasBaseContent(contentCdnUrl(), code, Number(n));
+}
+
 export default async function SessionPage(
   props: PageProps<"/[locale]/session/[code]/[n]">,
 ) {
@@ -37,18 +46,32 @@ export default async function SessionPage(
   setRequestLocale(locale);
 
   const { code, n } = await props.params;
-  const { user } = await requireAccount(locale, accountReturnPath(`/session/${code}/${n}`, await props.searchParams));
+  /* كل قراءة لا تتوقّف على جواب سابق تبدأ الآن معًا ثم تُنتظر بالترتيب الذي يحتاجه القرار (تحت): الدخول والمقرر
+     والتسجيلات والحدود لا يعتمد بعضها على بعض، وفحص ملف القاعدة على الشبكة (HEAD، حتى 3 ثوانٍ) لا يحتاج إلا
+     معرّف المقرر ورقم الفصل وهما في الرابط. `early`: قراءة بدأت ولم يصل إليها `await` (لأن فرع سابق حوّل أو رمى)
+     لا يظهر رفضها «unhandled rejection». */
+  const accountRead = early(requireAccount(locale, accountReturnPath(`/session/${code}/${n}`, await props.searchParams)));
+  const courseRead = early(getCourse(code));
+  const enrollmentsRead = early(getEnrollments());
+  const allowanceRead = early(getAllowance());
+  const baseRead = early(startBaseContentCheck(code, n));
 
-  const [result, enrollments, allowanceResult] = await Promise.all([getCourse(code), getEnrollments(), getAllowance()]);
-  if (!result.ok) notFound();
-  const course = result.data;
+  /* أولًا غير المسجَّل: يُحوَّل إلى الدخول مهما كان ما سواه. وانقطاع الخادم هنا يرمي لا يحوّل. */
+  const { user } = await accountRead;
+
+  /* ثم المقرر: غير موجود ← 404، وانقطاع الخادم ← شاشة الخطأ لا 404. */
+  const course = readOrNull(await courseRead) ?? notFound();
   const chapter = course.chapters.find((c) => String(c.number) === n);
   if (!chapter) notFound();
 
+  /* الحدود تعذّرها يُبقي سلوك البدء (الخادم يفرض الحدّ). أما التسجيلات فانقطاعها يرمي: لا يُقرأ «غير مسجَّل»
+     فيُخرَج الطالب من حصته إلى صفحة المقرر. */
+  const allowanceResult = await allowanceRead;
+  const enrolledIn = readOrNull(await enrollmentsRead) ?? [];
   const allowance = allowanceResult.ok ? allowanceResult.data : null;
   const decision = startDecision({
     allowance,
-    enrolled: enrollments.ok && enrollments.data.some((e) => e.course.id === course.id),
+    enrolled: enrolledIn.some((e) => e.course.id === course.id),
     published: chapter.published,
   });
   if (!decision.ok) {
@@ -68,7 +91,9 @@ export default async function SessionPage(
 
   /* فصل منشور بلا محتوى قاعدة على الشبكة: «قريبًا»، ولا تُفتح له حصة (architecture §11) */
   const cdn = contentCdnUrl();
-  if (!(await hasBaseContent(cdn, course.id, chapter.number))) {
+  /* الفحص بدأ مع غيره بمعرّف الرابط؛ إن لم يبدأ (معرّف غريب) أو اختلف عنه معرّف المقرر الراجع يُجرى بالمعرّف الصحيح. */
+  const speculated = course.id === code ? await baseRead : null;
+  if (!(speculated ?? await hasBaseContent(cdn, course.id, chapter.number))) {
     return <SessionComingSoon
       courseName={localize(course.name, locale)}
       courseSlug={course.id}

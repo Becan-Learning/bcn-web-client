@@ -1,0 +1,10 @@
+import { getCourses } from "@/lib/auth/courses";
+import { readOrThrow } from "@/lib/auth/backend-outage";
+
+/* قائمة المقررات صلب الصفحة: تعذّرها يُحسم هنا قبل أن يبدأ `loading.tsx` ببثّ الهيكل، لأن رمز الحالة لا يتغيّر
+   بعد البثّ — وإلا أُجيب الزاحف بـ200 على شاشة خطأ. الآن يرمي قبل أي بايت فيعود 500 مع شاشة الخطأ. القراءة
+   نفسها (مخزّنة خمس دقائق) تعيدها الصفحة فلا طلب ثانٍ. */
+export default async function CoursesLayout({ children }: LayoutProps<"/[locale]/courses">) {
+  readOrThrow(await getCourses());
+  return children;
+}

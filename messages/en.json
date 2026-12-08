@@ -249,6 +249,9 @@
     "help": "Keeps happening? <contact>Contact us</contact> and check the <status>system status</status>.",
     "digest": "If you contact us, include this code so we can find the error log: <code>{digest}</code>"
   },
+  "Loading": {
+    "status": "Getting the page ready…"
+  },
   "NotFound": {
     "metadataTitle": "Page not found — Becan",
     "title": "This page isn’t here",

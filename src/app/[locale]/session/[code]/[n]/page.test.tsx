@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,6 +9,7 @@ import type { Course } from "@/lib/courses/schema";
 import { SessionView } from "@/components/session/session-view";
 import { RemainingMinutes } from "@/components/session/remaining-minutes";
 import { redirect } from "@/i18n/navigation";
+import { BackendUnavailableError } from "@/lib/auth/backend-outage";
 import SessionPage from "./page";
 
 const backend = vi.hoisted(() => ({ course: vi.fn(), enrollments: vi.fn(), allowance: vi.fn(), base: vi.fn(), account: vi.fn(), push: vi.fn() }));
@@ -27,6 +28,8 @@ vi.mock("@/components/session/session-view", () => ({
     <div data-session-view="">{minutesRemaining !== null ? <RemainingMinutes count={minutesRemaining} /> : null}</div>
   )),
 }));
+
+const NOT_FOUND = { digest: "NEXT_HTTP_ERROR_FALLBACK;404" };
 
 const course: Course = {
   id: "math-101", code: "MATH 101", name: { ar: "الرياضيات", en: "Mathematics" },
@@ -86,7 +89,6 @@ describe("Session page allowance gate", () => {
       expect(html.match(/bg-pressable/g)).toHaveLength(1);
       expect(html).not.toMatch(/SAR|ريال/);
       expect(SessionView).not.toHaveBeenCalled();
-      expect(backend.base).not.toHaveBeenCalled();
     }
   });
 
@@ -149,12 +151,22 @@ describe("Session page start gates", () => {
     await call();
     expect(redirect).toHaveBeenCalledWith({ locale: "ar", href: "/c/math-101" });
     expect(SessionView).not.toHaveBeenCalled();
-    expect(backend.base).not.toHaveBeenCalled();
   });
-  it("redirects when enrollments cannot be read", async () => {
-    backend.enrollments.mockResolvedValue({ ok: false, kind: "network" });
+  it.each([
+    [{ ok: false, kind: "network" }],
+    [{ ok: false, kind: "http", status: 500, code: "INTERNAL" }],
+    [{ ok: false, kind: "http", status: 429 }],
+    [{ ok: false, kind: "invalid", status: 200 }],
+  ])("throws to the error screen, without redirecting an enrolled student out, when enrollments cannot be read (%j)", async (failure) => {
+    backend.enrollments.mockResolvedValue(failure);
+    await expect(call()).rejects.toBeInstanceOf(BackendUnavailableError);
+    expect(redirect).not.toHaveBeenCalled();
+    expect(SessionView).not.toHaveBeenCalled();
+  });
+  it("still treats a plain backend refusal of the enrollments read as not enrolled", async () => {
+    backend.enrollments.mockResolvedValue({ ok: false, kind: "http", status: 403, code: "FORBIDDEN" });
     await call();
-    expect(redirect).toHaveBeenCalledOnce();
+    expect(redirect).toHaveBeenCalledWith({ locale: "ar", href: "/c/math-101" });
   });
   it("redirects a student who is both not enrolled and used up", async () => {
     backend.enrollments.mockResolvedValue({ ok: true, data: [] });
@@ -239,10 +251,11 @@ describe("Session page base content", () => {
     }
   });
 
-  it("does not look for base content for a student who is not enrolled", async () => {
+  it("does not open the session for a student who is not enrolled, whatever the early base content check found", async () => {
     backend.enrollments.mockResolvedValue({ ok: true, data: [] });
     await SessionPage({ params: Promise.resolve({ locale: "ar", code: course.id, n: "1" }), searchParams: Promise.resolve({}) });
-    expect(backend.base).not.toHaveBeenCalled();
+    expect(SessionView).not.toHaveBeenCalled();
+    expect(redirect).toHaveBeenCalledOnce();
   });
 });
 
@@ -257,5 +270,109 @@ describe("Remaining minutes copy", () => {
   it.each([0, 1, 2, 14])("uses English plurals for %i", (count) => {
     const html = renderToStaticMarkup(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC"><RemainingMinutes count={count} /></NextIntlClientProvider>);
     expect(html).toContain(`You have ${count} ${count === 1 ? "minute" : "minutes"} left in this usage period`);
+  });
+});
+
+describe("Session page when the backend cannot answer", () => {
+  const call = (n = "1") => SessionPage({ params: Promise.resolve({ locale: "ar", code: course.id, n }), searchParams: Promise.resolve({}) });
+
+  it("answers 404 when the backend says the course does not exist", async () => {
+    backend.course.mockResolvedValue({ ok: false, kind: "http", status: 404, code: "COURSE_NOT_FOUND" });
+    await expect(call()).rejects.toMatchObject(NOT_FOUND);
+  });
+  it("answers 404 for a chapter number the course does not have", async () => {
+    await expect(call("9")).rejects.toMatchObject(NOT_FOUND);
+  });
+  it.each([
+    [{ ok: false, kind: "network" }],
+    [{ ok: false, kind: "http", status: 500, code: "INTERNAL" }],
+    [{ ok: false, kind: "invalid", status: 200 }],
+  ])("throws to the error screen, never a 404, when the course read fails (%j)", async (failure) => {
+    backend.course.mockResolvedValue(failure);
+    const error = await call().catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(BackendUnavailableError);
+    expect(error).not.toMatchObject(NOT_FOUND);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+  it("throws, instead of sending a signed-in student to sign-in, when the Account session cannot be read", async () => {
+    backend.account.mockRejectedValue(new BackendUnavailableError({ kind: "network" }));
+    await expect(call()).rejects.toBeInstanceOf(BackendUnavailableError);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe("Session page reads", () => {
+  const call = () => SessionPage({ params: Promise.resolve({ locale: "ar", code: course.id, n: "1" }), searchParams: Promise.resolve({}) });
+  const redirectError = Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/sign-in;307;" });
+
+  it("starts the Account, course, enrollments, allowance and base content reads before any of them answers", async () => {
+    const pending = { account: Promise.withResolvers<unknown>(), course: Promise.withResolvers<unknown>(), enrollments: Promise.withResolvers<unknown>(), allowance: Promise.withResolvers<unknown>(), base: Promise.withResolvers<boolean>() };
+    backend.account.mockReturnValue(pending.account.promise);
+    backend.course.mockReturnValue(pending.course.promise);
+    backend.enrollments.mockReturnValue(pending.enrollments.promise);
+    backend.allowance.mockReturnValue(pending.allowance.promise);
+    backend.base.mockReturnValue(pending.base.promise);
+    const page = call();
+    await vi.waitFor(() => {
+      expect(backend.account).toHaveBeenCalledOnce();
+      expect(backend.course).toHaveBeenCalledWith("math-101");
+      expect(backend.enrollments).toHaveBeenCalledOnce();
+      expect(backend.allowance).toHaveBeenCalledOnce();
+      expect(backend.base).toHaveBeenCalledWith("https://bcn-test.b-cdn.net", "math-101", 1);
+    });
+    pending.account.resolve({ user: { id: "acc1" } });
+    pending.course.resolve({ ok: true, data: course });
+    pending.enrollments.resolve({ ok: true, data: [{ course }] });
+    pending.allowance.resolve({ ok: true, data: allowance });
+    pending.base.resolve(true);
+    expect((await page as ReactElement).props).toMatchObject({ accountId: "acc1", courseSlug: "math-101" });
+  });
+
+  it("lets the sign-in redirect win over every other outcome, with no unhandled rejection from the reads it abandoned", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      backend.account.mockRejectedValue(redirectError);
+      backend.course.mockRejectedValue(new Error("course read broke"));
+      backend.enrollments.mockRejectedValue(new Error("enrollments read broke"));
+      backend.allowance.mockRejectedValue(new Error("allowance read broke"));
+      backend.base.mockRejectedValue(new Error("cdn check broke"));
+      await expect(call()).rejects.toBe(redirectError);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
+  });
+  it("keeps 404 for an unknown course ahead of an enrollments outage and a failed base check, with no unhandled rejection", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      backend.course.mockResolvedValue({ ok: false, kind: "http", status: 404 });
+      backend.enrollments.mockResolvedValue({ ok: false, kind: "network" });
+      backend.base.mockRejectedValue(new Error("cdn check broke"));
+      await expect(call()).rejects.toMatchObject(NOT_FOUND);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
+  });
+  it("keeps the not-enrolled redirect ahead of the base content result", async () => {
+    backend.enrollments.mockResolvedValue({ ok: true, data: [] });
+    backend.base.mockResolvedValue(false);
+    await call();
+    expect(redirect).toHaveBeenCalledWith({ locale: "ar", href: "/c/math-101" });
+  });
+
+  it("checks the base content again with the course's own id when the backend answers with a different one than the URL", async () => {
+    const page = SessionPage({ params: Promise.resolve({ locale: "ar", code: "MATH-101", n: "1" }), searchParams: Promise.resolve({}) });
+    expect((await page as ReactElement).props).toMatchObject({ courseSlug: "math-101" });
+    expect(backend.base.mock.calls.map((c) => c[1])).toEqual(["math-101"]);
+  });
+  it.each(["../secret", "a/b", "x".repeat(81)])("never builds a CDN path from the URL segment %j before the backend vouches for it", async (code) => {
+    backend.course.mockResolvedValue({ ok: false, kind: "http", status: 404 });
+    await expect(SessionPage({ params: Promise.resolve({ locale: "ar", code, n: "1" }), searchParams: Promise.resolve({}) })).rejects.toMatchObject(NOT_FOUND);
+    expect(backend.base).not.toHaveBeenCalled();
   });
 });

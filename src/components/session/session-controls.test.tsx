@@ -7,7 +7,7 @@ import type { SessionSnapshot } from "@becan/player";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
-import { checkpointView, inLesson, playback, snapshot } from "@/lib/session/snapshot-fixture";
+import { checkpointView, inLesson, playback, snapshot } from "@/lib/session/fixtures/snapshot-fixture";
 import {
   AskButton,
   ChoiceButtons,

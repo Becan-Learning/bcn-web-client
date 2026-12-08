@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useLayoutEffect, useState, type ReactNode, type Ref } from "react";
 import { useTranslations } from "next-intl";
 import { motion } from "motion/react";
 import { Chevron, GaugeIcon, ListIcon, SlidesIcon } from "@/components/becan/icons";
@@ -62,10 +62,11 @@ export function ControlsBar(props: ControlsBarProps) {
   const t = useTranslations("Session");
   const reduce = useReducedMotion();
   const situation = useSituation(props);
-  /* `wide`: هل تنزل أزرار الموقف إلى سطر ثانٍ */
-  const grid = useRef<HTMLDivElement>(null);
-  const capsule = useRef<HTMLDivElement>(null);
-  const status = useRef<HTMLParagraphElement>(null);
+  /* `wide`: هل تنزل أزرار الموقف إلى سطر ثانٍ. العناصر في حالة لا في `ref`: الكبسولة تُركَّب من جديد في أبٍ آخر مع كل نزول، والشريط
+     يخرج من `wide` ويعود، فيتبدّل ما يُقاس ويُعاد رصده */
+  const [grid, setGrid] = useState<HTMLDivElement | null>(null);
+  const [capsule, setCapsule] = useState<HTMLDivElement | null>(null);
+  const [status, setStatus] = useState<HTMLParagraphElement | null>(null);
   const stacked = useStacked(grid, capsule, status, situation.buttons.map((button) => button.key).join(" "));
 
   if (snapshot.error) {
@@ -215,7 +216,7 @@ export function ControlsBar(props: ControlsBarProps) {
   }
 
   const situationButtons = (
-    <Lay reduce={reduce} ref={capsule} className={stacked ? "col-span-3 row-start-2 flex flex-wrap items-center justify-center gap-2" : "flex shrink-0 items-center gap-2"}>
+    <Lay reduce={reduce} ref={setCapsule} className={stacked ? "col-span-3 row-start-2 flex flex-wrap items-center justify-center gap-2" : "flex shrink-0 items-center gap-2"}>
       {buttons.map((button) => (
         <Lay key={button.key} reduce={reduce} className="flex items-center">
           <SituationPill button={button} />
@@ -227,10 +228,10 @@ export function ControlsBar(props: ControlsBarProps) {
     <ControlsGroup className={DOCK}>
       <ProgressLine feed={props.progress} />
       <CheckpointRow situation={situation} props={props} hint={null} />
-      <div ref={grid} data-stacked={stacked} className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(auto,1fr)] items-center gap-x-3 gap-y-3">
+      <div ref={setGrid} data-stacked={stacked} className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(auto,1fr)] items-center gap-x-3 gap-y-3">
         {/* البداية: الحالة، ثم أزرار الموقف ملتصقة بالمنتصف */}
         <div className="col-start-1 row-start-1 flex min-w-0 items-center justify-between gap-3">
-          <PhaseStatus ref={status} phase={phase} sub={checkpoint && !asksNumber(checkpoint) ? t("tapAnswer") : null} />
+          <PhaseStatus ref={setStatus} phase={phase} sub={checkpoint && !asksNumber(checkpoint) ? t("tapAnswer") : null} />
           {buttons.length > 0 && !stacked ? situationButtons : null}
         </div>
 
@@ -310,31 +311,31 @@ function CheckpointRow({ situation, props, hint }: { situation: Situation; props
 }
 
 /** `wide`: هل تنزل أزرار الموقف إلى سطر ثانٍ؟ حين يزيد عرضها الطبيعي (مجموع عروضها وفجواتها) عمّا يبقى في جانب البداية بعد
-    الحالة. القياس لا يتأثر بالنزول نفسه فلا تذبذب. مراقب واحد يقيس كلما تغيّر مقاس الشريط أو الكبسولة أو زرّ فيها، ويُعاد رصد
-    الأزرار حين تتبدّل (`buttons`، مفاتيحها). في غير `wide` لا شريط يُقاس فلا شيء. */
+    الحالة. كل ما يدخل القياس لا يتأثر بالنزول نفسه (عروض الأزرار الطبيعية، وعرض جانب البداية، وعرض الحالة) فالقرار دالّة في
+    المقاسات وحدها: يُبلَّغ المراقب ثانيةً بالمقاسات نفسها فيخرج بالجواب نفسه ولا تذبذب. مراقب واحد يقيس كلما تغيّر مقاس الشريط أو
+    الكبسولة أو زرّ فيها، ويُعاد رصد العناصر كلما تبدّل أيٌّ منها (وهي حالة لا `ref`: الكبسولة تُنقل إلى أب آخر بالنزول فتُركَّب
+    من جديد، ويدخل الشريط `wide` بعد `compact` أو بعد شريط الانقطاع) أو تبدّلت الأزرار (`buttons`، مفاتيحها). عنصر مفصول يُقرأ
+    عرضه صفرًا فلا يُرصَد. في غير `wide` لا شريط يُقاس فلا شيء. */
 function useStacked(
-  grid: React.RefObject<HTMLDivElement | null>,
-  capsule: React.RefObject<HTMLDivElement | null>,
-  beside: React.RefObject<HTMLElement | null>,
+  grid: HTMLDivElement | null,
+  capsule: HTMLDivElement | null,
+  beside: HTMLElement | null,
   buttons: string,
 ): boolean {
   const [stacked, setStacked] = useState(false);
   useLayoutEffect(() => {
-    const g = grid.current;
-    const s = capsule.current;
-    const b = beside.current;
-    if (!g || !s || !b?.parentElement) return;
-    const side = b.parentElement;
+    const side = beside?.parentElement;
+    if (!grid || !capsule || !beside || !side) return;
     const measure = () => {
       const px = (value: string) => parseFloat(value) || 0;
-      const kids = [...s.children] as HTMLElement[];
-      const natural = kids.reduce((width, kid) => width + kid.offsetWidth, 0) + px(getComputedStyle(s).columnGap) * Math.max(0, kids.length - 1);
-      setStacked(natural > side.clientWidth - b.scrollWidth - px(getComputedStyle(side).columnGap));
+      const kids = [...capsule.children] as HTMLElement[];
+      const natural = kids.reduce((width, kid) => width + kid.offsetWidth, 0) + px(getComputedStyle(capsule).columnGap) * Math.max(0, kids.length - 1);
+      setStacked(natural > side.clientWidth - beside.scrollWidth - px(getComputedStyle(side).columnGap));
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
-    for (const element of [g, s, b, ...s.children]) observer.observe(element);
+    for (const element of [grid, capsule, beside, ...capsule.children]) observer.observe(element);
     return () => observer.disconnect();
   }, [grid, capsule, beside, buttons]);
   return stacked;

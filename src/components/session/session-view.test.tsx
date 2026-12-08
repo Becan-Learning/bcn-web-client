@@ -11,7 +11,7 @@ import { ContentNotFoundError } from "@/lib/session/content";
 import { openSession } from "@/lib/session/open-session";
 import { MicError } from "@/lib/session/tutor-room";
 import { markTourSeen } from "@/lib/session/tour";
-import { playback as playbackSnapshot } from "@/lib/session/snapshot-fixture";
+import { playback as playbackSnapshot } from "@/lib/session/fixtures/snapshot-fixture";
 import { SessionView } from "./session-view";
 import { createPlayback, loadChapterFiles, releasePlayback, startPlayback } from "./play-session";
 

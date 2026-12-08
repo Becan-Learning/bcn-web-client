@@ -52,7 +52,7 @@ export function SessionUsedUp({ courseName, courseSlug, chapterNo, chapterTitle,
   return (
     <SessionShell reduce={reduce}>
       <TopBar phase="idle" courseName={courseName} chapterNo={chapterNo} onExit={onExit} />
-      <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto px-5 py-8 md:justify-center md:py-10">
+      <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 md:justify-center md:py-10">
         <h1 className="text-3xl font-bold text-ink md:text-4xl">{chapterTitle}</h1>
         <div className="mt-6"><QuotaBlock {...quota} surface="session" /></div>
         <div className="mt-auto pt-8 md:mt-0">
@@ -83,7 +83,7 @@ export function SessionComingSoon({ courseName, courseSlug, chapterNo, chapterTi
   return (
     <SessionShell reduce={reduce}>
       <TopBar phase="idle" courseName={courseName} chapterNo={chapterNo} onExit={onExit} />
-      <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto px-5 py-8 md:justify-center md:py-10">
+      <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 md:justify-center md:py-10">
         <p className="text-sm text-ink-2">{t("chapter", { number: number(chapterNo) })}</p>
         <h1 className="mt-2 text-3xl font-bold text-ink md:text-4xl">{chapterTitle}</h1>
         <p role="status" className="mt-6 text-xl font-bold text-ink">{t("comingSoonTitle")}</p>

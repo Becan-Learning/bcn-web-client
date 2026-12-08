@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useEffect, type ReactNode } from "react";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -185,6 +185,38 @@ describe("the strip slides pane", () => {
     const heading = screen.getAllByText("Slide 5").filter((el) => el.getAttribute("aria-hidden") !== "true");
     expect(heading).toHaveLength(1);
     expect(screen.queryByText(`${en.Session.Slides.now} · Slide 3`)).toBeNull();
+  });
+});
+
+describe("the zoomed slide when the slides go away under it", () => {
+  const tree = (withSlides: boolean) => (
+    <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+      <button data-session-pause>Pause</button>
+      {withSlides ? <SlidesPdf url="/cdn/courses/c/ch_1/base/sources/deck.pdf" tutorPage={3} layout="strip" pages={[]} onShowAll={() => {}} /> : null}
+    </NextIntlClientProvider>
+  );
+
+  it("gives focus to Ask or Pause, not to the page, when the arrangement unmounts the slides with the zoom open (a phone rotated into the full board)", async () => {
+    const view = render(tree(true));
+    await userEvent.click(stripThumb(5));
+    await screen.findByRole("dialog");
+    view.rerender(tree(false));
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector("[data-session-pause]")));
+  });
+
+  it("leaves Radix's own return of focus alone when the zoom of the card is closed in place", async () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <button data-session-pause>Pause</button>
+        <SlidesPdf url="/cdn/courses/c/ch_1/base/sources/deck.pdf" tutorPage={3} layout="card" pages={[]} onShowAll={() => {}} />
+      </NextIntlClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Enlarge slide 3" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: en.Session.Slides.closeZoom }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(document.activeElement).not.toBe(document.querySelector("[data-session-pause]"));
   });
 });
 

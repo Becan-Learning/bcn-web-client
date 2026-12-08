@@ -17,6 +17,7 @@ import {
   type SlideMark,
 } from "@/lib/session/slides";
 import { SlidesMessage } from "./slides-pane";
+import { focusAskOrPause } from "./use-session-panels";
 
 /* لوح السلايدات — ملف المصدر الحقيقي (PDF) عبر react-pdf. يُحمَّل كسولًا من `slides-pane.tsx` فلا يدخل pdf.js حزمة الشاشة.
 
@@ -146,6 +147,13 @@ export function SlidesPdf({
     Math.floor(Math.min(zoomBox.width - 4, (zoomBox.height - 4) * ratio)),
   );
   const listRef = useRef<HTMLOListElement>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const clamp = (p: number) => (numPages > 0 ? Math.min(Math.max(p, 1), numPages) : p);
   const current = currentSlide({ picked, agentPage, numPages });
@@ -270,6 +278,12 @@ export function SlidesPdf({
           <div data-theme="dark" data-surface="session" className="text-ink">
             <Dialog.Content
               aria-describedby={undefined}
+              /* السلايدات زالت والتكبير مفتوح (قُلب الجهاز إلى السبورة بملء الشاشة): البطاقة التي يعود إليها التركيز زالت معها */
+              onCloseAutoFocus={(e) => {
+                if (mounted.current) return;
+                e.preventDefault();
+                focusAskOrPause();
+              }}
               /* الأسهم تتبع لغة الواجهة، لا لغة الشرح داخل السبورة. */
               onKeyDown={(e) => {
                 if (zoom === null) return;

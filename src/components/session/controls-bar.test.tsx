@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { createProgressFeed } from "@/lib/session/screen-snapshot";
-import { checkpointView, inLesson, playback, snapshot } from "@/lib/session/snapshot-fixture";
+import { checkpointView, inLesson, playback, snapshot } from "@/lib/session/fixtures/snapshot-fixture";
 import { ControlsBar } from "./controls-bar";
 import type { SessionActions, SessionTools } from "./session-controls";
 import type { Arrangement } from "./use-session-layout";
@@ -57,16 +57,16 @@ function mount(snap: SessionSnapshot, options: Options = {}) {
   const ask = "ask" in options ? options.ask : { blocked: false, recording: false, status: null };
   const messages = locale === "ar" ? ar : en;
   const progress = createProgressFeed();
-  const tree = (current: SessionSnapshot, failed = jumpFailed) => (
+  const tree = (current: SessionSnapshot, failed = jumpFailed, shape = arrangement) => (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
       <div dir={locale === "ar" ? "rtl" : "ltr"}>
-        <ControlsBar snapshot={current} lang={lang} actions={a} tools={tl} ask={ask} phase="idle" jumpFailed={failed} arrangement={arrangement}
+        <ControlsBar snapshot={current} lang={lang} actions={a} tools={tl} ask={ask} phase="idle" jumpFailed={failed} arrangement={shape}
           progress={progress} stageHint={stageHint} askStatus={askStatus} continueInChat={continueInChat} />
       </div>
     </NextIntlClientProvider>
   );
   const view = render(tree(snap));
-  return { a, tl, t: messages.Session, rerender: (next: SessionSnapshot, failed = jumpFailed) => view.rerender(tree(next, failed)), progress };
+  return { a, tl, t: messages.Session, rerender: (next: SessionSnapshot, failed = jumpFailed, shape = arrangement) => view.rerender(tree(next, failed, shape)), progress };
 }
 
 const bar = () => screen.getByRole("group", { name: en.Session.controls });
@@ -484,35 +484,89 @@ describe("the wide bar", () => {
     expect(screen.queryByText(en.Session.tapAnswer)).toBeNull();
   });
 
-  it("moves the situation buttons to a second row only when they do not fit beside the status, leaving the rest in place", () => {
-    let sideWidth = 0;
-    /* المراقب يعيد القياس حين يتغيّر مقاس الشريط (تصغير النافذة): يُستدعى باليد */
-    const resized: (() => void)[] = [];
+  /* مقاسات المتصفح كما هي: عرض الزرّ يُقاس ما دام في الصفحة (المفصول 0)، ومراقب المقاس يُبلغ عن كل ما يرصده حين يُستدعى باليد،
+     ولا يُبلغ بعد `disconnect` */
+  function browser(sideWidth: { value: number }) {
+    const observers: { cb: () => void; live: boolean; observed: Element[] }[] = [];
     vi.stubGlobal("ResizeObserver", class {
-      constructor(cb: () => void) { resized.push(cb); }
-      observe() {}
-      disconnect() {}
+      entry: { cb: () => void; live: boolean; observed: Element[] };
+      constructor(cb: () => void) { this.entry = { cb, live: true, observed: [] }; observers.push(this.entry); }
+      observe(element: Element) { this.entry.observed.push(element); }
+      disconnect() { this.entry.live = false; }
     });
     const offset = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
-      return this.tagName === "DIV" && this.firstElementChild?.tagName === "BUTTON" && this.firstElementChild.hasAttribute("aria-label") && this.className === "flex items-center" ? 90 : 0;
+      const pill = this.tagName === "DIV" && this.firstElementChild?.tagName === "BUTTON" && this.firstElementChild.hasAttribute("aria-label") && this.className === "flex items-center";
+      return pill && this.isConnected ? 90 : 0;
     });
     const client = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
-      return this.parentElement?.hasAttribute("data-stacked") && this === this.parentElement.firstElementChild ? sideWidth : 0;
+      return this.parentElement?.hasAttribute("data-stacked") && this === this.parentElement.firstElementChild ? sideWidth.value : 0;
     });
+    return {
+      /** يُبلغ كل مراقب حيّ، كما يبلغ المتصفح عن عنصر رصده فتغيّر مقاسه أو انفصل */
+      fire: () => act(() => observers.filter((o) => o.live).forEach((o) => o.cb())),
+      restore: () => { offset.mockRestore(); client.mockRestore(); },
+    };
+  }
+  const two = () => snapshot({ resume: { lesson: "l1", topic: "t2", finished: false } });
+
+  it("moves the situation buttons to a second row only when they do not fit beside the status, leaving the rest in place", () => {
+    const side = { value: 150 };
+    const env = browser(side);
     try {
-      sideWidth = 150;
       const view = mount(inLesson({ back: { lesson: "l1", topic: "a" } }), { arrangement: "wide" });
       expect(grid().getAttribute("data-stacked")).toBe("false");
-      view.rerender(snapshot({ resume: { lesson: "l1", topic: "t2", finished: false } }));
+      view.rerender(two());
       expect(grid().getAttribute("data-stacked")).toBe("true");
       const second = screen.getByRole("button", { name: en.Session.continueFrom }).closest(".row-start-2");
       expect(second?.className).toContain("col-span-3");
-      sideWidth = 1000;
-      act(() => resized.forEach((cb) => cb()));
+      side.value = 1000;
+      env.fire();
       expect(grid().getAttribute("data-stacked")).toBe("false");
     } finally {
-      offset.mockRestore();
-      client.mockRestore();
+      env.restore();
+    }
+  });
+
+  it("stays on two rows when the Resize observer reports again at the same width (the buttons are re-parented by stacking)", () => {
+    const side = { value: 150 };
+    const env = browser(side);
+    try {
+      const view = mount(inLesson({ back: { lesson: "l1", topic: "a" } }), { arrangement: "wide" });
+      view.rerender(two());
+      expect(grid().getAttribute("data-stacked")).toBe("true");
+      env.fire();
+      env.fire();
+      expect(grid().getAttribute("data-stacked")).toBe("true");
+      expect(screen.getByRole("button", { name: en.Session.continueFrom }).closest(".row-start-2")).not.toBeNull();
+    } finally {
+      env.restore();
+    }
+  });
+
+  it("measures the buttons when the bar first mounts on compact and the arrangement later becomes wide", () => {
+    const side = { value: 150 };
+    const env = browser(side);
+    try {
+      const view = mount(two(), { arrangement: "compact" });
+      view.rerender(two(), false, "wide");
+      expect(grid().getAttribute("data-stacked")).toBe("true");
+      side.value = 1000;
+      env.fire();
+      expect(grid().getAttribute("data-stacked")).toBe("false");
+    } finally {
+      env.restore();
+    }
+  });
+
+  it("measures the buttons when the bar comes back from the connection-failed branch", () => {
+    const side = { value: 150 };
+    const env = browser(side);
+    try {
+      const view = mount(snapshot({ resume: { lesson: "l1", topic: "t2", finished: false }, error: "audio failed" }), { arrangement: "wide" });
+      view.rerender(two());
+      expect(grid().getAttribute("data-stacked")).toBe("true");
+    } finally {
+      env.restore();
     }
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, type CSSProperties, type RefObject } from "react";
 import { useTranslations } from "next-intl";
 import { ExpandIcon, ShrinkIcon } from "@/components/becan/icons";
 import { ChatPanel } from "./chat-panel";
@@ -55,7 +55,10 @@ const GRID = {
 export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
   const t = useTranslations("Session");
   const { arrangement, snapshot, chat, slides, outline, controls, board } = screen;
-  const fullBoard = useFullBoard(board);
+  /* الزرّان اللذان يتبادلان التركيز (`useFullBoard`) */
+  const enterButton = useRef<HTMLButtonElement>(null);
+  const exitButton = useRef<HTMLButtonElement>(null);
+  const fullBoard = useFullBoard(board, enterButton, exitButton);
   const compact = arrangement === "compact";
   const wide = arrangement === "wide";
   const boardChat = arrangement === "board" && chat.shown;
@@ -86,7 +89,7 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
       )}
       <main
         ref={view}
-        className="min-h-0 flex-1 [container-type:size] wide:p-6 board:landscape:py-3 board:landscape:ps-[env(safe-area-inset-left)] board:landscape:pe-[env(safe-area-inset-right)] board:portrait:pb-[max(1rem,env(safe-area-inset-bottom))] board:portrait:pt-[max(0.75rem,env(safe-area-inset-top))]"
+        className="min-h-0 flex-1 [container-type:size] wide:p-6 board:landscape:pb-[max(0.75rem,env(safe-area-inset-bottom))] board:landscape:pt-3 board:landscape:px-[max(env(safe-area-inset-left),env(safe-area-inset-right))] board:portrait:pb-[max(1rem,env(safe-area-inset-bottom))] board:portrait:pt-[max(0.75rem,env(safe-area-inset-top))]"
       >
         <div
           className={`grid h-full ${GRID.compact} ${GRID.wide} ${aside ? GRID.wideAside : GRID.wideSolo} ${boardChat ? GRID.boardChat : GRID.board}`}
@@ -113,6 +116,7 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
             >
               {board.expanded && arrangement === "board" ? (
                 <button
+                  ref={exitButton}
                   type="button"
                   onClick={fullBoard.exit}
                   className="inline-flex h-11 shrink-0 items-center gap-1.5 self-start rounded-pill border border-line pe-3 ps-2 text-[0.8125rem] font-medium text-ink transition-colors hover:bg-panel"
@@ -144,6 +148,7 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
             >
               {arrangement === "board" ? null : (
                 <button
+                  ref={enterButton}
                   type="button"
                   onClick={fullBoard.enter}
                   aria-label={t("fullBoard")}
@@ -219,19 +224,35 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
 
 /** الدخول إلى السبورة بملء الشاشة والخروج منها. الدخول في ضغطة الطالب نفسها (شرط المتصفح لملء الشاشة)، ثم محاولة قفل الاتجاه
     أفقيًا (يرفضها أكثر المتصفحات خارج ملء الشاشة أو على الحاسوب: يُتجاهل الرفض). بلا Fullscreen API تملأ السبورة الصفحة نفسها
-    ويخرج منها Escape. الخروج من ملء الشاشة بغير زرّنا (زرّ النظام أو Escape) يخرج من السبورة أيضًا. */
-function useFullBoard({ expanded, setExpanded }: BoardModel) {
+    ويخرج منها Escape. الخروج من ملء الشاشة بغير زرّنا (زرّ النظام أو Escape) يخرج من السبورة أيضًا.
+
+    التركيز: كلٌّ من الزرّين يزول بالضغط عليه (زرّ الدخول يزول والسبورة تملأ، وزرّ الخروج يزول والترتيب يعود)، فيذهب التركيز إلى
+    الآخر إن كان قد سقط إلى `body`. ولا يُنقل إلا بضغطة الطالب نفسه (الزرّ أو Escape): قلب الجهاز إلى السبورة وخروج المتصفح من
+    ملء الشاشة لا يأخذان تركيزًا. */
+function useFullBoard(
+  { expanded, setExpanded }: BoardModel,
+  enterRef: RefObject<HTMLButtonElement | null>,
+  exitRef: RefObject<HTMLButtonElement | null>,
+) {
   /* ملء الشاشة الذي طلبناه نحن، لا ما كان قبلنا */
   const ours = useRef(false);
+  /* أيّ الزرّين يأخذ التركيز بعد أن يبدّل الترتيب شكله */
+  const focusNext = useRef<RefObject<HTMLButtonElement | null> | null>(null);
 
   const leave = useCallback(() => {
     if (!ours.current) return;
     ours.current = false;
-    orientation()?.unlock?.();
+    /* الموصفة تتيح لـ`unlock` أن يرمي: لا يمنع ذلك الخروج من ملء الشاشة */
+    try {
+      orientation()?.unlock?.();
+    } catch {
+      /* لا شيء مقفول يُفتح */
+    }
     if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
   }, []);
 
   const enter = () => {
+    focusNext.current = exitRef;
     setExpanded(true);
     const root = document.documentElement;
     if (document.fullscreenElement || !root.requestFullscreen) return;
@@ -252,9 +273,16 @@ function useFullBoard({ expanded, setExpanded }: BoardModel) {
   };
 
   const exit = () => {
+    focusNext.current = enterRef;
     setExpanded(false);
     leave();
   };
+
+  useEffect(() => {
+    const next = focusNext.current;
+    focusNext.current = null;
+    if (next && (!document.activeElement || document.activeElement === document.body)) next.current?.focus();
+  }, [expanded]);
 
   useEffect(() => {
     const onChange = () => {
@@ -270,11 +298,12 @@ function useFullBoard({ expanded, setExpanded }: BoardModel) {
     if (!expanded) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || ours.current) return;
+      focusNext.current = enterRef;
       setExpanded(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [expanded, setExpanded]);
+  }, [expanded, setExpanded, enterRef]);
 
   /* مغادرة الحصة: لا يبقى ملء الشاشة ولا قفل الاتجاه */
   useEffect(() => leave, [leave]);

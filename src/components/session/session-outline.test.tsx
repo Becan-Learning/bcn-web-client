@@ -341,6 +341,55 @@ describe("right-to-left and left-to-right", () => {
   });
 });
 
+describe("where each Topic stands in the outline (before, now, after)", () => {
+  /** موضع الموضوع كما يراه الطالب: الجاري `aria-current="step"`، وما قبله قرص ممتلئ، وما بعده دائرة فارغة */
+  const place = (title: string) => {
+    const row = within(screen.getByRole("dialog")).getByRole("button", { name: new RegExp(title) });
+    if (row.getAttribute("aria-current") === "step") return "now";
+    const marker = row.querySelector('[aria-hidden="true"]');
+    return marker?.querySelector(".border-ink-2") ? "before" : marker?.querySelector(".border-ink-3") || marker?.classList.contains("border-ink-3") ? "after" : "unknown";
+  };
+  const places = async (snap: SessionSnapshot) => {
+    /* كل درس يُجلب بمواضيعه هو، والجاري يأخذها من اللقطة */
+    mount("sheet", { snap, source: outline(vi.fn(async (lesson: { slug: string }) => (lesson.slug === "l1" ? lessonOne : lessonTwo)) as never) });
+    await userEvent.click(screen.getByRole("button", { name: "Open from the bar" }));
+    for (const name of ["Alpha", "Beta", "Gamma"]) await within(screen.getByRole("dialog")).findByRole("button", { name: new RegExp(name) });
+    return { alpha: place("Alpha"), beta: place("Beta"), gamma: place("Gamma") };
+  };
+
+  it("marks the Topics before the playing one, the playing one, and the ones after it, across Lessons", async () => {
+    expect(await places(snapshot({ topic: "a" }))).toEqual({ alpha: "now", beta: "after", gamma: "after" });
+  });
+
+  it("moves the mark to the next Topic in the same Lesson", async () => {
+    expect(await places(snapshot({ topic: "b" }))).toEqual({ alpha: "before", beta: "now", gamma: "after" });
+  });
+
+  it("marks every Topic of an earlier Lesson as before when a later Lesson is playing", async () => {
+    expect(await places(snapshot({ lesson: "l2", manifest: lessonTwo, topic: "c" }))).toEqual({ alpha: "before", beta: "before", gamma: "now" });
+  });
+
+  it("marks the earlier Lessons before and the playing Lesson with the later ones after, while a Lesson plays its introduction (no Topic)", async () => {
+    expect(await places(snapshot({ lesson: "l2", manifest: lessonTwo, topic: null }))).toEqual({ alpha: "before", beta: "before", gamma: "after" });
+    cleanup();
+    expect(await places(snapshot({ phase: "greeting", lesson: "l1", topic: null }))).toEqual({ alpha: "after", beta: "after", gamma: "after" });
+  });
+
+  it("marks the whole Lesson before, and the next one after, at a Lesson end", async () => {
+    expect(await places(snapshot({ phase: "lesson-end", topic: null }))).toEqual({ alpha: "before", beta: "before", gamma: "after" });
+  });
+
+  it("marks every Topic before and none as now at the Chapter end", async () => {
+    expect(await places(snapshot({ phase: "chapter-end", lesson: "l2", manifest: lessonTwo, topic: null }))).toEqual({ alpha: "before", beta: "before", gamma: "before" });
+    expect(screen.getByRole("dialog").querySelector('[aria-current="step"]')).toBeNull();
+  });
+
+  it("counts the position in the Chapter from the playing Topic", async () => {
+    mount("wide", { snap: snapshot({ topic: "b" }) });
+    expect(await screen.findByRole("img", { name: "Topic 2 of 3 in this chapter" })).toBeTruthy();
+  });
+});
+
 describe("canRestartAtNewPace", () => {
   it("is true only when the playing Topic's Pace differs from the Session's", () => {
     expect(canRestartAtNewPace(snapshot({ pace: "revision", topicPace: "standard" }))).toBe(true);

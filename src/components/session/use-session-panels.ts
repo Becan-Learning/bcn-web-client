@@ -68,10 +68,8 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
     } else if (refocus.current) {
       const target = refocus.current;
       refocus.current = null;
-      (target !== "steady" && target.isConnected
-        ? target
-        : document.querySelector<HTMLElement>('[data-tool="ask"]:not(:disabled)') ?? document.querySelector<HTMLElement>("[data-session-pause]")
-      )?.focus();
+      if (target !== "steady" && target.isConnected) target.focus();
+      else focusAskOrPause();
     }
     focusInput.current = false;
   }, [shown, panel]);
@@ -119,6 +117,11 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
   };
 }
 
+/** التركيز إلى «اسأل»، وإلا «وقّف»: حين يزول ما كان عليه التركيز ولا مكان آخر يخصّه */
+export function focusAskOrPause() {
+  (document.querySelector<HTMLElement>('[data-tool="ask"]:not(:disabled)') ?? document.querySelector<HTMLElement>("[data-session-pause]"))?.focus();
+}
+
 /**
  * السلايدات مفتوحة أول الحصة: صفحة المصدر من النواة، والسابقة تبقى أثناء جلبٍ فلا تومض «لا سلايدات». `hidden` حين لا مكان لها
  * في الترتيب (على `compact` سؤال الفهم يأخذ مكانها، ولا مكان لها بجانب السبورة بملء الشاشة).
@@ -134,7 +137,11 @@ export function useSlidesState(snapshot: SessionSnapshot | null, source: { jsonO
     slide,
     url: slide ? slideFileUrl(source.jsonOrigin, source.courseSlug, source.chapterNo, slide.file) : null,
     toggle: () => setOpen((value) => !value),
-    hide: () => setOpen(false),
+    /** زرّ الإخفاء في رأس اللوح يزول بالضغط عليه: التركيز إلى زرّ «السلايدات» في الشريط */
+    hide: () => {
+      setOpen(false);
+      document.querySelector<HTMLElement>('[data-tool="slides"]:not(:disabled)')?.focus();
+    },
   };
 }
 

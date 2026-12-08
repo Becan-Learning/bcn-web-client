@@ -120,23 +120,37 @@ describe("the tree in each arrangement", () => {
   });
 });
 
-describe("the full-screen board (useFullBoard)", () => {
-  function fullscreen(options: { grant?: boolean; reject?: boolean } = {}) {
-    let element: Element | null = null;
-    Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => element });
-    const request = vi.fn(async () => {
-      if (options.reject) throw new Error("denied");
-      element = document.documentElement;
-    });
-    (document.documentElement as { requestFullscreen?: unknown }).requestFullscreen = request;
-    const exit = vi.fn(async () => { element = null; });
-    (document as { exitFullscreen?: unknown }).exitFullscreen = exit;
-    const lock = vi.fn(async () => {});
-    const unlock = vi.fn();
-    Object.defineProperty(window.screen, "orientation", { configurable: true, value: { lock, unlock } });
-    return { request, exit, lock, unlock, leaveByBrowser: () => { element = null; document.dispatchEvent(new Event("fullscreenchange")); } };
-  }
+/** ملء الشاشة وقفل الاتجاه كما يردّان من المتصفح، بأوامر يراقبها الاختبار */
+function fullscreen(options: { grant?: boolean; reject?: boolean } = {}) {
+  let element: Element | null = null;
+  Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => element });
+  const request = vi.fn(async () => {
+    if (options.reject) throw new Error("denied");
+    element = document.documentElement;
+  });
+  (document.documentElement as { requestFullscreen?: unknown }).requestFullscreen = request;
+  const exit = vi.fn(async () => { element = null; });
+  (document as { exitFullscreen?: unknown }).exitFullscreen = exit;
+  const lock = vi.fn(async () => {});
+  const unlock = vi.fn();
+  Object.defineProperty(window.screen, "orientation", { configurable: true, value: { lock, unlock } });
+  return { request, exit, lock, unlock, leaveByBrowser: () => { element = null; document.dispatchEvent(new Event("fullscreenchange")); } };
+}
 
+describe("the safe area in the full-screen board", () => {
+  /* حافات الأمان فيزيائية (يسار/يمين/أسفل) لا منطقية: `ps-`/`pe-` تضعها على الجهة الخطأ في العربية، فيُحشى الجانبان بأكبر الحافتين */
+  it("pads both inline sides by the larger of the two side insets, whatever the direction, and the bottom by at least the bottom inset", async () => {
+    mount();
+    await userEvent.click(enter());
+    const classes = screen.getByRole("main").className;
+    expect(classes).toContain("board:landscape:px-[max(env(safe-area-inset-left),env(safe-area-inset-right))]");
+    expect(classes).not.toMatch(/(ps|pe)-\[env\(safe-area-inset-(left|right)\)\]/);
+    expect(classes).toContain("board:landscape:pb-[max(0.75rem,env(safe-area-inset-bottom))]");
+    expect(classes).not.toContain("board:landscape:py-3");
+  });
+});
+
+describe("the full-screen board (useFullBoard)", () => {
   it("goes full screen in the press itself, hides the navigation UI, and then locks the orientation to landscape", async () => {
     const fs = fullscreen();
     mount();
@@ -250,5 +264,96 @@ describe("the full-screen board (useFullBoard)", () => {
     mount().unmount();
     expect(fs.exit).not.toHaveBeenCalled();
     expect(fs.unlock).not.toHaveBeenCalled();
+  });
+  it("leaves the board and full screen even when unlocking the orientation throws", async () => {
+    const fs = fullscreen();
+    fs.unlock.mockImplementation(() => { throw new DOMException("not locked", "InvalidStateError"); });
+    mount({ media: "wide" });
+    await userEvent.click(enter());
+    await waitFor(() => expect(fs.lock).toHaveBeenCalled());
+    await userEvent.click(exitButton()!);
+    expect(fs.unlock).toHaveBeenCalledOnce();
+    expect(fs.exit).toHaveBeenCalledOnce();
+    expect(exitButton()).toBeNull();
+    expect(enter()).toBeTruthy();
+  });
+
+  it("does not throw out of the unmount cleanup when unlocking the orientation throws", async () => {
+    const fs = fullscreen();
+    fs.unlock.mockImplementation(() => { throw new DOMException("not locked", "InvalidStateError"); });
+    const view = mount();
+    await userEvent.click(enter());
+    await waitFor(() => expect(fs.lock).toHaveBeenCalled());
+    expect(() => view.unmount()).not.toThrow();
+    expect(fs.exit).toHaveBeenCalledOnce();
+  });
+});
+
+describe("focus when entering and leaving the full-screen board", () => {
+  it("moves focus to the Exit button after the student enters with the button, and back to the full-board button after Exit", async () => {
+    mount({ media: "wide" });
+    await userEvent.click(enter());
+    expect(document.activeElement).toBe(exitButton());
+    await userEvent.click(exitButton()!);
+    expect(document.activeElement).toBe(enter());
+  });
+
+  it("does the same for a keyboard student pressing Enter on each button", async () => {
+    mount();
+    enter().focus();
+    await userEvent.keyboard("{Enter}");
+    expect(document.activeElement).toBe(exitButton());
+    await userEvent.keyboard("{Enter}");
+    expect(document.activeElement).toBe(enter());
+  });
+
+  it("returns focus to the full-board button when Escape leaves the page-filling board (no Fullscreen API)", async () => {
+    mount();
+    await userEvent.click(enter());
+    await userEvent.keyboard("{Escape}");
+    expect(exitButton()).toBeNull();
+    expect(document.activeElement).toBe(enter());
+  });
+
+  it("leaves focus alone when Escape leaves the board while the student is typing somewhere else", async () => {
+    mount({ media: "wide" });
+    await userEvent.click(enter());
+    const field = document.body.appendChild(document.createElement("input"));
+    field.focus();
+    await userEvent.keyboard("{Escape}");
+    expect(exitButton()).toBeNull();
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
+  it("does not move focus when the phone is rotated into the automatic board", () => {
+    const view = render(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <Harness media="compact" />
+      </NextIntlClientProvider>,
+    );
+    const field = document.body.appendChild(document.createElement("input"));
+    field.focus();
+    view.rerender(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <Harness media="board" />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByRole("button", { name: t.fullBoard })).toBeNull();
+    expect(document.activeElement).toBe(field);
+    field.remove();
+  });
+
+  it("does not take focus when the browser leaves full screen and the student is somewhere meaningful", async () => {
+    const fs = fullscreen();
+    mount();
+    await userEvent.click(enter());
+    await waitFor(() => expect(fs.lock).toHaveBeenCalled());
+    const field = document.body.appendChild(document.createElement("input"));
+    field.focus();
+    act(() => fs.leaveByBrowser());
+    expect(exitButton()).toBeNull();
+    expect(document.activeElement).toBe(field);
+    field.remove();
   });
 });

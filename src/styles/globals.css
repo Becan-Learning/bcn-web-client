@@ -4,6 +4,26 @@
 /* الوضع الداكن بسمة صريحة لا بتفضيل النظام — الموقع فاتح، الجلسة داكنة. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* ترتيبات شاشة الحصة: `compact` (الجوال والتابلت الرأسي)، و`wide` (من 64rem أفقيًا)، و`board` (السبورة بملء الشاشة). الأولان
+   استعلاما وسائط لا سمة، فالشاشة التي تُرسم على الخادم (قبل «افتح الحصة») تأتي بترتيبها الصحيح بلا وميض؛ و`board` سمة يضعها
+   `Playing` على الجذر (`data-board`) لأنها تأتي بزرّ أيضًا لا بالمقاس وحده، فتُسكت الترتيبين تحتها. الاستعلام نفسه في `MEDIA`
+   (`use-session-layout.ts`): يُغيَّران معًا. */
+@custom-variant wide {
+  @media (width >= 64rem) and (orientation: landscape) {
+    &:where(:not([data-board], [data-board] *)) {
+      @slot;
+    }
+  }
+}
+@custom-variant compact {
+  @media (width < 64rem), (orientation: portrait) {
+    &:where(:not([data-board], [data-board] *)) {
+      @slot;
+    }
+  }
+}
+@custom-variant board (&:where([data-board], [data-board] *));
+
 /* -------------------------------------------------------------
    ربط Tailwind بالتوكنات.
 
@@ -89,9 +109,6 @@
 
   /* فم بيكان أثناء الكلام — إيقاع نطق لا نبضة زينة */
   --animate-talk: bcn-talk 1600ms ease-in-out infinite;
-
-  /* قلب الجهاز في تنبيه الوضع الرأسي */
-  --animate-flip: bcn-flip 2600ms ease-in-out infinite;
 
   /* حياة الوجه قبل البدء — بمدد BecanFace نفسها */
   --animate-blink: bcn-blink 5200ms ease-in-out infinite;
@@ -315,20 +332,6 @@
   background-size: 22px 22px;
   mask-image: var(--bcn-dotgrid-fade);
   -webkit-mask-image: var(--bcn-dotgrid-fade);
-}
-
-@keyframes bcn-flip {
-  0%,
-  18% {
-    transform: rotate(0deg);
-  }
-  46%,
-  72% {
-    transform: rotate(-90deg);
-  }
-  100% {
-    transform: rotate(0deg);
-  }
 }
 
 @keyframes bcn-nudge {
@@ -681,25 +684,14 @@
   }
 }
 
-/* لوح فهرس الحصة: على الجوال يصعد من الأسفل، ومن `md` ينزلق من حافة النهاية (الاتجاه متغيّر كما في القائمة).
-   `prefers-reduced-motion` يُصفّر الحركة عامًّا. */
-.bcn-sheet {
-  --bcn-sheet-from: translateY(100%);
-}
-@media (min-width: 768px) {
-  .bcn-sheet {
-    --bcn-sheet-from: translateX(100%);
-  }
-  .bcn-sheet[dir="rtl"] {
-    --bcn-sheet-from: translateX(-100%);
-  }
-}
+/* أوراق الحصة على الجوال (الفهرس والمحادثة): تصعد من الأسفل في كل عرض، فالجوال المقلوب أفقيًا (أعرض من 768px) يفتحها من حيث
+   يسحبها الطالب لإغلاقها. `prefers-reduced-motion` يُصفّر الحركة عامًّا. */
 .bcn-sheet[data-state="open"] {
   animation: bcn-sheet-in var(--bcn-motion-base) ease-out;
 }
 @keyframes bcn-sheet-in {
   from {
-    transform: var(--bcn-sheet-from);
+    transform: translateY(100%);
   }
 }
 

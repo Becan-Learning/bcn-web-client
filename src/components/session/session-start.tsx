@@ -8,12 +8,25 @@ import type { UsedUpQuota } from "@/lib/allowance/presentation";
 import { TopBar } from "./top-bar";
 import { useReducedMotion } from "./use-reduced-motion";
 
-/* الغلاف — سطح الجلسة الداكن، والدخول تلاشٍ 250ms */
-export function SessionShell({ children, reduce }: { children: React.ReactNode; reduce: boolean }) {
+/* الغلاف — سطح الجلسة الداكن، والدخول تلاشٍ 250ms. `style` لمتغيّرات CSS تحتاجها الشاشة كلها (نسبة المسرح)، و`board` السبورة بملء
+   الشاشة (`data-board`، متغيّر `board:` في CSS ويُسكت `compact:` و`wide:` تحته) */
+export function SessionShell({
+  children,
+  reduce,
+  style,
+  board = false,
+}: {
+  children: React.ReactNode;
+  reduce: boolean;
+  style?: React.CSSProperties;
+  board?: boolean;
+}) {
   return (
     <motion.div
       data-theme="dark"
       data-surface="session"
+      data-board={board ? "" : undefined}
+      style={style}
       initial={reduce ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.25 }}

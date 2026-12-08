@@ -687,10 +687,6 @@
     "supportContext": "السلام عليكم، عندي سؤال أثناء حصة {course} — الفصل {number}",
     "supportHint": "لو صار أي خلل، كلّمنا من هنا",
     "exit": "خروج من الحصة",
-    "close": "إغلاق",
-    "rotate": "اقلب الشاشة",
-    "rotateHint": "عشان تاخذ أفضل تجربة",
-    "okay": "تمام",
     "explanationLanguage": "لغة الشرح",
     "languageOptions": {
       "ar": "عربي",
@@ -702,8 +698,6 @@
     "preparingExplanation": "يجهّز الشرح…",
     "chapter": "الفصل {number}",
     "courseChapter": "{course} · الفصل {number}",
-    "courseChapterDetail": "{course} · الفصل {number} · {detail}",
-    "topicOf": "الموضوع {number} من {total}",
     "metadataFallback": "الحصة — بيكان",
     "metadata": "{chapter} — {course} — بيكان",
     "duration": "{count, plural, zero {<estimate>~{countLabel}</estimate> دقيقة} one {دقيقة واحدة تقريبًا} two {دقيقتان تقريبًا} few {<estimate>~{countLabel}</estimate> دقائق} many {<estimate>~{countLabel}</estimate> دقيقة} other {<estimate>~{countLabel}</estimate> دقيقة}}",
@@ -740,7 +734,6 @@
     },
     "comingSoonTitle": "شرح هذا الفصل لم يجهز بعد",
     "comingSoonHint": "ما فتحنا لك حصة، فما انخصم من وقتك شيء. ارجع للمقرر وجرّب فصلًا ثانيًا.",
-    "sessionTimeLeft": "باقي في هذي الحصة {count, plural, zero {{countLabel} دقيقة} one {دقيقة واحدة} two {دقيقتين} few {{countLabel} دقائق} many {{countLabel} دقيقةً} other {{countLabel} دقيقة}}",
     "ended": {
       "time_up": {
         "title": "انتهى وقت الحصة",
@@ -882,16 +875,7 @@
     "slides": "السلايدات",
     "loadingSlides": "تجهيز السلايدات…",
     "end": "إنهاء الحصة",
-    "openOutline": "افتح الفهرس",
-    "lessonsShort": "دروس",
     "lessonPosition": "{number}/{total}",
-    "lessonAccessible": "{number}. {lesson} — {state}",
-    "lessonTitle": "{number}. {lesson}",
-    "lessonState": {
-      "none": "لم يبدأ",
-      "now": "تدرسه الآن",
-      "done": "أنهيته"
-    },
     "Slides": {
       "none": "ما فيه سلايدات لهذا الجزء من الشرح.",
       "loadError": "ما قدرنا نفتح السلايدات. جرّب تحدّث الصفحة.",
@@ -905,7 +889,15 @@
       "closeZoom": "أغلق التكبير",
       "previous": "السلايد السابق",
       "next": "السلايد التالي",
-      "pageOf": "{number} من {total}"
+      "pageOf": "{number} من {total}",
+      "hide": "أخفِ السلايدات",
+      "forTopic": "{count, plural, zero {{countLabel} سلايد} one {سلايد واحد} two {سلايدان} few {{countLabel} سلايدات} many {{countLabel} سلايدًا} other {{countLabel} سلايد}} لهذا الموضوع · من سلايدات الفصل",
+      "fromChapter": "من سلايدات الفصل",
+      "inTopic": "المزيد في هذا الموضوع",
+      "upNext": "السلايدات التالية",
+      "showAll": "كل السلايدات",
+      "compactHint": "ترجع السلايدات لما تغلق المحادثة.",
+      "ofTopic": "{number} من {total} في هذا الموضوع"
     },
     "short": {
       "begin": "ابدأ",
@@ -917,7 +909,30 @@
       "skip": "تخطَّ",
       "restartTopic": "أعده بالوتيرة الجديدة",
       "backToPlace": "ارجع لمكانك"
-    }
+    },
+    "help": "مساعدة",
+    "explainedIn": {
+      "ar": "الشرح بالعربي",
+      "en": "الشرح بالإنجليزي"
+    },
+    "timeLeftBar": "باقي في هذي الحصة <n>{count, plural, zero {{countLabel} دقيقة} one {دقيقة واحدة} two {دقيقتين} few {{countLabel} دقائق} many {{countLabel} دقيقةً} other {{countLabel} دقيقة}}</n>",
+    "lessonN": "الدرس {number}",
+    "lessonTopicOf": "الدرس {lesson} · الموضوع {number} من {total}",
+    "stageHint": "اضغط على أي جزء في السبورة لتسأل عنه",
+    "paceNow": "وتيرة الشرح: {pace}",
+    "topicsShort": "مواضيع",
+    "chapterTopicOf": "الموضوع {number} من {total} في هذا الفصل",
+    "chapterTopics": "{count, plural, zero {{countLabel} موضوع} one {موضوع واحد} two {موضوعان} few {{countLabel} مواضيع} many {{countLabel} موضوعًا} other {{countLabel} موضوع}} في هذا الفصل",
+    "outlineSummary": "الفصل {number} · {lessons, plural, zero {{lessonsLabel} درس} one {درس واحد} two {درسان} few {{lessonsLabel} دروس} many {{lessonsLabel} درسًا} other {{lessonsLabel} درس}} · {topics, plural, zero {{topicsLabel} موضوع} one {موضوع واحد} two {موضوعان} few {{topicsLabel} مواضيع} many {{topicsLabel} موضوعًا} other {{topicsLabel} موضوع}}",
+    "goHere": "انتقل هنا",
+    "showChat": "اعرض المحادثة",
+    "timeLeftChip": "باقي <n>{count, plural, zero {{countLabel} دقيقة} one {دقيقة واحدة} two {دقيقتين} few {{countLabel} دقائق} many {{countLabel} دقيقةً} other {{countLabel} دقيقة}}</n>",
+    "stageHintShort": "اضغط على السبورة لتسأل عنها",
+    "fullBoard": "اعرض السبورة بملء الشاشة",
+    "exitFullBoard": "اخرج من ملء الشاشة",
+    "chooseAnswer": "اختر إجابتك",
+    "orTapBoard": "أو اضغطها على السبورة",
+    "yourAnswer": "إجابتك"
   },
   "Legal": {
     "Privacy": {

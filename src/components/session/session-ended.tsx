@@ -1,11 +1,15 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import type { SessionEndReason } from "@becan/player";
 
 /* نهاية الحصة بغير أن يتركها الطالب: انتهى الوقت، أو سكتت ساعة (`idle`)، أو فُتحت حصة على جهاز آخر
    (`superseded`)، أو أغلقها الخادم (`closed`). تحلّ محلّ شريط التحكّم أسفل المسرح، والمسرح يبقى كما هو؛
-   زرّ واحد كهرماني يعيده إلى المقرر (النمط ٨). */
+   زرّ واحد كهرماني يعيده إلى المقرر (النمط ٨). سطحه سطح الشريط في كل ترتيب: اللوح السفلي على `compact`، والسطح بعرض المسرح على
+   `wide`، وعمود السبورة بملء الشاشة. */
+
+const SKIN =
+  "flex gap-3 compact:shrink-0 compact:flex-col compact:rounded-t-[1.375rem] compact:bg-surface-2 compact:px-5 compact:pt-5 compact:pb-[max(1.25rem,env(safe-area-inset-bottom))] wide:flex-wrap wide:items-center wide:rounded-xl wide:border wide:border-line wide:bg-panel wide:py-4 wide:pe-3 wide:ps-5 board:flex-col";
 
 export function SessionEnded({ reason, onBack }: { reason: SessionEndReason; onBack: () => void }) {
   const t = useTranslations("Session");
@@ -18,7 +22,7 @@ export function SessionEnded({ reason, onBack }: { reason: SessionEndReason; onB
   };
   const { title, hint } = copy[reason];
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-line bg-surface px-3 py-3 md:px-4">
+    <div className={SKIN}>
       {/* `alert`: المكوّن يُركَّب لحظة النهاية، ومنطقة `status` تُركَّب بمحتواها لا تُعلَن بثقة */}
       <div role="alert" className="min-w-0 flex-1">
         <p className="font-bold text-ink">{title}</p>
@@ -32,22 +36,5 @@ export function SessionEnded({ reason, onBack }: { reason: SessionEndReason; onB
         {t("backCourse")}
       </button>
     </div>
-  );
-}
-
-/** تحت هذا العدد من الثواني يظهر الباقي من الحصة: قبله لا يهمّ الطالب، وبعده يحتاج أن يعرف. */
-export const TIME_LEFT_NOTE_SECONDS = 5 * 60;
-
-/** الباقي من الحصة، بالدقائق صعودًا، في آخر خمس دقائق فقط. من آخر نبضة فلا يُحسب كل ثانية. */
-export function TimeLeftNote({ secondsLeft, className }: { secondsLeft: number | null; className?: string }) {
-  const t = useTranslations("Session");
-  const format = useFormatter();
-  const shown = secondsLeft !== null && secondsLeft > 0 && secondsLeft <= TIME_LEFT_NOTE_SECONDS;
-  const minutes = shown ? Math.ceil(secondsLeft / 60) : 0;
-  /* المكان محجوز دائمًا فلا يتحرّك المسرح حين يظهر السطر */
-  return (
-    <p className={`min-h-5 ${className ?? ""}`}>
-      {shown ? t("sessionTimeLeft", { count: minutes, countLabel: format.number(minutes, { numberingSystem: "latn" }) }) : null}
-    </p>
   );
 }

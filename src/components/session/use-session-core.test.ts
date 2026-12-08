@@ -207,6 +207,39 @@ describe("useSessionCore", () => {
     expect(second.svg).toBe(svg);
   });
 
+  /* A core rebuilt for no reason replays the Greeting and restarts the Lesson: a new callback identity from the screen must not do it. */
+  it("keeps the same core when the screen passes new callbacks, and calls the latest ones", () => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const fixed = {
+      loaded: { chapter: { lessons: [] }, loader: { audioUrl: () => "" } } as never,
+      playback: { clock: { id: "clock" } } as never,
+      svg,
+      progress: createProgressFeed(),
+      language: "Arabic" as const,
+      origins: { json: "/cdn", media: "m" },
+      courseSlug: "calc",
+      chapterNo: 3,
+      opened,
+      time: { bind: vi.fn(() => () => {}) },
+      explainThis: { current: { ar: "اشرح", en: "Explain" } },
+      signIn: { current: vi.fn() },
+    };
+    const first = { onEvent: vi.fn(), onStopping: vi.fn() };
+    const second = { onEvent: vi.fn(), onStopping: vi.fn() };
+    const before = vi.mocked(startPlayback).mock.calls.length;
+    const view = renderHook((callbacks: typeof first) => useSessionCore({ ...fixed, ...callbacks }), { initialProps: first });
+    view.rerender(second);
+    expect(vi.mocked(startPlayback).mock.calls.length - before).toBe(1);
+    expect(session.dispose).not.toHaveBeenCalled();
+    const event = { type: "pace", pace: "detailed" } as SessionEvent;
+    act(() => eventsOf(before)(event));
+    expect(first.onEvent).not.toHaveBeenCalled();
+    expect(second.onEvent).toHaveBeenCalledWith(event);
+    view.unmount();
+    expect(first.onStopping).not.toHaveBeenCalled();
+    expect(second.onStopping).toHaveBeenCalledTimes(1);
+  });
+
   it("gives the Resume point to write on leaving only while the core is ending the Session", () => {
     const { result } = mount();
     act(() => eventsOf(0)({ type: "resume-point", resume: { lesson: "l1", topic: "t4", finished: false } } as SessionEvent));

@@ -4,6 +4,7 @@ import { Component, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { elMessiri, ibmPlexSansArabic } from "./fonts";
 import "@/styles/globals.css";
+import { directionOf } from "@/i18n/direction";
 
 /* خطأ يسقط فيه التخطيط نفسه (`[locale]/layout`) فلا تبقى `error.tsx` ولا مزوّد اللغة ولا الرأس:
    هذا الملف يحلّ محلّ التخطيط الجذري، فيحمل `<html>` و`<body>` والخطوط والأنماط بنفسه (كما `not-found.tsx`)
@@ -67,7 +68,7 @@ export default function GlobalError({
   return (
     <html
       lang={locale}
-      dir={locale === "ar" ? "rtl" : "ltr"}
+      dir={directionOf(locale)}
       className={`${ibmPlexSansArabic.variable} ${elMessiri.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-ground font-sans">

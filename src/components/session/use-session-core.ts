@@ -167,9 +167,9 @@ export type SessionCore = {
 
 /**
  * النواة على الشاشة. تعتمد على قيم أولية لا على كائن `origins`: إعادة رسم الصفحة (`router.refresh()`) لا تُتلف جلسة جارية ولا تعيد
- * التحية. الـsvg في الصفحة حين يجري الأثر: الإطار أدخله في أثر التخطيط (`StageFrame`) قبله. `onEvent` و`onStopping` و`time` ثابتة
- * الهوية للحصة كلها؛ تغيّر أيٍّ منها يعيد إنشاء النواة كما يعيدها تغيّر الفصل أو اللغة. النصّان و`signIn` في مراجع فلا تُبنى النواة
- * من جديد لتغيّر الموجّه أو اللغة.
+ * التحية. الـsvg في الصفحة حين يجري الأثر: الإطار أدخله في أثر التخطيط (`StageFrame`) قبله. `time` ثابتة الهوية للحصة كلها؛ تغيّرها
+ * يعيد إنشاء النواة كما يعيدها تغيّر الفصل أو اللغة. النصّان و`signIn` و`onEvent` و`onStopping` في مراجع فلا تُبنى النواة من جديد
+ * لتغيّر الموجّه أو اللغة، ولا لأن الشاشة مرّرت دالّة بهوية جديدة: نواة تُعاد بلا داعٍ تعيد التحية وتبدأ الدرس من أوله.
  */
 export function useSessionCore({
   loaded,
@@ -212,6 +212,11 @@ export function useSessionCore({
   const askState = useAskState(ask?.flow ?? null);
   const { json: jsonOrigin, media: mediaOrigin } = origins;
   const sessionId = opened.sessionId;
+  /* آخر ما مرّرته الشاشة؛ يُكتب في أثرٍ يسبق أثر النواة فيجده عند أول حدث */
+  const handlers = useRef({ onEvent, onStopping });
+  useEffect(() => {
+    handlers.current = { onEvent, onStopping };
+  });
 
   useEffect(
     () =>
@@ -233,16 +238,16 @@ export function useSessionCore({
           event: (event) => {
             if (event.type === "resume-point") latest.current = { ...latest.current, resume: event.resume };
             else if (event.type === "pace") latest.current = { ...latest.current, pace: event.pace };
-            onEvent(event);
+            handlers.current.onEvent(event);
           },
           bind: (s) => time.bind(s),
           ask: setAsk,
           signedOut: () => signIn.current(),
-          stopping: onStopping,
+          stopping: () => handlers.current.onStopping(),
         },
       ),
     // `chapterNo` يتبع `courseSlug`: فصل آخر نواة أخرى
-    [svg, progress, loaded, playback, language, jsonOrigin, mediaOrigin, courseSlug, chapterNo, onEvent, onStopping, time, attempt, sessionId, explainThis, signIn],
+    [svg, progress, loaded, playback, language, jsonOrigin, mediaOrigin, courseSlug, chapterNo, time, attempt, sessionId, explainThis, signIn],
   );
 
   const retry = useCallback(() => {

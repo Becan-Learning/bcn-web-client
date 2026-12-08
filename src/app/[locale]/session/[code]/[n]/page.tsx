@@ -2,7 +2,7 @@ import { localize } from "@/i18n/localized";
 import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { SessionView } from "@/components/session/session-view";
 import { getCourse, getEnrollments } from "@/lib/auth/courses";
@@ -15,6 +15,13 @@ import { getAllowance } from "@/lib/allowance/server";
 import { minutesLeft, nearlyOut, startDecision } from "@/lib/allowance/rules";
 import { usedUpQuota } from "@/lib/allowance/presentation";
 import { SessionComingSoon, SessionUsedUp } from "@/components/session/session-start";
+
+/* `viewport-fit=cover`: شاشة الحصة تمتدّ تحت الحافة المحزّزة وشريط الإيماءات، فتصير `env(safe-area-inset-*)` التي تحشو بها (الشريط
+   العلوي والسفلي والسبورة بملء الشاشة) أرقامًا حقيقية بدل الصفر. على هذا المسار وحده: بقية الصفحات لا تحشو بها، فتبقى داخل
+   المنطقة الآمنة كما يضعها المتصفح. */
+export const viewport: Viewport = {
+  viewportFit: "cover",
+};
 
 export async function generateMetadata(
   props: PageProps<"/[locale]/session/[code]/[n]">,

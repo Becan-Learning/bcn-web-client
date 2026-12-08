@@ -11,6 +11,7 @@ import { ContentNotFoundError } from "@/lib/session/content";
 import { openSession } from "@/lib/session/open-session";
 import { MicError } from "@/lib/session/tutor-room";
 import { markTourSeen } from "@/lib/session/tour";
+import { playback as playbackSnapshot } from "@/lib/session/fixtures/snapshot-fixture";
 import { SessionView } from "./session-view";
 import { createPlayback, loadChapterFiles, releasePlayback, startPlayback } from "./play-session";
 
@@ -115,15 +116,20 @@ function mount(locale: "ar" | "en" = "ar", minutesRemaining: number | null = nul
 }
 
 const playback = { audio: {}, clock: {} } as never;
-/** زرّ فتح الفهرس في عمود الفهرس (من 768px)؛ الكبسولة لا تحمل زرّ فهرس، والجوال له زرّ المسار */
-const railToggle = (locale: "ar" | "en" = "en") => {
-  const t = (locale === "ar" ? ar : en).Session;
-  return within(screen.getByRole("navigation", { name: t.outlineList })).getByRole("button", { name: t.openOutline });
-};
-const trackToggle = (locale: "ar" | "en" = "en") => {
-  const t = (locale === "ar" ? ar : en).Session;
-  return screen.getAllByRole("button", { name: t.openOutline }).find((b) => !screen.getByRole("navigation", { name: t.outlineList }).contains(b))!;
-};
+/** مقاس الشاشة كما يقرؤه `useArrangement`: `compact` (الافتراضي) و`wide` و`board` (جوال مقلوب أفقيًا). يُبدَّل أثناء الاختبار فيصل الحدث */
+function stubViewport(initial: "compact" | "wide" | "board") {
+  let current = initial;
+  const listeners = new Set<() => void>();
+  const matches = (query: string) => (query.includes("height < 30rem") ? current === "board" : query.includes("width >= 64rem") ? current === "wide" : false);
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() { return matches(query); },
+    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+  }));
+  return { set: (next: typeof initial) => { current = next; act(() => { for (const listener of [...listeners]) listener(); }); } };
+}
+/** زرّ الفهرس: في الشريط السفلي على `compact`، وفي عمود الفهرس على `wide` */
+const outlineButton = (locale: "ar" | "en" = "en") => screen.getByRole("button", { name: (locale === "ar" ? ar : en).Session.outline });
 const stageOf = (container: HTMLElement) => container.querySelector('svg[data-tour="stage"]') as SVGSVGElement;
 
 /** ما يشرحه كل موضوع من السلايدات، بمفتاح `درس/موضوع`؛ يُصفَّر قبل كل اختبار */
@@ -134,6 +140,8 @@ const lessonFile = (slug: string, topics: string[]) => ({
 });
 /** فصل من درسين؛ مواضيع الدرس الثاني من `lesson.json` عبر محمِّل إصداره كما تقرؤه النواة */
 const loaded = {
+  /* نسبة المسرح من المحرّك نفسه: تُقرأ من وحدته المحمَّلة */
+  stage: { STAGE_W: 1000, STAGE_H: 750 },
   chapter: { format: 3, course_id: "calc", chapter_id: "ch_3", lessons: [
     { slug: "one", release: "R-one", title: { ar: "درس one", en: "Lesson one" } },
     { slug: "two", release: "R-two", title: { ar: "درس two", en: "Lesson two" } },
@@ -265,31 +273,33 @@ describe("opening a Session", () => {
     await waitFor(() => expect(session.greet).toHaveBeenCalled());
     emit(snapshot({ phase: "topic" }));
     const svg = stageOf(container);
-    const frame = svg.parentElement!;
-    /* the frame is the bordered, rounded box; the svg inside is stretched over it and takes the Stage's background colour */
+    const host = svg.parentElement!;
+    const frame = host.parentElement!;
+    /* the frame is the bordered, rounded box with the engine's ratio; the host fills it and the svg inside is stretched over it
+       and takes the Stage's background colour */
     expect(frame.className).toContain("rounded-lg");
     expect(frame.className).toContain("border-line");
-    expect(frame.className).toContain("[&>svg]:bg-[var(--c-bg)]");
-    expect(frame.className).toContain("md:flex-1");
+    expect(frame.className).toContain("[aspect-ratio:var(--stage-ratio,4/3)]");
+    expect(host.className).toContain("absolute inset-0");
+    expect(host.className).toContain("[&>svg]:bg-[var(--c-bg)]");
     expect(frame.className).not.toMatch(/aspect-\[1000\/560\]/);
     /* the engine overwrites the svg's class at creation: nothing the layout needs lives there */
     expect(svg.getAttribute("class")).toBeNull();
     /* the spoken sentence sits right under the frame and keeps two lines */
     const caption = frame.nextElementSibling as HTMLElement;
-    expect(caption.className).toContain("h-[var(--caption-h)]");
-    expect(frame.parentElement!.className).toContain("calc(2*0.875rem*1.75)");
+    expect(caption.className).toContain("h-[calc(2*0.875rem*1.75)]");
   });
 
-  it("takes the Stage's ratio from the engine's viewBox for the phone frame", async () => {
+  it("takes the Stage's ratio from the engine's own size, for every arrangement of the screen", async () => {
+    vi.mocked(loadChapterFiles).mockResolvedValue({ ...(loaded as object), stage: { STAGE_W: 1200, STAGE_H: 800 } } as never);
     const { session } = fakeSession();
-    vi.mocked(startPlayback).mockImplementation(((_loaded: unknown, options: { svg: SVGSVGElement }) => {
-      options.svg.setAttribute("viewBox", "0 0 1000 750");
-      return session;
-    }) as never);
+    vi.mocked(startPlayback).mockReturnValue(session);
     const { container } = mount();
     await open();
     await waitFor(() => expect(session.greet).toHaveBeenCalled());
-    expect(stageOf(container).parentElement!.style.getPropertyValue("--stage-ratio")).toBe("1000 / 750");
+    const shell = container.querySelector<HTMLElement>('[data-surface="session"]')!;
+    expect(shell.style.getPropertyValue("--stage-ratio")).toBe("1200 / 800");
+    expect(shell.style.getPropertyValue("--stage-aspect")).toBe("1.5");
   });
 
   it("answers a choice Checkpoint from its keyboard button through the core", async () => {
@@ -303,7 +313,7 @@ describe("opening a Session", () => {
     expect(session.answerChoice).toHaveBeenCalledWith("a");
   });
 
-  it("reads the Resume point and Pace back from POST /sessions: the Greeting offers Continue and the Pace selector shows the stored Pace", async () => {
+  it("reads the Resume point and Pace back from POST /sessions: the Greeting offers Continue and the Pace button shows the stored Pace", async () => {
     vi.mocked(openSession).mockResolvedValue({
       kind: "opened",
       session: { ...opened, resume: { lesson: "one", topic: "y", finished: false }, pace: "revision" },
@@ -322,8 +332,9 @@ describe("opening a Session", () => {
     await userEvent.click(await screen.findByRole("button", { name: en.Session.continueFrom }));
     expect(session.continue).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: en.Session.begin })).toBeNull();
-    await userEvent.click(railToggle());
-    expect(screen.getByRole("radio", { name: "Revision" }).getAttribute("aria-checked")).toBe("true");
+    /* وتيرة الجلسة المخزّنة يقولها زرّ الوتيرة في الشريط */
+    await userEvent.click(screen.getByRole("button", { name: en.Session.paceNow.replace("{pace}", en.Session.paceOptions.revision) }));
+    expect((await screen.findByRole("menuitemradio", { name: "Revision" })).getAttribute("aria-checked")).toBe("true");
   });
 
   it("says so when a Jump from the outline fails in the core", async () => {
@@ -335,9 +346,8 @@ describe("opening a Session", () => {
     await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
     await waitFor(() => expect(session.greet).toHaveBeenCalled());
     emit(snapshot({ phase: "topic", lesson: "one", manifest: lessonFile("one", ["a"]) as never, topic: "a" }));
-    await screen.findAllByRole("button", { name: en.Session.openOutline });
-    await userEvent.click(railToggle());
-    await userEvent.click(await screen.findByRole("button", { name: "Topic a" }));
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
+    await userEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: /Topic a/ }));
     expect((await screen.findByRole("alert")).textContent).toBe(en.Session.jumpFailed);
     consoleError.mockRestore();
   });
@@ -352,10 +362,10 @@ describe("opening a Session", () => {
     const manifest = lessonFile("one", ["a", "b"]) as never;
     emit(snapshot({ phase: "topic", lesson: "one", manifest, topic: "a", pace: "revision", topicPace: "standard", back: { lesson: "one", topic: "a" } }));
 
-    await screen.findAllByRole("button", { name: en.Session.openOutline });
-    await userEvent.click(railToggle());
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
     /* مواضيع الدرس الثاني جُلبت بمحمِّل إصداره، ومواضيع الجاري من اللقطة بلا جلب */
     await userEvent.click(await screen.findByRole("button", { name: "Topic y" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const player = (loaded as unknown as { player: { releaseLoader: ReturnType<typeof vi.fn>; loadLesson: ReturnType<typeof vi.fn> } }).player;
     expect(player.releaseLoader).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "chapter-loader" }), "two", "R-two");
     expect(session.jump).toHaveBeenCalledExactlyOnceWith({ lesson: "two", topic: "y" });
@@ -365,8 +375,8 @@ describe("opening a Session", () => {
     await userEvent.click(screen.getByRole("button", { name: en.Session.restartTopic }));
     expect(session.restartTopic).toHaveBeenCalledOnce();
 
-    await userEvent.click(railToggle());
-    await userEvent.click(await screen.findByRole("radio", { name: "Detailed" }));
+    await userEvent.click(screen.getByRole("button", { name: /Explanation pace/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Detailed" }));
     await waitFor(() => expect(session.setPace).toHaveBeenCalledExactlyOnceWith("detailed"));
   });
 
@@ -614,7 +624,8 @@ describe("asking by typing", () => {
     const chatBox = () => screen.getByRole("textbox", { name: ar.Session.ask.label }) as HTMLInputElement;
     const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask }) as HTMLButtonElement;
     const sendButton = () => screen.getByRole("button", { name: ar.Session.ask.send }) as HTMLButtonElement;
-    const status = () => within(screen.getByRole("group", { name: ar.Session.controls })).getByRole("status");
+    /* حالة «اسأل» في لوح المحادثة ما دام مفتوحًا (يغطّي الشريط على `compact`) */
+    const status = () => within(screen.getByRole("region", { name: ar.Session.chat })).getByRole("status");
     const awaitingCheckpoint = {
       phase: "checkpoint", topic: "a", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
       checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [{ key: "a", text: "A" }] },
@@ -650,7 +661,7 @@ describe("asking by typing", () => {
 
       await userEvent.click(screen.getByRole("button", { name: ar.Session.continue }));
       expect(session.continue).toHaveBeenCalledOnce();
-      expect((railToggle("ar") as HTMLButtonElement).disabled).toBe(false);
+      expect((outlineButton("ar") as HTMLButtonElement).disabled).toBe(false);
     });
 
     it("says the cap in English too", async () => {
@@ -664,7 +675,7 @@ describe("asking by typing", () => {
       await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
       const box = await screen.findByRole("textbox", { name: en.Session.ask.label });
       expect((box as HTMLInputElement).disabled).toBe(true);
-      expect(within(screen.getByRole("group", { name: en.Session.controls })).getByRole("status").textContent).toBe(en.Session.ask.blocked.live_answers_used_up);
+      expect(within(screen.getByRole("region", { name: en.Session.chat })).getByRole("status").textContent).toBe(en.Session.ask.blocked.live_answers_used_up);
     });
 
     it("ignores a tap on the Stage at the cap: no Discussion that cannot be answered", async () => {
@@ -758,8 +769,8 @@ describe("asking by typing", () => {
       rooms.mic.mockReset().mockImplementation(async () => { order.push("mic captured"); return track; });
     });
     const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask });
-    /** منطقة حالة الصندوق (الشريط العلوي له منطقة حالة أخرى) */
-    const status = () => within(screen.getByRole("group", { name: ar.Session.controls })).getByRole("status");
+    /** منطقة حالة «اسأل» في لوح المحادثة (للشريط ولغيره مناطق حالة أخرى) */
+    const status = () => within(screen.getByRole("region", { name: ar.Session.chat })).getByRole("status");
 
     it("captures the mic and calls the tutor inside the press, shows getting ready, and opens the mic only after open", async () => {
       const { session } = await openTopic();
@@ -1066,12 +1077,17 @@ describe("Session time", () => {
     await waitFor(() => expect(timeClient.end).toHaveBeenCalledExactlyOnceWith("s1", "student"));
   });
 
-  it("shows the time left only in the last five minutes", async () => {
+  it("shows the time left in whole minutes from the start of the Session, rounding up, and nothing once it is zero", async () => {
     const { emit } = await mountPlaying();
     emit(snapshot({ secondsLeft: 900 }));
-    expect(screen.queryByText(/باقي في هذي الحصة/)).toBeNull();
+    /* الرقم في وسم بارز داخل الجملة: الشريط العلوي يحمل الصيغتين القصيرة والطويلة وCSS يُظهر إحداهما */
+    expect(screen.getAllByText("15 دقيقةً").length).toBeGreaterThan(0);
     emit(snapshot({ secondsLeft: 61 }));
-    expect(screen.getByText(/باقي في هذي الحصة دقيقتين/)).toBeTruthy();
+    expect(screen.getAllByText("دقيقتين").length).toBeGreaterThan(0);
+    expect(screen.queryByText("15 دقيقةً")).toBeNull();
+    emit(snapshot({ secondsLeft: 0 }));
+    expect(screen.queryByText("دقيقتين")).toBeNull();
+    expect(screen.queryByText(/دقيق/)).toBeNull();
   });
 
   it("sends one more heartbeat when the page is hidden, and no end", async () => {
@@ -1408,62 +1424,80 @@ describe("the classic layout around the Stage", () => {
     expect(screen.getByRole("log", { name: en.Session.ask.transcript })).toBe(log);
   });
 
-  it("gives the whole lower half to the chat on a phone while it is open, and brings the slides back after", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener: () => {}, removeEventListener: () => {} }));
+  it("covers the slides and the bar with the chat sheet on a compact screen while it is open, and brings them back after", async () => {
     const { emit } = await playing();
     emit(inTopic());
+    expect(screen.getByText(en.Session.Slides.none).closest("[inert]")).toBeNull();
     await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
     expect(screen.getByRole("region", { name: en.Session.chat })).toBeTruthy();
-    expect(screen.queryByText(en.Session.Slides.none)).toBeNull();
+    /* ما تحت السبورة خارج التركيز وشجرة الوصول ما دامت الورقة تغطّيه */
+    expect(screen.getByText(en.Session.Slides.none).closest("[inert]")).not.toBeNull();
+    expect(screen.getByRole("group", { name: en.Session.controls }).closest("[inert]")).not.toBeNull();
     await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
-    expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
+    expect(screen.getByText(en.Session.Slides.none).closest("[inert]")).toBeNull();
+    expect(screen.getByRole("group", { name: en.Session.controls }).closest("[inert]")).toBeNull();
   });
 
-  it("closes the outline when the width crosses 768px instead of reopening it in the other shape", async () => {
-    let phone = false;
-    const listeners = new Set<() => void>();
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      get matches() { return query.includes("max-width") ? phone : false; },
-      addEventListener: (_: string, l: () => void) => listeners.add(l),
-      removeEventListener: (_: string, l: () => void) => listeners.delete(l),
-    }));
+  it("keeps the slides beside the chat on a wide screen, as a card under it, and the bar still reachable", async () => {
+    stubViewport("wide");
+    const { emit } = await playing();
+    emit(inTopic({ slide: { file: "revenue.pdf", page: 3 } }));
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
+    expect(screen.getByRole("region", { name: en.Session.chat })).toBeTruthy();
+    expect(screen.getByTestId("slides-pdf")).toBeTruthy();
+    expect(screen.getByRole("group", { name: en.Session.controls }).closest("[inert]")).toBeNull();
+  });
+
+  it("closes the outline when the arrangement changes instead of reopening it in the other shape", async () => {
+    const viewport = stubViewport("compact");
     const { emit } = await playing();
     emit(inTopic());
-    await screen.findAllByRole("button", { name: en.Session.openOutline });
-    await userEvent.click(railToggle());
-    expect(screen.getByRole("region", { name: en.Session.outlineTitle })).toBeTruthy();
-    act(() => { phone = true; for (const l of [...listeners]) l(); });
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
+    expect(screen.getByRole("dialog", { name: en.Session.outlineTitle })).toBeTruthy();
+    viewport.set("wide");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("region", { name: en.Session.outlineTitle })).toBeNull();
-    expect(trackToggle().getAttribute("aria-expanded")).toBe("false");
+    expect(outlineButton().getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("has no outline button in the bar, and opens the outline from the rail's own expand, folding back to it", async () => {
+  it("opens the outline as a sheet from the bar's Outline button on a compact screen, giving focus back to it on close", async () => {
     const { emit } = await playing();
     emit(inTopic());
-    await screen.findAllByRole("button", { name: en.Session.openOutline });
-    const bar = screen.getByRole("group", { name: en.Session.controls });
-    expect(within(bar).queryByRole("button", { name: en.Session.openOutline })).toBeNull();
+    const button = await screen.findByRole("button", { name: en.Session.outline });
+    expect(screen.queryByRole("navigation", { name: en.Session.outlineList })).toBeNull();
+    await userEvent.click(button);
+    expect(screen.getByRole("dialog", { name: en.Session.outlineTitle })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: en.Session.outlineTitle })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("has no outline button in the bar on a wide screen, and opens the outline from the rail's own button, folding back to it", async () => {
+    stubViewport("wide");
+    const { emit } = await playing();
+    emit(inTopic());
+    const bar = await screen.findByRole("group", { name: en.Session.controls });
     expect(within(bar).queryByRole("button", { name: en.Session.outline })).toBeNull();
-    /* زرّ العمود (من 768px) وزرّ المسار (الجوال) كلاهما في الشجرة؛ CSS يُظهر واحدًا */
-    expect(screen.getAllByRole("button", { name: en.Session.openOutline })).toHaveLength(2);
-    const rail = railToggle();
+    const rail = within(screen.getByRole("navigation", { name: en.Session.outlineList })).getByRole("button", { name: en.Session.outline });
     await userEvent.click(rail);
     expect(screen.getByRole("region", { name: en.Session.outlineTitle })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: en.Session.closeOutline }));
     expect(screen.queryByRole("region", { name: en.Session.outlineTitle })).toBeNull();
-    expect(document.activeElement).toBe(railToggle());
   });
 
-  it("opens the outline as a sheet on a phone from the track of the Lessons", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width"), addEventListener: () => {}, removeEventListener: () => {} }));
+  it("folds the floating outline on Escape and gives focus back to the rail's button", async () => {
+    stubViewport("wide");
     const { emit } = await playing();
     emit(inTopic());
-    await screen.findAllByRole("button", { name: en.Session.openOutline });
-    await userEvent.click(trackToggle());
-    expect(screen.getByRole("dialog", { name: en.Session.outlineTitle })).toBeTruthy();
+    const rail = await screen.findByRole("button", { name: en.Session.outline });
+    rail.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByRole("region", { name: en.Session.outlineTitle })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("region", { name: en.Session.outlineTitle })).toBeNull();
+    expect(document.activeElement).toBe(rail);
   });
 
   it("shows a pointer over a tappable part of the Stage for a mouse only, and clears it on leave", async () => {
@@ -1557,10 +1591,11 @@ describe("the classic layout around the Stage", () => {
   });
 
   it.each(["ar", "en"] as const)("lays the rail, the Stage and the slides in the page's direction in %s, with no fixed direction on the layout", async (locale) => {
+    stubViewport("wide");
     const { emit, view } = await playing(locale);
     emit(inTopic());
     const t = (locale === "ar" ? ar : en).Session;
-    await screen.findAllByRole("button", { name: t.openOutline });
+    await screen.findByRole("navigation", { name: t.outlineList });
     const main = view.container.querySelector("main")!;
     expect(main.hasAttribute("dir")).toBe(false);
     for (const element of main.querySelectorAll("div, aside, nav, section")) expect(element.hasAttribute("dir")).toBe(false);
@@ -1571,3 +1606,70 @@ describe("the classic layout around the Stage", () => {
   });
 });
 
+describe.each(["compact", "wide", "board"] as const)("the %s arrangement of a playing Session", (arrangement) => {
+  beforeEach(() => {
+    stubViewport(arrangement);
+  });
+
+  async function playing() {
+    const fake = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(fake.session);
+    const view = mount("en");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
+    await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
+    return { ...fake, view };
+  }
+  const lesson = lessonFile("one", ["a", "b"]) as never;
+  const speaking = () =>
+    snapshot({ phase: "topic", lesson: "one", topic: "a", manifest: lesson, playback: playbackSnapshot({ playing: true, positionMs: 2_000 }) });
+  const silent = () => snapshot({ phase: "topic", lesson: "one", topic: "a", manifest: lesson });
+  const anchor = (view: { container: HTMLElement }, name: string) => view.container.querySelector(`main [data-tour="${name}"]`);
+
+  it("has the anchors the first-time tour points at: the Ask button, the Stage, the Pause button and the bar", async () => {
+    const { emit, view } = await playing();
+    emit(speaking());
+    await screen.findByRole("button", { name: en.Session.pause });
+    expect(anchor(view, "ask")?.querySelector("button[data-tool='ask']")).not.toBeNull();
+    expect(anchor(view, "stage")).not.toBeNull();
+    expect(anchor(view, "pause")).toBe(screen.getByRole("button", { name: en.Session.pause }));
+    expect(anchor(view, "controls")).toBe(screen.getByRole("group", { name: en.Session.controls }));
+  });
+
+  it("points the tour's Pause step at the bar when nothing can be paused", async () => {
+    const { emit, view } = await playing();
+    emit(silent());
+    await screen.findByRole("button", { name: en.Session.ask.open });
+    expect(anchor(view, "pause")).toBeNull();
+    expect(anchor(view, "controls")).not.toBeNull();
+  });
+
+  it("opens the chat from Ask with focus in the text box, and Escape closes it and gives focus back to Ask", async () => {
+    const { session, emit } = await playing();
+    emit(speaking());
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
+    const panel = screen.getByRole("region", { name: en.Session.chat });
+    expect(document.activeElement).toBe(within(panel).getByRole("textbox", { name: en.Session.ask.label }));
+    expect(session.ask).toHaveBeenCalledOnce();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
+    const ask = screen.getByRole("button", { name: en.Session.ask.open });
+    expect(document.activeElement).toBe(ask);
+    expect(ask.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("closes the chat from its own close button and gives focus back to Ask too", async () => {
+    const { emit } = await playing();
+    emit(speaking());
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
+    await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
+    expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.ask.open }));
+  });
+
+  it("says the one h1 the Topic's title whatever the arrangement", async () => {
+    const { emit } = await playing();
+    emit(speaking());
+    await screen.findByRole("button", { name: en.Session.ask.open });
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Topic a"]);
+  });
+});

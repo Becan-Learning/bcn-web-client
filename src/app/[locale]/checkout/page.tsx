@@ -33,6 +33,13 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
   const { locale } = await props.params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
+  /* ⚠️ **تُقرأ `searchParams` أولًا، قبل أي `return`، عمدًا.** هذا ما
+     يجعل المسار ديناميكيًّا (ƒ) دائمًا. لو قُرئت بعد الخروج المبكّر
+     عند تعذّر `getPlans` لرأى Next أثناء البناء — والخادم متوقّف —
+     صفحة بلا قراءة طلب فبنى صفحة الخطأ ثابتةً، وخُدم كلُّ زائر
+     `/checkout?plan=…` بها (وإعادة المحاولة تعيد المخزَّنة نفسها) حتى
+     النشر التالي. فنمط الرسم لا يُترك لحال الخادم وقت البناء. */
+  const sp = await props.searchParams;
   const [t, facts, result] = await Promise.all([
     getTranslations("Checkout"),
     getTranslations("PlanFacts"),
@@ -61,7 +68,6 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
     );
   }
 
-  const sp = await props.searchParams;
   const raw = Array.isArray(sp.plan) ? sp.plan[0] : sp.plan;
   const plan = planById(result.plans, raw ?? "");
 

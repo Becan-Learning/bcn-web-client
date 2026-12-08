@@ -14,6 +14,11 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Reference projects kept for porting, not part of the app.
     "ref/**",
+    // Agent tooling (vendored skill scripts), not app code.
+    ".agents/**",
+    ".claude/**",
+    ".opencode/**",
+    ".codex/**",
   ]),
 ]);
 

@@ -9,11 +9,12 @@
 
 كانا يجيبان 404 (المزلق 18: المنقوط يخرج من `proxy.ts` فيُوجَّه إلى `[locale]` ويرمي `notFound()`). صارا ملفّي بيانات وصفية `src/app/robots.ts` و`src/app/sitemap.ts` (`MetadataRoute`)؛ ومسارهما أخصّ من `[locale]` فيسبقه، ولا `/en/robots.txt` (يبقى 404).
 
-- **الأصل من الطلب لا من متغيّر بيئة:** `src/lib/seo/origin.ts` (`originOf`) يأخذ البروتوكول من `x-forwarded-proto` (أول قيمة؛ وإلا `https`، و`http` لـ`localhost`/`127.0.0.1`) والمضيف من `x-forwarded-host` ثم `host`، ولا يقبل إلا `مضيف[:منفذ]` عاديًّا (حروف وأرقام ونقاط وشرطات). قيمة معيبة لا تُكتب في المخرَج أبدًا: تُجرَّب الترويسة التالية، فإن لم تصلح أيٌّ منها خرج robots بلا سطر `Sitemap:` وخرجت الخريطة فارغة. وقراءة `headers()` تجعل الملفّين يُرسمان عند كل طلب (`ƒ` في جدول البناء)؛ مقبول، ولا يمسّ `pnpm check:static` (يفحص مسارات `[locale]` فقط).
+- **الأصل من الطلب لا من متغيّر بيئة:** `src/lib/seo/origin.ts` (`originOf`) يأخذ المضيف من `x-forwarded-host` ثم `host` (أول قيمة في قائمة بفواصل)، والبروتوكول `https` دائمًا عدا `localhost`/`127.0.0.1` (`http`). **`x-forwarded-proto` لا يُقرأ:** Next يملؤه بنفسه حين يغيب (`base-server.js`: `??= isHttps ? "https" : "http"`)، فخلف وسيط TLS لا يرسله كانت الروابط تخرج `http` وتُرفض، ولا يقبل إلا `مضيف[:منفذ]` عاديًّا (حروف وأرقام ونقاط وشرطات). قيمة معيبة لا تُكتب في المخرَج أبدًا: تُجرَّب الترويسة التالية، فإن لم تصلح أيٌّ منها خرج robots بلا سطر `Sitemap:` وخرجت الخريطة فارغة. وقراءة `headers()` تجعل الملفّين يُرسمان عند كل طلب (`ƒ` في جدول البناء)؛ مقبول، ولا يمسّ `pnpm check:static` (يفحص مسارات `[locale]` فقط).
 - **robots.txt:** يسمح بكل شيء عدا `/home` و`/session/` و`/settings` و`/checkout` (يشمل `/checkout/result`) بالعربية وتحت `/en`، و`/api/` و`/cdn/` بلا بادئة. `/settings` بلا شرطة أخيرة ليشمل صفحة الإعدادات الرئيسة (تتطلب دخولًا).
 - **sitemap.xml:** كل مسار في `SITEMAP_PATHS` (`src/lib/seo/sitemap-paths.ts`) مرتين (عربية بلا بادئة، وإنجليزية تحت `/en`) وفي كلٍّ `xhtml:link` للّغتين، بلا `lastModified` ولا غيره. فيها الصفحات الثابتة في `MUST_BE_STATIC` عدا ما في `EXCLUDED_STATIC` (`/maintenance` · `/status` · `/request/sent`) مع `/plans` و`/courses`: كلتاهما تقرآن من الخادم قراءةً عامّة (`/plans` و`/courses` بلا كوكي، وتُخزَّنان خمس دقائق) فيراهما الزائر بلا دخول. خارجها `/sign-in` و`/join` (لا محتوى) و`/c/[code]` (لا نداء للخادم من الخريطة) وصفحات الحساب (`forgot-password` · `reset-password` · `two-factor` · `verify-email`).
-- **الحارس** `src/lib/seo/sitemap-paths.test.ts`: لكل مسار في الخريطة `page.tsx` تحت `src/app/[locale]/` (مجموعات `(…)` لا تظهر في الرابط)، ولكل مسار في `MUST_BE_STATIC` مكانٌ في الخريطة أو في `EXCLUDED_STATIC` بسبب مكتوب. فمن أضاف صفحة ثابتة جديدة اضطُرّ إلى القرار.
-- **اختبره على `pnpm start` لا في `dev`:** `curl -i` على `/robots.txt` و`/sitemap.xml` بـ`Host` و`X-Forwarded-Host` و`X-Forwarded-Proto`، وتأكّد أن مضيفًا معيبًا (`evil.example/path?x` · `a<b>.example`) لا يظهر، وأن `/en/robots.txt` و`/nope.txt` يبقيان 404 لا 500.
+- **الحارس** `src/lib/seo/sitemap-paths.test.ts`: لكل مسار في الخريطة `page.tsx` تحت `src/app/[locale]/` (مجموعات `(…)` لا تظهر في الرابط)، وليس مسارًا ديناميكيًّا (`[…]`) ولا تحت `PRIVATE_PREFIXES` (ما يمنعه `robots.ts`)، ولكل مسار في `MUST_BE_STATIC` مكانٌ في الخريطة أو في `EXCLUDED_STATIC` بسبب مكتوب. فمن أضاف صفحة ثابتة جديدة اضطُرّ إلى القرار.
+- **حدّ معروف:** `/plans` في الخريطة، وحين يتوقف الخادم تجيب **200** ببطاقة خطأ بلا `noindex` (سلوك قديم؛ `/courses` تجيب 500)، فقد يفهرس زاحفٌ بطاقة الخطأ. وخريطة بلا مضيف صالح `<urlset>` فارغ (لا يصحّ بمخطط sitemaps.org؛ لا يحدث إلا محليًّا بمضيف IPv6).
+- **اختبره على `pnpm start` لا في `dev`:** `curl -i` على `/robots.txt` و`/sitemap.xml` بـ`Host` و`X-Forwarded-Host`، وتأكّد أن مضيفًا معيبًا (`evil.example/path?x` · `a<b>.example`) لا يظهر، وأن `/en/robots.txt` و`/nope.txt` يبقيان 404 لا 500.
 
 ## الرسائل تصل المتصفّح بالمقطع لا كلُّها · 2026-12-08
 
@@ -1799,8 +1800,8 @@ CSS لا Motion (المزلق 12)، و`prefers-reduced-motion` يثبّته عل
     وتطيل الفحص. لا تُرجعها.
 
 18. **قراءة لغة الطلب في مسار الـ404 لمسار `[locale]` مُسبَق البناء تحوّل المسارات المنقوطة
-    المجهولة إلى 500.** المسارات ذات النقطة (`/robots.txt` · `/sitemap.xml` ·
-    `/wp-login.php` · `/foo.bar`) يستثنيها `proxy.ts`، فتُوجَّه بـ`[locale]=robots.txt`.
+    المجهولة إلى 500.** المسارات ذات النقطة (`/nope.txt` · `/wp-login.php` · `/foo.bar`؛ و`/robots.txt`
+    و`/sitemap.xml` صار لهما مسار منذ 2026-12-09) يستثنيها `proxy.ts`، فتُوجَّه بـ`[locale]=nope.txt`.
     وما دام `[locale]` مُسبَق البناء فهذا يُرسم عند الطلب **رسمًا ثابتًا**؛ والتخطيط يرمي
     `notFound()` فيحسب Next `generateMetadata` لـ`[locale]/not-found.tsx`، وفيه
     `getTranslations("NotFound")` بلا لغة تقرأها من الترويسات، فيرمي «Page changed from
@@ -1808,7 +1809,7 @@ CSS لا Motion (المزلق 12)، و`prefers-reduced-motion` يثبّته عل
     صريحة من `params` (الافتراضية للمجهولة) في `not-found.tsx`، و**لا `notFound()` في
     `generateMetadata` التخطيط** (يرجع `{}`) وإلا سقط عنوان الـ404 كلّه لأن Next يعيد
     استدعاء مخطط التخطيط بنمط الـ404 فيرمي ثانيةً. اختبرها بعد أي لمسة في مسار الـ404
-    بـ`curl -s -o /dev/null -w "%{http_code}" /robots.txt /foo.bar /foo.bar/terms` على
+    بـ`curl -s -o /dev/null -w "%{http_code}" /nope.txt /foo.bar /foo.bar/terms` على
     `pnpm start` (يتعذّر كشفها في وضع `dev` وفي الاختبارات و`check:static`).
 
 19. **قراءة طلب في فرع واحد تجعل نمط رسم المسار تابعًا لحال الخادم وقت البناء.**

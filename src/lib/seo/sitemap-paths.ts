@@ -20,3 +20,7 @@ export const EXCLUDED_STATIC = {
   "/status": "حالة الخدمة لحظية فلا تُفهرَس",
   "/request/sent": "شاشة ما بعد إرسال النموذج",
 } as const;
+
+/* ما يُمنع على الزاحف في `robots.ts`: ما يتطلّب دخولًا أو يخصّ الدفع. بلا بادئة لغة؛ المطابقة بالبادئة، فـ`/settings` بلا شرطة
+   أخيرة يشمل صفحة الإعدادات الرئيسة، و`/checkout` يشمل `/checkout/result`. هنا لا في `robots.ts` ليمنع الحارس دخول أيٍّ منها الخريطة. */
+export const PRIVATE_PREFIXES = ["/home", "/session/", "/settings", "/checkout"] as const;

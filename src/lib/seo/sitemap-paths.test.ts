@@ -1,10 +1,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { EXCLUDED_STATIC, SITEMAP_PATHS } from "./sitemap-paths";
+import { EXCLUDED_STATIC, PRIVATE_PREFIXES, SITEMAP_PATHS } from "./sitemap-paths";
 
 /* الحارس: خريطة الموقع لا تتقادم بصمت.
    (١) كل مسار فيها له `page.tsx` تحت `src/app/[locale]/`.
+   وليس مسارًا ديناميكيًّا (`[…]`) ولا تحت ما يمنعه `robots.ts`.
    (٢) كل صفحة في `MUST_BE_STATIC` (`scripts/check-static.mjs`) إمّا في الخريطة وإمّا في `EXCLUDED_STATIC` بسبب
    مكتوب؛ فمن أضاف صفحةً ثابتة اضطُرّ إلى القرار. */
 
@@ -41,6 +42,15 @@ describe("sitemap paths", () => {
 
   it("has a page.tsx for every sitemap path", () => {
     expect([...SITEMAP_PATHS].filter((path) => !pages.has(path))).toEqual([]);
+  });
+
+  it("lists no dynamic route: a bracketed segment would be written to the sitemap as it is", () => {
+    expect([...SITEMAP_PATHS].filter((path) => /[[\]]/.test(path))).toEqual([]);
+  });
+
+  it("lists nothing robots.txt disallows", () => {
+    const paths: readonly string[] = SITEMAP_PATHS;
+    expect(paths.filter((path) => PRIVATE_PREFIXES.some((prefix) => path.startsWith(prefix)))).toEqual([]);
   });
 
   it("has no duplicates and no overlap with the exclusions", () => {

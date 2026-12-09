@@ -20,13 +20,13 @@ function hostOf(headers: HeaderGetter): string | null {
   return null;
 }
 
-/* `null` حين لا مضيف صالح: يُترك سطر `Sitemap:` وتُترك الخريطة فارغة بدل تخمين. */
+/* `null` حين لا مضيف صالح: يُترك سطر `Sitemap:` وتُترك الخريطة فارغة بدل تخمين.
+   البروتوكول `https` دائمًا عدا المضيف المحلي: `x-forwarded-proto` لا يُعتمد عليه، لأن Next يملؤه بنفسه حين يغيب
+   (`http` خلف وسيط TLS لا يرسله)، وخريطة تُخدَم بـ`https` وتعدّ روابط `http` تُرفض. */
 export function originOf(headers: HeaderGetter): string | null {
   const host = hostOf(headers);
   if (host === null) return null;
   const hostname = host.replace(/:\d+$/, "");
   const local = hostname === "localhost" || hostname === "127.0.0.1";
-  const forwarded = first(headers.get("x-forwarded-proto")).toLowerCase();
-  const protocol = forwarded === "http" || forwarded === "https" ? forwarded : local ? "http" : "https";
-  return `${protocol}://${host}`;
+  return `${local ? "http" : "https"}://${host}`;
 }

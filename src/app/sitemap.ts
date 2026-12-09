@@ -14,7 +14,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return SITEMAP_PATHS.flatMap((path) => {
     const ar = `${origin}${arabic(path)}`;
     const en = `${origin}${english(path)}`;
-    const alternates = { languages: { ar, en } };
+    /* `x-default` العربية: كما في ترويسة `Link` التي يضعها next-intl على الصفحات نفسها */
+    const alternates = { languages: { ar, en, "x-default": ar } };
     return [{ url: ar, alternates }, { url: en, alternates }];
   });
 }

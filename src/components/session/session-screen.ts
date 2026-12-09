@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from "react";
-import type { ChapterLesson, Lang, LessonTopic, SessionSnapshot } from "@becan/player";
+import { titleIn, type ChapterLesson, type Lang, type LessonTopic, type SessionSnapshot } from "@becan/player";
 import { offersContinue, type Phase, type ProgressFeed } from "@/lib/session/screen-snapshot";
 import type { SlidePage } from "@/lib/session/slides";
 import type { ControlsProps } from "./session-controls";
@@ -135,7 +135,7 @@ export function screenPlace(snapshot: SessionSnapshot | null, lessons: readonly 
   return {
     lesson: lessonIndex < 0 ? null : lessonIndex + 1,
     topic: topicEntry ? { number: topicIndex + 1, total: topics.length } : null,
-    title: topicEntry?.title[lang] ?? snapshot?.manifest?.title[lang] ?? null,
+    title: topicEntry ? titleIn(topicEntry.title, lang, topicEntry.slug) : snapshot?.manifest ? titleIn(snapshot.manifest.title, lang, snapshot.manifest.lesson) : null,
     topicEntry,
   };
 }

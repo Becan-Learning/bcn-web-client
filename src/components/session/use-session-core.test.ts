@@ -66,7 +66,7 @@ function setup(over: Partial<CoreSetup> = {}): CoreSetup {
     origins: { json: "/cdn", media: "https://cdn.example.com" },
     courseSlug: "calc",
     sessionId: "s1",
-    from: { pace: "standard", resume: null, liveAnswers: { cap: 10, used: 0 } },
+    from: { pace: "standard", paces: ["detailed", "standard", "revision"], resume: null, liveAnswers: { cap: 10, used: 0 } },
     explainThis: { ar: "اشرح", en: "Explain" },
     ...over,
   };
@@ -113,7 +113,7 @@ describe("startSessionCore", () => {
   });
 
   it("starts the Session from where it is told, on the Session's own audio clock and svg, in the Explanation language", () => {
-    const from = { pace: "detailed" as const, resume: { lesson: "l1", topic: "t2", finished: false }, liveAnswers: { cap: 10, used: 3 } };
+    const from = { pace: "detailed" as const, paces: ["detailed", "standard"] as ("detailed" | "standard")[], resume: { lesson: "l1", topic: "t2", finished: false }, liveAnswers: { cap: 10, used: 3 } };
     const made = setup({ from, language: "English" });
     startSessionCore(made, listeners());
     expect(vi.mocked(startPlayback).mock.calls[0]).toEqual([made.loaded, expect.objectContaining({
@@ -160,7 +160,7 @@ describe("startSessionCore", () => {
 });
 
 describe("useSessionCore", () => {
-  const opened = { sessionId: "s1", grantedSeconds: 1500, secondsLeft: 1500, sessionLimit: "session" as const, liveAnswers: { cap: 10, used: 0 }, resume: null, pace: "standard" as const };
+  const opened = { sessionId: "s1", grantedSeconds: 1500, secondsLeft: 1500, sessionLimit: "session" as const, liveAnswers: { cap: 10, used: 0 }, resume: null, pace: "standard" as const, paces: ["detailed", "standard", "revision"] as ("detailed" | "standard" | "revision")[] };
   function mount(onEvent = vi.fn()) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     const progress = createProgressFeed();
@@ -182,7 +182,7 @@ describe("useSessionCore", () => {
 
   it("starts from the opened Session, and passes every event on after keeping the Resume point and the Pace", () => {
     const { result, onEvent } = mount();
-    expect(vi.mocked(startPlayback).mock.calls[0]![1].opened).toEqual({ pace: "standard", resume: null, liveAnswers: opened.liveAnswers });
+    expect(vi.mocked(startPlayback).mock.calls[0]![1].opened).toEqual({ pace: "standard", paces: opened.paces, resume: null, liveAnswers: opened.liveAnswers });
     const event = { type: "resume-point", resume: { lesson: "l1", topic: "t4", finished: false } } as SessionEvent;
     act(() => eventsOf(0)(event));
     expect(onEvent).toHaveBeenCalledWith(event);
@@ -202,7 +202,7 @@ describe("useSessionCore", () => {
     expect(result.current.snapshot).toBeNull();
     expect(session.dispose).toHaveBeenCalledTimes(1);
     const second = vi.mocked(startPlayback).mock.calls[1]![1];
-    expect(second.opened).toEqual({ pace: "detailed", resume: { lesson: "l1", topic: "t4", finished: false }, liveAnswers: opened.liveAnswers });
+    expect(second.opened).toEqual({ pace: "detailed", paces: opened.paces, resume: { lesson: "l1", topic: "t4", finished: false }, liveAnswers: opened.liveAnswers });
     expect(second.clock).toBe(first.clock);
     expect(second.svg).toBe(svg);
   });

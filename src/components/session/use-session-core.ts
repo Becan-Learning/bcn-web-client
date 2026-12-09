@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import type { Lang, Session, SessionEvent, SessionSnapshot } from "@becan/player";
+import { titleIn, type Lang, type Session, SessionEvent, SessionSnapshot } from "@becan/player";
 import type { Stage as StageEngine } from "@becan/stage";
 import { createAckPlayer } from "@/lib/session/ack-clip";
 import { createAskFlow, type AskFlow, type AskState } from "@/lib/session/ask-flow";
@@ -20,8 +20,9 @@ import { startPlayback, type LoadedChapter, type Playback } from "./play-session
    المعتمد، بلا React فيُختبر وحده؛ و`useSessionCore` يربطه بالشاشة: أثرٌ واحد يُنشئ النواة عند التركيب ويُتلفها عند الخروج، ويعيد
    إنشاءها في مكانها بعد فشل (`retry`). */
 
-/** ما يبقى من حصة إلى نواتها التالية بعد فشل: الوتيرة ونقطة الاستئناف كما أصدرتهما النواة، والسقف كما فُتحت به الحصة */
-export type CoreProgress = Pick<OpenedSession, "pace" | "resume" | "liveAnswers">;
+/** ما يبقى من حصة إلى نواتها التالية بعد فشل: الوتيرة ونقطة الاستئناف كما أصدرتهما النواة، والسقف ووتائر الحصة كما فُتحت بهما
+    (الوتائر لا تتغيّر ما دامت الحصة مفتوحة) */
+export type CoreProgress = Pick<OpenedSession, "pace" | "paces" | "resume" | "liveAnswers">;
 
 /** «اسأل»: رابط المدرّس والإطار الذي يربطه بالنواة؛ يُنشآن مع النواة ويُتلفان معها */
 export type CoreAsk = { flow: AskFlow; link: TutorLink };
@@ -100,7 +101,7 @@ export function startSessionCore(setup: CoreSetup, on: CoreListeners): () => voi
   /* المدرّس يُنادى بالنيّة لا بالفتح: الرابط ساكن حتى يركّز الطالب صندوق الكتابة أو يرسل */
   const link = createTutorLink({
     dispatch: async () => {
-      const outcome = await callTutor(sessionId, language);
+      const outcome = await callTutor(sessionId);
       if (outcome.kind === "signed-out") on.signedOut();
       return outcome;
     },
@@ -126,9 +127,10 @@ export function startSessionCore(setup: CoreSetup, on: CoreListeners): () => voi
           const snap = s.snapshot();
           if (topic && snap.lesson === lesson) {
             const found = snap.manifest?.topics.find((x) => x.slug === topic);
-            if (found) return found.title[lang];
+            if (found) return titleIn(found.title, lang, found.slug);
           }
-          return loaded.chapter.lessons.find((l) => l.slug === lesson)?.title[lang] ?? null;
+          const found = loaded.chapter.lessons.find((l) => l.slug === lesson);
+          return found ? titleIn(found.title, lang, found.slug) : null;
         },
       });
       on.ask({ flow, link });
@@ -207,7 +209,7 @@ export function useSessionCore({
   const [snapshot, setSnapshot] = useState<SessionSnapshot | null>(null);
   /* تُنشأ النواة من جديد في مكانها بعد فشل (بلا `POST /sessions` ثانية) من حيث بلغت لا من نقطة الفتح */
   const [attempt, setAttempt] = useState(0);
-  const latest = useRef<CoreProgress>({ pace: opened.pace, resume: opened.resume, liveAnswers: opened.liveAnswers });
+  const latest = useRef<CoreProgress>({ pace: opened.pace, paces: opened.paces, resume: opened.resume, liveAnswers: opened.liveAnswers });
   const [ask, setAsk] = useState<CoreAsk | null>(null);
   const askState = useAskState(ask?.flow ?? null);
   const { json: jsonOrigin, media: mediaOrigin } = origins;

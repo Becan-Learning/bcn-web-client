@@ -359,6 +359,31 @@ describe("the compact bar", () => {
     }
   });
 
+  it("lists the Session's Paces in the menu, and only those", async () => {
+    mount(playing({ pace: "standard", paces: ["standard", "revision"] }));
+    await userEvent.click(screen.getByRole("button", { name: /Explanation pace/ }));
+    const items = within(await screen.findByRole("menu")).getAllByRole("menuitemradio");
+    expect(items.map((i) => i.textContent)).toEqual(["Standard", "Revision"]);
+  });
+
+  it("has four equal slots and no Pace slot or gap when the Session has one Pace, Pause still between Outline and Slides", () => {
+    mount(playing({ pace: "standard", paces: ["standard"] }));
+    expect(names(bar())).toEqual([en.Session.outline, en.Session.pause, en.Session.slides, en.Session.ask.open]);
+    expect(screen.queryByRole("button", { name: /Explanation pace/ })).toBeNull();
+    const slots = bar().querySelector<HTMLElement>(".grid")!;
+    expect(slots.className).toContain("grid-cols-4");
+    expect(slots.className).not.toContain("grid-cols-5");
+    expect(slots.children).toHaveLength(4);
+    expect(slots.querySelector("[aria-hidden='true']:empty")).toBeNull();
+  });
+
+  it("keeps the placeholder that holds the grid when a Session of several Paces is over", () => {
+    mount(inLesson({ ended: "time_up" as never }));
+    const slots = bar().querySelector<HTMLElement>(".grid")!;
+    expect(slots.className).toContain("grid-cols-5");
+    expect(slots.children).toHaveLength(5);
+  });
+
   it("opens the outline from the Outline button itself, and disables it when there is no outline", async () => {
     const tl = tools();
     mount(playing(), { tl });
@@ -475,6 +500,19 @@ describe("the wide bar", () => {
     const names = within(bar()).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
     expect(names).toEqual([en.Session.pause, "Explanation pace: Standard", en.Session.slides, en.Session.ask.open]);
     expect(screen.queryByRole("button", { name: en.Session.outline })).toBeNull();
+  });
+
+  it("has no Pace button, and nothing in its place, when the Session has one Pace", () => {
+    mount(playing({ paces: ["standard"] }), { arrangement: "wide" });
+    const names = within(bar()).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
+    expect(names).toEqual([en.Session.pause, en.Session.slides, en.Session.ask.open]);
+  });
+
+  it("lists the Session's Paces in the menu, and only those", async () => {
+    mount(playing({ pace: "revision", paces: ["standard", "revision"] }), { arrangement: "wide" });
+    await userEvent.click(screen.getByRole("button", { name: /Explanation pace/ }));
+    const items = within(await screen.findByRole("menu")).getAllByRole("menuitemradio");
+    expect(items.map((i) => i.textContent)).toEqual(["Standard", "Revision"]);
   });
 
   it("says Tap your answer on the board next to the status for a choice, and has no such hint for a number", () => {

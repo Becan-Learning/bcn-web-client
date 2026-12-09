@@ -14,6 +14,7 @@ import {
   JumpFailed,
   NumberAnswer,
   numberKey,
+  offersPaces,
   PaceMenu,
   PhaseStatus,
   PlayPause,
@@ -62,6 +63,8 @@ export function ControlsBar(props: ControlsBarProps) {
   const t = useTranslations("Session");
   const reduce = useReducedMotion();
   const situation = useSituation(props);
+  /* وتيرة واحدة في الحصة: لا قائمة وتيرة في أي ترتيب (ADR 0019) */
+  const paces = offersPaces(snapshot);
   /* `wide`: هل تنزل أزرار الموقف إلى سطر ثانٍ. العناصر في حالة لا في `ref`: الكبسولة تُركَّب من جديد في أبٍ آخر مع كل نزول، والشريط
      يخرج من `wide` ويعود، فيتبدّل ما يُقاس ويُعاد رصده */
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
@@ -142,23 +145,26 @@ export function ControlsBar(props: ControlsBarProps) {
         ) : null}
 
         {/* الخانات لا تتباعد على التابلت الرأسي: بعرض جوال كبير في وسط الشريط */}
-        <div className="mx-auto grid w-full max-w-[28rem] grid-cols-5 items-center justify-items-center">
+        <div className={`mx-auto grid w-full items-center justify-items-center ${paces ? "max-w-[28rem] grid-cols-5" : "max-w-[22.4rem] grid-cols-4"}`}>
           <button type="button" aria-haspopup="dialog" onClick={(event) => tools.onOutline?.(event.currentTarget)} disabled={!tools.onOutline} className={SLOT}>
             <ListIcon className="h-[22px] w-[22px]" />
             {t("outline")}
           </button>
-          {situation.live ? (
-            <PaceMenu pace={snapshot.pace} onPace={actions.setPace} className={SLOT}>
-              {(name) => (
-                <>
-                  <GaugeIcon className="h-[22px] w-[22px]" />
-                  <span className="max-w-full truncate">{name}</span>
-                </>
-              )}
-            </PaceMenu>
-          ) : (
-            <span aria-hidden="true" />
-          )}
+          {/* بوتيرة واحدة لا خانة لها: أربع خانات بالعرض نفسه لكلٍّ فلا فراغ ولا تضيق الأخريات */}
+          {paces ? (
+            situation.live ? (
+              <PaceMenu pace={snapshot.pace} paces={snapshot.paces} onPace={actions.setPace} className={SLOT}>
+                {(name) => (
+                  <>
+                    <GaugeIcon className="h-[22px] w-[22px]" />
+                    <span className="max-w-full truncate">{name}</span>
+                  </>
+                )}
+              </PaceMenu>
+            ) : (
+              <span aria-hidden="true" />
+            )
+          ) : null}
           {pause}
           <button type="button" data-tool="slides" onClick={tools.onSlides} aria-pressed={tools.slides} className={SLOT}>
             <SlidesIcon className="h-[22px] w-[22px]" />
@@ -241,9 +247,10 @@ export function ControlsBar(props: ControlsBarProps) {
 
         {/* النهاية: الدائم — الوتيرة ثم السلايدات ثم «اسأل» الأبعد عن المنتصف */}
         <div className="col-start-3 row-start-1 flex items-center justify-end gap-1.5">
-          {situation.live ? (
+          {situation.live && paces ? (
             <PaceMenu
               pace={snapshot.pace}
+              paces={snapshot.paces}
               onPace={actions.setPace}
               className="inline-flex h-11 shrink-0 items-center gap-1 rounded-pill border border-line pe-2 ps-3 text-sm text-ink transition-colors hover:bg-surface data-[state=open]:bg-surface"
             >

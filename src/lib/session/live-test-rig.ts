@@ -1,9 +1,14 @@
 import { createStage, type Stage } from "@becan/stage";
-import { createSession, loadChapter, type Session, type SessionEvent } from "@becan/player";
+import { createSession, loadChapter, type Loader, type Pace, type Session, type SessionEvent } from "@becan/player";
 import { createFakeClock, createMemoryLoader, type FakeClock } from "@becan/player/testing";
 
 /* عدّة اختبارات الإجابة الحيّة (W5): فصل صغير بدرس واحد على النواة الحقيقية ومسرح حقيقي في jsdom
    (قياس النصوص والمعادلات يُستبدلان عند حدّهما). الموضوع `alpha` له سؤال فهم باختيار. للاختبارات فقط. */
+
+/** ما يحمله الإصدار من نسخ: لغاته ووتائره. الكامل ست نسخ؛ وإصدار الإطلاق عربي بوتيرتين (ADR 0019). */
+export type RigVersions = { langs: readonly string[]; paces: readonly Pace[] };
+export const ALL_VERSIONS: RigVersions = { langs: ["ar", "en"], paces: ["detailed", "standard", "revision"] };
+export const LAUNCH_VERSIONS: RigVersions = { langs: ["ar"], paces: ["standard", "revision"] };
 
 const stubMeasure = (text: string, size: number) => text.length * size * 0.55;
 const stubTypeset = (tex: string) => ({ w: tex.length * 600, h: 1000, paths: [], texts: [] });
@@ -30,21 +35,27 @@ const choiceCheckpoint = {
   ]),
 };
 
+/** عنوان بلغات الإصدار وحدها (الإصدار لا عنوان فيه بلغة لا يحملها) */
+const titles = (versions: RigVersions, ar: string, en: string) =>
+  Object.fromEntries(versions.langs.map((lang) => [lang, lang === "ar" ? ar : en]));
+
 /** درس `alpha` (سؤال فهم باختيار) ثم `beta`؛ ودروس أخرى بالمحتوى نفسه إن طُلبت (W7: نهاية درس غير نهاية الفصل) */
-export function chapterFiles(lessons: string[] = ["lesson-one"]) {
+export function chapterFiles(lessons: string[] = ["lesson-one"], versions: RigVersions = ALL_VERSIONS) {
   const chapter: Record<string, unknown> = {
     "chapter.json": {
       format: 3, course_id: "acc_101", chapter_id: "ch_3",
-      lessons: lessons.map((slug) => ({ slug, title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, release: "R1" })),
+      lessons: lessons.map((slug) => ({ slug, title: titles(versions, `درس ${slug}`, `Lesson ${slug}`), release: "R1" })),
     },
   };
   for (const slug of lessons) {
     const release: Record<string, unknown> = {
       "lesson.json": {
-        format: 3, lesson: slug, release: "R1", title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, voice_key: "v", stage: "0.5.0", images: [],
+        format: 3, lesson: slug, release: "R1", voice_key: "v", stage: "0.5.0", images: [],
+        title: Object.fromEntries(versions.langs.map((lang) => [lang, lang === "ar" ? `درس ${slug}` : `Lesson ${slug}`])),
+        versions: versions.langs.flatMap((lang) => versions.paces.map((pace) => `${lang}-${pace}`)),
         topics: [
-          { slug: "alpha", title: { ar: "ألفا", en: "Alpha" }, checkpoint: true, duration_ms: {}, slides: [] },
-          { slug: "beta", title: { ar: "بيتا", en: "Beta" }, checkpoint: false, duration_ms: {}, slides: [] },
+          { slug: "alpha", title: titles(versions, "ألفا", "Alpha"), checkpoint: true, duration_ms: {}, slides: [] },
+          { slug: "beta", title: titles(versions, "بيتا", "Beta"), checkpoint: false, duration_ms: {}, slides: [] },
         ],
       },
     };
@@ -53,8 +64,8 @@ export function chapterFiles(lessons: string[] = ["lesson-one"]) {
       { t: 1000, ...callout("co-def", "التعريف", { box: [40, "co-q@bottom", 400], role: "definition" }) },
       { t: 2500, op: "add", kind: "list", id: "steps", meaning: "Steps", props: { box: [600, 300, 360], style: "number", items: [{ key: "a", text: "First" }] } },
     ];
-    for (const lang of ["ar", "en"]) {
-      for (const pace of ["detailed", "standard", "revision"]) {
+    for (const lang of versions.langs) {
+      for (const pace of versions.paces) {
         release[`alpha/${lang}-${pace}.json`] = track(slug, lang, pace, "alpha", 5000, alphaOps, [[0, 900, "One."], [1000, 2400, "Two."], [2500, 4500, "Three."]]);
         release[`beta/${lang}-${pace}.json`] = track(slug, lang, pace, "beta", 2000, [{ t: 0, ...callout("co-b", "Beta") }], [[0, 1800, "Only."]]);
       }
@@ -76,6 +87,8 @@ export type LiveRig = {
   events: SessionEvent[];
   /** كل عملية أُعطيها المسرح، نصًّا: عملية إجابة طُبّقت مرتين تظهر مرتين */
   applied: string[];
+  /** كل ملف طلبه المشغّل من المحمِّل (JSON ثم الصوت)، بترتيب الطلب: يُثبت أنه لم يطلب ما لا يحمله الإصدار */
+  requested: string[];
   /** يشغّل ما بقي من المقطع الجاري حتى نهايته */
   finish(): Promise<void>;
 };
@@ -98,17 +111,28 @@ export function createTestStage(svg: SVGSVGElement): { stage: Stage; real: Stage
 export const liveClock = () => createFakeClock({ "alpha/ar-standard.mp3": 5000, "alpha/checkpoint/ar-ask.mp3": 3000, "intro/ar.mp3": 3000 }, 1000);
 
 /** نواة حقيقية بمسرح حقيقي، بالعربية (اتجاه المسرح من لغة الشرح). */
-export async function createLiveRig(liveAnswers?: { cap: number | null; used: number }, lessons?: string[]): Promise<LiveRig> {
+export async function createLiveRig(
+  liveAnswers?: { cap: number | null; used: number },
+  lessons?: string[],
+  versions: RigVersions = ALL_VERSIONS,
+): Promise<LiveRig> {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   document.body.appendChild(svg);
   const { stage, real, applied } = createTestStage(svg);
-  const loader = createMemoryLoader(chapterFiles(lessons));
+  const requested: string[] = [];
+  const memory = createMemoryLoader(chapterFiles(lessons, versions));
+  const loader: Loader = {
+    json: (scope, path) => { requested.push(path); return memory.json(scope, path); },
+    audioUrl: (scope, path) => { requested.push(path); return memory.audioUrl(scope, path); },
+  };
   const clock = liveClock();
-  const session = createSession({ stage, clock, loader, chapter: await loadChapter(loader), lang: "ar", pace: "standard", resume: null, liveAnswers });
+  const session = createSession({
+    stage, clock, loader, chapter: await loadChapter(loader), lang: "ar", pace: "standard", paces: [...versions.paces], resume: null, liveAnswers,
+  });
   const events: SessionEvent[] = [];
   session.onEvent((event) => events.push(event));
   return {
-    session, clock, stage: real, svg, events, applied,
+    session, clock, stage: real, svg, events, applied, requested,
     finish: async () => {
       clock.advance(clock.durationMs - clock.positionMs);
       await flush();

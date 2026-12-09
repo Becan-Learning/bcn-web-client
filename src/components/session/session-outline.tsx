@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, type R
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Dialog } from "radix-ui";
 import { motion } from "motion/react";
-import type { Lang, Pace, SessionSnapshot } from "@becan/player";
+import { titleIn, type Lang, type Pace, type SessionSnapshot } from "@becan/player";
 import { Chevron, CloseIcon, GlobeIcon, ListIcon, WhatsappIcon } from "@/components/becan/icons";
 import { whatsappHref } from "@/lib/data/support";
 import { placeKey } from "@/lib/session/screen-snapshot";
@@ -44,8 +44,6 @@ export type OutlineActions = {
   setPace: (pace: Pace) => void;
   restartTopic: () => void;
 };
-
-export const PACES = ["detailed", "standard", "revision"] as const satisfies readonly Pace[];
 
 /** هل عرض الموضوع الجاري بوتيرة غير وتيرة الجلسة؟ حينها يُعرض «أعد هذا الموضوع بالوتيرة الجديدة». */
 export function canRestartAtNewPace(snapshot: SessionSnapshot): boolean {
@@ -150,7 +148,7 @@ function TopicList({
       <ol className={`flex flex-col ${sheet ? "gap-3.5" : "gap-4"}`}>
         {outline.chapter.lessons.map((lesson, lessonIndex) => {
           const entry = topics.topicsOf(lesson.slug);
-          const title = lesson.title[lang];
+          const title = titleIn(lesson.title, lang, lesson.slug);
           const here = snapshot.lesson === lesson.slug;
           return (
             <li key={lesson.slug} className="flex flex-col gap-1.5">
@@ -206,7 +204,7 @@ function TopicList({
                             )}
                           </span>
                           <span className="flex min-w-0 flex-1 flex-col">
-                            <span lang={lang} dir={contentDir} className={now ? "font-semibold" : ""}>{topic.title[lang]}</span>
+                            <span lang={lang} dir={contentDir} className={now ? "font-semibold" : ""}>{titleIn(topic.title, lang, topic.slug)}</span>
                             {now ? <span className={`text-xs ${live ? "text-live" : "text-ink-2"}`}>{nowLabel}</span> : null}
                           </span>
                           {now || sheet ? null : (

@@ -39,7 +39,7 @@ export function startPlayback(
     svg: SVGSVGElement;
     clock: AudioClock;
     language: ExplanationLanguage;
-    opened: Pick<OpenedSession, "pace" | "resume" | "liveAnswers">;
+    opened: Pick<OpenedSession, "pace" | "paces" | "resume" | "liveAnswers">;
     origins: ContentOrigins;
     courseId: string;
     onEvent: (event: SessionEvent) => void;
@@ -66,6 +66,7 @@ export function startPlayback(
     chapter: loaded.chapter,
     lang,
     pace: options.opened.pace,
+    paces: options.opened.paces,
     resume: options.opened.resume,
     liveAnswers: options.opened.liveAnswers,
   });

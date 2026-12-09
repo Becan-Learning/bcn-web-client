@@ -54,10 +54,10 @@ vi.mock("./slides-pdf", () => ({
 
 const opened = {
   sessionId: "s1", grantedSeconds: 1500, secondsLeft: 1500, sessionLimit: "session" as const,
-  liveAnswers: { cap: 10, used: 0 }, resume: null, pace: "standard" as const,
+  liveAnswers: { cap: 10, used: 0 }, resume: null, pace: "standard" as const, paces: ["detailed", "standard", "revision"] as ("detailed" | "standard" | "revision")[],
 };
 const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
-  phase: "greeting", lesson: "l1", manifest: null, topic: null, pace: "standard", topicPace: null, resume: null, next: null, back: null,
+  phase: "greeting", lesson: "l1", manifest: null, topic: null, pace: "standard", paces: ["detailed", "standard", "revision"], topicPace: null, resume: null, next: null, back: null,
   loading: false, playback: null, error: null,
   discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, slide: null, ...over,
 });
@@ -109,14 +109,15 @@ function fakeSession() {
   return { session: session as unknown as Session & typeof session, emitEvent: (e: SessionEvent) => act(() => { for (const l of [...eventListeners]) l(e); }), emit: (s: SessionSnapshot) => act(() => { current = s; for (const l of [...listeners]) l(s); }) };
 }
 
-const tree = (locale: "ar" | "en", minutesRemaining: number | null, origins = { json: "/cdn", media: "https://cdn.example.com" }) => (
+type Languages = ComponentProps<typeof SessionView>["languages"];
+const tree = (locale: "ar" | "en", minutesRemaining: number | null, origins = { json: "/cdn", media: "https://cdn.example.com" }, languages: Languages = ["Arabic", "English"]) => (
   <NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="UTC">
-    <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30}
+    <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={languages}
       origins={origins} minutesRemaining={minutesRemaining} />
   </NextIntlClientProvider>
 );
-function mount(locale: "ar" | "en" = "ar", minutesRemaining: number | null = null) {
-  return render(tree(locale, minutesRemaining));
+function mount(locale: "ar" | "en" = "ar", minutesRemaining: number | null = null, languages?: Languages) {
+  return render(tree(locale, minutesRemaining, undefined, languages));
 }
 
 const playback = { audio: {}, clock: {} } as never;
@@ -205,7 +206,7 @@ describe("opening a Session", () => {
     expect(calls).toEqual(["chapter", "open"]);
     expect(loadChapterFiles).toHaveBeenCalledWith({ json: "/cdn", media: "https://cdn.example.com" }, "calc", 3);
     expect(openSession).toHaveBeenCalledWith({ courseId: "calc", chapterNumber: 3, language: "English" });
-    expect(vi.mocked(startPlayback).mock.calls[0]).toEqual([loaded, expect.objectContaining({ language: "English", opened: { pace: opened.pace, resume: opened.resume, liveAnswers: opened.liveAnswers } })]);
+    expect(vi.mocked(startPlayback).mock.calls[0]).toEqual([loaded, expect.objectContaining({ language: "English", opened: { pace: opened.pace, paces: opened.paces, resume: opened.resume, liveAnswers: opened.liveAnswers } })]);
   });
 
   it("drives the Session core from the buttons of the Greeting, and stores what the core reports", async () => {
@@ -424,7 +425,7 @@ describe("opening a Session", () => {
     expect(first.session.dispose).toHaveBeenCalledOnce();
     expect(openSession).toHaveBeenCalledOnce();
     expect(loadChapterFiles).toHaveBeenCalledOnce();
-    expect(vi.mocked(startPlayback).mock.calls[1][1].opened).toEqual({ pace: "detailed", resume: { lesson: "l1", topic: "t4", finished: false }, liveAnswers: opened.liveAnswers });
+    expect(vi.mocked(startPlayback).mock.calls[1][1].opened).toEqual({ pace: "detailed", paces: opened.paces, resume: { lesson: "l1", topic: "t4", finished: false }, liveAnswers: opened.liveAnswers });
   });
 
   it("does not restart a running Session when the page re-renders with equal origins (router.refresh)", async () => {
@@ -535,7 +536,7 @@ describe("asking by typing", () => {
     await userEvent.click(box);
     expect(session.ask).toHaveBeenCalledOnce();
     await waitFor(() => expect(rooms.connect).toHaveBeenCalledOnce());
-    expect(tutor.dispatch).toHaveBeenCalledExactlyOnceWith("s1", "Arabic");
+    expect(tutor.dispatch).toHaveBeenCalledExactlyOnceWith("s1");
     expect(made[0]!.join).toMatchObject({ serverUrl: "wss://lk.example.com", token: "jwt" });
     expect(rooms.audio).toHaveBeenCalledOnce();
   });
@@ -782,7 +783,7 @@ describe("asking by typing", () => {
 
       expect(session.open).toHaveBeenCalledOnce();
       expect(rooms.mic).toHaveBeenCalledOnce();
-      expect(tutor.dispatch).toHaveBeenCalledExactlyOnceWith("s1", "Arabic");
+      expect(tutor.dispatch).toHaveBeenCalledExactlyOnceWith("s1");
       const listening = await screen.findByRole("button", { name: ar.Session.ask.voice.send });
       expect(status().textContent).toBe(ar.Session.ask.voice.listening);
       expect(screen.getByRole("button", { name: ar.Session.ask.voice.cancel })).toBeTruthy();
@@ -1186,6 +1187,56 @@ describe("outcomes that are not a Session", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(ar.Session.connectionFailed);
     expect(screen.getByRole("button", { name: ar.Session.retry })).toBeTruthy();
     expect(startPlayback).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("shows no language choice and opens in that language when the Chapter offers one, whatever the interface and the stored choice", async () => {
+    localStorage.setItem("becan:explanation-language", "English");
+    vi.mocked(openSession).mockResolvedValue({ kind: "failed" });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mount("en", null, ["Arabic"]);
+    expect(screen.queryByRole("group", { name: en.Session.explanationLanguage })).toBeNull();
+    expect(screen.queryByRole("button", { name: "English" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
+    await waitFor(() => expect(openSession).toHaveBeenCalledOnce());
+    expect(vi.mocked(openSession).mock.calls[0]![0]).toMatchObject({ language: "Arabic" });
+    /* ما فُرض على هذا الفصل لا يمسّ ما اختاره الطالب */
+    expect(localStorage.getItem("becan:explanation-language")).toBe("English");
+  });
+
+  it("opens in English alone when that is all the Chapter offers, in the Arabic interface", async () => {
+    vi.mocked(openSession).mockResolvedValue({ kind: "failed" });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mount("ar", null, ["English"]);
+    expect(screen.queryByRole("group", { name: ar.Session.explanationLanguage })).toBeNull();
+    await open();
+    await waitFor(() => expect(openSession).toHaveBeenCalledOnce());
+    expect(vi.mocked(openSession).mock.calls[0]![0]).toMatchObject({ language: "English" });
+  });
+
+  it("keeps the language choice and the stored choice when the Chapter offers two", async () => {
+    localStorage.setItem("becan:explanation-language", "English");
+    vi.mocked(openSession).mockResolvedValue({ kind: "failed" });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mount("ar");
+    expect(screen.getByRole("group", { name: ar.Session.explanationLanguage })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "English" }).getAttribute("aria-pressed")).toBe("true");
+    await open();
+    await waitFor(() => expect(openSession).toHaveBeenCalledOnce());
+    expect(vi.mocked(openSession).mock.calls[0]![0]).toMatchObject({ language: "English" });
+  });
+
+  it("asks to reload, with no Session and nothing in the way of the next press, when the backend says the language is not available", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(openSession).mockResolvedValue({ kind: "language-not-available" });
+    mount();
+    await open();
+    expect((await screen.findByRole("alert")).textContent).toBe(ar.Session.connectionFailed);
+    expect(startPlayback).not.toHaveBeenCalled();
+    expect(reloadPage).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).toHaveBeenCalledOnce();
+    expect(openSession).toHaveBeenCalledOnce();
     error.mockRestore();
   });
 

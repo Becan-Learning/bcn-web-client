@@ -32,10 +32,12 @@ jobs:
       - run: pnpm lint
 
       # نسخة عمل جديدة بلا `.next/types`: `type-check` يفشل قبل توليدها (docs/STATE.md).
-      # و`next.config.ts` يرمي بلا `BACKEND_URL` في أوامر الإنتاج، و`next typegen` منها.
+      # و`next.config.ts` يرمي بلا `BACKEND_URL` و`CONTENT_CDN_URL` في أوامر الإنتاج، و`next typegen` منها
+      # (ويخرج بصفر حين يرمي، فالفشل يظهر في `type-check`).
       - run: pnpm exec next typegen
         env:
           BACKEND_URL: http://localhost:3000
+          CONTENT_CDN_URL: https://bcn-test.b-cdn.net
 
       - run: pnpm type-check
 

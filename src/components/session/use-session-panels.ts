@@ -104,8 +104,7 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
       setSlidesFirst(false);
       setOpen(true);
     },
-    /** «كمّل» في اللوح: النقاش ينتهي واللوح ينطوي معه، فالتركيز إلى «اسأل» لا إلى `body`، ولو لم يأخذ الزرّ التركيز بالضغط (سفاري).
-        يبقى اللوح (سؤال منطوق، أو لا نقاش) فلا شيء */
+    /** «كمّل» في اللوح: النقاش ينتهي واللوح ينطوي معه، فالتركيز إلى «اسأل» لا إلى `body`. يبقى اللوح (سؤال منطوق، أو لا نقاش) فلا شيء */
     continued: () => {
       if (discussing && !voiceBusy) refocus.current = "steady";
     },
@@ -117,8 +116,9 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
 /**
  * آخر عنصر داخل اللوح أخذ التركيز وما زال عليه (أو زال من الصفحة وهو عليه)؛ null إن ذهب التركيز بعده إلى غير اللوح. به يُعرف بعد
  * أن يُطوى اللوح وحده هل كان التركيز فيه: حين يُزال عنصر وهو على التركيز يسقط التركيز إلى `body` بلا `focusin`، وهل يُطلق
- * `focusout` حينها يختلف بين المتصفحات. فـ`focusout` هنا لا يمسح إلا إن بقي العنصر في الصفحة والتركيز ليس عليه (الطالب نقر خارجه)،
- * ويُفحص ذلك في مهمة صغرى: بعد أن ينتهي الإيداع الذي أزال العنصر إن كان هو السبب.
+ * `focusout` حينها يختلف بين المتصفحات. فـ`focusout` هنا لا يمسح إلا إن بقي العنصر في الصفحة قابلًا للتركيز والتركيز ليس عليه
+ * (الطالب نقر خارجه)، ويُفحص ذلك في مهمة صغرى: بعد أن ينتهي الإيداع الذي أزال العنصر إن كان هو السبب. عنصرٌ عُطّل وهو على
+ * التركيز («أرسل» بعد الإرسال، والصندوق عند سقف الإجابات) يُطلق `focusout` كذلك وهو باقٍ في الصفحة: التركيز ضاع ولم يغادر الطالب.
  */
 function useHeldInside(panel: RefObject<HTMLElement | null>) {
   const held = useRef<HTMLElement | null>(null);
@@ -131,7 +131,7 @@ function useHeldInside(panel: RefObject<HTMLElement | null>) {
       const left = held.current;
       if (left === null || event.target !== left) return;
       queueMicrotask(() => {
-        if (held.current === left && left.isConnected && document.activeElement !== left) held.current = null;
+        if (held.current === left && left.isConnected && !left.matches(":disabled") && document.activeElement !== left) held.current = null;
       });
     };
     document.addEventListener("focusin", onFocusIn);

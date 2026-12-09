@@ -232,19 +232,49 @@ describe("useChatPanel: where focus goes", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("still hands focus to Ask when the browser reports a blur as the focused box is removed with the panel", () => {
+  it("still hands focus to Ask when the browser reports a blur as the focused box is removed, and the check runs before the fold's effect", () => {
     const h = chatHarness();
     h.update({ ask: asked(1), snap: discussing() });
     const input = h.input();
     input.focus();
-    /* متصفحات تُطلق `focusout` على العنصر وهو يُزال (ما زال في الصفحة لحظتها، فيبلغ الحدث المستند): لا يُحسب خروجًا من اللوح */
+    /* Chromium يُطلق `focusout` على العنصر وهو يُزال (ما زال في الصفحة لحظتها، فيبلغ الحدث المستند). وحين يأتي الطيّ من غير حدث
+       (رسالة المدرّس، المهلة) تجري المهمة الصغرى بعد الإزالة وقبل أثر الطيّ: تُلتقط هنا وتُجرى في ذلك الموضع بالضبط. */
     const remove = Element.prototype.removeChild;
     const spy = vi.spyOn(Element.prototype, "removeChild").mockImplementation(function (this: Element, child: Node) {
-      if (child.contains(input)) input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
-      return remove.call(this, child);
+      if (!child.contains(input)) return remove.call(this, child);
+      const checks: (() => void)[] = [];
+      vi.stubGlobal("queueMicrotask", (check: () => void) => checks.push(check));
+      try {
+        input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+      expect(checks).toHaveLength(1);
+      const removed = remove.call(this, child);
+      checks.forEach((check) => check());
+      return removed;
     } as typeof remove);
+    try {
+      h.update({ ask: asked(1), snap: snapshot() });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(h.panel()).toBeNull();
+    expect(document.activeElement).toBe(h.ask());
+  });
+
+  it("still hands focus to Ask when the focused control was disabled under the student (Send after sending, the box at the cap)", async () => {
+    const h = chatHarness();
+    h.update({ ask: asked(1), snap: discussing() });
+    const input = h.input() as HTMLInputElement;
+    input.focus();
+    /* المتصفح يُطلق `focusout` على عنصر عُطّل وهو على التركيز، والعنصر باقٍ في الصفحة والتركيز على `body`. jsdom لا يفعل،
+       فتُركَّب الحالة نفسها: `focusout` والتركيز على `body`، والعنصر معطّل حين تُفحص */
+    input.blur();
+    input.disabled = true;
+    expect(document.activeElement).toBe(document.body);
+    await act(async () => {});
     h.update({ ask: asked(1), snap: snapshot() });
-    spy.mockRestore();
     expect(h.panel()).toBeNull();
     expect(document.activeElement).toBe(h.ask());
   });

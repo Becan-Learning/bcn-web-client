@@ -22,12 +22,16 @@ export default function Loading() {
           <Skeleton tone="surface" className="h-5 w-5 rounded-pill wide:h-11 wide:w-26" />
         </div>
       </div>
-      <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col px-5 py-8 md:justify-center md:py-10">
-        {/* كل كتلة بهامشها تساوي ارتفاع سطرها الحقيقي (20 · 36 ثم 40 · 28 · 48 ثم 36 · 32 + 48)، فيبدأ كل سطر حيث سيبدأ */}
-        <Skeleton tone="surface" className="my-0.5 h-4 w-16" />
-        <Skeleton tone="surface" className="mt-2 h-9 w-3/4 md:h-10" />
-        <Skeleton tone="surface" className="mb-1 mt-5 h-5 w-24" />
-        <Skeleton tone="surface" className="mt-5 h-12 w-52 rounded-pill md:h-9" />
+      {/* `overflow-hidden` والكتل `shrink-0`: حين يضيق الارتفاع (جوال أفقي) يتجاوز العمود الحقيقي مكانه ولا ينضغط، فكذلك هذا */}
+      <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-hidden px-5 py-8 md:justify-center md:py-10">
+        {/* كل كتلة بهامشها تساوي ارتفاع سطرها الحقيقي (20 · 36 ثم 40 · سطر المتن · 48 ثم 36 · 32 + 48)، فيبدأ كل سطر حيث سيبدأ.
+            سطر المدة بارتفاع سطر المتن (`1lh`): يختلف بين العربية والإنجليزية */}
+        <Skeleton tone="surface" className="my-0.5 h-4 w-16 shrink-0" />
+        <Skeleton tone="surface" className="mt-2 h-9 w-3/4 shrink-0 md:h-10" />
+        <div className="mt-4 flex h-[1lh] shrink-0 items-center">
+          <Skeleton tone="surface" className="h-5 w-24" />
+        </div>
+        <Skeleton tone="surface" className="mt-5 h-12 w-52 shrink-0 rounded-pill md:h-9" />
         <Skeleton tone="surface" className="mt-auto h-12 w-full shrink-0 rounded-pill md:mt-16 md:w-36" />
       </main>
     </div>

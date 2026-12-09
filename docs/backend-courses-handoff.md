@@ -154,6 +154,9 @@ type ChapterDto = {
   minutes: number;
   lessonCount: number;
   published: boolean;
+  /** ADR 0019 (workspace): the Versions students can play, by Explanation language; each value that language's Paces
+      in the order detailed, standard, revision. A language that is not available has no key; nothing available is `{}`. */
+  availability: { Arabic?: Pace[]; English?: Pace[] };
 };
 
 type EnrollmentDto = {
@@ -214,9 +217,11 @@ Body (Zod): `{ courseId: string, chapterNumber: number, language: "Arabic" | "En
 Checks, in this order, as before: the Chapter exists (404 `CHAPTER_NOT_FOUND`), the student has an active Enrollment (403 `NOT_ENROLLED`), the Chapter is published
 (`CHAPTER_NOT_PUBLISHED`), then the Allowance (403 `SESSIONS_USED_UP` or `MINUTES_USED_UP`). A missing or expired sign-in is 401; the web sends the student to sign-in.
 
-Response: 200 `{ sessionId, grantedSeconds, secondsLeft, sessionLimit, liveAnswers: { cap, used }, resume: { lesson, topic, finished } | null, pace }`, `Cache-Control: no-store`.
+Refused too (ADR 0019, 2026-12-09): 409 `LANGUAGE_NOT_AVAILABLE` when the Chapter does not offer `language`. The page read the Chapter's `availability` and offers only its languages, so this means the page was stale: the web shows its failure state and the next press reloads the page.
+
+Response: 200 `{ sessionId, grantedSeconds, secondsLeft, sessionLimit, liveAnswers: { cap, used }, resume: { lesson, topic, finished } | null, pace, paces }`, `Cache-Control: no-store`. `paces` is the Session's Paces (the Chapter's in `language`, in the order detailed, standard, revision) and `pace` is one of them; the web passes both to the player and offers only `paces`.
 The web plays the Chapter on the device from the Greeting and writes the Resume point (`PUT /me/progress/:courseId/:chapterNumber`) and the Pace (`PUT /me/pace`).
-Calling the tutor (a room, a dispatched agent) is a separate endpoint, `POST /sessions/:id/tutor`, used from W4.
+Calling the tutor (a room, a dispatched agent) is a separate endpoint, `POST /sessions/:id/tutor`, used from W4. It takes **no body**: the backend stored the Session's language and Paces when it opened.
 
 ### 5.7 `GET /plans` (public)
 

@@ -3,12 +3,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { DropdownMenu } from "radix-ui";
-import { parseNumber, type CheckpointView, type Lang, type Pace, type SessionSnapshot } from "@becan/player";
+import { parseNumber, titleIn, type CheckpointView, type Lang, type Pace, type SessionSnapshot } from "@becan/player";
 import { BecanGlyph } from "@/components/becan/becan-face";
 import { ChatIcon, CheckIcon, PauseIcon, PlayIcon } from "@/components/becan/icons";
 import { isPausable, isSpeaking, offersContinue, type Phase } from "@/lib/session/screen-snapshot";
 import { directionOf } from "@/i18n/direction";
-import { canRestartAtNewPace, PACES } from "./session-outline";
+import { canRestartAtNewPace } from "./session-outline";
 import { AFTER_TRANSIENT, focusFirst } from "./focus-fallback";
 import { PulseDot } from "./pulse-dot";
 
@@ -169,7 +169,7 @@ export function useSituation({ snapshot, lang, actions, tools, ask, continueInCh
     buttons.push({
       key: "next",
       tone: main,
-      label: snapshot.next ? t("nextLesson", { lesson: snapshot.next.title[lang] }) : t("continue"),
+      label: snapshot.next ? t("nextLesson", { lesson: titleIn(snapshot.next.title, lang, snapshot.next.slug) }) : t("continue"),
       text: snapshot.next ? t("short.nextLesson") : t("continue"),
       onClick: actions.continue,
     });
@@ -308,15 +308,21 @@ export function PhaseStatus({ phase, sub = null, ref }: { phase: Phase; sub?: st
   );
 }
 
-/** وتيرة الشرح: قائمة Radix (تركيز وEscape وبوابة) بثلاثة اختيارات؛ الاختيار قرار صريح فيُرسل حين يتغيّر. الزرّ من الترتيب
+/** هل تُعرض قائمة الوتيرة: وتيرتان فأكثر في الحصة (ADR 0019). بوتيرة واحدة لا اختيار فلا قائمة ولا خانة لها في الشريط. */
+export const offersPaces = (snapshot: Pick<SessionSnapshot, "paces">): boolean => snapshot.paces.length > 1;
+
+/** وتيرة الشرح: قائمة Radix (تركيز وEscape وبوابة) بوتائر الحصة وحدها (`paces` من اللقطة، بترتيب المشغّل)؛ الاختيار قرار صريح فيُرسل حين يتغيّر. الزرّ من الترتيب
     (`trigger`، يأخذ اسم الوتيرة الحالية). البوابة خارج سطح الجلسة فتعيد `data-theme` و`data-surface`. */
 export function PaceMenu({
   pace,
+  paces,
   onPace,
   className,
   children,
 }: {
   pace: Pace;
+  /** وتائر الحصة (`snapshot.paces`): بوتيرة واحدة لا تُرسم القائمة */
+  paces: readonly Pace[];
   onPace: (pace: Pace) => void;
   className: string;
   /** محتوى الزرّ */
@@ -325,6 +331,7 @@ export function PaceMenu({
   const t = useTranslations("Session");
   const locale = useLocale();
   const name = t(`paceOptions.${pace}`);
+  if (paces.length < 2) return null;
   return (
     <DropdownMenu.Root dir={directionOf(locale)}>
       <DropdownMenu.Trigger aria-label={t("paceNow", { pace: name })} title={t("pace")} className={className}>
@@ -346,7 +353,7 @@ export function PaceMenu({
                 if (value !== pace) onPace(value as Pace);
               }}
             >
-              {PACES.map((option) => (
+              {paces.map((option) => (
                 <DropdownMenu.RadioItem
                   key={option}
                   value={option}

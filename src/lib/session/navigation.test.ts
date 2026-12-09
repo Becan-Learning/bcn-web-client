@@ -76,7 +76,7 @@ async function openSession(server: ReturnType<typeof backend>, opened = server.o
   const stage = createStage(svg, { dir: "ltr", measure: stubMeasure, typeset: stubTypeset });
   const loader = createMemoryLoader(chapterFiles());
   const clock = createFakeClock({}, 1000);
-  const session = createSession({ stage, clock, loader, chapter: await loadChapter(loader), lang: "en", pace: opened.pace, resume: opened.resume });
+  const session = createSession({ stage, clock, loader, chapter: await loadChapter(loader), lang: "en", pace: opened.pace, paces: ["detailed", "standard", "revision"], resume: opened.resume });
   const events: SessionEvent[] = [];
   session.onEvent((event) => { events.push(event); server.writer(event); });
   return {

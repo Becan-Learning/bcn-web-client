@@ -1,4 +1,4 @@
-import { topicForSlide, type Lang, type LessonTopic, type SessionSnapshot, type SlidePage } from "@becan/player";
+import { titleIn, topicForSlide, type Lang, type LessonTopic, type SessionSnapshot, type SlidePage } from "@becan/player";
 import { chapterBasePath } from "./content";
 
 /* منطق السلايدات النقيّ: صفحة المصدر من لقطة الجلسة ورابط ملفها، ونسبة البطاقة، والسلايد الحالي، وعلامة كل بطاقة، وشريط
@@ -181,5 +181,5 @@ export function explainTarget({ lessons, topicsOf, slide, playing, lang }: {
   if (!hit) return null;
   if (playing && playing.lesson === hit.lesson && playing.topic === hit.topic) return null;
   const topic = taught.find((l) => l.lesson === hit.lesson)?.topics.find((t) => t.slug === hit.topic);
-  return topic ? { ...hit, title: topic.title[lang] } : null;
+  return topic ? { ...hit, title: titleIn(topic.title, lang, topic.slug) } : null;
 }

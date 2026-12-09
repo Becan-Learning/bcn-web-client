@@ -15,12 +15,20 @@ export const courseSummarySchema = z.object({
   chapterCount: countSchema,
   publishedChapterCount: countSchema,
 });
+export const paceSchema = z.enum(["detailed", "standard", "revision"]);
+/** إتاحة الفصل (ADR 0019): لكل لغة شرح متاحة وتيرها بترتيب الخادم. اللغة غير المتاحة بلا مفتاح، ولا شيء متاح `{}`.
+    مفتاح غريب يُسقطه التحليل، ومصفوفة فارغة تُقرأ «غير متاحة» (`availableLanguages`) فلا تُسقط صفحة المقرر كلها. */
+export const availabilitySchema = z.object({
+  Arabic: z.array(paceSchema).optional(),
+  English: z.array(paceSchema).optional(),
+});
 export const chapterSchema = z.object({
   number: z.number().int().positive(),
   title: localizedSchema,
   minutes: z.number().int().positive(),
   lessonCount: countSchema,
   published: z.boolean(),
+  availability: availabilitySchema,
 });
 export const courseSchema = courseSummarySchema.extend({ chapters: z.array(chapterSchema) });
 export const coursesSchema = z.array(courseSummarySchema);
@@ -36,4 +44,5 @@ export const backendErrorSchema = z.object({
 export type CourseSummary = z.infer<typeof courseSummarySchema>;
 export type Course = z.infer<typeof courseSchema>;
 export type Chapter = z.infer<typeof chapterSchema>;
+export type Availability = z.infer<typeof availabilitySchema>;
 export type Enrollment = z.infer<typeof enrollmentSchema>;

@@ -25,7 +25,7 @@ vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), warmChapterFiles: 
 vi.mock("@/lib/session/open-session", () => ({
   openSession: vi.fn(async () => ({
     kind: "opened",
-    session: { sessionId: "s1", grantedSeconds: 1500, secondsLeft: 1500, sessionLimit: "session", liveAnswers: { cap: 10, used: 0 }, resume: null, pace: "standard" },
+    session: { sessionId: "s1", grantedSeconds: 1500, secondsLeft: 1500, sessionLimit: "session", liveAnswers: { cap: 10, used: 0 }, resume: null, pace: "standard", paces: ["detailed", "standard", "revision"] },
   })),
 }));
 vi.mock("@/lib/session/tutor-dispatch", () => ({ callTutor: vi.fn(async () => ({ kind: "ok", token: "jwt", serverUrl: "wss://lk.example.com" })) }));
@@ -67,7 +67,7 @@ describe("the Live answer on the Session screen", () => {
       real = made.real;
       session = player.createSession({
         stage, clock: options.clock, loader: loaded.loader, chapter: loaded.chapter, lang: "ar",
-        pace: options.opened.pace, resume: options.opened.resume, liveAnswers: options.opened.liveAnswers,
+        pace: options.opened.pace, paces: options.opened.paces, resume: options.opened.resume, liveAnswers: options.opened.liveAnswers,
       });
       session.onEvent(options.onEvent);
       return session;
@@ -103,7 +103,7 @@ describe("the Live answer on the Session screen", () => {
   it("draws the answer over a waiting Checkpoint, and Continue brings back the Scene with the Checkpoint still waiting", async () => {
     render(
       <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
-        <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30}
+        <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={["Arabic", "English"]}
           origins={{ json: "/cdn", media: "https://cdn.example.com" }} minutesRemaining={null} />
       </NextIntlClientProvider>,
     );

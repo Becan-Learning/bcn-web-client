@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 
 const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
-  phase: "topic", lesson: "l1", manifest: lessonOne, topic: "a", pace: "standard", topicPace: "standard", resume: null, next: null, back: null,
+  phase: "topic", lesson: "l1", manifest: lessonOne, topic: "a", pace: "standard", paces: ["detailed", "standard", "revision"], topicPace: "standard", resume: null, next: null, back: null,
   loading: false, playback: null, error: null, discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, slide: null,
   ...over,
 });
@@ -393,7 +393,7 @@ describe("where each Topic stands in the outline (before, now, after)", () => {
 describe("canRestartAtNewPace", () => {
   it("is true only when the playing Topic's Pace differs from the Session's", () => {
     expect(canRestartAtNewPace(snapshot({ pace: "revision", topicPace: "standard" }))).toBe(true);
-    expect(canRestartAtNewPace(snapshot({ pace: "standard", topicPace: "standard" }))).toBe(false);
+    expect(canRestartAtNewPace(snapshot({ pace: "standard", paces: ["detailed", "standard", "revision"], topicPace: "standard" }))).toBe(false);
     expect(canRestartAtNewPace(snapshot({ pace: "revision", topicPace: null }))).toBe(false);
     expect(canRestartAtNewPace(snapshot({ pace: "revision", topic: null, topicPace: "standard" }))).toBe(false);
   });

@@ -155,15 +155,18 @@ describe("the front door's controls, through the web client's room path", () => 
       expect(snap().discussion !== null).toBe(moment === "discussion");
     });
 
-    it("set_pace to the Pace the Session already has plays its clip (the core picks the 'already' clip at the edges)", async () => {
+    it("set_pace to the Pace the Session already has plays that Pace's confirmation; only the worker's `edge` makes it the 'already' clip", async () => {
       await send({ action: "set_pace", pace: "standard" });
       expect(lastClip()).toContain("pace-standard");
       await send({ action: "set_pace", pace: "detailed" });
       await send({ action: "set_pace", pace: "detailed" });
+      expect(lastClip()).toContain("pace-detailed");
+      await send({ action: "set_pace", pace: "detailed", edge: "most" });
       expect(lastClip()).toContain("pace-most");
-      await send({ action: "set_pace", pace: "revision" });
-      await send({ action: "set_pace", pace: "revision" });
+      expect(snap().pace).toBe("detailed");
+      await send({ action: "set_pace", pace: "revision", edge: "least" });
       expect(lastClip()).toContain("pace-least");
+      expect(snap().pace).toBe("detailed");
     });
 
     it("end_session only asks the app to confirm: the Session does not end itself or move", async () => {

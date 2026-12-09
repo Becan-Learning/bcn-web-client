@@ -13,8 +13,11 @@ Arabic is primary, English secondary. The student chooses it; it also sets the p
 _Avoid_: locale (in conversation), site language, app language
 
 **Explanation language** (لغة الشرح):
-The language the tutor speaks and writes on the board during a session. Chosen by the student
-before the session starts; it defaults to the interface language but is chosen separately.
+The language the tutor speaks and writes on the board during a session. A Chapter offers one or
+both (its Availability, decided by the backend). With two, the student chooses before the session
+starts and it defaults to the interface language but is chosen separately; with one, the session
+uses it and nothing is asked. A choice the student made earlier is kept, and ignored for a Chapter
+that does not offer it.
 _Avoid_: session language, tutor language, agent language
 
 **Content language**:

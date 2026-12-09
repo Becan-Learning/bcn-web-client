@@ -32,8 +32,8 @@ const course: Course = {
   institution: { id: "university", name: { ar: "الجامعة", en: "University" } },
   icon: "blocks", tone: "lilac", chapterCount: 2, publishedChapterCount: 1,
   chapters: [
-    { number: 1, title: { ar: "الأول", en: "First" }, minutes: 30, lessonCount: 3, published: true },
-    { number: 2, title: { ar: "الثاني", en: "Second" }, minutes: 30, lessonCount: 3, published: false },
+    { number: 1, title: { ar: "الأول", en: "First" }, minutes: 30, lessonCount: 3, published: true, availability: { Arabic: ["standard", "revision"] } },
+    { number: 2, title: { ar: "الثاني", en: "Second" }, minutes: 30, lessonCount: 3, published: false, availability: {} },
   ],
 };
 const held = { enrolledAt: "2026-10-01T00:00:00Z", course: { ...course, id: "acct-101", name: { ar: "المحاسبة", en: "Accounting" } } };

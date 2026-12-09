@@ -16,6 +16,7 @@ import { getAllowance } from "@/lib/allowance/server";
 import { minutesLeft, nearlyOut, startDecision } from "@/lib/allowance/rules";
 import { usedUpQuota } from "@/lib/allowance/presentation";
 import { SessionComingSoon, SessionUsedUp } from "@/components/session/session-start";
+import { availableLanguages } from "@/components/session/explanation-language";
 
 /* `viewport-fit=cover`: شاشة الحصة تمتدّ تحت الحافة المحزّزة وشريط الإيماءات، فتصير `env(safe-area-inset-*)` التي تحشو بها (الشريط
    العلوي والسفلي والسبورة بملء الشاشة) أرقامًا حقيقية بدل الصفر. على هذا المسار وحده: بقية الصفحات لا تحشو بها، فتبقى داخل
@@ -96,11 +97,13 @@ export default async function SessionPage(
     }
   }
 
-  /* فصل منشور بلا محتوى قاعدة على الشبكة: «قريبًا»، ولا تُفتح له حصة (architecture §11) */
+  /* فصل منشور لا يتيح قاعدة بأي لغة (إتاحته `{}`، ADR 0019) أو بلا محتوى قاعدة على الشبكة: «قريبًا»، ولا تُفتح له حصة (architecture §11).
+     الخادم هو من يقرّر ما يُتاح؛ الصفحة لا تسأل الشبكة عن لغة ولا وتيرة */
+  const languages = availableLanguages(chapter.availability);
   const cdn = contentCdnUrl();
   /* الفحص بدأ مع غيره بمعرّف الرابط؛ إن لم يبدأ (معرّف غريب) أو اختلف عنه معرّف المقرر الراجع يُجرى بالمعرّف الصحيح. */
-  const speculated = course.id === code ? await baseRead : null;
-  if (!(speculated ?? await hasBaseContent(cdn, course.id, chapter.number))) {
+  const speculated = languages && course.id === code ? await baseRead : null;
+  if (!languages || !(speculated ?? await hasBaseContent(cdn, course.id, chapter.number))) {
     return <SessionComingSoon
       courseName={localize(course.name, locale)}
       courseSlug={course.id}
@@ -117,6 +120,7 @@ export default async function SessionPage(
       chapterNo={chapter.number}
       chapterTitle={localize(chapter.title, locale)}
       minutes={chapter.minutes}
+      languages={languages}
       origins={{ json: contentCdnDirect() ? cdn : "/cdn", media: cdn }}
       minutesRemaining={allowance && nearlyOut(allowance) ? minutesLeft(allowance) : null}
     />

@@ -353,10 +353,11 @@ describe("AskButton", () => {
 });
 
 describe("PaceMenu", () => {
-  const mountMenu = (pace: "detailed" | "standard" | "revision" = "standard", locale: "ar" | "en" = "en") => {
+  type PaceName = "detailed" | "standard" | "revision";
+  const mountMenu = (pace: PaceName = "standard", locale: "ar" | "en" = "en", paces: PaceName[] = ["detailed", "standard", "revision"]) => {
     const onPace = vi.fn();
     render(
-      <PaceMenu pace={pace} onPace={onPace} className="trigger">
+      <PaceMenu pace={pace} paces={paces} onPace={onPace} className="trigger">
         {(name) => <span>{name}</span>}
       </PaceMenu>,
       { wrapper: providers(locale) },
@@ -375,6 +376,23 @@ describe("PaceMenu", () => {
     expect(items.map((i) => i.textContent)).toEqual(["Detailed", "Standard", "Revision"]);
     expect(items.map((i) => i.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
     expect(within(menu).getByText(en.Session.paceHint)).toBeTruthy();
+  });
+
+  it("lists the Session's Paces only, in the order it gives them", async () => {
+    mountMenu("standard", "en", ["standard", "revision"]);
+    await userEvent.click(screen.getByRole("button", { name: "Explanation pace: Standard" }));
+    const items = within(await screen.findByRole("menu")).getAllByRole("menuitemradio");
+    expect(items.map((i) => i.textContent)).toEqual(["Standard", "Revision"]);
+    expect(items.map((i) => i.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+  });
+
+  it("is not drawn at all when the Session has one Pace", () => {
+    const { container } = render(
+      <PaceMenu pace="standard" paces={["standard"]} onPace={vi.fn()} className="trigger">{(name) => <span>{name}</span>}</PaceMenu>,
+      { wrapper: providers("en") },
+    );
+    expect(container.innerHTML).toBe("");
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("changes the Pace the moment another is chosen, and closes", async () => {

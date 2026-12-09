@@ -304,17 +304,28 @@ export function AskTranscript({
 }) {
   const t = useTranslations("Session.ask");
   const region = useRef<HTMLDivElement>(null);
-  /* الأحدث ظاهر: المحادثة تنزل إلى آخرها مع كل ردّ */
+  const list = useRef<HTMLOListElement>(null);
+  /* الأحدث ظاهر: المحادثة تنزل إلى آخرها كلما تغيّر ارتفاع القائمة (سطر جديد، ردّ أطول) أو ارتفاع اللوح (لوحة المفاتيح).
+     بالرصد لا بأثرٍ مع كل ردّ: المتصفح ينادي الراصد بعد تخطيط الإطار، فقراءة `scrollHeight` فيه بلا ثمن؛ وفي أثرٍ كانت تفرض
+     تخطيطًا متزامنًا عند `answer_started` و`answer_ended` والمسرح يرسم الإجابة في الإطار نفسه (4 إلى 23 ms بمعالج أبطأ 4×) */
   useEffect(() => {
-    if (!announce && region.current) region.current.scrollTop = region.current.scrollHeight;
-  }, [turns, announce]);
+    const box = region.current;
+    const items = list.current;
+    if (announce || !box || !items || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      box.scrollTop = box.scrollHeight;
+    });
+    observer.observe(items);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [announce]);
   const dir = directionOf(lang);
   return (
     <div
       ref={region}
       {...(announce ? { role: "log", "aria-label": t("transcript"), "aria-live": "polite" as const, className: "sr-only" } : { className: `overflow-y-auto ${className ?? ""}` })}
     >
-      <ol className="flex flex-col gap-2">
+      <ol ref={list} className="flex flex-col gap-2">
         {turns.map((turn) => (
           <li key={turn.turn} className="flex flex-col gap-2">
             <div className="max-w-[85%] self-start rounded-lg bg-surface-2 px-3 py-2 text-ink">

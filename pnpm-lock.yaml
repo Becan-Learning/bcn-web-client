@@ -167,11 +167,11 @@ importers:
   .:
     dependencies:
       '@becan/player':
-        specifier: file:vendor/becan-player-0.9.0.tgz
-        version: file:vendor/becan-player-0.9.0.tgz(@becan/stage@file:vendor/becan-stage-0.9.0.tgz)
+        specifier: file:vendor/becan-player-0.10.0.tgz
+        version: file:vendor/becan-player-0.10.0.tgz(@becan/stage@file:vendor/becan-stage-0.10.0.tgz)
       '@becan/stage':
-        specifier: file:vendor/becan-stage-0.9.0.tgz
-        version: file:vendor/becan-stage-0.9.0.tgz
+        specifier: file:vendor/becan-stage-0.10.0.tgz
+        version: file:vendor/becan-stage-0.10.0.tgz
       '@vercel/analytics':
         specifier: 1.3.1
         version: 1.3.1(next@16.1.1(@babel/core@7.29.7(supports-color@7.2.0))(@opentelemetry/api@1.9.0)(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)
@@ -346,15 +346,15 @@ packages:
     resolution: {integrity: sha512-4zBIxpPzowiZpusoFkyGVwakdRJUyuH5PxQ/PrqghfdFWWasvnCdPfQXHrenDai+gyLARulZjZowCOj6fjT4pA==}
     engines: {node: '>=6.9.0'}
 
-  '@becan/player@file:vendor/becan-player-0.9.0.tgz':
-    resolution: {integrity: sha512-cayJXqFueRIaKYt0w4oejk0qQDtD1jE5gawgkPPbQNp28TzGokJODhcjlbUdPn/3//FKQT0dlw9tGECG38XVrw==, tarball: file:vendor/becan-player-0.9.0.tgz}
-    version: 0.9.0
+  '@becan/player@file:vendor/becan-player-0.10.0.tgz':
+    resolution: {integrity: sha512-HMFsflHwVuf5fCU2Tmob+Ud49RHmT4C3TYEaGZs9OqWxh3sSnGQPrQAh4fTHlNkLHiXtg2W0iYluG7ih7CtYYg==, tarball: file:vendor/becan-player-0.10.0.tgz}
+    version: 0.10.0
     peerDependencies:
-      '@becan/stage': 0.9.0
+      '@becan/stage': 0.10.0
 
-  '@becan/stage@file:vendor/becan-stage-0.9.0.tgz':
-    resolution: {integrity: sha512-YX/uUnBOpyZi7OAtwv45gycD4xm76ZYa5gGzzjfdy3bIY55xowpLP9o8Mmt1U/i2q5nGZEGcnsJi5mxfo5TizQ==, tarball: file:vendor/becan-stage-0.9.0.tgz}
-    version: 0.9.0
+  '@becan/stage@file:vendor/becan-stage-0.10.0.tgz':
+    resolution: {integrity: sha512-15LqTUxkWgU8phbbUdOfNNrtIhqDCJbY9a+LAEkuW7pQDMnar+DnC6UtFGE7uS/3qzPObT1mu4e2nMAaGGIeDA==, tarball: file:vendor/becan-stage-0.10.0.tgz}
+    version: 0.10.0
 
   '@better-auth/core@1.7.7':
     resolution: {integrity: sha512-srgFzHEjB2WWlokFz1i4BfG41sNhsA105Pukgqu6RrEh5A+LSkzf1mCHydVipkjt9l5qswtBMi7IL6ouHbZL4Q==}
@@ -4382,11 +4382,11 @@ snapshots:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@becan/player@file:vendor/becan-player-0.9.0.tgz(@becan/stage@file:vendor/becan-stage-0.9.0.tgz)':
+  '@becan/player@file:vendor/becan-player-0.10.0.tgz(@becan/stage@file:vendor/becan-stage-0.10.0.tgz)':
     dependencies:
-      '@becan/stage': file:vendor/becan-stage-0.9.0.tgz
+      '@becan/stage': file:vendor/becan-stage-0.10.0.tgz
 
-  '@becan/stage@file:vendor/becan-stage-0.9.0.tgz':
+  '@becan/stage@file:vendor/becan-stage-0.10.0.tgz':
     dependencies:
       bidi-js: 1.1.0
       harfbuzzjs: 1.6.4

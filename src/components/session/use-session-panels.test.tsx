@@ -205,6 +205,61 @@ describe("useChatPanel: where focus goes", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it("hands focus to Ask when the panel folds by itself with focus inside it, and to Pause when Ask is not available", () => {
+    const h = chatHarness();
+    h.update({ ask: asked(1), snap: discussing() });
+    h.input().focus();
+    h.update({ ask: asked(1), snap: snapshot() });
+    expect(h.panel()).toBeNull();
+    expect(document.activeElement).toBe(h.ask());
+
+    h.update({ ask: asked(2), snap: discussing() });
+    h.input().focus();
+    (h.ask() as HTMLButtonElement).disabled = true;
+    h.update({ ask: asked(0), snap: snapshot() });
+    expect(h.panel()).toBeNull();
+    expect(document.activeElement).toBe(h.pause());
+  });
+
+  it("does not take focus when the student had already left the panel for nowhere (a click on the page) before it folds", async () => {
+    const h = chatHarness();
+    h.update({ ask: asked(1), snap: discussing() });
+    h.input().focus();
+    h.input().blur();
+    await act(async () => {});
+    h.update({ ask: asked(1), snap: snapshot() });
+    expect(h.panel()).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("still hands focus to Ask when the browser reports a blur as the focused box is removed with the panel", () => {
+    const h = chatHarness();
+    h.update({ ask: asked(1), snap: discussing() });
+    const input = h.input();
+    input.focus();
+    /* متصفحات تُطلق `focusout` على العنصر وهو يُزال (ما زال في الصفحة لحظتها، فيبلغ الحدث المستند): لا يُحسب خروجًا من اللوح */
+    const remove = Element.prototype.removeChild;
+    const spy = vi.spyOn(Element.prototype, "removeChild").mockImplementation(function (this: Element, child: Node) {
+      if (child.contains(input)) input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      return remove.call(this, child);
+    } as typeof remove);
+    h.update({ ask: asked(1), snap: snapshot() });
+    spy.mockRestore();
+    expect(h.panel()).toBeNull();
+    expect(document.activeElement).toBe(h.ask());
+  });
+
+  it("forgets a panel that had focus once the student moves on: the next fold leaves focus alone", () => {
+    const h = chatHarness();
+    h.update({ ask: asked(1), snap: discussing() });
+    h.input().focus();
+    const elsewhere = document.body.appendChild(document.createElement("button"));
+    elsewhere.focus();
+    h.update({ ask: asked(1), snap: snapshot() });
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+  });
+
   it("leaves focus where it is when the panel folds by itself and focus was elsewhere", () => {
     const h = chatHarness();
     h.update({ ask: asked(1), snap: discussing() });

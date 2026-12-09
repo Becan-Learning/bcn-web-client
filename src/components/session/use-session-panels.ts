@@ -45,6 +45,7 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
   /* إلى أين يعود التركيز حين يُغلق اللوح: من فتحه، أو `steady` («اسأل» ثم «وقّف»). يُحلّ بعد الرسم: على `compact` الشريط تحت
      الورقة خارج التركيز (`inert`) حتى تُغلق، وبملء الشاشة لا يُرسم «اسأل» إلا بعد زوال اللوح. فتحٌ جديد ينسى ما سبقه */
   const refocus = useRef<HTMLElement | "steady" | null>(null);
+  const heldRef = useHeldInside(panel);
   useEffect(() => {
     if (shown) {
       refocus.current = null;
@@ -53,14 +54,21 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
         const input = panel.current?.querySelector<HTMLElement>('[data-ask="input"]:not(:disabled)');
         (input ?? panel.current)?.focus();
       }
-    } else if (refocus.current) {
+    } else {
       const target = refocus.current;
+      const inside = heldRef.current;
       refocus.current = null;
-      if (target !== "steady" && target.isConnected) target.focus();
-      else focusAskOrPause();
+      heldRef.current = null;
+      if (target) {
+        if (target !== "steady" && target.isConnected) target.focus();
+        else focusAskOrPause();
+      } else if (inside && lostWith(inside)) {
+        /* طُوي وحده (انتهى النقاش من المدرّس أو بالمهلة، أو أُفرغت المحادثة) والتركيز كان فيه: إلى «اسأل» لا إلى `body` */
+        focusAskOrPause();
+      }
     }
     focusInput.current = false;
-  }, [shown, panel]);
+  }, [shown, panel, heldRef]);
 
   /* المسوّدة في الشاشة لا في الصندوق: تبقى إن أُغلق اللوح وفُتح */
   const [draft, setDraft] = useState("");
@@ -96,13 +104,50 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
       setSlidesFirst(false);
       setOpen(true);
     },
-    /** «كمّل» في اللوح: النقاش ينتهي واللوح ينطوي معه، فالتركيز إلى «اسأل» لا إلى `body`. يبقى اللوح (سؤال منطوق، أو لا نقاش) فلا شيء */
+    /** «كمّل» في اللوح: النقاش ينتهي واللوح ينطوي معه، فالتركيز إلى «اسأل» لا إلى `body`، ولو لم يأخذ الزرّ التركيز بالضغط (سفاري).
+        يبقى اللوح (سؤال منطوق، أو لا نقاش) فلا شيء */
     continued: () => {
       if (discussing && !voiceBusy) refocus.current = "steady";
     },
     showSlides: () => setSlidesFirst(true),
     expand: () => setSlidesFirst(false),
   };
+}
+
+/**
+ * آخر عنصر داخل اللوح أخذ التركيز وما زال عليه (أو زال من الصفحة وهو عليه)؛ null إن ذهب التركيز بعده إلى غير اللوح. به يُعرف بعد
+ * أن يُطوى اللوح وحده هل كان التركيز فيه: حين يُزال عنصر وهو على التركيز يسقط التركيز إلى `body` بلا `focusin`، وهل يُطلق
+ * `focusout` حينها يختلف بين المتصفحات. فـ`focusout` هنا لا يمسح إلا إن بقي العنصر في الصفحة والتركيز ليس عليه (الطالب نقر خارجه)،
+ * ويُفحص ذلك في مهمة صغرى: بعد أن ينتهي الإيداع الذي أزال العنصر إن كان هو السبب.
+ */
+function useHeldInside(panel: RefObject<HTMLElement | null>) {
+  const held = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      held.current = target && panel.current?.contains(target) ? target : null;
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      const left = held.current;
+      if (left === null || event.target !== left) return;
+      queueMicrotask(() => {
+        if (held.current === left && left.isConnected && document.activeElement !== left) held.current = null;
+      });
+    };
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+    };
+  }, [panel]);
+  return held;
+}
+
+/** التركيز سقط مع زوال `element` (إلى `body`)، أو ما زال عليه وهو يزول */
+function lostWith(element: HTMLElement): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || active === element;
 }
 
 /**

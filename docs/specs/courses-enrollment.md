@@ -94,6 +94,9 @@ Enrollment, Topic** in [GLOSSARY.md](../../GLOSSARY.md).
 - Content ids: `courseId = course.id`, `chapterId = ch_{n}`. Lessons come from Bunny
   (`getLessons`) and slides from `/api/fetch-bunny/courses/{id}/ch_{n}/slides.pdf`.
   `src/lib/session/content.ts` is deleted.
+- **Availability (ADR 0019, 2026-12-09):** the Chapter carries `availability` (by Explanation language, each its Paces). A Chapter with
+  `{}` shows the "coming soon" state and opens no Session, like one without Base content on the CDN. The Session screen offers only the
+  languages of the Chapter (`availableLanguages`); catalog, Course and Chapter pages say nothing about languages or Paces.
 - **Superseded 2026-12-02 (W1):** the token flow below is replaced by `POST /api/v1/sessions` (opening a Session, no room); see `docs/STATE.md`.
 - Token: `TokenSource.custom` sends `POST /api/v1/livekit/token` with
   `{ courseId, chapterNumber, language, experience }` and uses `serverUrl` and `token` from the

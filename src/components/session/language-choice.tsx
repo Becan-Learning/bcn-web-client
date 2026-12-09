@@ -7,9 +7,12 @@ import type { ExplanationLanguage } from "./explanation-language";
 /** اختيار لغة الشرح — قبل فتح الحصة وحده، لأنها تُرسل معها وتُحدّد اتجاه السبورة. */
 export function LanguageChoice({
   value,
+  languages,
   onChange,
 }: {
   value: ExplanationLanguage;
+  /** ما يتيحه الفصل وحده: لا خيار لا يُفتح */
+  languages: readonly ExplanationLanguage[];
   onChange: (v: ExplanationLanguage) => void;
 }) {
   const t = useTranslations("Session");
@@ -18,6 +21,7 @@ export function LanguageChoice({
     { id: "Arabic", label: t("languageOptions.ar"), lang: "ar", dir: "rtl" },
     { id: "English", label: t("languageOptions.en"), lang: "en", dir: "ltr" },
   ] as const;
+  const offered = options.filter((o) => languages.includes(o.id));
 
   return (
     <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -29,7 +33,7 @@ export function LanguageChoice({
         aria-labelledby={labelId}
         className="flex items-center gap-0.5 rounded-pill bg-surface p-0.5"
       >
-        {options.map((o) => {
+        {offered.map((o) => {
           const on = value === o.id;
           return (
             <button

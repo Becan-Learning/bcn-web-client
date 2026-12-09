@@ -11,6 +11,7 @@ const opened = {
   liveAnswers: { cap: 10, used: 0 },
   resume: { lesson: "five-step-model", topic: "five-steps", finished: false },
   pace: "standard",
+  paces: ["standard", "revision"],
 };
 const reply = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
 const error = (status: number, code: string) => reply(status, { error: { message: "x", code } });
@@ -24,6 +25,19 @@ describe("openSession", () => {
       method: "POST",
       body: JSON.stringify(input),
     }));
+  });
+
+  it("returns the Session's Paces as the backend lists them, the Pace being one of them", async () => {
+    const outcome = await openSession(input, reply(200, { ...opened, pace: "revision", paces: ["detailed", "standard", "revision"] }));
+    expect(outcome).toMatchObject({ kind: "opened", session: { pace: "revision", paces: ["detailed", "standard", "revision"] } });
+  });
+
+  it("accepts a Session of one Pace", async () => {
+    expect(await openSession(input, reply(200, { ...opened, paces: ["standard"] }))).toMatchObject({ kind: "opened", session: { paces: ["standard"] } });
+  });
+
+  it("maps 409 LANGUAGE_NOT_AVAILABLE (the page's Availability was stale) to language-not-available", async () => {
+    expect(await openSession(input, error(409, "LANGUAGE_NOT_AVAILABLE"))).toEqual({ kind: "language-not-available" });
   });
 
   it("accepts no Resume point and an unlimited Live answer cap", async () => {
@@ -48,6 +62,9 @@ describe("openSession", () => {
     expect(await openSession(input, error(500, "INTERNAL"))).toEqual({ kind: "failed" });
     expect(await openSession(input, reply(200, { sessionId: "x" }))).toEqual({ kind: "failed" });
     expect(await openSession(input, reply(200, { ...opened, pace: "fast" }))).toEqual({ kind: "failed" });
+    expect(await openSession(input, reply(200, { ...opened, paces: undefined }))).toEqual({ kind: "failed" });
+    expect(await openSession(input, reply(200, { ...opened, paces: [] }))).toEqual({ kind: "failed" });
+    expect(await openSession(input, error(409, "SOMETHING_ELSE"))).toEqual({ kind: "failed" });
     expect(await openSession(input, vi.fn(async () => { throw new TypeError("network"); }))).toEqual({ kind: "failed" });
   });
 });

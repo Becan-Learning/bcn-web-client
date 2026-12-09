@@ -1,11 +1,11 @@
 import { z } from "zod";
 import type { Pace, ResumePoint } from "@becan/player";
-import { backendErrorSchema } from "@/lib/courses/schema";
+import { backendErrorSchema, paceSchema } from "@/lib/courses/schema";
 import type { ExplanationLanguage } from "@/components/session/explanation-language";
 import { timeoutSignal } from "./timeouts";
 
 /* فتح الحصة — `POST /api/v1/sessions` (hand-off §1). لا غرفة ولا وكيل: الخادم يفحص حدود الاستخدام
-   ويعيد المنحة ونقطة الاستئناف والإيقاع. يحلّ محلّ طلب رمز LiveKit. */
+   ويعيد المنحة ونقطة الاستئناف والإيقاع ووتائر الحصة، ويرفض بـ409 لغةً لا يتيحها الفصل. يحلّ محلّ طلب رمز LiveKit. */
 
 const resumeSchema = z.object({ lesson: z.string().min(1), topic: z.string().min(1), finished: z.boolean() });
 
@@ -16,7 +16,9 @@ export const openedSessionSchema = z.object({
   sessionLimit: z.enum(["allowance", "session"]),
   liveAnswers: z.object({ cap: z.number().nullable(), used: z.number() }),
   resume: resumeSchema.nullable(),
-  pace: z.enum(["detailed", "standard", "revision"]),
+  pace: paceSchema,
+  /** وتائر الحصة (ADR 0019): ما أتاحه الفصل بلغتها حين فُتحت، بترتيب مفصّل فعادي فمراجعة؛ `pace` منها دائمًا */
+  paces: z.array(paceSchema).min(1),
 });
 
 export type OpenedSession = {
@@ -27,6 +29,7 @@ export type OpenedSession = {
   liveAnswers: { cap: number | null; used: number };
   resume: ResumePoint;
   pace: Pace;
+  paces: Pace[];
 };
 
 export type OpenOutcome =
@@ -37,6 +40,8 @@ export type OpenOutcome =
   | { kind: "signed-out" }
   /** غير مسجَّل أو الفصل غير منشور: تُعاد قراءة الصفحة فتقرّر. */
   | { kind: "not-allowed" }
+  /** 409 `LANGUAGE_NOT_AVAILABLE`: الفصل لا يتيح هذه اللغة (إتاحة الصفحة قديمة): لا حصة فُتحت، وتُعاد قراءة الصفحة بإعادة تحميلها. */
+  | { kind: "language-not-available" }
   | { kind: "failed" };
 
 /* له مهلة (`timeouts.ts`) تشمل قراءة الجسم، وعند انتهائها `failed` كأي تعذّر فيعود الطالب إلى «حاول مرة ثانية». قطع الطلب لا يضرّ حتى لو
@@ -66,6 +71,7 @@ export async function openSession(
   const code = backendErrorSchema.safeParse(body);
   const errorCode = code.success ? code.data.error.code : undefined;
   if (response.status === 403 && (errorCode === "SESSIONS_USED_UP" || errorCode === "MINUTES_USED_UP")) return { kind: "used-up" };
+  if (response.status === 409 && errorCode === "LANGUAGE_NOT_AVAILABLE") return { kind: "language-not-available" };
   if (errorCode === "NOT_ENROLLED" || errorCode === "CHAPTER_NOT_PUBLISHED") return { kind: "not-allowed" };
   return { kind: "failed" };
 }

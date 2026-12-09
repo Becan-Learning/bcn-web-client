@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  availableLanguages,
   EXPLANATION_LANGUAGE_KEY,
   getExplanationLanguage,
   getServerExplanationLanguage,
@@ -11,6 +12,10 @@ import {
 
 afterEach(() => vi.unstubAllGlobals());
 
+const BOTH = ["Arabic", "English"] as const;
+const ARABIC = ["Arabic"] as const;
+const ENGLISH = ["English"] as const;
+
 describe("explanation language defaults", () => {
   it.each([
     [null, "ar", "Arabic"],
@@ -20,13 +25,13 @@ describe("explanation language defaults", () => {
     ["ar", "en", "English"],
     ["invalid", "ar", "Arabic"],
   ])("resolves stored %s in interface %s to %s", (stored, locale, expected) => {
-    expect(resolveExplanationLanguage(stored, locale)).toBe(expected);
+    expect(resolveExplanationLanguage(stored, locale, BOTH)).toBe(expected);
   });
 
   it("keeps the hydration snapshot independent of browser storage", () => {
     vi.stubGlobal("localStorage", { getItem: () => "English" });
     expect(getServerExplanationLanguage()).toBeNull();
-    expect(resolveExplanationLanguage(getServerExplanationLanguage(), "ar")).toBe("Arabic");
+    expect(resolveExplanationLanguage(getServerExplanationLanguage(), "ar", BOTH)).toBe("Arabic");
     expect(getExplanationLanguage()).toBe("English");
   });
 
@@ -40,7 +45,7 @@ describe("explanation language defaults", () => {
   it("falls back to the interface when storage is blocked", () => {
     vi.stubGlobal("localStorage", { getItem: () => { throw new Error("blocked"); } });
     expect(getExplanationLanguage()).toBeNull();
-    expect(resolveExplanationLanguage(getExplanationLanguage(), "en")).toBe("English");
+    expect(resolveExplanationLanguage(getExplanationLanguage(), "en", BOTH)).toBe("English");
   });
 
   it.each([false, true])("notifies same-tab and cross-tab changes with blocked storage %s", (blocked) => {
@@ -64,7 +69,34 @@ describe("explanation language defaults", () => {
 
 describe("session language", () => {
   it.each(["ar", "en"])("follows the explanation independently of interface %s", (locale) => {
-    expect(sessionLang(resolveExplanationLanguage("Arabic", locale))).toBe("ar");
-    expect(sessionLang(resolveExplanationLanguage("English", locale))).toBe("en");
+    expect(sessionLang(resolveExplanationLanguage("Arabic", locale, BOTH))).toBe("ar");
+    expect(sessionLang(resolveExplanationLanguage("English", locale, BOTH))).toBe("en");
+  });
+});
+
+describe("the languages a Chapter offers (ADR 0019)", () => {
+  it.each([
+    ["Arabic only, whatever the interface", "en", null, ARABIC, "Arabic"],
+    ["Arabic only, whatever is stored", "ar", "English", ARABIC, "Arabic"],
+    ["Arabic only, the same stored", "en", "Arabic", ARABIC, "Arabic"],
+    ["English only, whatever the interface", "ar", null, ENGLISH, "English"],
+    ["English only, whatever is stored", "ar", "Arabic", ENGLISH, "English"],
+    ["two languages without a stored choice follow the interface (ar)", "ar", null, BOTH, "Arabic"],
+    ["two languages without a stored choice follow the interface (en)", "en", null, BOTH, "English"],
+    ["two languages with a stored choice follow it", "ar", "English", BOTH, "English"],
+    ["two languages with an unreadable stored choice follow the interface", "en", "fr", BOTH, "English"],
+  ] as const)("%s", (_name, locale, stored, available, expected) => {
+    expect(resolveExplanationLanguage(stored, locale, available)).toBe(expected);
+  });
+
+  it("lists the languages of the availability in a fixed order, only those with a Pace", () => {
+    expect(availableLanguages({ Arabic: ["standard", "revision"] })).toEqual(["Arabic"]);
+    expect(availableLanguages({ English: ["standard"], Arabic: ["standard"] })).toEqual(["Arabic", "English"]);
+    expect(availableLanguages({ Arabic: [], English: ["standard"] })).toEqual(["English"]);
+  });
+
+  it("reads nothing available as null", () => {
+    expect(availableLanguages({})).toBeNull();
+    expect(availableLanguages({ Arabic: [] })).toBeNull();
   });
 });

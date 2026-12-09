@@ -35,7 +35,7 @@ const course: Course = {
   id: "math-101", code: "MATH 101", name: { ar: "الرياضيات", en: "Mathematics" },
   institution: { id: "university", name: { ar: "الجامعة", en: "University" } },
   icon: "blocks", tone: "lilac", chapterCount: 1, publishedChapterCount: 1,
-  chapters: [{ number: 1, title: { ar: "الفصل الأول", en: "First chapter" }, minutes: 30, lessonCount: 1, published: true }],
+  chapters: [{ number: 1, title: { ar: "الفصل الأول", en: "First chapter" }, minutes: 30, lessonCount: 1, published: true, availability: { Arabic: ["standard", "revision"] } }],
 };
 const allowance: Allowance = {
   unlimited: false,
@@ -225,6 +225,24 @@ describe("Session page base content", () => {
     expect(html).toContain(msgs.backCourse);
     expect(html).not.toContain("data-session-view");
     expect(SessionView).not.toHaveBeenCalled();
+  });
+
+  it.each(["ar", "en"] as const)("shows coming soon in %s, and opens no session, when the Chapter has nothing available", async (locale) => {
+    backend.course.mockResolvedValue({ ok: true, data: { ...course, chapters: [{ ...course.chapters[0], availability: {} }] } });
+    const html = await render(locale);
+    expect(text(html)).toContain((locale === "ar" ? ar : en).Session.comingSoonTitle);
+    expect(html).not.toContain("data-session-view");
+    expect(SessionView).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ Arabic: ["standard", "revision"] }, ["Arabic"]],
+    [{ English: ["standard"] }, ["English"]],
+    [{ English: ["standard"], Arabic: ["detailed", "standard"] }, ["Arabic", "English"]],
+  ])("hands the session view the languages of the Chapter's availability, Arabic first (%j)", async (availability, languages) => {
+    backend.course.mockResolvedValue({ ok: true, data: { ...course, chapters: [{ ...course.chapters[0], availability }] } });
+    await render();
+    expect(vi.mocked(SessionView).mock.calls[0][0]).toMatchObject({ languages });
   });
 
   it("looks for the Chapter's base content on the CDN of the Course and Chapter number", async () => {

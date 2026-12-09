@@ -19,6 +19,7 @@ import {
   getExplanationLanguage,
   getServerExplanationLanguage,
   resolveExplanationLanguage,
+  type AvailableLanguages,
   sessionLang,
   setExplanationLanguage,
   subscribeExplanationLanguage,
@@ -56,6 +57,8 @@ type SessionViewProps = {
   chapterNo: number;
   chapterTitle: string;
   minutes: number;
+  /** لغات شرح الفصل المتاحة (إتاحته، ADR 0019): لغة واحدة فلا اختيار ولا يُقرأ المحفوظ، ولغتان فالاختيار والمحفوظ كما كانا */
+  languages: AvailableLanguages;
   /** من أين تُجلب ملفات JSON وأين الصوت والصور — يقرّرها الخادم من `CONTENT_CDN_URL` */
   origins: ContentOrigins;
   minutesRemaining: number | null;
@@ -64,7 +67,7 @@ type SessionViewProps = {
 type Stage = "idle" | "opening" | "playing" | "coming-soon" | "used-up";
 
 export function SessionView(props: SessionViewProps) {
-  const { courseSlug, chapterNo, origins } = props;
+  const { courseSlug, chapterNo, origins, languages } = props;
   const t = useTranslations("Session");
   const format = useFormatter();
   const number = (value: number) => format.number(value, { numberingSystem: "latn" });
@@ -77,10 +80,11 @@ export function SessionView(props: SessionViewProps) {
     getExplanationLanguage,
     getServerExplanationLanguage,
   );
-  /* الاختيار يبقى حتى إن حُجب التخزين؛ وبعد فتح الحصة لا يتغيّر (اتجاه المسرح يثبت معها). */
+  /* الاختيار يبقى حتى إن حُجب التخزين؛ وبعد فتح الحصة لا يتغيّر (اتجاه المسرح يثبت معها). المحفوظ لا يُكتب هنا إلا باختيار الطالب
+     نفسه: لغة وحيدة تُفرض على هذا الفصل ولا تمسّ المحفوظ. */
   const [picked, setPicked] = useState<ExplanationLanguage | null>(null);
   const [locked, setLocked] = useState<ExplanationLanguage | null>(null);
-  const language = locked ?? picked ?? resolveExplanationLanguage(stored, locale);
+  const language = locked ?? (picked && languages.includes(picked) ? picked : resolveExplanationLanguage(stored, locale, languages));
   const chooseLanguage = (value: ExplanationLanguage) => {
     if (locked) return;
     setPicked(value);
@@ -140,6 +144,14 @@ export function SessionView(props: SessionViewProps) {
       }
       if (outcome.kind === "failed") throw new Error("Opening the session failed");
       setLocked(null);
+      if (outcome.kind === "language-not-available") {
+        /* إتاحة الصفحة قديمة (ADR 0019): لا حصة فُتحت، والمحاولة التالية تعيد تحميل الصفحة فتقرأ الإتاحة الجارية (لغة وحيدة أو «قريبًا»)
+           بدل أن تعيد الطلب نفسه فتُرفض ثانيةً */
+        reloadOnRetry.current = true;
+        setFailed(true);
+        setStage("idle");
+        return;
+      }
       if (outcome.kind === "signed-out") {
         router.push(`/sign-in?${new URLSearchParams({ next: `/session/${courseSlug}/${chapterNo}` })}`);
         setStage("idle");
@@ -221,7 +233,7 @@ export function SessionView(props: SessionViewProps) {
           })}
         </p>
         {props.minutesRemaining !== null ? <RemainingMinutes count={props.minutesRemaining} /> : null}
-        <LanguageChoice value={language} onChange={chooseLanguage} />
+        {languages.length > 1 ? <LanguageChoice value={language} languages={languages} onChange={chooseLanguage} /> : null}
         {failed ? <p role="alert" className="mt-6 leading-base text-ink-2">{t("connectionFailed")}</p> : null}
         <div className="mt-auto pt-8 md:mt-8">
           <button

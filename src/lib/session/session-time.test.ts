@@ -23,7 +23,7 @@ function coreEnds(time: { handleEvent: (e: SessionEvent) => void }, state: { end
   time.handleEvent({ type: "end", reason, resume });
 }
 
-function fakeClient(reply: () => HeartbeatResult = () => ({ kind: "reply", reply: { state: "open", secondsLeft: 900 } })) {
+function fakeClient(reply: () => HeartbeatResult = () => ({ kind: "reply", reply: { state: "open" } })) {
   const calls: string[] = [];
   const client = {
     heartbeat: vi.fn(async (_id: string, seconds: number, options?: { keepalive?: boolean }) => {
@@ -53,7 +53,7 @@ describe("the heartbeat", () => {
     state.counted = 28;
     await tick(1);
     expect(client.heartbeat).toHaveBeenCalledExactlyOnceWith("s1", 28, { keepalive: false });
-    expect(core.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "open", secondsLeft: 900 });
+    expect(core.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "open" });
 
     state.counted = 30;
     await tick();
@@ -89,7 +89,7 @@ describe("the heartbeat", () => {
 
   it("carries the seconds of a failed beat to the next one and keeps playing", async () => {
     let fail = true;
-    const { client } = fakeClient(() => (fail ? { kind: "failed" } : { kind: "reply", reply: { state: "open", secondsLeft: 800 } }));
+    const { client } = fakeClient(() => (fail ? { kind: "failed" } : { kind: "reply", reply: { state: "open" } }));
     const { core, state } = fakeCore();
     const time = createSessionTime({ sessionId: "s1", client });
     time.bind(core);
@@ -104,14 +104,14 @@ describe("the heartbeat", () => {
     state.counted = 30;
     await tick();
     expect(client.heartbeat).toHaveBeenLastCalledWith("s1", 60, expect.anything());
-    expect(core.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "open", secondsLeft: 800 });
+    expect(core.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "open" });
   });
 
   it("does not stack beats while one is still in flight", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
     const { client } = fakeClient();
-    client.heartbeat.mockImplementation(async () => { await gate; return { kind: "reply", reply: { state: "open", secondsLeft: 1 } } as HeartbeatResult; });
+    client.heartbeat.mockImplementation(async () => { await gate; return { kind: "reply", reply: { state: "open" } } as HeartbeatResult; });
     const { core } = fakeCore();
     const time = createSessionTime({ sessionId: "s1", client });
     time.bind(core);
@@ -144,8 +144,8 @@ describe("the heartbeat", () => {
 describe("each state of a reply", () => {
   it("open goes to the core, and the beat goes on until the core ends the Session", async () => {
     const replies: HeartbeatResult[] = [
-      { kind: "reply", reply: { state: "open", secondsLeft: 900 } },
-      { kind: "reply", reply: { state: "open", secondsLeft: 900 } },
+      { kind: "reply", reply: { state: "open" } },
+      { kind: "reply", reply: { state: "open" } },
     ];
     const { client } = fakeClient(() => replies.shift()!);
     const { core } = fakeCore();
@@ -153,20 +153,20 @@ describe("each state of a reply", () => {
     time.bind(core);
     time.start();
     await tick();
-    expect(core.reportHeartbeat).toHaveBeenLastCalledWith({ state: "open", secondsLeft: 900 });
+    expect(core.reportHeartbeat).toHaveBeenLastCalledWith({ state: "open" });
     await tick();
     expect(client.heartbeat).toHaveBeenCalledTimes(2);
     expect(client.end).not.toHaveBeenCalled();
   });
 
   it.each(["superseded", "closed"] as const)("%s stops the core, the beat, and sends no end", async (state) => {
-    const { client } = fakeClient(() => ({ kind: "reply", reply: { state, secondsLeft: 0 } }));
+    const { client } = fakeClient(() => ({ kind: "reply", reply: { state } }));
     const { core } = fakeCore();
     const time = createSessionTime({ sessionId: "s1", client });
     time.bind(core);
     time.start();
     await tick();
-    expect(core.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state, secondsLeft: 0 });
+    expect(core.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state });
     await tick(5 * HEARTBEAT_MS);
     expect(client.heartbeat).toHaveBeenCalledTimes(1);
 
@@ -201,7 +201,7 @@ describe("replies that do not heal", () => {
     time.bind(core);
     time.start();
     await tick();
-    expect(core.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "closed", secondsLeft: expect.any(Number) });
+    expect(core.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "closed" });
     await tick(5 * HEARTBEAT_MS);
     expect(client.heartbeat).toHaveBeenCalledOnce();
     time.leave();
@@ -239,17 +239,6 @@ describe("ending the Session", () => {
     await tick(5 * HEARTBEAT_MS);
     expect(client.heartbeat).toHaveBeenCalledTimes(1);
     expect(client.end).toHaveBeenCalledTimes(1);
-  });
-
-  it("ignores the core's time_up end: it follows a grant_spent reply, which the backend no longer sends (ADR 0021)", async () => {
-    const { client, calls } = fakeClient();
-    const { core } = fakeCore();
-    const time = createSessionTime({ sessionId: "s1", client });
-    time.bind(core);
-    time.start();
-    time.handleEvent({ type: "end", reason: "time_up", resume: null });
-    await tick(0);
-    expect(calls).toEqual([]);
   });
 
   it("an end whose snapshot already says ended is still sent: only a backend stop (superseded, closed) suppresses it", async () => {
@@ -366,6 +355,6 @@ describe("a heartbeat request that hangs (through the real client)", () => {
     state.counted = 20;
     await tick(HEARTBEAT_MS - TIMEOUTS_MS.sessionTime);
     expect(bodies).toEqual([30, 50]);
-    expect(core.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "open", secondsLeft: expect.any(Number) });
+    expect(core.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "open" });
   });
 });

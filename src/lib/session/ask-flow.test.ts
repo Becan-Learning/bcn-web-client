@@ -20,7 +20,7 @@ const sendMessage = (turn: number, text: string | undefined, withChip: Chip | nu
 
 const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   phase: "topic", lesson: "l1", manifest: null, topic: "t1", pace: "standard", paces: ["detailed", "standard", "revision"], topicPace: "standard", resume: null, next: null, back: null,
-  loading: false, playback: null, error: null, discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, slide: null, ...over,
+  loading: false, playback: null, error: null, discussion: null, chip: null, liveAnswersLeft: null, ended: null, slide: null, ...over,
 });
 
 /** A fake core with what the frame needs: it keeps the listeners, numbers the questions and opens the discussion at the question */
@@ -384,7 +384,7 @@ describe("the ask flow", () => {
   });
 
   it("closes the link when the Session ends", () => {
-    core.set(snapshot({ ended: "time_up" }));
+    core.set(snapshot({ ended: "idle" }));
     expect(room.link.close).toHaveBeenCalled();
   });
 
@@ -738,13 +738,13 @@ describe("the ask flow", () => {
       expect(room.published.at(-1)).toEqual({ topic: "ask", message: { type: "cancel", turn: 1 } });
     });
 
-    it("blocks after a grant_spent or session_closed refusal, which a later count does not lift", async () => {
+    it("blocks after a session_closed refusal, which a later count does not lift", async () => {
       flow.send("سؤال");
       await flush();
-      room.tutor({ type: "refused", turn: 1, reason: "grant_spent" });
-      expect(flow.state().blocked).toBe("grant_spent");
+      room.tutor({ type: "refused", turn: 1, reason: "session_closed" });
+      expect(flow.state().blocked).toBe("session_closed");
       core.set(snapshot({ liveAnswersLeft: 4 }));
-      expect(flow.state().blocked).toBe("grant_spent");
+      expect(flow.state().blocked).toBe("session_closed");
       expect(flow.send("again")).toBe(false);
     });
 

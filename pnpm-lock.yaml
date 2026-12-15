@@ -167,11 +167,11 @@ importers:
   .:
     dependencies:
       '@becan/player':
-        specifier: file:vendor/becan-player-0.11.0.tgz
-        version: file:vendor/becan-player-0.11.0.tgz(@becan/stage@file:vendor/becan-stage-0.11.0.tgz(harfbuzzjs@1.6.4)(woff2-encoder@2.0.0))
+        specifier: file:vendor/becan-player-0.12.0.tgz
+        version: file:vendor/becan-player-0.12.0.tgz(@becan/stage@file:vendor/becan-stage-0.12.0.tgz(harfbuzzjs@1.6.4)(woff2-encoder@2.0.0))
       '@becan/stage':
-        specifier: file:vendor/becan-stage-0.11.0.tgz
-        version: file:vendor/becan-stage-0.11.0.tgz(harfbuzzjs@1.6.4)(woff2-encoder@2.0.0)
+        specifier: file:vendor/becan-stage-0.12.0.tgz
+        version: file:vendor/becan-stage-0.12.0.tgz(harfbuzzjs@1.6.4)(woff2-encoder@2.0.0)
       '@vercel/analytics':
         specifier: ^1.3.1
         version: 1.3.1(next@16.5.1(@babel/core@7.29.19(supports-color@7.2.0))(@types/node@24.19.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
@@ -340,15 +340,15 @@ packages:
     resolution: {integrity: sha512-mE7CnaDw8d6YZeACu9N6OVAI/XJ0G4QmWGBfQ0jC+1UOvZheAwPeygLhDZ1sCce9lR4q/NuCfa4r6Jqs86Mgcg==}
     engines: {node: '>=6.9.0'}
 
-  '@becan/player@file:vendor/becan-player-0.11.0.tgz':
-    resolution: {integrity: sha512-jEbd+WffnyQkWnB1hiMZ7k5023jOyy5eK0j2KjueJRtE2iSybDVnvmx4JVvyAqLRg+mfNIKmmS4/b9RSv3wPIg==, tarball: file:vendor/becan-player-0.11.0.tgz}
-    version: 0.11.0
+  '@becan/player@file:vendor/becan-player-0.12.0.tgz':
+    resolution: {integrity: sha512-XbvTuzRsXe9iTvy55G203KRdUui3c3RJ/BmPiq/C5r+beNFpQ5N6hMTSOu7CVr61nvbcNG6Shu3ql5t344j52A==, tarball: file:vendor/becan-player-0.12.0.tgz}
+    version: 0.12.0
     peerDependencies:
-      '@becan/stage': 0.11.0
+      '@becan/stage': 0.12.0
 
-  '@becan/stage@file:vendor/becan-stage-0.11.0.tgz':
-    resolution: {integrity: sha512-H1KBSBRqdMbiws45UM2ftVcsjkyXf4CY27ceoZbsHSz/a5UFP9Mja07km4p6DY83T/So23Fl8UN2GGXhUhp9yg==, tarball: file:vendor/becan-stage-0.11.0.tgz}
-    version: 0.11.0
+  '@becan/stage@file:vendor/becan-stage-0.12.0.tgz':
+    resolution: {integrity: sha512-Efsuoo2/auBnOJAP0A9eFsp6wA8aBcXrnTmPomh/7eIjRapjtG5SgW88WZp9qt8jKUtbCs26n8AQ8xb+F8Sd1w==, tarball: file:vendor/becan-stage-0.12.0.tgz}
+    version: 0.12.0
     peerDependencies:
       harfbuzzjs: 1.6.4
       woff2-encoder: 2.0.0
@@ -4320,11 +4320,11 @@ snapshots:
       '@babel/helper-string-parser': 7.29.17
       '@babel/helper-validator-identifier': 7.29.17
 
-  '@becan/player@file:vendor/becan-player-0.11.0.tgz(@becan/stage@file:vendor/becan-stage-0.11.0.tgz(harfbuzzjs@1.6.4)(woff2-encoder@2.0.0))':
+  '@becan/player@file:vendor/becan-player-0.12.0.tgz(@becan/stage@file:vendor/becan-stage-0.12.0.tgz(harfbuzzjs@1.6.4)(woff2-encoder@2.0.0))':
     dependencies:
-      '@becan/stage': file:vendor/becan-stage-0.11.0.tgz(harfbuzzjs@1.6.4)(woff2-encoder@2.0.0)
+      '@becan/stage': file:vendor/becan-stage-0.12.0.tgz(harfbuzzjs@1.6.4)(woff2-encoder@2.0.0)
 
-  '@becan/stage@file:vendor/becan-stage-0.11.0.tgz(harfbuzzjs@1.6.4)(woff2-encoder@2.0.0)':
+  '@becan/stage@file:vendor/becan-stage-0.12.0.tgz(harfbuzzjs@1.6.4)(woff2-encoder@2.0.0)':
     dependencies:
       zod: 4.6.7
     optionalDependencies:

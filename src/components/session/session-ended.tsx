@@ -15,8 +15,6 @@ export function SessionEnded({ reason, onBack }: { reason: SessionEndReason; onB
   const t = useTranslations("Session");
   /* A written map: a missing or extra key in the messages stops the type check */
   const copy: Record<SessionEndReason, { title: string; hint: string }> = {
-    /* The core ends with `time_up` only after a `grant_spent` heartbeat reply, which the backend no longer sends (ADR 0021): the copy of `closed` stands in so the map stays total */
-    time_up: { title: t("ended.closed.title"), hint: t("ended.closed.hint") },
     idle: { title: t("ended.idle.title"), hint: t("ended.idle.hint") },
     superseded: { title: t("ended.superseded.title"), hint: t("ended.superseded.hint") },
     closed: { title: t("ended.closed.title"), hint: t("ended.closed.hint") },

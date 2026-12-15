@@ -12,7 +12,7 @@ export const playback = (over: Partial<PlaybackSnapshot> = {}): PlaybackSnapshot
 export const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   phase: "greeting", lesson: "l1", manifest: null, topic: null, pace: "standard", paces: ["detailed", "standard", "revision"], topicPace: null, resume: null, next: null, back: null,
   loading: false, playback: playback(), error: null,
-  discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, slide: null,
+  discussion: null, chip: null, liveAnswersLeft: null, ended: null, slide: null,
   ...over,
 } as SessionSnapshot);
 

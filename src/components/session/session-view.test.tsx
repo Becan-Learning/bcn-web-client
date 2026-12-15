@@ -37,7 +37,7 @@ vi.mock("@/lib/session/tutor-dispatch", () => ({ callTutor: tutor.dispatch }));
 const rooms = vi.hoisted(() => ({ connect: vi.fn(), mic: vi.fn(), audio: vi.fn(() => ({ pause() {}, removeAttribute() {}, remove() {} })), made: [] as unknown[] }));
 vi.mock("@/lib/session/tutor-room", () => ({ connectLivekitRoom: rooms.connect, createAgentAudio: rooms.audio, acquireLivekitMic: rooms.mic, MicError: class MicError extends Error { constructor(readonly failure: string) { super(failure); } } }));
 const timeClient = vi.hoisted(() => ({
-  heartbeat: vi.fn(async (): Promise<unknown> => ({ kind: "reply", reply: { state: "open", secondsLeft: 1000 } })),
+  heartbeat: vi.fn(async (): Promise<unknown> => ({ kind: "reply", reply: { state: "open" } })),
   end: vi.fn(async () => true),
 }));
 vi.mock("@/lib/session/session-time-client", () => ({ createSessionTimeClient: () => timeClient }));
@@ -66,7 +66,7 @@ const opened = {
 const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   phase: "greeting", lesson: "l1", manifest: null, topic: null, pace: "standard", paces: ["detailed", "standard", "revision"], topicPace: null, resume: null, next: null, back: null,
   loading: false, playback: null, error: null,
-  discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, slide: null, ...over,
+  discussion: null, chip: null, liveAnswersLeft: null, ended: null, slide: null, ...over,
 });
 
 /** What the core sends for a question: valid for the room contract */
@@ -183,7 +183,7 @@ afterEach(async () => {
   contract.fail = false;
   /* Leaving the screen sends its last heartbeat and `end` after a tick: it is awaited before the mocks are reset so they do not leak into the next test */
   await new Promise((resolve) => setTimeout(resolve, 5));
-  timeClient.heartbeat.mockReset().mockResolvedValue({ kind: "reply", reply: { state: "open", secondsLeft: 1000 } });
+  timeClient.heartbeat.mockReset().mockResolvedValue({ kind: "reply", reply: { state: "open" } });
   timeClient.end.mockReset().mockResolvedValue(true);
   vi.clearAllMocks();
   vi.unstubAllGlobals();
@@ -807,16 +807,16 @@ describe("asking by typing", () => {
       expect(session.handleTap).toHaveBeenCalledOnce();
     });
 
-    it("blocks after the worker refuses the Session's time or its closing, and leaves the ending to the heartbeat", async () => {
+    it("blocks after the worker refuses because the Session closed, and leaves the ending to the heartbeat", async () => {
       const { session, box } = await openTopic();
       await userEvent.click(box);
       await waitFor(() => expect(made).toHaveLength(1));
       await userEvent.type(box, "سؤال");
       await userEvent.click(sendButton());
       await waitFor(() => expect(made[0]!.sent).toHaveLength(1));
-      act(() => made[0]!.events.onTutor({ type: "refused", turn: 1, reason: "grant_spent" }));
+      act(() => made[0]!.events.onTutor({ type: "refused", turn: 1, reason: "session_closed" }));
       await waitFor(() => expect(chatBox().disabled).toBe(true));
-      expect(status().textContent).toBe(ar.Session.ask.blocked.grant_spent);
+      expect(status().textContent).toBe(ar.Session.ask.blocked.session_closed);
       expect(session.dispose).not.toHaveBeenCalled();
       expect(screen.queryByRole("button", { name: ar.Session.backCourse })).toBeNull();
     });
@@ -1111,7 +1111,7 @@ describe("Session time", () => {
       const { session, unmount } = await mountPlaying(29);
       await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
       expect(timeClient.heartbeat).toHaveBeenCalledExactlyOnceWith("s1", 29, { keepalive: false });
-      expect(session.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "open", secondsLeft: 1000 });
+      expect(session.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "open" });
       unmount();
       await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
       /* No periodic heartbeat after closing: only the last exit heartbeat (keepalive) follows */
@@ -1151,7 +1151,7 @@ describe("Session time", () => {
   it.each(["superseded", "closed"] as const)("shows a note and the way back when the backend says %s, without calling end", async (reason) => {
     const { session, emit } = await mountPlaying();
     session.reportHeartbeat.mockImplementation((reply) => { emit(snapshot({ ended: reply.state as "superseded" | "closed" })); });
-    timeClient.heartbeat.mockResolvedValueOnce({ kind: "reply", reply: { state: reason, secondsLeft: 0 } });
+    timeClient.heartbeat.mockResolvedValueOnce({ kind: "reply", reply: { state: reason } });
     act(() => { window.dispatchEvent(new Event("pagehide")); });
     expect(await screen.findByText(ar.Session.ended[reason].title)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: ar.Session.backCourse }));
@@ -1179,14 +1179,6 @@ describe("Session time", () => {
     const { unmount } = await mountPlaying();
     unmount();
     await waitFor(() => expect(timeClient.end).toHaveBeenCalledExactlyOnceWith("s1", "student"));
-  });
-
-  it("shows no time left, whatever the heartbeat reports: no Plan limits Session time", async () => {
-    const { emit } = await mountPlaying();
-    emit(snapshot({ secondsLeft: 900 }));
-    expect(screen.queryByText(/دقيق/)).toBeNull();
-    emit(snapshot({ secondsLeft: 61 }));
-    expect(screen.queryByText(/دقيق/)).toBeNull();
   });
 
   it("sends one more heartbeat when the page is hidden, and no end", async () => {
@@ -2250,7 +2242,7 @@ describe("the classic layout around the Stage", () => {
 
   it("leaves without asking once the Session is over: nothing is left to confirm", async () => {
     const { emit } = await playing();
-    emit(inTopic({ phase: "time-up" }));
+    emit(inTopic({ ended: "closed" }));
     await userEvent.click(await screen.findByRole("button", { name: en.Session.exit }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(router.push).toHaveBeenCalledWith("/c/calc");

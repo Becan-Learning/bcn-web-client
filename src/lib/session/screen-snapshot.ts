@@ -44,9 +44,9 @@ export function placeKey(lesson: string | null | undefined, topic: string | null
   return `${lesson}/${topic}`;
 }
 
-/** The session is over (time, idleness or otherwise): leaving drops the screen with no confirmation, and the core rejects every command */
+/** The session is over (idleness, another device or the server closing it): leaving drops the screen with no confirmation, and the core rejects every command */
 export function isOver(snapshot: SessionSnapshot | null): boolean {
-  return snapshot !== null && (snapshot.ended !== null || snapshot.phase === "time-up");
+  return snapshot !== null && snapshot.ended !== null;
 }
 
 /** The Chapter can be navigated (the index, «اشرح السلايد» (Explain the slide)): a snapshot with no interruption and the session running */

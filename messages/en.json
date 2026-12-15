@@ -694,7 +694,6 @@
       "placeholderChip": "Ask about this part, or send it as it is",
       "placeholderBlocked": "Questions are closed",
       "blocked": {
-        "grant_spent": "Your session time is up, so questions are closed.",
         "session_closed": "This session has ended, so questions are closed."
       },
       "send": "Send",
@@ -722,7 +721,6 @@
       },
       "refused": {
         "live_answers_used_up": "You have no Live answers left.",
-        "grant_spent": "Your session time is up.",
         "session_closed": "This session has ended, so you can't ask in it.",
         "unavailable": "The tutor couldn't answer this time. Try again."
       },

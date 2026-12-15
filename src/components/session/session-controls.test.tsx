@@ -105,7 +105,7 @@ describe("useSituation: the greeting", () => {
   });
 
   it("offers no Choose a lesson once the session has ended, since the core refuses every command", () => {
-    const { situation } = situationOf(snapshot({ phase: "greeting", ended: "time_up" as never, resume: { lesson: "l2", topic: "c", finished: true } }));
+    const { situation } = situationOf(snapshot({ phase: "greeting", ended: "closed", resume: { lesson: "l2", topic: "c", finished: true } }));
     expect(keys(situation.buttons)).toEqual(["over"]);
   });
 });
@@ -254,8 +254,8 @@ describe("useSituation: Ask, pause and the live flag", () => {
     expect(situationOf(inLesson(), { ask: undefined }).situation).toMatchObject({ live: true, askable: false, askPrimary: false });
   });
 
-  it("is not live, nor askable, once the session ended or time is up, whatever the buttons say", () => {
-    for (const snap of [inLesson({ ended: "time_up" as never }), inLesson({ phase: "time-up" })]) {
+  it("is not live, nor askable, once the session ended, whatever the buttons say", () => {
+    for (const snap of [inLesson({ ended: "idle" }), inLesson({ ended: "closed" })]) {
       expect(situationOf(snap).situation).toMatchObject({ live: false, askable: false, askPrimary: false });
     }
   });

@@ -33,7 +33,7 @@ vi.mock("@/lib/session/tutor-dispatch", () => ({ callTutor: vi.fn(async () => ({
 const rooms = vi.hoisted(() => ({ connect: vi.fn(), audio: vi.fn(() => ({ pause() {}, removeAttribute() {}, remove() {} })) }));
 vi.mock("@/lib/session/tutor-room", () => ({ connectLivekitRoom: rooms.connect, createAgentAudio: rooms.audio, acquireLivekitMic: vi.fn() }));
 const timeClient = vi.hoisted(() => ({
-  heartbeat: vi.fn(async (): Promise<unknown> => ({ kind: "reply", reply: { state: "open", secondsLeft: 1000 } })),
+  heartbeat: vi.fn(async (): Promise<unknown> => ({ kind: "reply", reply: { state: "open" } })),
   end: vi.fn(async () => true),
 }));
 vi.mock("@/lib/session/session-time-client", () => ({ createSessionTimeClient: () => timeClient }));
@@ -79,7 +79,7 @@ describe("the front door's controls on the Session screen", () => {
   afterEach(async () => {
     cleanup();
     await new Promise((resolve) => setTimeout(resolve, 5));
-    timeClient.heartbeat.mockReset().mockResolvedValue({ kind: "reply", reply: { state: "open", secondsLeft: 1000 } });
+    timeClient.heartbeat.mockReset().mockResolvedValue({ kind: "reply", reply: { state: "open" } });
     timeClient.end.mockReset().mockResolvedValue(true);
     vi.clearAllMocks();
     vi.unstubAllGlobals();
@@ -217,7 +217,7 @@ describe("the front door's controls on the Session screen", () => {
     const turn = await askSomething("خلّصنا");
     await deliver(turn, { action: "end_session" });
     await screen.findByRole("alertdialog");
-    act(() => { session.reportHeartbeat({ state: "closed", secondsLeft: 0 } as never); });
+    act(() => { session.reportHeartbeat({ state: "closed" }); });
     await waitFor(() => expect(dialog()).toBeNull());
   });
 

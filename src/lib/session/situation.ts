@@ -66,7 +66,7 @@ export function situationOf(snapshot: SessionSnapshot, input: SituationInput): S
   const checkpoint = playback?.checkpoint ?? null;
   const awaiting = phase === "checkpoint" && checkpoint?.awaiting === true;
   const chapterFinished = phase === "greeting" && snapshot.resume?.finished === true;
-  const live = snapshot.ended === null && phase !== "time-up";
+  const live = snapshot.ended === null;
   const navigable = input.navigable && live;
   /* An open discussion (ADR 0009): the explanation is paused and resumes only with «كمّل» (Continue). In the topic, the intro and a comprehension question the bar offers «كمّل» instead of «شغّل» (Play);
      in the greeting and the ends of the lesson and the Chapter, their primary button keeps its meaning (it ends the discussion and then does what it does) */

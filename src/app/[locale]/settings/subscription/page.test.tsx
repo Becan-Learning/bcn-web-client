@@ -70,8 +70,8 @@ describe("Plan page", () => {
     const html = await render(locale, { ok: true, data: free });
     const text = textOf(html);
     expect(text).toContain(free.plan.name[locale]);
-    expect(text).toContain(locale === "ar" ? "باقي لك 7 من 10 إجابات حيّة" : "7 of 10 Live answers left");
-    expect(text).toContain(locale === "ar" ? "ترجع لك إجاباتك الحيّة في 31 أكتوبر 2026" : "Your Live answers come back on October 31, 2026");
+    expect(text).toContain(locale === "ar" ? "باقي لك 7 من 10 أسئلة" : "7 of 10 Live answers left");
+    expect(text).toContain(locale === "ar" ? "ترجع لك أسئلتك في 31 أكتوبر 2026" : "Your Live answers come back on October 31, 2026");
     expect(text).toContain(messages.plans);
     expect(html.match(/href="\/plans"/g)).toHaveLength(1);
     expect(backend.course).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ describe("Plan page", () => {
     expect(text).toContain(locale === "ar" ? "صالحة حتى نهاية الفاينل: 20 يناير 2027" : "Valid until the end of finals: January 20, 2027");
     expect(backend.course).toHaveBeenCalledExactlyOnceWith("math-101");
     expect(html).not.toContain("<a");
-    expect(text).not.toMatch(/[0-9٠-٩]+ (of|من)|Live answers|إجابات حيّة|إجابة حيّة|100/);
+    expect(text).not.toMatch(/[0-9٠-٩]+ (of|من)|Live answers|أسئلة|سؤال|100/);
     expect(text).not.toMatch(/[٠-٩]/);
   });
 
@@ -119,7 +119,7 @@ describe("Plan page", () => {
     expect(text).toContain(locale === "ar" ? "صالحة حتى نهاية الفاينل: 20 يناير 2027" : "Valid until the end of finals: January 20, 2027");
     expect(backend.course).not.toHaveBeenCalled();
     expect(html).not.toContain("<a");
-    expect(text).not.toMatch(/150|90|Live answers|إجابات حيّة/);
+    expect(text).not.toMatch(/150|90|Live answers|أسئلة/);
   });
 
   it.each(["ar", "en"] as const)("has no minutes, Sessions, Courses rows, renewal date, payment method or cancel control in %s", async (locale) => {

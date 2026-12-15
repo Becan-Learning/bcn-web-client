@@ -111,10 +111,10 @@ export const FAQ: FaqGroup[] = [
         ],
       },
       {
-        q: { ar: "وش يصير لو خلصت إجاباتي الحيّة؟", en: "What happens if I run out of live answers?" },
+        q: { ar: "وش يصير لو خلصت أسئلتي؟", en: "What happens if I run out of live answers?" },
         a: [
-          { ar: "الشرح الأساسي يبقى متاح لك كامل، واللي يوقف هو الإجابات الحيّة على أسئلتك.", en: "The base explanation stays fully available. Only the live answers to your questions stop." },
-          { ar: "في الباقة المجانية ترجع لك إجاباتك الحيّة بعد 30 يومًا من بداية دورتك.", en: "On the free plan your live answers come back 30 days after your period starts." },
+          { ar: "الشرح الأساسي يبقى متاح لك كامل، واللي يوقف هو أسئلتك للمعلّم.", en: "The base explanation stays fully available. Only the live answers to your questions stop." },
+          { ar: "في الباقة المجانية ترجع لك أسئلتك مع بداية الاستخدام الشهري الجديد، بعد 30 يومًا من بداية الأول.", en: "On the free plan your live answers come back 30 days after your period starts." },
         ],
       },
       {

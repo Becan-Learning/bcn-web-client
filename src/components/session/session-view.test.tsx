@@ -676,11 +676,11 @@ describe("asking by typing", () => {
       const { emit } = await openTopic();
       expect(notice().textContent).toBe("");
       emit(topicSnapshot({ liveAnswersLeft: 3 }));
-      expect(notice().textContent).toBe("باقي لك 3 إجابات حيّة في هذه الدورة");
+      expect(notice().textContent).toBe("باقي لك 3 أسئلة من الاستخدام الشهري");
       emit(topicSnapshot({ liveAnswersLeft: 1 }));
-      expect(notice().textContent).toBe("باقي لك إجابة حيّة واحدة في هذه الدورة");
+      expect(notice().textContent).toBe("باقي لك سؤال واحد من الاستخدام الشهري");
       emit(topicSnapshot({ liveAnswersLeft: 10 }));
-      expect(notice().textContent).toBe("باقي لك 10 إجابات حيّة في هذه الدورة");
+      expect(notice().textContent).toBe("باقي لك 10 أسئلة من الاستخدام الشهري");
       expect(notice().textContent).not.toMatch(/الحصة/);
       emit(topicSnapshot({ liveAnswersLeft: null }));
       expect(notice().textContent).toBe("");
@@ -697,8 +697,8 @@ describe("asking by typing", () => {
       expect(sendButton().disabled).toBe(true);
       expect(chatBox().getAttribute("placeholder")).toBe(ar.Session.ask.placeholderBlocked);
       expect(status().textContent).toBe("");
-      expect(notice().textContent).toContain("خلصت إجاباتك الحيّة المجانية لهذه الدورة، وترجع لك في 31 ديسمبر 2026.");
-      expect(notice().textContent).not.toMatch(/\d+ إجابات|الحصة/);
+      expect(notice().textContent).toContain("خلصت أسئلتك المجانية من الاستخدام الشهري، وترجع لك في 31 ديسمبر 2026.");
+      expect(notice().textContent).not.toMatch(/\d+ أسئلة|الحصة/);
       const plans = within(notice()).getByRole("link", { name: ar.Session.ask.notice.plans });
       expect(plans.getAttribute("href")).toBe("/plans?course=calc");
       expect(within(notice()).queryByRole("link", { name: ar.Session.ask.notice.support })).toBeNull();
@@ -769,7 +769,7 @@ describe("asking by typing", () => {
       expect(micButton().disabled).toBe(true);
       expect(sendButton().disabled).toBe(true);
       expect(notice().textContent).toContain("وصلت إلى حد الاستخدام العادل في باقتك. يمكنك متابعة الدرس.");
-      expect(notice().textContent).not.toMatch(/\d|اقتربت|الدورة/);
+      expect(notice().textContent).not.toMatch(/\d|اقتربت|الاستخدام الشهري/);
       const support = within(notice()).getByRole("link", { name: ar.Session.ask.notice.support });
       expect(support.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/\d+\?text=/);
       expect(within(notice()).queryByRole("link", { name: ar.Session.ask.notice.plans })).toBeNull();

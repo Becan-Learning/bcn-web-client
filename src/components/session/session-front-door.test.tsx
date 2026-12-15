@@ -14,7 +14,7 @@ import { AskTranscript } from "./ask-chat";
 import { chapterFiles, createTestStage, flush, liveClock } from "@/lib/session/live-rig.test-helper";
 import { markTourSeen } from "@/lib/session/tour";
 import { SessionView } from "./session-view";
-import { createPlayback, loadChapterFiles, startPlayback } from "./play-session";
+import { createPlayback, loadChapterFiles, startPlayback } from "@/lib/session/play-session";
 
 /* Commands from the front door on the real screen (W7): the bcn-stage core and its stage are real, and the only fakes are the room, the network and the clock.
    What is verified from the screen: the chat line for what happened, the «أنهِ الحصة؟» (End the session?) dialog (yes and no), the transient buttons («ارجع لمكانك» (Go back to your place), «أعد هذا
@@ -22,7 +22,7 @@ import { createPlayback, loadChapterFiles, startPlayback } from "./play-session"
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router, Link: (props: ComponentProps<"a">) => <a {...props} /> }));
-vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), warmChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
+vi.mock("@/lib/session/play-session", () => ({ loadChapterFiles: vi.fn(), warmChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
 vi.mock("@/lib/session/open-session", () => ({
   openSession: vi.fn(async () => ({
     kind: "opened",

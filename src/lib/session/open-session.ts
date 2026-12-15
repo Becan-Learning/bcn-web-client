@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Pace, ResumePoint } from "@becan/player";
 import { paceSchema } from "@/lib/courses/schema";
 import { browserBackend } from "@/lib/backend/browser";
-import type { ExplanationLanguage } from "@/components/session/explanation-language";
+import type { ExplanationLanguage } from "./explanation-language";
 
 /* Opening the session — `POST /api/v1/sessions` (hand-off §1). No room and no agent: the server checks the usage limits
    and returns the grant, the resume point, the Pace and the session's Paces, and rejects with 409 a language the Chapter does not offer. It replaces requesting a LiveKit token. */

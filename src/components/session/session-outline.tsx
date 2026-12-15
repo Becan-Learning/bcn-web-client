@@ -45,11 +45,6 @@ export type OutlineActions = {
   restartTopic: () => void;
 };
 
-/** Does the current topic show at a pace other than the session's pace? Then «أعد هذا الموضوع بالوتيرة الجديدة» (Replay this topic at the new pace) is shown. */
-export function canRestartAtNewPace(snapshot: SessionSnapshot): boolean {
-  return snapshot.topic !== null && snapshot.topicPace !== null && snapshot.topicPace !== snapshot.pace;
-}
-
 /* ————— The Chapter's topics: each one's position relative to the current, the progress strips, and the list of lessons and their topics ————— */
 
 type TopicPlace = "before" | "now" | "after";

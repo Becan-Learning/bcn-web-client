@@ -6,43 +6,43 @@ import { ViewerSwap } from "@/components/becan/viewer-swap";
 import { coursesLabel, hoursLabel, sessionsLabel } from "@/lib/plans/labels";
 import { formatPrice, type PlanView } from "@/lib/plans/view";
 
-/* بطاقة الخطة — مشتركة بين قسم الأسعار في اللاندينج وصفحة `/plans`،
-   فلا يفترق شكل التسعير بين موضعين.
+/* The plan card — shared between the pricing section on the landing page and the `/plans` page,
+   so the pricing's look does not drift between two places.
 
-   **المميّزة سطحٌ باذنجانيّ معتم لا تعبئة خفيفة**: الحدّ الملوّن
-   والتعبئة الفاتحة تُقرآن «مختلفة قليلًا»، والسطح المعتم يُقرأ
-   «هذه هي». وترتفع درجةً على الديسكتوب بظلٍّ وإزاحة، فتُقرأ مرفوعة
-   لا مجاورة.
+   **The featured one is an opaque aubergine surface, not a light fill**: a colored border
+   and a light fill read as "slightly different", while an opaque surface reads
+   as "this is the one". On desktop it also rises a step with a shadow and an offset, so it reads as raised,
+   not adjacent.
 
-   و`data-theme="dark"` عليها يقلب التوكنات إلى نسخها الداكنة — فالنصّ
-   يصير فاتحًا والكهرماني يصير `--amber-bright` فيقرأ زرّها على
-   الباذنجاني العميق بدل أن يذوب فيه. وهو نمط `CaptureBand` نفسه.
+   And `data-theme="dark"` on it flips the tokens to their dark versions — so the text
+   becomes light and the amber becomes `--amber-bright`, and its button reads on
+   the deep aubergine instead of dissolving into it. It is the same pattern as `CaptureBand`.
 
-   **و`text-ink` مثبَّت على الغلاف**: النصّ داخل سمة الثيم يرث لون
-   `body` لا لون السطح — مزلق مسجَّل في docs/STATE.md.
+   **And `text-ink` is fixed on the wrapper**: text inside a theme attribute inherits the color of
+   `body`, not of the surface — a pitfall recorded in docs/STATE.md.
 
-   **الرقم البارز عدد الدقائق**، وتحته ترجمتها إلى ساعات — الطالب لا
-   يقيس مذاكرته بالدقيقة، والبريف يشترط الترجمة. ولا تقدير لعدد الفصول
-   في أي موضع: الدقائق لا تُترجَم إلى فصول.
+   **The prominent number is the minutes count**, and below it its translation into hours — the student does not
+   measure their study in minutes, and the brief requires the translation. And there is no estimate of the number of chapters
+   anywhere: minutes do not translate into chapters.
 
-   **السعر لدورة الاستخدام (30 يومًا) لا «شهر»**، والأرقام من الخادم. */
+   **The price is per usage cycle (30 days), not "month"**, and the numbers come from the server. */
 
-/** وجهة المدفوعة وزرّا المجانية — مكانها الوحيد هنا، فلا يعيد كل مستدعٍ تقريرها */
+/** The paid plan's destination and the free plan's two buttons — their only place is here, so no caller re-decides them */
 const CHECKOUT = (planId: string) => `/checkout?plan=${planId}`;
 const FREE_FOR_GUEST = "/join";
 const FREE_FOR_STUDENT = "/home";
 
 export function PlanCard({
   plan,
-  /** الوسم يظهر على المميّزة وحدها في اللاندينج، وعلى الكلّ في `/plans` */
+  /** The badge appears on the featured plan alone on the landing page, and on all of them in `/plans` */
   showBadge = true,
-  /** باقة الطالب الحالية — لا تُوسم إلا حين يُعرف أنها باقته */
+  /** The student's current plan — it is labeled only when it is known to be theirs */
   current = false,
-  /** من يُرسم له زرّ الباقة المجانية: الزائر يبدأ (`/join`)، والطالب يرجع
-      إلى مقرراته (`/home`)، والمدفوعة تذهب إلى الدفع في الحالين.
-      `"guest"`/`"student"` لصفحة تعرف قارئها (`/plans`)؛ و`"client"`
-      للصفحات الثابتة: يُرسم زرّ الزائر في HTML ويبدّله عميلٌ بزرّ الطالب
-      بعد التركيب (`ViewerSwap`)، فلا تقرأ الصفحة ترويسات الطلب. */
+  /** Whom the free plan's button is drawn for: a visitor starts (`/join`), a student returns
+      to their courses (`/home`), and the paid plan goes to checkout in both cases.
+      `"guest"`/`"student"` for a page that knows its reader (`/plans`); and `"client"`
+      for static pages: the visitor's button is drawn in the HTML and a client swaps it for the student's button
+      after mount (`ViewerSwap`), so the page does not read request headers. */
   viewer = "guest",
 }: {
   plan: PlanView;
@@ -81,7 +81,7 @@ export function PlanCard({
         : "border border-line bg-surface text-ink"
         }`}
     >
-      {/* الاسم والوسم — الوسم يحجز سطره دائمًا فلا تتفاوت البطاقات */}
+      {/* Name and badge — the badge always reserves its line so the cards do not differ in height */}
       <div className="flex min-h-8 items-start justify-between gap-2">
         <h3 className="text-lg font-bold text-ink">{name}</h3>
 
@@ -100,7 +100,7 @@ export function PlanCard({
         ) : null}
       </div>
 
-      {/* السعر */}
+      {/* Price */}
       <p className="mt-5 flex items-baseline gap-2">
         {free ? <span className="font-display text-6xl leading-none font-bold text-ink">{formatPrice(plan.price)}</span> : t.rich("price", {
           priceLabel: formatPrice(plan.price),
@@ -112,7 +112,7 @@ export function PlanCard({
         {free ? t("freeNote") : t("vatIncluded")}
       </p>
 
-      {/* الدقائق وترجمتها والمقررات والحصص — لا عدد فصول */}
+      {/* The minutes, their translation, the courses and the sessions — no chapter count */}
       <div
         className={`mt-7 border-t pt-6 ${featured ? "border-aubergine-mid" : "border-line"
           }`}
@@ -129,13 +129,13 @@ export function PlanCard({
               unit: (chunks) => <span className="ms-2 text-base font-normal text-ink-2">{chunks}</span>,
             })}
         </p>
-        {/* ترجمة الدقيقة إلى ساعات — الطالب لا يقيس مذاكرته بالدقيقة */}
+        {/* Translating the minutes into hours — the student does not measure their study in minutes */}
         {hours ? <p className="mt-2 text-sm text-ink-2">{hours}</p> : null}
         <p className="mt-4 font-semibold text-ink">{coursesLabel(facts, plan)}</p>
         <p className="mt-1 text-sm text-ink-2">{t("sessionsPerPeriod", { sessions: sessionsLabel(facts, plan) })}</p>
       </div>
 
-      {/* الفعل — كهرماني على المميّزة وحدها */}
+      {/* The action — amber on the featured plan alone */}
       <div className="mt-8 flex flex-1 items-end">
         {current ? (
           <span className="inline-flex h-14 w-full cursor-default items-center justify-center rounded-pill border border-line px-6 font-semibold text-ink-2">

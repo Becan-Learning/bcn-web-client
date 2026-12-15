@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProgressFeed } from "@/lib/session/screen-snapshot";
 import { inLesson, playback } from "@/lib/session/snapshot.test-helper";
 import { startPlayback } from "@/lib/session/play-session";
+import { loadRoomContract } from "@/lib/session/room-contract";
 import { startSessionCore, type CoreListeners, type CoreSetup } from "@/lib/session/session-core";
 import { useSessionCore } from "./use-session-core";
 
@@ -86,6 +87,7 @@ function listeners(): CoreListeners & { snapshots: SessionSnapshot[] } {
       return () => log.calls.push("unbind");
     },
     ask: (ask) => log.calls.push(ask ? "ask" : "ask(null)"),
+    loadFailed: () => log.calls.push("loadFailed"),
     signedOut: () => log.calls.push("signedOut"),
     stopping: () => log.calls.push("stopping"),
   };
@@ -136,6 +138,23 @@ describe("startSessionCore", () => {
     await flush();
     expect(log.calls).not.toContain("flow");
     expect(log.calls.filter((call) => call === "ask")).toEqual([]);
+  });
+
+  it("says Ask cannot arrive when the room contract fails to load, builds no Ask, and says nothing after teardown", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(loadRoomContract).mockRejectedValueOnce(new Error("Loading chunk failed"));
+    startSessionCore(setup(), listeners());
+    await flush();
+    expect(log.calls).toContain("loadFailed");
+    expect(log.calls).not.toContain("flow");
+    expect(log.calls).not.toContain("ask");
+
+    log.calls.length = 0;
+    vi.mocked(loadRoomContract).mockRejectedValueOnce(new Error("Loading chunk failed"));
+    const stop = startSessionCore(setup(), listeners());
+    stop();
+    await flush();
+    expect(log.calls).not.toContain("loadFailed");
   });
 
   it("feeds the progress line every snapshot, and hands the screen only those that change what is seen", () => {

@@ -222,5 +222,6 @@ export function useSessionScreen({
     board,
   };
 
-  return { screen, tourReady: tourReady(snapshot, ask !== null) };
+  /* The tour does not wait for an Ask that cannot arrive (the room contract failed to load): it points at the disabled button like any other time the lesson cannot be asked about */
+  return { screen, tourReady: tourReady(snapshot, ask !== null || core.askLoadFailed) };
 }

@@ -7,6 +7,7 @@ import { MicIcon } from "@/components/becan/icons";
 import type { ChatTurn, ControlSummary } from "@/lib/session/ask-flow";
 import { directionOf } from "@/i18n/direction";
 import { firstSentence } from "./first-sentence";
+import { LateLoadFailed } from "./late-load-failed";
 
 /* What the student types is in any language (`dir="auto"`), and what the tutor says is in the session's language; in the panel only the first sentence of the tutor's reply shows
    (`firstSentence`), and its full text is in the announcement region for the screen reader. There is no fixed text here: all of it comes from `messages/`. */
@@ -119,10 +120,13 @@ function TutorLine({
     );
   }
   if (turn.state === "failed") {
+    const failure = turn.failure ?? "unavailable";
+    /* `livekit-client` did not load: a retry on the same page cannot recover, so the line offers a reload instead */
+    if (failure === "load") return <LateLoadFailed />;
     return (
       <span className="flex flex-wrap items-center gap-3">
-        <span>{t(`failed.${turn.failure ?? "unavailable"}`)}</span>
-        {onRetry && turn.failure !== "closed" && turn.failure !== "signed-out" && turn.retryable ? (
+        <span>{t(`failed.${failure}`)}</span>
+        {onRetry && failure !== "closed" && failure !== "signed-out" && turn.retryable ? (
           <RetryButton turn={turn.turn} onRetry={onRetry} />
         ) : null}
       </span>

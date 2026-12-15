@@ -7,6 +7,7 @@
    The agent's voice is one audio track. The student's mic is one audio track that the device publishes muted and opens only between `open` and `send` or `cancel`
    (W6, web ADR 0003). */
 
+import { LateLoadError, lateImport } from "./late-load";
 import { SILENT_WAV } from "./silent-wav";
 import { createOrderedDelivery } from "./ordered-delivery";
 
@@ -97,6 +98,9 @@ export function micFailureOf(error: unknown): MicFailure {
   return "busy";
 }
 
+/** `livekit-client` is loaded on the first use, not with the page; a failed load is a `LateLoadError` (the screen offers a reload) */
+const loadLivekit = () => lateImport("livekit-client", () => import("livekit-client"));
+
 type LivekitMic = MicTrack & { native: import("livekit-client").LocalAudioTrack };
 
 /**
@@ -114,7 +118,7 @@ export const acquireLivekitMic: MicSource = () => {
       try {
         const [media] = stream.getAudioTracks();
         if (!media) throw new MicError("no-device");
-        const { LocalAudioTrack } = await import("livekit-client");
+        const { LocalAudioTrack } = await loadLivekit();
         const native = new LocalAudioTrack(media, MIC_CONSTRAINTS, true);
         const mic: LivekitMic = {
           native,
@@ -130,7 +134,7 @@ export const acquireLivekitMic: MicSource = () => {
         return mic;
       } catch (error) {
         stop();
-        throw error instanceof MicError ? error : new MicError("busy");
+        throw error instanceof MicError || error instanceof LateLoadError ? error : new MicError("busy");
       }
     },
     (error: unknown) => {
@@ -141,7 +145,7 @@ export const acquireLivekitMic: MicSource = () => {
 
 /** The real adapter over `livekit-client`. */
 export const connectLivekitRoom: RoomConnector = async ({ serverUrl, token, audio }, events) => {
-  const { Room, RoomEvent, ParticipantEvent, ParticipantKind, Track } = await import("livekit-client");
+  const { Room, RoomEvent, ParticipantEvent, ParticipantKind, Track } = await loadLivekit();
   const room = new Room({ adaptiveStream: false, dynacast: false });
   /** Elements the adapter created itself (removed with it); the element prepared in the press is owned by the link */
   const own = new Set<HTMLMediaElement>();

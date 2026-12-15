@@ -111,6 +111,8 @@ All were requested by the owner.
 | 10 | The landing's rotating words carry an emoji (`aria-hidden`), and the brick-coloured headline carries text (3.07:1, passes only because it is large) | `CLAUDE.md`: no emoji; brick never carries text |
 | 11 | The landing's amber action "pick your course for free" repeats in four places (hero, fourth card, how it works, capture strip) | one amber button per screen |
 | 12 | The dashboard shows only courses and progress | the brief |
+| 13 | The All courses card is titled "كل المواد المتاحة + أي مادة نضيفها" and says "every chapter of every course" (landing and `/plans`) | `CLAUDE.md`: no claim of completeness on the landing. The ticket (web 129) fixes this title for the owner's offer; "available" is the qualifier |
+| 14 | Each of the three plan cards shows its price at the same large size, and the featured card's badge slot (empty today) is amber | the brief's "one prominent number" and "amber only on clickable elements". The price is the card's one number, as in the earlier cards; the badge is the earlier card's own and the backend sends none |
 
 ## 8. Pitfalls that still apply
 

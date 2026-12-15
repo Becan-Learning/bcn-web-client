@@ -17,8 +17,6 @@ const eslintConfig = defineConfig([
     // Agent tooling (vendored skill scripts), not app code.
     ".agents/**",
     ".claude/**",
-    ".opencode/**",
-    ".codex/**",
   ]),
 ]);
 

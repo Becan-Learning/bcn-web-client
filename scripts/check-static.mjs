@@ -34,7 +34,6 @@ const MUST_BE_STATIC = [
    the end of a path means the path and everything under it. */
 const MUST_BE_DYNAMIC = [
   "/checkout",
-  "/checkout/result",
   "/plans",
   "/courses",
   "/home",

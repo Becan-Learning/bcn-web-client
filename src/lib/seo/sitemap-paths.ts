@@ -21,5 +21,5 @@ export const EXCLUDED_STATIC = {
 } as const;
 
 /* What a crawler is blocked from in `robots.ts`: what requires sign-in or concerns payment. No locale prefix; matching is by prefix, so `/settings` with no trailing
-   slash covers the main settings page, and `/checkout` covers `/checkout/result`. Here and not in `robots.ts` so the guard stops any of them entering the sitemap. */
+   slash covers the main settings page, and `/checkout` covers the payment page. Here and not in `robots.ts` so the guard stops any of them entering the sitemap. */
 export const PRIVATE_PREFIXES = ["/home", "/session/", "/settings", "/checkout"] as const;

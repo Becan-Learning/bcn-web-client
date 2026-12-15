@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { planSchema, plansResponseSchema } from "./schema";
 import { apiAll, apiFree, apiSingle, seedPlans } from "./plan-fixtures.test-helper";
-import { breakdown, currentPaidPlan, formatPrice, isPaid, planById, toPlanView, VAT } from "./view";
+import { currentPaidPlan, formatPrice, isPaid, planById, toPlanView } from "./view";
 
 describe("plans response schema", () => {
   it("parses the contract with the three Plans in display order", () => {
@@ -77,13 +77,6 @@ describe("plan view-model", () => {
     expect(formatPrice(toPlanView(apiAll).price)).toBe("99");
     expect(formatPrice(toPlanView({ ...apiAll, priceHalalas: 9990 }).price)).toBe("99.90");
     expect(formatPrice(0)).toBe("0");
-  });
-
-  it("derives net and VAT from the VAT-inclusive price", () => {
-    expect(VAT).toBe(0.15);
-    expect(breakdown(149)).toEqual({ net: 129.57, vat: 19.43, gross: 149 });
-    expect(breakdown(79)).toEqual({ net: 68.7, vat: 10.3, gross: 79 });
-    expect(breakdown(0)).toEqual({ net: 0, vat: 0, gross: 0 });
   });
 
   it("finds a Plan by id and reports the current Plan only when it has a price", () => {

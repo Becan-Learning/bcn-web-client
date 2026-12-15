@@ -126,7 +126,7 @@ describe("Account route gating", () => {
     expect(destination.pathname).toBe("/sign-in");
     expect(destination.searchParams.get("next")).toBe("/settings/account");
   });
-  it.each(["/", "/join", "/en/sign-in", "/courses", "/plans", "/checkout?plan=lite", "/checkout/result?s=success", "/homework", "/settings-guide", "/session-info"])(
+  it.each(["/", "/join", "/en/sign-in", "/courses", "/plans", "/checkout?plan=lite", "/homework", "/settings-guide", "/session-info"])(
     "does not gate public path %s",
     (path) => expect(proxy(request(path)).headers.get("location")).toBeNull(),
   );

@@ -1,11 +1,11 @@
 import type { Localized } from "@/i18n/localized";
 
-/* The payment methods shown in the test checkout, and nothing more.
+/* The payment methods the settings subscription page's paid-plan panel names (`paid-plan-panel.tsx`), and nothing more. The payment page
+   no longer uses them (it is a bank transfer): this file goes with that panel in web ticket 131.
 
    There is no subscription and no invoices here: what the student sees of their plan comes from the server
    (`/me/allowance` and `/plans`), and until a payment gateway exists nothing is charged and
-   there are no invoices. The price is not written in this file, and the net amount and tax come from
-   `breakdown` in `src/lib/plans/view.ts` alone.
+   there are no invoices. The price is not written in this file.
 
    mada first: many students have no credit card, and its absence cuts off a large
    share of the market. The order in the array is the display order. */

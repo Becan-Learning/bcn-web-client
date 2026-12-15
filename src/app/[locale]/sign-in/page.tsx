@@ -26,7 +26,7 @@ export default async function SignInPage(props: PageProps<"/[locale]/sign-in">) 
   const next = (Array.isArray(sp.next) ? sp.next[0] : sp.next) || "";
   const oauthError = (Array.isArray(sp.error) ? sp.error[0] : sp.error) || "";
   const route = signInErrorRoute(oauthError, next);
-  /* بريد Google بلا حساب: لا طريق هنا، فنكمل التسجيل بوضع Google في صفحة الانضمام. */
+  /* A Google email with no account: there is no route here, so we continue registration in Google mode on the join page. */
   if (route.kind === "join") {
     return redirect({ locale, href: { pathname: "/join", query: route.query } });
   }

@@ -8,7 +8,7 @@ import type { PlanView } from "@/lib/plans/view";
 import { Pricing } from "./sections";
 
 const mocks = vi.hoisted(() => ({ plans: vi.fn() }));
-/* لا `getViewer` هنا عمدًا: قراءته (ترويسات الطلب) تجعل اللاندينج ديناميكية. */
+/* No `getViewer` here on purpose: reading it (request headers) makes the landing page dynamic. */
 vi.mock("@/lib/plans/server", () => ({ getPlans: mocks.plans }));
 vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace: string) => createTranslator({ locale: "ar", messages: ar, namespace } as never),

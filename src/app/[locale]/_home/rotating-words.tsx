@@ -3,46 +3,52 @@
 import { useEffect, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
 
-/* الكلمات المتعاقبة بعد «كفاية مذاكرة».
+/* The words that rotate after «كفاية مذاكرة».
 
-   **متتابعة إلى الأمام دائمًا، بلا رجوع.** الكلمة الأولى مكرّرة في
-   آخر العمود، فحين يبلغها العمود تُعرَض وهي نفسها الأولى — ثم يُلغى
-   الانتقال ويُعاد المؤشّر إلى الصفر في قفزة غير مرئية، لأن ما قبلها
-   وما بعدها الصورة نفسها. بلا هذه الحيلة يعود العمود صاعدًا أمام
-   العين، وهي الحركة التي لا تريدها.
+   **Always forward, never back.** The first word is duplicated at the end
+   of the reel, so when the reel reaches it, it shows the same word as the
+   first one — then the transition is cancelled and the index is reset to
+   zero in an invisible jump, because the frames before and after it are
+   identical. Without this trick the reel would scroll back up in front of
+   the eye, which is the motion we do not want.
 
-   ولكل كلمة لون من ألوان الهوية بدل مسحة تحتها — المسحة انتقلت إلى
-   «مدرّسك الخصوصي» في السطر التالي، وواحدة لكل شاشة. */
+   Each word gets one of the identity colors instead of an underline wash —
+   the wash moved to «مدرّسك الخصوصي» on the next line, and there is one
+   per screen. */
 
 const CYCLE_MS = 2600;
 const SLIDE_MS = 800;
 
-/* ارتفاع الخانة 1.5em لا 1.15: الحرف العربي له نازل — ياء ونون
-   وجيم — و1.15 تقصّه عند حافّة القناع، وهو ما ظهر في اللقطة.
-   والفراغ الزائد يباعد الكلمات فلا تُقرأ موصولة. */
+/* The cell height is 1.5em, not 1.15: Arabic letters have descenders
+   (ي ن ج), and 1.15 clips them at the mask edge, which showed up in the
+   screenshot. The extra space also keeps the words apart so they do not
+   read as one run. */
 const LINE = 1.5;
 
-/* أربعة ألوان بطلب صريح: بنفسجي · طوبي · أحمر · أخضر.
+/* Four colors, by explicit request: violet · brick · red · green.
 
-   انحرافان مسجَّلان عن الهوية:
-   - الطوبي (--warmth) «لا يحمل نصًا أبدًا» — تباينه 3.07:1، ويمرّ
-     هنا لأن العنوان كبير وعريض (حدّ النص الكبير 3:1). أي تصغير
-     لهذا العنوان يُسقطه.
-   - الأحمر (--error) محجوز للخطأ، ونصّ الهوية يمنعه للإلحاح. */
+   Two recorded deviations from the identity:
+   - Brick (--warmth) «never carries text» — its contrast is 3.07:1, and it
+     passes here only because the headline is large and bold (the
+     large-text threshold is 3:1). Shrinking this headline would make it
+     fail.
+   - Red (--error) is reserved for errors, and the identity text forbids it
+     for urgency. */
 const TONE = [
-  "text-aubergine-mid", // بنفسجي — 7.62:1
-  "text-warmth", // طوبي — 3.07:1، نص كبير فقط
-  "text-error", // أحمر — 7.19:1
-  "text-success", // أخضر — 5.53:1
+  "text-aubergine-mid", // violet — 7.62:1
+  "text-warmth", // brick — 3.07:1, large text only
+  "text-error", // red — 7.19:1
+  "text-success", // green — 5.53:1
 ];
 
-/* ————— الإيموجي —————
-   بحجمه الطبيعي يقيس 82px بجانب حرف عربيّ ارتفاعه 60px، فيغلب
-   الكلمة ويفيض 2px فوق قناع الانزلاق وتحته فيُقصّ. عند 0.66em يصير
-   علامةً بجانب الكلمة لا شريكًا لها، ويسع الخانة بهامش.
+/* ————— The emoji —————
+   At its natural size it measures 82px next to an Arabic letter 60px tall,
+   so it overpowers the word and overflows the slide mask by 2px above and
+   below, where it gets clipped. At 0.66em it becomes a mark beside the
+   word rather than a peer of it, and fits the cell with a margin.
 
-   ولا يُقرأ صوتيًا (`aria-hidden`): «تضيع وقتك ⏳» تُنطق «تضيع وقتك
-   ساعة رملية» وهو تشويش لا معنى. */
+   It is not read aloud (`aria-hidden`): «تضيع وقتك ⏳» would be spoken as
+   «تضيع وقتك ساعة رملية» ("hourglass"), which is noise with no meaning. */
 
 export type Word = { word: string; emoji?: string };
 
@@ -51,9 +57,10 @@ export function RotatingWords({ words }: { words: readonly Word[] }) {
   const [{ i, animate }, setS] = useState({ i: 0, animate: true });
   const idx = useRef(0);
 
-  /* القفزة الخفيّة بمؤقّت لا بـ onTransitionEnd: الحدث لا يقع في
-     لسان متصفّح مخفيّ — تتجمّد الانتقالات — فيستمرّ العمود صاعدًا
-     إلى الفراغ ولا يعود أبدًا. المؤقّت يقع دائمًا. */
+  /* The invisible jump uses a timer, not onTransitionEnd: that event never
+     fires in a hidden browser tab (transitions freeze), so the reel would
+     keep scrolling up into the void and never come back. The timer always
+     fires. */
   useEffect(() => {
     if (reduce) return;
     let snap = 0;
@@ -62,8 +69,9 @@ export function RotatingWords({ words }: { words: readonly Word[] }) {
       idx.current = next;
       setS({ i: next, animate: true });
 
-      /* بلغنا النسخة المكرّرة: بعد انتهاء الانزلاق نعود إلى الصفر
-         بلا انتقال — والصورتان متطابقتان فلا تُرى العودة. */
+      /* We reached the duplicate: after the slide ends we go back to zero
+         with no transition — the two frames are identical, so the reset
+         is not seen. */
       if (next === words.length) {
         snap = window.setTimeout(() => {
           idx.current = 0;
@@ -78,7 +86,7 @@ export function RotatingWords({ words }: { words: readonly Word[] }) {
     };
   }, [reduce, words.length]);
 
-  /* تقليل الحركة: الأربع قائمةً — الرسالة كاملة بلا دوران */
+  /* Reduced motion: all four as a list — the full message with no rotation */
   if (reduce) {
     return (
       <span>
@@ -92,8 +100,9 @@ export function RotatingWords({ words }: { words: readonly Word[] }) {
     );
   }
 
-  /* أطول كلمة تحجز ارتفاع الخانة حتى إن التفّت في الإنجليزية.
-     العمود = الكلمات ثم نسخة من الأولى، فالنهاية تطابق البداية. */
+  /* The longest word reserves the cell height, even if it wraps in English.
+     The reel = the words followed by a copy of the first, so the end
+     matches the start. */
   const reel = [...words, words[0]];
 
   return (
@@ -111,11 +120,12 @@ export function RotatingWords({ words }: { words: readonly Word[] }) {
           <span
             key={`${w.word}-${n}`}
             aria-hidden={n === i ? undefined : "true"}
-            /* الخانة تُوسِّط كلمتها رأسيًا فيبقى للنازل متّسع.
-               والشفافية تُخفت الخارجة والداخلة معًا، فلا تُقطع
-               الكلمة عند حافّة القناع بل تذوب وهي تصعد.
-               والنسخة الأخيرة تأخذ لون الأولى — الصورتان
-               متطابقتان فلا تُرى القفزة. */
+            /* The cell centers its word vertically so the descenders have
+               room. The opacity fades the outgoing and incoming words
+               together, so the word is not cut off at the mask edge but
+               dissolves as it rises. The last copy takes the first word's
+               color — the two frames are identical, so the jump is not
+               seen. */
             className={`flex items-center ${TONE[n % words.length]} ${animate ? "transition-opacity duration-200 ease-out" : ""
               } ${n === i ? "opacity-100" : "opacity-0"}`}
             style={{ height: "100%", lineHeight: `${LINE}em` }}
@@ -128,7 +138,7 @@ export function RotatingWords({ words }: { words: readonly Word[] }) {
   );
 }
 
-/** الكلمة وعلامتها — والعلامة تقع بعدها قراءةً، أي يسارها في RTL. */
+/** The word and its mark — the mark comes after it in reading order, i.e. to its left in RTL. */
 function Cell({ word, emoji }: Word) {
   return (
     <>

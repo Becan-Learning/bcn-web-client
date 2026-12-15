@@ -15,11 +15,12 @@ export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
 
-/* ⚠️ **لا `notFound()` هنا.** حين يرمي مقطعٌ غير معروف (`/foo.bar`) من
-   صفحته أو من مخطط `generateMetadata` يعيد Next حساب البيانات الوصفية
-   بنمط الـ404 فيستدعي `generateMetadata` لكل مخطط مرة ثانية؛ فإن رمى
-   هذا المخطط أيضًا سقط العنوان كلّه ولم يصل عنوان `not-found.tsx`.
-   فيُرجِع فارغًا للغة المجهولة، ويرمي المكوّن أدناه الـ404. */
+/* ⚠️ **No `notFound()` here.** When an unknown segment (`/foo.bar`) throws
+   from its page or from the `generateMetadata` plan, Next recomputes the
+   metadata in 404 mode and calls `generateMetadata` for every plan a
+   second time; if this plan throws as well, the whole title is dropped and
+   the title of `not-found.tsx` never arrives. So it returns an empty value
+   for an unknown language, and the component below throws the 404. */
 export async function generateMetadata({
   params,
 }: LayoutProps<"/[locale]">): Promise<Metadata> {
@@ -40,7 +41,7 @@ export default async function LocaleLayout({
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  /* ما يقرؤه عميلٌ في كل صفحة وحده؛ والبقية يضيفها تخطيط المقطع (`i18n/segments.ts`). `locale` صريحة كي لا يُقرأ الطلب. */
+  /* What a client reads on every page by itself; the rest is added by the segment layout (`i18n/segments.ts`). `locale` is explicit so the request is not read. */
   const messages = pickMessages(await getMessages({ locale }), "[locale]");
 
   return (

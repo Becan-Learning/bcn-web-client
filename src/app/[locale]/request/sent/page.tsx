@@ -31,7 +31,7 @@ export default async function RequestSentPage(
       <SiteHeader />
 
       <Section className="pt-12 pb-16 md:pt-20">
-        {/* 1 — العنوان والجملة */}
+        {/* 1 — The heading and the sentence */}
         <div className="flex items-center gap-4">
           <BecanFace className="w-24 shrink-0 md:w-32" />
           <TypedHeadline prefix={headlinePrefix.trimEnd()} word={headlineWord} suffix={headlineSuffix} className="mt-0" />
@@ -41,9 +41,10 @@ export default async function RequestSentPage(
           {t("body")}
         </p>
 
-        {/* 2 — مخرجان، كلاهما يبقيه داخل بيكان.
-            «جرّب مقررًا آخر» هو الافتراضي: يعيده إلى المنتج فورًا،
-            والمشاركة تحته لأنها فعل مؤجَّل. */}
+        {/* 2 — Two exits, both keep them inside Becan.
+            «جرّب مقررًا آخر» ("Try another course") is the default: it
+            returns them to the product immediately, and sharing sits under
+            it because it is a deferred action. */}
         <div className="mt-9 flex max-w-measure flex-col gap-4">
           <PrimaryButton href="/courses" className="w-full sm:w-fit">
             {t("tryAnother")}

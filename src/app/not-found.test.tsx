@@ -22,9 +22,9 @@ function findProvider(node: ReactNode): ReactElement<Record<string, unknown>> | 
   return null;
 }
 
-/* Next يرسم عنصر الـ404 داخل شجرة كل صفحة. مزوّد next-intl الخادمي يقرأ
-   من إعداد الطلب (ترويسات) كل خاصية تُركت `undefined`، فتصير كل صفحة
-   في التطبيق ديناميكية. هذا الاختبار يحرس ألّا تُحذف الخصائص الأربع. */
+/* Next renders the 404 element inside every page's tree. The server next-intl provider reads
+   from the request config (headers) every property left `undefined`, which makes every page
+   in the app dynamic. This test guards against the four properties being removed. */
 describe("root not-found provider", () => {
   const provider = findProvider(NotFound());
 

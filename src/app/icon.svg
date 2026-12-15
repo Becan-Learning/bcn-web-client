@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- أيقونة التبويب: علامة بيكان وحدها (بلا الكلمة) على مربّع بلون الأرضية bcn-ground (#f3f0ea).
-       ملفّ ثابت لا يقرأ متغيّرات CSS، فالقيم منسوخة من tokens.css:
-       الخطّ bcn-ink (#232527) والقوسان bcn-warmth (#916140).
-       الخطوط أسمك من الشعار (7 بدل 4) كي تبقى العلامة مقروءة عند 16–32px،
-       وحُذفت الشرّابة لأنها تذوب عند هذا الحجم. -->
+  <!-- Tab icon: the Becan mark alone (without the wordmark) on a square in the bcn-ground floor color (#f3f0ea).
+       A static file that cannot read CSS variables, so the values are copied from tokens.css:
+       the line is bcn-ink (#232527) and the two arcs are bcn-warmth (#916140).
+       The strokes are thicker than the logo's (7 instead of 4) so the mark stays legible at 16–32px,
+       and the tassel was dropped because it dissolves at this size. -->
   <rect width="64" height="64" rx="14" fill="#f3f0ea"/>
   <g transform="translate(19.2 8.6) scale(0.4545) translate(-183.125 357.414) scale(1 -1)" fill="none" stroke="#232527" stroke-linecap="round" stroke-linejoin="round">
     <path stroke-width="7" d="M235.101 320.305 L235.101 276.375 C235.101 263.773,225.192 253.462,213.081 253.462 L207.195 253.462 C195.084 253.462,185.175 263.773,185.175 276.375 L185.175 320.305 C185.175 326.857,187.853 332.786,192.124 336.971 C197.83 342.561,207.163 339.618,209.067 331.708 C209.76 328.827,210.141 325.68,210.141 322.384 C210.141 325.678,210.522 328.823,211.214 331.701 C213.115 339.613,222.453 342.558,228.157 336.966 C232.426 332.781,235.101 326.854,235.101 320.305 Z"/>

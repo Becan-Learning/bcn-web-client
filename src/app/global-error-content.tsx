@@ -6,11 +6,11 @@ import { Error as en } from "../../messages/en.json";
 import { PrimaryButton } from "@/components/becan/kit";
 import { useRetry } from "@/components/becan/use-retry";
 
-/* متن `global-error.tsx`: الرسالة (`Error` من `messages/` بلغتَيها) والمزوّد وزرّ المحاولة. في وحدة مستقلة
-   لأن `global-error` يدخل حزمة كل صفحة، والرسائل بلغتَيها نحو 130KB خام: تُحمَّل هذه الوحدة عند العطل وحده. */
+/* The body of `global-error.tsx`: the message (`Error` from `messages/` in both languages), the provider and the retry button. In a separate
+   module because `global-error` enters every page's bundle, and the messages in both languages are about 130KB raw: this module loads only on a failure. */
 
 const messages = { ar: { Error: ar }, en: { Error: en } };
-/* المزوّد يقرأ إعداد الطلب ما لم تُعطَ هذه صراحةً، وهنا لا طلب: لا تواريخ في الرسالة فقيمتها لا تُعرض. */
+/* The provider reads the request config unless these are given explicitly, and here there is no request: the message has no dates, so their value is not displayed. */
 const NOW = new Date(0);
 const FORMATS = {};
 

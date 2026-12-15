@@ -4,13 +4,15 @@ import type { Metadata } from "next";
 import { routing } from "@/i18n/routing";
 import NotFoundContent from "./not-found-content";
 
-/* ⚠️ **اللغة من `params` لا من الطلب.** `[locale]` مسار مُسبَق البناء،
-   فيُرسم مقطعٌ غير معروف (`/robots.txt` · `/foo.bar` — المنقوطة لا يمرّ
-   بها `proxy.ts`) رسمًا ثابتًا عند الطلب. و`getTranslations` بلا لغة
-   تقرأ لغة الطلب من الترويسات، فيرمي Next «Page changed from static to
-   dynamic at runtime» ويجيب 500 بدل 404. نمرّر اللغة صراحةً؛ وغير
-   المعروفة تأخذ الافتراضية، وهي لغة شاشة الـ404 الجذرية (`not-found.tsx`)
-   التي ترسمها. وبهذا يبقى عنوان `/en/…` إنجليزيًا حتى بلا `proxy`. */
+/* ⚠️ **The locale comes from `params`, not from the request.** `[locale]` is
+   a prebuilt route, so an unknown segment (`/robots.txt` · `/foo.bar` —
+   a path with a dot does not pass through `proxy.ts`) is rendered
+   statically on request. And `getTranslations` without a locale reads the
+   request locale from the headers, so Next throws "Page changed from
+   static to dynamic at runtime" and returns a 500 instead of a 404. We
+   pass the locale explicitly; an unknown one takes the default, which is
+   the language of the root 404 screen (`not-found.tsx`) that renders it.
+   This keeps the title of `/en/…` in English even without `proxy`. */
 export async function generateMetadata({
   params,
 }: {

@@ -14,8 +14,9 @@ import {
   isTooFast,
 } from "@/lib/forms/spam-guards";
 
-/* نموذج التواصل ← Google Forms. الحواجز كلها هنا؛ المصيدة المفعَّلة
-   تُجاب كالنجاح ولا يُرسل شيء. المحدِّد في الذاكرة لكل نسخة من الخادم. */
+/* Contact form → Google Forms. All the barriers are here; an activated
+   trap is answered like a success and nothing is sent. The limiter is in
+   memory, per server instance. */
 
 const limiter = createRateLimiter();
 

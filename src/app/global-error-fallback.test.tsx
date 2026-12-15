@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../messages/ar.json";
 
-/* هنا `next/dynamic` الحقيقي: القطعة المؤجَّلة (`global-error-content`) إما معلَّقة أو فاشلة التحميل. */
+/* Here the real `next/dynamic`: the deferred chunk (`global-error-content`) is either pending or failed to load. */
 const chunk = vi.hoisted(() => ({ mode: "pending" as "pending" | "fail", gate: Promise.withResolvers<void>() }));
 vi.mock("./fonts", () => ({ ibmPlexSansArabic: { variable: "font-plex" }, elMessiri: { variable: "font-messiri" } }));
 vi.mock("@/styles/globals.css", () => ({}));

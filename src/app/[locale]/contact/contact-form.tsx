@@ -18,13 +18,14 @@ import {
   type ContactTopic,
 } from "@/lib/forms/contact-validation";
 
-/* H2 — نموذج البريد، وهو **البديل الاحتياطي** لا القناة الأولى.
+/* H2 — the email form, which is the **fallback**, not the first channel.
 
-   لهذا زرّه محدَّد الإطار لا كهرماني: الكهرماني الوحيد في الشاشة زرّ
-   واتساب.
+   That is why its button is outlined, not amber: the only amber on the
+   screen is the WhatsApp button.
 
-   يُرسل النموذج إلى `/api/forms/contact` لا إلى Google مباشرة. الفخّ
-   `website` مخفيّ عن الشخص ويملؤه الروبوت وحده، و`startedAt` لحظة العرض. */
+   The form posts to `/api/forms/contact`, not directly to Google. The trap
+   field `website` is hidden from people and only a bot fills it, and
+   `startedAt` is the moment of display. */
 
 type Errors = Partial<Record<"contact" | "message", string>>;
 
@@ -84,7 +85,7 @@ export function ContactForm() {
     });
     setSending(false);
 
-    /* عند الفشل يبقى كل ما كتبه الطالب كما هو ليعيد المحاولة */
+    /* On failure everything the student typed stays as it is so they can try again */
     if (result === "sent") setSent(true);
     else setSendError(t(result === "rate-limited" ? "sendRateLimited" : "sendFailed"));
   };
@@ -160,7 +161,7 @@ export function ContactForm() {
               setMessage(e.target.value);
               setErrors((p) => ({ ...p, message: undefined }));
             }}
-            /* لون الحدّ يُبنى شرطيًا لا بتكديس صنفين متساويي الأولوية */
+            /* The border color is built conditionally, not by stacking two classes of equal priority */
             className={`mt-2 w-full rounded-xl border bg-surface p-4 leading-base text-ink shadow-soft placeholder:text-ink-2 ${errors.message ? "border-error" : "border-aubergine-deep"
               }`}
           />
@@ -169,7 +170,7 @@ export function ContactForm() {
           ) : null}
         </div>
 
-        {/* فخّ الروبوتات: لا يراه الشخص ولا يصل إليه التركيز */}
+        {/* Bot trap: a person cannot see it and focus cannot reach it */}
         <div aria-hidden="true" className="sr-only">
           <input
             type="text"

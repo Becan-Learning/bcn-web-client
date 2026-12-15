@@ -4,20 +4,21 @@ import { Chevron } from "@/components/becan/icons";
 import { Copy } from "@/components/becan/kit";
 import type { Question } from "@/lib/data/faq";
 
-/* سؤال واحد قابل للطيّ — مشترك بين صفحة الأسئلة واللاندينج.
+/* A single collapsible question — shared between the FAQ page and the landing page.
 
-   بلا `"use client"`: مكوّن عرض خالص بلا حالة، فيصلح داخل شجرة
-   الخادم وداخل `faq-view` العميل معًا.
+   No `"use client"`: a pure display component with no state, so it works
+   both inside the server tree and inside the client `faq-view`.
 
-   الطيّ بـ`<details>` الأصلي: يفتح بلا جافاسكربت، ويبحث فيه المتصفّح
-   بـ Ctrl+F، ويُبلَّغ القارئ الصوتي بحالته بلا سمات نضيفها. */
+   The collapsing uses the native `<details>`: it opens without JavaScript,
+   the browser searches inside it with Ctrl+F, and a screen reader is told
+   its state without attributes we add. */
 
 export function FaqItem({
   item,
   open = false,
 }: {
   item: Question;
-  /** صفحة الأسئلة تفتحها كلها حين يرشّح البحث */
+  /** The FAQ page opens all of them when a search filters */
   open?: boolean;
 }) {
   const locale = useLocale();

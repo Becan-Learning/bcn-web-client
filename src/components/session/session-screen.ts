@@ -9,117 +9,117 @@ import type { StageHandle } from "./stage-frame";
 import type { LessonTopicsState, OutlineSource } from "./use-lesson-topics";
 import type { Arrangement } from "./use-session-layout";
 
-/* ما تعرضه شاشة الحصة الجارية، مشتقًّا مرة واحدة (`useSessionScreen` في `use-session-screen.ts`): الحالة والأفعال كلها هنا،
-   و`SessionLayout` يرتّبها ولا يقرّر شيئًا من منطق الحصة. المراجع إلى عناصر الصفحة خارج النموذج (`LayoutProps`): النموذج يُقرأ
-   أثناء الرسم والمراجع لا تُقرأ فيه. وما يُشتقّ بلا React (موضع الطالب، ومكان «كمّل» والمحادثة، وتلميح السبورة) دوالّ نقيّة هنا. */
+/* What the running session's screen shows, derived once (`useSessionScreen` in `use-session-screen.ts`): the state and the actions are all here,
+   and `SessionLayout` arranges them and decides nothing of the session's logic. References to page elements are outside the model (`LayoutProps`): the model is read
+   while rendering and refs are not read in it. What is derived without React (the student's position, where «كمّل» (Continue) and the chat are, and the board hint) are pure functions here. */
 
 export type LayoutProps = {
   screen: SessionScreen;
-  /** جذر الشاشة: تُبحث فيه مراسي جولة أول حصة */
+  /** The screen's root: the first-session tour's anchors are searched in it */
   view: RefObject<HTMLElement | null>;
-  /** لوح المحادثة: يأخذ التركيز حين يُفتح من «اسأل» وصندوق الكتابة معطّل */
+  /** The chat panel: it takes focus when opened from «اسأل» (Ask) while the input box is disabled */
   chatPanel: RefObject<HTMLElement | null>;
 };
 
 export type SessionScreen = {
-  /** ترتيب الشاشة الآن (`useArrangement`، والسبورة بزرّها) */
+  /** The screen's arrangement now (`useArrangement`, and the board with its button) */
   arrangement: Arrangement;
   courseName: string;
   chapterNo: number;
-  /** null قبل أول لقطة */
+  /** null before the first snapshot */
   snapshot: SessionSnapshot | null;
-  /** لغة الشرح: المسرح والعناوين والنصّ المنطوق محتوى بلغتها */
+  /** The Explanation language: the stage, the titles and the spoken text are content in its language */
   lang: Lang;
   phase: Phase;
-  /** موضع الطالب («الدرس 1 · الموضوع 2 من 3») وعنوان الموضوع، `h1` الشاشة */
+  /** The student's position («الدرس 1 · الموضوع 2 من 3» (Lesson 1 · Topic 2 of 3)) and the topic title, the screen's `h1` */
   heading: { kicker: string; title: string };
-  /** الجملة المنطوقة الآن */
+  /** The sentence being spoken now */
   caption: string;
   stage: StageHandle;
   progress: ProgressFeed;
-  /** الباقي من الحصة بالثواني؛ null بعد نهايتها */
+  /** What remains of the session in seconds; null after its end */
   secondsLeft: number | null;
-  /** انتهت الحصة (وقت أو خمول): الخروج يترك الشاشة بلا تأكيد */
+  /** The session ended (time or idleness): exit leaves the screen without confirmation */
   over: boolean;
-  /** فقاعة تشير إلى الدعم */
+  /** A bubble pointing to support */
   supportHint: boolean;
-  /** الخروج من الشريط العلوي: نافذة التأكيد في الحصة الجارية */
+  /** Exit from the top bar: the confirmation dialog in a running session */
   requestExit: (opener: HTMLElement) => void;
-  /** ترك الشاشة إلى المقرر بعد نهاية الحصة */
+  /** Leaving the screen for the course after the session ends */
   leave: () => void;
-  /** أزرار الحصة؛ null قبل أول لقطة */
+  /** The session's buttons; null before the first snapshot */
   controls: ControlsProps | null;
-  /** «اضغط على السبورة لتسأل» حين يُفهم النقر ولا شيء آخر يُقال */
+  /** «اضغط على السبورة لتسأل» (Tap the board to ask) when a tap is understood and nothing else is being said */
   stageHint: boolean;
-  /** حالة «اسأل» (`role="status"`) وزرّ «اضغط لتسمع الإجابة»؛ null قبل أن يجهز رابط المدرّس. يُرسم في مكان واحد في كل ترتيب */
+  /** The «اسأل» (Ask) status (`role="status"`) and the «اضغط لتسمع الإجابة» (Tap to hear the answer) button; null before the tutor's link is ready. It is drawn in one place in every arrangement */
   askStatus: ReactNode;
   chat: ChatModel;
   slides: SlidesModel;
-  /** null حين لا تنقّل: قبل أول لقطة، وفوق الانقطاع، وبعد نهاية الحصة */
+  /** null when there is no navigation: before the first snapshot, over the disconnection, and after the session ends */
   outline: OutlineModel | null;
-  /** السبورة بملء الشاشة بزرّها */
+  /** The full-screen board with its button */
   board: BoardModel;
 };
 
 export type ChatModel = {
   shown: boolean;
-  /** «باقي لك N إجابات حيّة» في رأس اللوح */
+  /** «باقي لك N إجابات حيّة» (You have N live answers left) in the panel's header */
   leftText: string | null;
   close: () => void;
-  /** «كمّل» النقاش في أسفل اللوح لا في الشريط */
+  /** «كمّل» (Continue) for the discussion is at the bottom of the panel, not in the bar */
   continueHere: boolean;
-  /** سؤال منطوق جارٍ: «أرسل سؤالك» هو الكهرماني الوحيد */
+  /** A spoken question in progress: «أرسل سؤالك» (Send your question) is the only amber button */
   recording: boolean;
   onContinue: () => void;
-  /** `wide`: السلايدات فوق اللوح وهو مطويّ إلى رأسه */
+  /** `wide`: the slides above the panel, which is folded to its header */
   collapsed: boolean;
   expand: () => void;
   transcript: (className: string) => ReactNode;
-  /** صندوق الكتابة. null بعد نهاية الحصة */
+  /** The input box. null after the session ends */
   composer: ReactNode;
 };
 
 type SlidesModel = {
-  /** معروضة في هذا الترتيب الآن (مفتوحة، ولا سؤال فهم على `compact`، ولا سبورة بملء الشاشة) */
+  /** Shown in this arrangement now (open, no comprehension question on `compact`, and no full-screen board) */
   shown: boolean;
   slide: SlidePage | null;
   url: string | null;
   explain: SlidesExplain | undefined;
-  /** صفحات الملف التي يشرحها الموضوع الجاري */
+  /** The file's pages that the current topic explains */
   pages: readonly number[];
   hide: () => void;
-  /** `wide`: «كل السلايدات» تعيد اللوح فوق المحادثة */
+  /** `wide`: «كل السلايدات» (All the slides) brings the panel back above the chat */
   showAll: () => void;
-  /** `wide`: المحادثة مفتوحة والسلايدات بطاقة صغيرة تحتها */
+  /** `wide`: the chat is open and the slides are a small card under it */
   card: boolean;
 };
 
 export type OutlineModel = {
   open: boolean;
   setOpen: (open: boolean) => void;
-  /** يفتحه ويحفظ من فتحه (`opener`): يعود إليه التركيز حين يُغلق */
+  /** Opens it and keeps whoever opened it (`opener`): focus returns to it when it closes */
   openFrom: (opener: HTMLElement) => void;
-  /** من فتح الفهرس، إن بقي */
+  /** Whoever opened the outline, if it is still there */
   opener: () => HTMLElement | null;
   source: OutlineSource;
   actions: OutlineActions;
   topics: LessonTopicsState;
-  /** الشرح يُسمع الآن */
+  /** The explanation is being heard now */
   live: boolean;
-  /** ما يُقال تحت الموضوع الجاري */
+  /** What is said under the current topic */
   nowLabel: string;
 };
 
 export type BoardModel = {
-  /** دخلها الطالب بزرّها: «اخرج من ملء الشاشة» يظهر */
+  /** The student entered it with its button: «اخرج من ملء الشاشة» (Exit full screen) appears */
   expanded: boolean;
   setExpanded: (expanded: boolean) => void;
 };
 
-/* ————— ما يُشتقّ بلا React ————— */
+/* ————— What is derived without React ————— */
 
-/** موضع الطالب في الفصل من اللقطة: رقم الدرس (null قبل أن يُعرف)، ورقم الموضوع بين مواضيع الدرس، وعنوانه (محتوى بلغة الشرح؛
-    عنوان الدرس بلا موضوع، وnull قبل أن يُعرف الدرس)، والموضوع نفسه (سلايداته لشريط المصغّرات). */
+/** The student's position in the Chapter from the snapshot: the lesson number (null before it is known), the topic number among the lesson's topics, and its title (content in the Explanation language;
+    the lesson's title with no topic, and null before the lesson is known), and the topic itself (its slides for the thumbnails strip). */
 export type ScreenPlace = {
   lesson: number | null;
   topic: { number: number; total: number } | null;
@@ -140,14 +140,14 @@ export function screenPlace(snapshot: SessionSnapshot | null, lessons: readonly 
   };
 }
 
-/** صفحات الملف المعروض التي يشرحها الموضوع الجاري، لشريط المصغّرات */
+/** The displayed file's pages that the current topic explains, for the thumbnails strip */
 export function topicPagesIn(topic: LessonTopic | null, file: string | null): number[] {
   if (!topic || file === null) return [];
   return (topic.slides ?? []).filter((range) => range.file === file).flatMap((range) => range.pages);
 }
 
-/** أين المحادثة و«كمّل»: على `wide` تُطوى المحادثة إلى رأسها حين يطلب الطالب السلايدات فوقها؛ و«كمّل» النقاش في اللوح المفتوح (لا
-    يتكرّر الكهرماني في الشريط)، إلا مطويًّا فيبقى في الشريط. */
+/** Where the chat and «كمّل» (Continue) are: on `wide` the chat is folded to its header when the student asks for the slides above it; and «كمّل» for the discussion is in the open panel (the amber button is not
+    repeated in the bar), except when folded, when it stays in the bar. */
 export function chatPlacement({
   arrangement,
   chatShown,
@@ -165,7 +165,7 @@ export function chatPlacement({
   return { collapsed, continueHere: !collapsed && chatShown && snapshot !== null && offersContinue(snapshot) && !snapshot.ended };
 }
 
-/** «اضغط على السبورة لتسأل» حين يُفهم النقر ولا شيء آخر يُقال: «اسأل» جاهز وغير مقفل، واللوح مغلق، والشرح في موضوع أو مقدّمة */
+/** «اضغط على السبورة لتسأل» (Tap the board to ask) when a tap is understood and nothing else is being said: «اسأل» (Ask) is ready and not locked, the panel is closed, and the explanation is in a topic or an intro */
 export function offersStageHint({ askReady, askBlocked, chatShown, snapshot }: {
   askReady: boolean;
   askBlocked: boolean;

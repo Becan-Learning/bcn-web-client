@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../../messages/en.json";
 import { SessionComingSoon, SessionUsedUp } from "./session-start";
 
-/* شاشتا ما قبل الحصة (السقف و«قريبًا»): الشاشة تمتدّ تحت شريط الإيماءات (`viewport-fit=cover`) فلا يقلّ هامشها السفلي عن حافته الآمنة */
+/* The two pre-session screens (the cap and «قريبًا» (Coming soon)): the screen extends under the gesture bar (`viewport-fit=cover`), so its bottom margin is never less than its safe edge */
 
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push: () => {} }), Link: (props: ComponentProps<"a">) => <a {...props} /> }));
 

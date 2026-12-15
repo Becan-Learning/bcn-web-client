@@ -10,9 +10,9 @@ import { focusAskOrPause } from "./focus-fallback";
 import { ExplainButton } from "./slide-thumb";
 import { useSize } from "./slides-observers";
 
-/** السلايد مكبَّرًا فوق الشاشة (نافذة Radix: حبس التركيز وEscape والبوابة)، في كل أشكال اللوح. يتّسع كاملًا بلا تمرير، والتنقّل
-    تحته في متناول الإبهام، والأسهم تتبع لغة الواجهة (`zoomKeyTarget`). يبقى مركَّبًا ما دام اللوح (ومقاسه معه)، فيُفتح ثانيةً بمقاسه
-    بلا إطار فارغ. `zoom` الصفحة المكبَّرة، أو null مغلقًا. */
+/** The slide enlarged over the screen (a Radix dialog: focus trap, Escape and the portal), in all the board's shapes. It fits whole without scrolling, and the navigation
+    below it is within thumb reach, and the arrows follow the UI language (`zoomKeyTarget`). It stays mounted as long as the board does (and its size with it), so it opens again at its size
+    with no empty frame. `zoom` is the enlarged page, or null when closed. */
 export function SlidesZoom({
   zoom,
   numPages,
@@ -25,16 +25,16 @@ export function SlidesZoom({
 }: {
   zoom: number | null;
   numPages: number;
-  /** نسبة السلايد المكبَّر (نسبته هو إن قُرئت، وإلا نسبة الملف) */
+  /** The enlarged slide's aspect ratio (its own if it has been read, otherwise the file's ratio) */
   ratio: number;
-  /** «اشرح السلايد» للصفحة المكبَّرة، أو null فلا زرّ */
+  /** "اشرح السلايد" (Explain the slide) for the enlarged page, or null for no button */
   target: ExplainTarget | null;
-  /** نسبة الصفحة المكبَّرة حين تُقرأ */
+  /** The enlarged page's aspect ratio once it is read */
   onRatio: (ratio: number) => void;
-  /** إلى صفحة (يحصرها اللوح في الملف) */
+  /** Go to a page (the board clamps it to the file) */
   onGo: (page: number) => void;
   onClose: () => void;
-  /** «اشرح السلايد»: يغلق التكبير ثم يقفز */
+  /** "اشرح السلايد" (Explain the slide): closes the enlarged view and then jumps */
   onExplain: (target: ExplainTarget) => void;
 }) {
   const t = useTranslations("Session");
@@ -42,8 +42,8 @@ export function SlidesZoom({
   const format = useFormatter();
   const number = (value: number) => format.number(value, { numberingSystem: "latn" });
   const [zoomRef, zoomBox] = useSize();
-  /* السلايد المكبَّر يتّسع كاملًا بلا تمرير: أصغر العرضين، عرض الحاوية
-     أو ما يسمح به ارتفاعها — ناقص حدّ الإطار (2px من كل جهة) */
+  /* The enlarged slide fits whole without scrolling: the smaller of the two widths, the container's width
+     or what its height allows — minus the frame's edge (2px on each side) */
   const zoomWidth = Math.max(
     0,
     Math.floor(Math.min(zoomBox.width - 4, (zoomBox.height - 4) * ratio)),
@@ -67,7 +67,7 @@ export function SlidesZoom({
         <div data-theme="dark" data-surface="session" className="text-ink">
           <Dialog.Content
             aria-describedby={undefined}
-            /* السلايدات زالت والتكبير مفتوح (قُلب الجهاز إلى السبورة بملء الشاشة): البطاقة التي يعود إليها التركيز زالت معها */
+            /* The slides are gone while the zoom is open (the device was flipped to the full-screen board): the card that focus returns to went with them */
             onCloseAutoFocus={(e) => {
               if (mounted.current) return;
               e.preventDefault();
@@ -82,7 +82,7 @@ export function SlidesZoom({
             }}
             className="fixed inset-0 z-50 flex flex-col bg-ground/90 p-4 backdrop-blur-sm"
           >
-            {/* العدّاد المرئي واحد — تحت السلايد قرب الإبهام؛ العنوان للقارئ الصوتي */}
+            {/* There is one visible counter — below the slide near the thumb; the title is for the screen reader */}
             <div className="mx-auto flex w-full max-w-5xl items-center justify-end gap-3 pb-2">
               {target ? (
                 <span className="me-auto">
@@ -123,8 +123,8 @@ export function SlidesZoom({
               ) : null}
             </div>
 
-            {/* التنقّل تحت السلايد — في متناول الإبهام (نمط 10).
-                السابقة في بداية السطر والتالية في نهايته. */}
+            {/* Navigation below the slide — within thumb reach (pattern 10).
+                Previous at the start of the row and next at its end. */}
             {zoom !== null ? (
               <div className="mx-auto flex w-full max-w-5xl items-center justify-center gap-4 pt-3">
                 <ZoomNav

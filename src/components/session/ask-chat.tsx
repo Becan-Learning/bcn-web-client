@@ -9,26 +9,26 @@ import type { TutorLink } from "@/lib/session/tutor-link";
 import { directionOf } from "@/i18n/direction";
 import { firstSentence } from "./first-sentence";
 
-/* «اسأل» (W4، W6): زرّ «اسأل» واحد في كبسولة الشريط يفتح لوح المحادثة ويضع التركيز في صندوق الكتابة (ما يأتي من تركيز الصندوق
-   نيّة تُوقف الشرح وتجهّز المدرّس، ADR 0003)؛ والاختيار بين الكتابة والصوت داخل اللوح: صندوق كتابة، وزرّ مايك «اسأل بالصوت»،
-   و«أرسل». السلايد المحدَّد بالنقر على المسرح ومحادثة النقاش فوق الصندوق، والصندوق ينفتح مع اللوح وحده حين ينقر الطالب جزءًا من
-   المسرح أو يبدأ نقاش.
+/* «اسأل» (Ask) (W4, W6): one «اسأل» button in the bar's capsule opens the chat panel and puts focus in the input box (what comes from the box's focus is an
+   intent that pauses the explanation and readies the tutor, ADR 0003); the choice between typing and voice is inside the panel: an input box, a mic button «اسأل بالصوت» (Ask by voice),
+   and «أرسل» (Send). The slide selected by tapping the stage and the discussion's conversation sit above the box, and the box opens with the panel alone when the student taps a part of
+   the stage or starts a discussion.
 
-   السؤال المنطوق (W6): زرّ المايك يوقف الشرح ويجهّز المدرّس والإذن («نجهّز…») ثم يحلّ المسجّل («ألغِ»، النبضة، «أرسل سؤالك»
-   والمايك حيّ) محلّ صفّ الكتابة داخل اللوح لا الكبسولة؛ «أرسل سؤالك» حينها الكهرماني الوحيد في الشاشة. أخطاء المايك (الإذن،
-   لا جهاز) تُقال في سطر الحالة فوق الكبسولة والكتابة بديلها دائمًا.
+   The spoken question (W6): the mic button pauses the explanation and readies the tutor and the permission («نجهّز…», "Getting ready…"), then the recorder («ألغِ» (Cancel), the pulse, «أرسل سؤالك» (Send your question)
+   with the mic live) takes the place of the input row inside the panel, not the capsule; «أرسل سؤالك» is then the only amber button on the screen. Mic errors (permission,
+   no device) are said in the status line above the capsule, and typing is always the alternative.
 
-   السقف (W8): بنفاد الإجابات الحيّة (أو رفض الوقت والإغلاق، `AskState.blocked`) يُعطَّل الصندوق وزرّا المايك و«أرسل» ويُقال
-   السبب في منطقة الحالة، وسقفٌ معروف العدد يظهر عدّه تحت الصندوق («باقي لك…»؛ بلا سقف لا شيء). «كمّل» وأدوات الشريط
-   الأخرى خارج هذا المكوّن فتبقى تعمل.
+   The cap (W8): when the live answers run out (or time is refused and closed, `AskState.blocked`) the box, both mic buttons and «أرسل» are disabled and the
+   reason is said in the status region, and a cap with a known count shows its count under the box («باقي لك…» (You have … left); with no cap, nothing). «كمّل» (Continue) and the bar's other
+   tools are outside this component, so they keep working.
 
-   ما يكتبه الطالب بأي لغة (`dir="auto"`)، وما يقوله المدرّس بلغة الحصة؛ وفي اللوح لا يظهر من ردّ المدرّس إلا أول جملة منه
-   (`firstSentence`)، ونصّه الكامل في منطقة الإعلان لقارئ الشاشة. لا نصّ ثابت هنا: كله من `messages/`. */
+   What the student types is in any language (`dir="auto"`), and what the tutor says is in the session's language; in the panel only the first sentence of the tutor's reply shows
+   (`firstSentence`), and its full text is in the announcement region for the screen reader. There is no fixed text here: all of it comes from `messages/`. */
 
 const EMPTY: AskState = { turns: [], voice: { phase: "idle" }, blocked: null };
 const never = () => () => {};
 
-/** حالة المحادثة من الإطار؛ قبل أن يُنشأ الإطار (يُحمَّل عقد الغرفة أولًا) محادثة فارغة */
+/** The conversation state from the frame; before the frame is created (the room contract loads first) an empty conversation */
 export function useAskState(flow: AskFlow | null): AskState {
   return useSyncExternalStore(flow?.subscribe ?? never, flow?.state ?? (() => EMPTY), () => EMPTY);
 }
@@ -38,7 +38,7 @@ const SECONDARY =
 
 type AskT = ReturnType<typeof useTranslations<"Session.ask">>;
 
-/** سبب فشل السؤال المنطوق بنصّه: أخطاء المايك تحت `voice.failed` وأخطاء الرابط تحت `failed` (نصوص W4) */
+/** The reason a spoken question failed, as text: mic errors are under `voice.failed` and link errors under `failed` (W4 texts) */
 function failureText(t: AskT, failure: VoiceFailure): string {
   switch (failure) {
     case "denied":
@@ -54,12 +54,12 @@ function failureText(t: AskT, failure: VoiceFailure): string {
   }
 }
 
-/** هل السؤال المنطوق في التجهيز أو الإصغاء؟ حينها يحلّ «ألغِ» و«أرسل سؤالك» محلّ صفّ الكتابة في اللوح */
+/** Is the spoken question being prepared or listening? Then «ألغِ» (Cancel) and «أرسل سؤالك» (Send your question) replace the input row in the panel */
 export function isVoiceBusy(state: AskState): boolean {
   return state.voice.phase === "getting-ready" || state.voice.phase === "listening";
 }
 
-/** زرّ المايك في صفّ الكتابة: السؤال بالصوت (W6). محدّد الإطار، فالكهرماني في الشريط («اسأل» أو «كمّل»). */
+/** The mic button in the input row: the question by voice (W6). Outlined, since the amber one is in the bar («اسأل» (Ask) or «كمّل» (Continue)). */
 function AskMicButton({ flow, blocked }: { flow: AskFlow; blocked: boolean }) {
   const t = useTranslations("Session.ask");
   return (
@@ -77,7 +77,7 @@ function AskMicButton({ flow, blocked }: { flow: AskFlow; blocked: boolean }) {
   );
 }
 
-/** أثناء السؤال المنطوق يحلّ محلّ صفّ الكتابة في اللوح: «ألغِ»، ومؤشّر الإصغاء، و«أرسل سؤالك» حين يصغي المدرّس. */
+/** During the spoken question it replaces the input row in the panel: «ألغِ» (Cancel), the listening indicator, and «أرسل سؤالك» (Send your question) when the tutor is listening. */
 function AskRecorder({ flow }: { flow: AskFlow }) {
   const t = useTranslations("Session.ask");
   const { voice } = useAskState(flow);
@@ -94,7 +94,7 @@ function AskRecorder({ flow }: { flow: AskFlow }) {
       >
         <CloseIcon className="h-4 w-4" />
       </button>
-      {/* النبضة الخضراء «يحدث الآن» حين يصغي، وخافتة أثناء التجهيز؛ النصّ في سطر الحالة فوق الكبسولة */}
+      {/* The green pulse «happening now» while listening, and dim while preparing; the text is in the status line above the capsule */}
       <span aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-2">
         <span className={`h-3 w-3 shrink-0 rounded-pill bg-live ${listening ? "motion-safe:animate-pulse" : "opacity-40"}`} />
         <span className={`h-[3px] min-w-0 flex-1 rounded-pill ${listening ? "bg-ink-2" : "bg-line"}`} />
@@ -114,23 +114,23 @@ function AskRecorder({ flow }: { flow: AskFlow }) {
   );
 }
 
-/** سطر حالة «اسأل» فوق الكبسولة (`role="status"`، يُرسم دائمًا ويُخفى فارغًا بـ`sr-only` فيبقى في شجرة الوصول)، وزرّ
-    «اضغط لتسمع الإجابة» حين يحجب المتصفح التشغيل. ومعه نقل التركيز حين يتبدّل صفّ اللوح مع السؤال المنطوق. */
+/** The «اسأل» (Ask) status line above the capsule (`role="status"`, always drawn and hidden when empty with `sr-only`, so it stays in the accessibility tree), and the
+    «اضغط لتسمع الإجابة» (Tap to hear the answer) button when the browser blocks playback. Plus the focus move when the panel row switches with the spoken question. */
 export function AskStatus({ flow, link }: { flow: AskFlow; link: TutorLink }) {
   const t = useTranslations("Session.ask");
   const linkState = useSyncExternalStore(link.subscribe, link.state, link.state);
   const audioBlocked = useSyncExternalStore(link.subscribe, link.audioBlocked, () => false);
   const { voice, blocked } = useAskState(flow);
   const region = useRef<HTMLParagraphElement>(null);
-  /* السؤال المنطوق يبدّل صفّ اللوح (الكتابة والمايك ↔ المسجّل) فيزول ما عليه التركيز: يُنقل إلى الزرّ الذي يخلفه (لا يسقط إلى
-     `body`)، وعند العودة إلى السكون إلى زرّ المايك في اللوح أو إلى الصندوق إن تعطّل المايك */
+  /* The spoken question swaps the panel row (typing and mic ↔ the recorder), so what held focus disappears: focus moves to the button that succeeds it (it does not fall to
+     `body`), and on return to idle to the mic button in the panel, or to the box if the mic is disabled */
   const was = useRef(voice.phase);
   useEffect(() => {
     const before = was.current;
     was.current = voice.phase;
     if (before === voice.phase) return;
     const find = (name: string) => document.querySelector<HTMLElement>(`[data-ask="${name}"]:not(:disabled)`);
-    /* التركيز على غير `body` وغير زرّ الإلغاء الذي نقلناه إليه مقصود (زرّ آخر): لا يُسحب */
+    /* Focus on something other than `body` and other than the cancel button we moved it to is deliberate (another button): it is not pulled away */
     const active = document.activeElement;
     if (active && active !== document.body && active !== find("cancel")) return;
     if (voice.phase === "getting-ready") find("cancel")?.focus();
@@ -168,7 +168,7 @@ export function AskStatus({ flow, link }: { flow: AskFlow; link: TutorLink }) {
   );
 }
 
-/** صندوق الكتابة في لوح المحادثة: السلايد المحدَّد بالنقر على المسرح، والحقل و«أرسل»، والباقي من الإجابات الحيّة. */
+/** The input box in the chat panel: the slide selected by tapping the stage, the field and «أرسل» (Send), and the remaining live answers. */
 export function AskComposer({
   flow,
   snapshot,
@@ -177,14 +177,14 @@ export function AskComposer({
 }: {
   flow: AskFlow;
   snapshot: SessionSnapshot;
-  /** المسوّدة في الشاشة لا هنا: تبقى إن أُغلق اللوح وفُتح (Escape، ×، أو انطواؤه بانتهاء النقاش) */
+  /** The draft lives in the screen, not here: it stays if the panel is closed and reopened (Escape, ×, or folding when the discussion ends) */
   text: string;
   onText: (text: string) => void;
 }) {
   const t = useTranslations("Session.ask");
   const setText = onText;
-  /* تركيز الصندوق نيّة، لا عودة النافذة أو التبويب إلى التركيز وفيها الصندوق نفسه مركَّز: تلك لا تنادي المدرّس
-     ولا تفتح نقاشًا. عودة النافذة تُعلَّم حتى تنتهي دورتها، ونقرة أو لمسة أو مفتاح على الصندوق نيّة دائمًا. */
+  /* Focusing the box is an intent, unlike the window or tab returning to focus while the box itself is focused: that does not call the tutor
+     and does not open a discussion. The window's return is marked until its cycle ends, and a click, touch or key on the box is always an intent. */
   const regained = useRef(false);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -239,7 +239,7 @@ export function AskComposer({
           </span>
         </div>
       ) : null}
-      {/* أثناء السؤال المنطوق لا كتابة: «ألغِ» و«أرسل سؤالك» يحلّان محلّ الصفّ */}
+      {/* During the spoken question there is no typing: «ألغِ» (Cancel) and «أرسل سؤالك» (Send your question) take the place of the row */}
       {isVoiceBusy(state) ? (
         <AskRecorder flow={flow} />
       ) : (
@@ -268,7 +268,7 @@ export function AskComposer({
             />
           </label>
           <AskMicButton flow={flow} blocked={blocked !== null} />
-          {/* محدّد الإطار: الكهرماني في الشريط («اسأل» أو «كمّل») */}
+          {/* Outlined: the amber one is in the bar («اسأل» (Ask) or «كمّل» (Continue)) */}
           <button type="submit" disabled={!canSend} className={`${SECONDARY} shrink-0 disabled:opacity-60`}>{t("send")}</button>
         </div>
       )}
@@ -276,8 +276,8 @@ export function AskComposer({
   );
 }
 
-/** «باقي لك N إجابات حيّة» في رأس لوح المحادثة. العدّ من النواة (يطابق عدّ الخادم: مفتتح الحصة ثم كل `answer_started`)؛ بلا سقف أو
-    بعد القفل لا شيء */
+/** «باقي لك N إجابات حيّة» (You have N live answers left) in the chat panel's header. The count comes from the core (it matches the server's count: the session's opening, then every `answer_started`); with no cap or
+    after the lock, nothing */
 export function useLiveAnswersLeft(snapshot: SessionSnapshot | null, blocked: boolean): string | null {
   const t = useTranslations("Session.ask");
   const format = useFormatter();
@@ -295,19 +295,19 @@ export function AskTranscript({
 }: {
   turns: ChatTurn[];
   lang: Lang;
-  /** زرّ «أعد الإرسال» على سؤال فشل؛ بدونه لا زرّ (منطقة الإعلان) */
+  /** The «أعد الإرسال» (Resend) button on a failed question; without it there is no button (the announcement region) */
   onRetry?: (turn: number) => void;
-  /** منطقة الإعلان الدائمة (`role="log"`، مخفية بصريًا) خارج لوح المحادثة: تبقى مرسومة طوال الحصة فيُعلَن كل سطر جديد،
-      ولو انفتح اللوح أو انطوى. المحادثة الظاهرة في اللوح بلا `aria-live` فلا يُعلَن السطر مرتين. */
+  /** The permanent announcement region (`role="log"`, visually hidden) outside the chat panel: it stays drawn throughout the session, so every new line is announced,
+      even if the panel opens or folds. The conversation visible in the panel has no `aria-live`, so a line is not announced twice. */
   announce?: boolean;
   className?: string;
 }) {
   const t = useTranslations("Session.ask");
   const region = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
-  /* الأحدث ظاهر: المحادثة تنزل إلى آخرها كلما تغيّر ارتفاع القائمة (سطر جديد، ردّ أطول) أو ارتفاع اللوح (لوحة المفاتيح).
-     بالرصد لا بأثرٍ مع كل ردّ: المتصفح ينادي الراصد بعد تخطيط الإطار، فقراءة `scrollHeight` فيه بلا ثمن؛ وفي أثرٍ كانت تفرض
-     تخطيطًا متزامنًا عند `answer_started` و`answer_ended` والمسرح يرسم الإجابة في الإطار نفسه (4 إلى 23 ms بمعالج أبطأ 4×) */
+  /* The newest is visible: the conversation scrolls to its end whenever the list height changes (a new line, a longer reply) or the panel height (the keyboard).
+     By observation, not by an effect on every reply: the browser calls the observer after frame layout, so reading `scrollHeight` there costs nothing; in an effect it forced
+     a synchronous layout at `answer_started` and `answer_ended` while the stage draws the answer in the same frame (4 to 23 ms on a 4× slower processor) */
   useEffect(() => {
     const box = region.current;
     const items = list.current;
@@ -339,7 +339,7 @@ export function AskTranscript({
               {turn.spoken ? (
                 <span className="flex items-start gap-2">
                   <MicIcon className="mt-1 h-4 w-4 shrink-0 text-ink-2" />
-                  {/* مفتاح مختلف للنصّ المسموع: عنصر جديد يُضاف إلى منطقة `role="log"` فيُعلَن (استبدال نصّ في مكانه لا يُقرأ غالبًا) */}
+                  {/* A different key for the spoken text: a new element is added to the `role="log"` region so it is announced (replacing text in place is often not read) */}
                   {turn.text ? (
                     <span key="heard" dir="auto" className="whitespace-pre-wrap break-words">
                       <span className="sr-only">{t("voice.heard")} </span>
@@ -375,11 +375,11 @@ function TutorLine({
   lang: Lang;
   dir: "rtl" | "ltr";
   onRetry?: (turn: number) => void;
-  /** سطر اللوح: أول جملة من الإجابة فقط؛ منطقة الإعلان تقرأ الإجابة كاملة */
+  /** The panel line: only the first sentence of the answer; the announcement region reads the whole answer */
   short: boolean;
 }) {
   const t = useTranslations("Session.ask");
-  /* أمر نفّذه المدرّس بدل أن يجيب (W7): سطر قصير بما حدث، لا إجابة منطوقة تنتظر */
+  /* A command the tutor carried out instead of answering (W7): a short line saying what happened, not a spoken answer waiting */
   if (turn.state === "handled") return turn.control ? <ControlLine control={turn.control} lang={lang} dir={dir} /> : null;
   if (turn.state === "waiting") return <span className="text-ink-2">{t("waiting")}</span>;
   if (turn.state === "answering") return <span className="text-ink-2">{t("answering")}</span>;
@@ -403,7 +403,7 @@ function TutorLine({
   }
   return (
     <>
-      {/* أول جملة فقط في اللوح وسطران كحدّ أقصى؛ النصّ الكامل في منطقة الإعلان */}
+      {/* Only the first sentence in the panel and two lines at most; the full text is in the announcement region */}
       {short ? (
         <span lang={lang} dir={dir} className="line-clamp-2 break-words">{firstSentence(turn.answer ?? "")}</span>
       ) : (
@@ -414,7 +414,7 @@ function TutorLine({
   );
 }
 
-/** سؤال منطوق رُفض بـ`unavailable`: يشير إلى المايك (لم نسمع شيئًا، أو سمعنا ولم يُجب المدرّس) لا إلى «جرّب» بلا زرّ */
+/** A spoken question rejected with `unavailable`: it points to the mic (we heard nothing, or we heard and the tutor did not answer), not to «جرّب» (Try) with no button */
 function refusalText(t: AskT, turn: ChatTurn, refusal: NonNullable<ChatTurn["refusal"]>): string {
   if (turn.spoken && refusal === "unavailable") return turn.text ? t("voice.refusedHeard") : t("voice.refusedUnheard");
   return t(`refused.${refusal}`);
@@ -433,7 +433,7 @@ function ControlLine({ control, lang, dir }: { control: ControlSummary; lang: La
   const t = useTranslations("Session.ask.control");
   switch (control.action) {
     case "jump":
-      /* عنوان الدرس أو الموضوع محتوى بلغة الشرح، ملفوف باتجاهها داخل جملة الواجهة */
+      /* The lesson or topic title is content in the Explanation language, wrapped in its direction inside an interface sentence */
       return control.place ? (
         <span>{t.rich("jump", { place: control.place, tag: (chunks) => <bdi lang={lang} dir={dir}>{chunks}</bdi> })}</span>
       ) : (

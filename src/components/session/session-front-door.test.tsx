@@ -16,9 +16,9 @@ import { markTourSeen } from "@/lib/session/tour";
 import { SessionView } from "./session-view";
 import { createPlayback, loadChapterFiles, startPlayback } from "./play-session";
 
-/* الأوامر من الباب الأمامي على الشاشة الحقيقية (W7): نواة bcn-stage ومسرحها حقيقيان، والمزيّف الوحيد الغرفة والشبكة والساعة.
-   يُتحقَّق من الشاشة: سطر المحادثة لما حدث، نافذة «أنهِ الحصة؟» (نعم ولا)، والأزرار العابرة («ارجع لمكانك»، «أعد هذا
-   الموضوع») والزرّ حين يلعب مقطع عام. */
+/* Commands from the front door on the real screen (W7): the bcn-stage core and its stage are real, and the only fakes are the room, the network and the clock.
+   What is verified from the screen: the chat line for what happened, the «أنهِ الحصة؟» (End the session?) dialog (yes and no), the transient buttons («ارجع لمكانك» (Go back to your place), «أعد هذا
+   الموضوع» (Replay this topic)) and the button while a general clip plays. */
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router, Link: (props: ComponentProps<"a">) => <a {...props} /> }));
@@ -93,7 +93,7 @@ describe("the front door's controls on the Session screen", () => {
     });
   };
 
-  /** الطالب في `alpha` يكتب سؤالًا؛ يعيد رقمه في النواة */
+  /** The student in `alpha` types a question; returns its number in the core */
   async function askSomething(text = "غيّر الوتيرة") {
     render(
       <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
@@ -129,7 +129,7 @@ describe("the front door's controls on the Session screen", () => {
     const confirm = await screen.findByRole("alertdialog", { name: ar.Session.endSession.title });
     expect(confirm.getAttribute("aria-describedby")).toBeTruthy();
     expect(within(screen.getByRole("log", { name: ar.Session.ask.transcript })).getByText(ar.Session.ask.control.end_session)).toBeTruthy();
-    /* التركيز الأول على «كمّل الحصة»: ضغطة عارضة لا تنهي الحصة */
+    /* First focus is on «كمّل الحصة» (Continue the session): an accidental press does not end the session */
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: ar.Session.endSession.cancel })));
     expect(timeClient.end).not.toHaveBeenCalled();
 
@@ -197,7 +197,7 @@ describe("the front door's controls on the Session screen", () => {
     expect(timeClient.heartbeat).toHaveBeenLastCalledWith("s1", expect.any(Number), { keepalive: true });
     expect(router.push).toHaveBeenCalledWith("/c/calc");
     expect(dialog()).toBeNull();
-    /* الرابط يُغلق بتفكيك الشاشة وهي تغادر إلى المقرر (لا إغلاق ثانٍ هنا) */
+    /* The link is closed by tearing down the screen as it leaves for the course (no second close here) */
     expect(disconnected).not.toHaveBeenCalled();
     cleanup();
     expect(disconnected).toHaveBeenCalled();
@@ -231,11 +231,11 @@ describe("the front door's controls on the Session screen", () => {
       expect(within(log()).queryByText(ar.Session.ask.waiting)).toBeNull();
       expect(within(log()).getByText(ar.Session.ask.control.set_pace.revision)).toBeTruthy();
       expect(timeClient.end).not.toHaveBeenCalled();
-      /* الإيقاع يُكتب بحدث النواة، والموضوع الجاري بوتيرته: زرّ الإعادة */
+      /* The rhythm is written by the core event, and the topic in progress at its pace: the replay button */
       await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => url === "/api/v1/me/pace")).toBe(true));
       expect(JSON.parse(vi.mocked(fetch).mock.calls.find(([url]) => url === "/api/v1/me/pace")![1]!.body as string)).toEqual({ pace: "revision" });
       expect(await screen.findByRole("button", { name: ar.Session.restartTopic })).toBeTruthy();
-      /* زرّ الوتيرة في الشريط يسمّي الوتيرة الجديدة، وقائمته تُظهرها مختارة */
+      /* The pace button in the bar names the new pace, and its menu shows it as selected */
       const paceName = ar.Session.paceNow.replace("{pace}", ar.Session.paceOptions.revision);
       await userEvent.click(screen.getByRole("button", { name: paceName }));
       expect(await screen.findByRole("menuitemradio", { name: ar.Session.paceOptions.revision, checked: true })).toBeTruthy();
@@ -338,7 +338,7 @@ describe("the front door's controls on the Session screen", () => {
       expect(screen.queryByText(ar.Session.connectionFailed)).toBeNull();
       expect(screen.queryByRole("alert")).toBeNull();
       expect(screen.queryByRole("button", { name: ar.Session.retry })).toBeNull();
-      /* الأمر تمّ والسطر يقوله، والنقاش مفتوح بحاله */
+      /* The command was done and the line says it, and the discussion is still open as it was */
       expect(within(screen.getByRole("log", { name: ar.Session.ask.transcript })).getByText(ar.Session.ask.control.set_pace.revision)).toBeTruthy();
       expect(session.snapshot().pace).toBe("revision");
       expect(session.snapshot().discussion).not.toBeNull();
@@ -371,7 +371,7 @@ describe("the front door's controls on the Session screen", () => {
         await flush();
       });
       await waitFor(() => expect(session.snapshot().playback?.generic).toBe("pace-revision"));
-      /* لا التباس: مقطع يُسمع، فالزرّ «أوقف» ولا شيء يقول «شغّل» */
+      /* No ambiguity: a clip is being heard, so the button is «أوقف» (Stop) and nothing says «شغّل» (Play) */
       expect(screen.getByRole("button", { name: ar.Session.pause })).toBeTruthy();
       expect(screen.queryByRole("button", { name: ar.Session.play })).toBeNull();
       expect(screen.getByRole("button", { name: ar.Session.restartTopic })).toBeTruthy();

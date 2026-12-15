@@ -21,17 +21,17 @@ import { PanelSlides } from "./slides-panel";
 import { StripSlides } from "./slides-strip";
 import { SlidesZoom } from "./slides-zoom";
 
-/* لوح السلايدات — ملف المصدر الحقيقي (PDF) عبر react-pdf. يُحمَّل كسولًا من `slides-pane.tsx` فلا يدخل pdf.js حزمة الشاشة، ولا
-   ما يستورده من هنا (الأشكال والتكبير).
+/* The slides board — the real source file (PDF) through react-pdf. It is loaded lazily from `slides-pane.tsx` so pdf.js does not enter the screen's bundle, nor
+   what it imports from here (the shapes and the enlarging).
 
-   ثلاثة أشكال (`SlidesShape`) لمنطق واحد هنا: أيّ سلايد يُعرض (`currentSlide`)، وشريط مصغّراته (`slideStrip`)، والاختيار،
-   والتكبير، والرسم الكسول (`useSeenPages`). كل شكل في ملفه يرسم فقط: `panel` (`slides-panel.tsx`)، و`strip` (`slides-strip.tsx`)،
-   و`card` (`slides-card.tsx`)، والتكبير (`slides-zoom.tsx`). الوثيقة (`Document`) هنا في مكانها في كل شكل، فتبدّل الشكل لا يعيد
-   تحميل الملف ولا يُسقط اختيار الطالب.
-   السلايد المفتوح يتبع صفحة الشرح (`snapshot().slide.page` من النواة)، واختيار الطالب يغلب
-   التتبّع حتى تنتقل النواة إلى صفحة أخرى. صفحة الشرح وحدها تحمل وسم
-   «الآن»، وبقية البطاقات خافتة. والعامل يُحزَم محليًا من
-   pdfjs-dist بنسخة react-pdf نفسها — لا CDN خارجي. */
+   Three shapes (`SlidesShape`) share one logic here: which slide is shown (`currentSlide`), its thumbnail strip (`slideStrip`), selection,
+   enlarging, and lazy drawing (`useSeenPages`). Each shape in its own file only draws: `panel` (`slides-panel.tsx`), `strip` (`slides-strip.tsx`),
+   `card` (`slides-card.tsx`), and enlarging (`slides-zoom.tsx`). The document (`Document`) sits here in its place in every shape, so changing the shape does not reload
+   the file or drop the student's selection.
+   The open slide follows the explanation page (`snapshot().slide.page` from the core), and the student's selection overrides
+   the tracking until the core moves to another page. Only the explanation page carries the
+   "الآن" (Now) tag, and the other cards are dimmed. The worker is bundled locally from
+   pdfjs-dist at react-pdf's own version — no external CDN. */
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -49,30 +49,30 @@ export function SlidesPdf({
   pages: topicPages,
   onShowAll,
 }: {
-  /** ملف المصدر؛ ملفٌ آخر يُرسم بلوح جديد (`key`) فلا يرث اختيار الطالب ولا عدد الصفحات */
+  /** The source file; another file is drawn with a new board (`key`) so it does not inherit the student's selection or the page count */
   url: string;
-  /** الصفحة التي يشرحها الدرس الآن */
+  /** The page the lesson is explaining now */
   tutorPage: number | null;
   explain?: SlidesExplain;
   shape: SlidesShape;
-  /** صفحات الملف التي يشرحها الموضوع الجاري: مصغّرات `panel` و`strip` */
+  /** The file pages the current topic explains: the `panel` and `strip` thumbnails */
   pages: readonly number[];
-  /** «كل السلايدات» في `card` */
+  /** "كل السلايدات" (All slides) in `card` */
   onShowAll: () => void;
 }) {
   const t = useTranslations("Session");
   const [numPages, setNumPages] = useState(0);
   const [picked, setPicked] = useState<PickedSlide | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
-  /* السلايدات التي اقتربت من المرأى مرة — تُرسم وتبقى مرسومة */
+  /* Slides that have come near the viewport once — they are drawn and stay drawn */
   const [seen, observeItem] = useSeenPages();
-  /* `panel`: مقاس العمود كله (السلايد الكبير يأخذ ما يبقى فيه في المحورين) ومقاس شريط المصغّرات. هنا لا في الشكل: يبقيان حين
-     يصير اللوح `card` ثم يعود، فيُرسم السلايد الكبير بمقاسه من أول إطار */
+  /* `panel`: the size of the whole column (the large slide takes what remains of it on both axes) and the size of the thumbnail strip. Here, not in the shape: they stay when
+     the board becomes `card` and returns, so the large slide is drawn at its size from the first frame */
   const [bigRef, bigBox] = useSize();
   const [stripRef, stripBox] = useSize();
-  /* نسبة البطاقات من أول صفحة في الملف، و4:3 إلى أن تُقرأ — فلا يُقصّ السلايد */
+  /* The cards' aspect ratio from the first page in the file, and 4:3 until it is read — so the slide is not cropped */
   const [docRatio, setDocRatio] = useState(DEFAULT_SLIDE_RATIO);
-  /* نسبة السلايد المكبَّر نفسها إن اختلفت عن الأولى */
+  /* The enlarged slide's own ratio if it differs from the first */
   const [zoomRatio, setZoomRatio] = useState<number | null>(null);
   const ratio = zoomRatio ?? docRatio;
   const listRef = useRef<HTMLOListElement>(null);
@@ -84,10 +84,10 @@ export function SlidesPdf({
   const strip = slideStrip({ current, topicPages, numPages });
   const stripLabel = strip.from === "topic" ? t("Slides.inTopic") : t("Slides.upNext");
 
-  /* سلايد المعلّم يُوسَّط في العمود (رأسيًا على الديسكتوب وأفقيًا على الجوال)؛
-     وسلايد اختاره الطالب لا يُحرَّك إن كان ظاهرًا كاملة. التمرير داخل القائمة
-     وحدها (`scrollBy`) لا `scrollIntoView` فلا تتحرّك الحاويات فوقها.
-     يُعاد عند تغيّر النسبة لأن أطوال البطاقات تتغيّر. */
+  /* The tutor's slide is centered in the column (vertically on desktop and horizontally on a phone);
+     and a slide the student chose is not moved if it is fully visible. Scrolling is inside the list
+     only (`scrollBy`), not `scrollIntoView`, so the containers above it do not move.
+     It runs again when the ratio changes because the cards' lengths change. */
   useEffect(() => {
     const list = listRef.current;
     const card = list?.querySelector<HTMLElement>(`[data-page="${page}"]`);
@@ -108,13 +108,13 @@ export function SlidesPdf({
     });
   }, [page, pickedActive, numPages, ratio]);
 
-  /* ————— التكبير ————— */
-  /* الإغلاق يترك العمود على آخر سلايد رآه الطالب مكبَّرًا */
+  /* ————— Enlarging ————— */
+  /* Closing leaves the column on the last slide the student saw enlarged */
   const closeZoom = () => {
     if (zoom !== null) setPicked({ page: zoom, agentPage });
     setZoom(null);
   };
-  /* «اشرح السلايد» على بطاقة: القفز، ثم يعود التركيز إلى البطاقة لأن الزرّ يزول حين يصير موضوعها هو الجاري */
+  /* "اشرح السلايد" (Explain the slide) on a card: the jump, then focus returns to the card because the button disappears once its topic becomes the current one */
   const explainFromCard = (p: number, target: ExplainTarget) => {
     listRef.current?.querySelector<HTMLElement>(`[data-page="${p}"] button[data-slide-card]`)?.focus();
     explain?.onExplain(target);
@@ -130,7 +130,7 @@ export function SlidesPdf({
           const viewport = (await pdf.getPage(1)).getViewport({ scale: 1 });
           setDocRatio(slideRatio(viewport.width, viewport.height));
         } catch {
-          /* تبقى 4:3 */
+          /* It stays 4:3 */
         }
       }}
       loading={<SlidesMessage text={t("loadingSlides")} />}
@@ -179,7 +179,7 @@ export function SlidesPdf({
         zoom={zoom}
         numPages={numPages}
         ratio={ratio}
-        /* في التكبير: السلايد المعروض اختيار الطالب (يصير اختياره عند الإغلاق) إلا سلايد المعلّم نفسه */
+        /* In the enlarged view: the displayed slide is the student's choice (it becomes their selection on close) except for the tutor's own slide */
         target={zoom !== null && zoom !== current.tutorPage ? targetFor(zoom) : null}
         onRatio={setZoomRatio}
         onGo={(p) => setZoom(clamp(p))}

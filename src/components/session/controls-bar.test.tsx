@@ -13,8 +13,8 @@ import { ControlsBar } from "./controls-bar";
 import type { SessionActions, SessionTools } from "./session-controls";
 import type { Arrangement } from "./use-session-layout";
 
-/* الشريط في كل ترتيب: `compact` السفلي، و`wide` السطح تحت المسرح، و`board` عمود السبورة بملء الشاشة. نموذجه (`useSituation`) في
-   `session-controls.test.tsx`؛ هنا ما يراه الطالب ويضغطه في كلٍّ منها. */
+/* The bar in every arrangement: the `compact` bottom one, `wide` the surface under the stage, and `board` the full-screen board column. Its model (`useSituation`) is in
+   `session-controls.test.tsx`; here is what the student sees and presses in each. */
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -236,7 +236,7 @@ describe.each(ARRANGEMENTS)("the %s bar: what the student can press", (arrangeme
 
 });
 
-/* على `wide` حالة «اسأل» فوق المسرح لا في الشريط (`SessionLayout`)، فلا يرسمها */
+/* On `wide` the «اسأل» (Ask) status is above the stage, not in the bar (`SessionLayout`), so the bar does not draw it */
 describe.each(["compact", "board"] as const)("the %s bar: the Ask status", (arrangement) => {
   it("shows the status the screen passes", () => {
     mount(playing(), { arrangement, askStatus: <p role="status">listening</p> });
@@ -470,7 +470,7 @@ describe("the compact bar", () => {
       expect(screen.getByText(en.Session.orTapBoard)).toBeTruthy();
       expect(screen.queryByRole("button", { name: en.Session.slides })).toBeNull();
       expect(screen.queryByRole("button", { name: en.Session.outline })).toBeNull();
-      /* الاسم الكامل لا القصير: المكان يتّسع */
+      /* The full name, not the short one: there is room */
       expect(screen.getByRole("button", { name: en.Session.skip }).textContent).toBe(en.Session.skip);
       expect(screen.getByRole("button", { name: en.Session.ask.open })).toBeTruthy();
       const first = within(screen.getByRole("group", { name: "متى تعترف إيرباص بالإيراد؟" })).getAllByRole("button")[0]!;
@@ -522,8 +522,8 @@ describe("the wide bar", () => {
     expect(screen.queryByText(en.Session.tapAnswer)).toBeNull();
   });
 
-  /* مقاسات المتصفح كما هي: عرض الزرّ يُقاس ما دام في الصفحة (المفصول 0)، ومراقب المقاس يُبلغ عن كل ما يرصده حين يُستدعى باليد،
-     ولا يُبلغ بعد `disconnect` */
+  /* Browser measurements as they are: a button's width is measured while it is in the page (a detached one reads 0), and the size observer reports everything it observes when called by hand,
+     and does not report after `disconnect` */
   function browser(sideWidth: { value: number }) {
     const observers: { cb: () => void; live: boolean; observed: Element[] }[] = [];
     vi.stubGlobal("ResizeObserver", class {
@@ -540,7 +540,7 @@ describe("the wide bar", () => {
       return this.parentElement?.hasAttribute("data-stacked") && this === this.parentElement.firstElementChild ? sideWidth.value : 0;
     });
     return {
-      /** يُبلغ كل مراقب حيّ، كما يبلغ المتصفح عن عنصر رصده فتغيّر مقاسه أو انفصل */
+      /** Reports to every live observer, as the browser reports on an element it observed whose size changed or that was detached */
       fire: () => act(() => observers.filter((o) => o.live).forEach((o) => o.cb())),
       restore: () => { offset.mockRestore(); client.mockRestore(); },
     };

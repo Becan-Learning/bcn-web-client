@@ -15,26 +15,26 @@ import { SheetGrab, useSheetDrag } from "./sheet-grab";
 import type { OutlineSource } from "./use-lesson-topics";
 import type { Arrangement } from "./use-session-layout";
 
-/* فهرس الفصل: دروسه ومواضيعه، والقفز إلى أي بداية (الدرس يبدأ بمقدّمته، والموضوع بلا مقدّمة). القائمة نفسها (`TopicList`)
-   وشرائط التقدّم (`ChapterProgress`) في كل ترتيب، والفرق الغلاف وحده:
+/* The Chapter outline: its lessons and topics, and a jump to any start (a lesson starts with its intro, a topic with no intro). The list itself (`TopicList`)
+   and the progress strips (`ChapterProgress`) are the same in every arrangement, and the difference is the wrapper alone:
 
-   شكله من ترتيب الشاشة (`outlineShape`):
+   its shape comes from the screen's arrangement (`outlineShape`):
 
-   - `rail` (`wide`) **العمود الثابت ولوحه الطافي**: عمود بعرض ثابت لا يتغيّر (زرّ «الفهرس»، وشرائح مواضيع الفصل، وموضع الموضوع)، والفهرس
-     لوحٌ يطفو بجانبه فوق المسرح فلا يتحرّك شيء ولا يتغيّر مقاسه. يُفتح بإقامة المؤشّر الدقيق على الزرّ (150ms) أو بالنقر وEnter،
-     ويُغلق وحده بعد 400ms من خروج المؤشّر من الزرّ واللوح معًا، وفور القفز، وبـEscape و× والنقر خارجه. المفتوح من لوحة المفاتيح
-     ينقل التركيز إليه، والإغلاق يعيده إلى الزرّ.
-   - `sheet` (`compact` والسبورة بملء الشاشة) **الورقة**: من الأسفل فوق الشاشة (نافذة Radix: حبس التركيز وEscape والنقر خارجها،
-     والتركيز يعود إلى من فتحها)، لا يتحرّك تحتها شيء. مقبضها ورأسها يُسحبان إلى الأسفل لإغلاقها، والقفز إلى موضوع يغلقها. في
-     أسفلها لغة الشرح والمساعدة (لا مكان لهما في الشريط العلوي على `compact`).
+   - `rail` (`wide`) **the fixed column and its floating panel**: a column of fixed width that does not change (the «الفهرس» (Outline) button, the Chapter's topic chips, and the topic's position), and the outline
+     is a panel that floats beside it above the stage, so nothing moves and no size changes. It opens when a precise pointer dwells on the button (150ms) or by click and Enter,
+     and closes by itself 400ms after the pointer leaves both the button and the panel, and immediately on a jump, and with Escape, × and a click outside it. One opened from the keyboard
+     moves focus into it, and closing returns it to the button.
+   - `sheet` (`compact` and the full-screen board) **the sheet**: from the bottom over the screen (a Radix dialog: focus trap, Escape and a click outside it,
+     and focus returns to whoever opened it), and nothing moves under it. Its handle and header are dragged down to close it, and a jump to a topic closes it. At
+     its bottom are the Explanation language and help (they have no place in the top bar on `compact`).
 
-   الوتيرة في شريط التحكّم لا في الفهرس. عناوين الدروس والمواضيع محتوى بلغة الشرح (`lang`) وما سواها بلغة الواجهة؛ الاتجاه يرثه
-   كل شيء من الصفحة (خصائص منطقية وحدها). */
+   The pace is in the control bar, not in the outline. Lesson and topic titles are content in the Explanation language (`lang`) and everything else is in the interface language; the direction is inherited
+   by everything from the page (logical properties only). */
 
-/** شكل الفهرس: `rail` العمود ولوحه الطافي، و`sheet` الورقة */
+/** The outline's shape: `rail` the column and its floating panel, and `sheet` the sheet */
 export type OutlineShape = "rail" | "sheet";
 
-/** شكل الفهرس في كل ترتيب: العمود على `wide` وحده، والورقة على `compact` والسبورة بملء الشاشة */
+/** The outline's shape in every arrangement: the column on `wide` alone, and the sheet on `compact` and the full-screen board */
 export function outlineShape(arrangement: Arrangement): OutlineShape {
   return arrangement === "wide" ? "rail" : "sheet";
 }
@@ -45,19 +45,19 @@ export type OutlineActions = {
   restartTopic: () => void;
 };
 
-/** هل عرض الموضوع الجاري بوتيرة غير وتيرة الجلسة؟ حينها يُعرض «أعد هذا الموضوع بالوتيرة الجديدة». */
+/** Does the current topic show at a pace other than the session's pace? Then «أعد هذا الموضوع بالوتيرة الجديدة» (Replay this topic at the new pace) is shown. */
 export function canRestartAtNewPace(snapshot: SessionSnapshot): boolean {
   return snapshot.topic !== null && snapshot.topicPace !== null && snapshot.topicPace !== snapshot.pace;
 }
 
-/* ————— مواضيع الفصل: موضع كلٍّ من الجاري، وشرائط التقدّم، وقائمة الدروس ومواضيعها ————— */
+/* ————— The Chapter's topics: each one's position relative to the current, the progress strips, and the list of lessons and their topics ————— */
 
 type TopicPlace = "before" | "now" | "after";
 type FlatTopic = { lesson: string; slug: string; place: TopicPlace };
-/** `places` موضع كل موضوع بمفتاح `درس/موضوع`، يُبنى مرة واحدة مع القائمة */
+/** `places` is each topic's position keyed `lesson/topic`, built once with the list */
 type ChapterTopics = { flat: FlatTopic[]; current: number; places: ReadonlyMap<string, TopicPlace> };
 
-/** مواضيع الفصل بترتيب التدريس وموضع كلٍّ من الجاري: قبله أو هو أو بعده. درسٌ لم تصل مواضيعه لا يُعدّ بعد. */
+/** The Chapter's topics in teaching order and each one's position relative to the current: before it, it, or after it. A lesson whose topics have not arrived is not counted as after. */
 function useChapterTopics(snapshot: SessionSnapshot, outline: OutlineSource, topics: OutlineModel["topics"]): ChapterTopics {
   const { lesson, topic, phase } = snapshot;
   const { topicsOf } = topics;
@@ -72,7 +72,7 @@ function useChapterTopics(snapshot: SessionSnapshot, outline: OutlineSource, top
       for (const y of entry.topics) {
         const now = !finished && x.slug === lesson && y.slug === topic;
         if (now) seen = true;
-        /* بلا موضوع جارٍ (التحية، المقدّمة، نهاية درس): ما في الدروس السابقة قبله، وما في الدرس الجاري وبعده بعده */
+        /* With no current topic (the greeting, the intro, the end of a lesson): what is in the earlier lessons is before it, and what is in the current lesson and after is after it */
         const before = finished || (topic ? !seen : lessonIndex >= 0 && i < lessonIndex) || (phase === "lesson-end" && i <= lessonIndex);
         flat.push({ lesson: x.slug, slug: y.slug, place: now ? "now" : before ? "before" : "after" });
       }
@@ -85,12 +85,12 @@ function useChapterTopics(snapshot: SessionSnapshot, outline: OutlineSource, top
   }, [lesson, topic, phase, outline, topicsOf]);
 }
 
-/** شريحة موضوع: ما قبل الجاري حبرٌ، والجاري أخضر «يحدث الآن» (ينبض أثناء الشرح وحده)، وما بعده خطّ */
+/** A topic chip: what is before the current is ink, the current is green «happening now» (it pulses during the explanation only), and what is after is a line */
 function segmentSkin(place: TopicPlace, live: boolean) {
   return place === "before" ? "bg-ink" : place === "now" ? (live ? "bg-live" : "bg-ink-2") : "bg-line";
 }
 
-/** «الموضوع 3 من 12 في هذا الفصل»، أو عدد المواضيع حين لا موضوع جارٍ */
+/** «الموضوع 3 من 12 في هذا الفصل» (Topic 3 of 12 in this Chapter), or the number of topics when there is no current topic */
 function useChapterPosition({ flat, current }: ChapterTopics) {
   const t = useTranslations("Session");
   const format = useFormatter();
@@ -101,7 +101,7 @@ function useChapterPosition({ flat, current }: ChapterTopics) {
     : t("chapterTopics", { count: total, countLabel: number(total) });
 }
 
-/** شرائط مواضيع الفصل أفقيًا (صورة لا تفاعل) وتحتها الموضع مكتوبًا */
+/** The Chapter's topic strips horizontally (a picture, no interaction) and under them the position written out */
 function ChapterProgress({ chapter, live, className }: { chapter: ChapterTopics; live: boolean; className: string }) {
   const position = useChapterPosition(chapter);
   if (chapter.flat.length === 0) return null;
@@ -117,8 +117,8 @@ function ChapterProgress({ chapter, live, className }: { chapter: ChapterTopics;
   );
 }
 
-/** الدروس ومواضيعها صفوفًا: الجاري بنبضته و«يشرح الآن» (أو حاله) تحته، وما قبله قرص ممتلئ، وما بعده دائرة. `sheet` صفوف أكبر للّمس
-    على سطح الورقة. منطقة حيّة تعلن «يجهّز المواضيع…» مرة واحدة والنصّ المرئي تحت كل درس مخفي عن قارئ الشاشة. */
+/** The lessons and their topics as rows: the current with its pulse and «يشرح الآن» (Explaining now) (or its state) under it, what is before it a filled disc, and what is after it a circle. `sheet` has larger rows for touch
+    on the sheet's surface. A live region announces «يجهّز المواضيع…» (Preparing the topics…) once, and the visible text under each lesson is hidden from the screen reader. */
 function TopicList({
   snapshot,
   lang,
@@ -195,7 +195,7 @@ function TopicList({
                             {now ? (
                               <PulseDot live={live} pulse={live} className="h-2.5 w-2.5" />
                             ) : place === "before" ? (
-                              /* قبل الجاري بترتيب التدريس: قرص ممتلئ لا علامة «أنهيته» (النواة لا تعرف ما سمعه الطالب موضوعًا موضوعًا) */
+                              /* Before the current in teaching order: a filled disc, not a «finished» mark (the core does not know what the student heard topic by topic) */
                               <span className="flex h-5 w-5 items-center justify-center rounded-pill border-2 border-ink-2">
                                 <span className="h-2 w-2 rounded-pill bg-ink-2" />
                               </span>
@@ -227,9 +227,9 @@ function TopicList({
   );
 }
 
-/* ————— الفهرس ————— */
+/* ————— The outline ————— */
 
-/** كم ينتظر المؤشّر على زرّ الفهرس قبل أن يُفتح اللوح الطافي (نيّة لا مرور)، وكم بعد خروجه من الزرّ واللوح قبل أن يُغلق */
+/** How long the pointer waits on the outline button before the floating panel opens (an intent, not a pass-through), and how long after it leaves both the button and the panel before it closes */
 const HOVER_OPEN_MS = 150;
 const HOVER_CLOSE_MS = 400;
 
@@ -266,7 +266,7 @@ export function Outline({
   const total = flat.length;
   const sheet = shape === "sheet";
 
-  /* القفز يغلق الفهرس فيعود المسرح ظاهرًا */
+  /* A jump closes the outline, so the stage is visible again */
   const jump = (to: { lesson: string; topic?: string }) => {
     if (sheet) model.setOpen(false);
     else float.close();
@@ -302,7 +302,7 @@ export function Outline({
               model.opener()?.focus();
             }}
           >
-            {/* على التابلت الرأسي بعرض عمود الشاشة في وسطها */}
+            {/* On a portrait tablet at the screen column's width in its middle */}
             <motion.div
               {...drag.sheet}
               className="bcn-sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] w-full max-w-session-column flex-col rounded-t-[1.5rem] bg-surface-3 text-ink shadow-lift"
@@ -342,7 +342,7 @@ export function Outline({
   }
 
   return (
-    /* Escape يطويه من الزرّ أيضًا لا من اللوح وحده: الفتح بالنقر يُبقي التركيز على الزرّ */
+    /* Escape folds it from the button too, not from the panel alone: opening by click keeps focus on the button */
     <div
       onKeyDown={(event) => {
         if (event.key === "Escape" && open && !event.defaultPrevented) {
@@ -367,7 +367,7 @@ export function Outline({
           {t("outline")}
         </button>
 
-        {/* شرائح مواضيع الفصل: درسٌ درسٌ بفاصل بينها. صورة لا تفاعل؛ نصّها لقارئ الشاشة والعدّ مكتوبًا تحتها */}
+        {/* The Chapter's topic chips: lesson by lesson with a separator between them. A picture, no interaction; its text is for the screen reader and the count is written under it */}
         <div role="img" aria-label={position} className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-hidden">
           {outline.chapter.lessons.map((lesson, i) => {
             const mine = flat.filter((topic) => topic.lesson === lesson.slug);
@@ -426,7 +426,7 @@ export function Outline({
   );
 }
 
-/** اللوح الطافي (`rail`): فتحه بالتحويم والنقر، وإغلاقه بالمؤقّت والنقر خارجه، وأين يذهب التركيز. `enabled` في `rail` وحده */
+/** The floating panel (`rail`): opening it by hover and click, closing it by timer and click outside, and where focus goes. `enabled` in `rail` alone */
 function useFloat(
   model: OutlineModel,
   enabled: boolean,
@@ -434,7 +434,7 @@ function useFloat(
   panel: RefObject<HTMLElement | null>,
 ) {
   const { open } = model;
-  /* مؤقّتا النيّة والإغلاق: مؤشّر الفأرة وحده (اللمس بلا تحويم، فالنقر يبدّل) */
+  /* The intent and close timers: the mouse pointer alone (touch has no hover, so click toggles) */
   const openTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => {
@@ -446,10 +446,10 @@ function useFloat(
     latest.current = model;
   });
 
-  /* فُتح من لوحة المفاتيح: التركيز إلى اللوح (زرّ الإغلاق أول ما فيه). أُغلق والتركيز فيه (أو سقط مع زواله): يعود إلى الزرّ */
+  /* Opened from the keyboard: focus to the panel (the close button is the first thing in it). Closed while focus is in it (or it fell with its disappearance): it returns to the button */
   const focusIn = useRef(false);
   const focusBack = useRef(false);
-  /* فُتح بالتحويم: أول نقرة على الزرّ تثبّته لا تطويه (الطالب قصد فتحه) */
+  /* Opened by hover: the first click on the button pins it, not folds it (the student meant to open it) */
   const openedBy = useRef<"hover" | "click">("click");
   const close = useCallback(() => {
     clearTimeout(openTimer.current);
@@ -470,7 +470,7 @@ function useFloat(
     }
   }, [open, button, panel]);
 
-  /* النقر خارج الزرّ واللوح يغلقه (والتركيز يبقى حيث نقر الطالب) */
+  /* A click outside the button and panel closes it (and focus stays where the student clicked) */
   useEffect(() => {
     if (!open || !enabled) return;
     const onDown = (event: PointerEvent) => {
@@ -512,7 +512,7 @@ function useFloat(
         close();
         return;
       }
-      /* Enter وSpace نقرة بلا مؤشّر (`detail === 0`): التركيز ينتقل إلى اللوح */
+      /* Enter and Space are a click with no pointer (`detail === 0`): focus moves to the panel */
       focusIn.current = event.detail === 0;
       openedBy.current = "click";
       latest.current.openFrom(event.currentTarget);

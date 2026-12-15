@@ -1,5 +1,5 @@
-/** نقطة الحالة بنبضتها: قرص بلونه، وحين `pulse` هالةٌ تنبض فوقه (2.6ث، `animate-speak`) وتسكن مع `prefers-reduced-motion`. الأخضر
-    «يحدث الآن» (`live`، النمط ٣) وغيره حبر محايد. زينة: الحالة تُقال نصًّا بجانبها. مقاسها من `className` (العرض والارتفاع). */
+/** The status dot with its pulse: a disc in its color, and when `pulse` is set a halo pulsing above it (2.6s, `animate-speak`) that stays still under `prefers-reduced-motion`. Green is
+    «happening now» (`live`, pattern 3), and anything else is neutral ink. Decoration: the status is also said as text beside it. Its size comes from `className` (width and height). */
 export function PulseDot({ live, pulse, className }: { live: boolean; pulse: boolean; className: string }) {
   const skin = live ? "bg-live" : "bg-ink-2";
   return (

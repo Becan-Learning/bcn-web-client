@@ -12,8 +12,8 @@ import { SessionLayout } from "./session-layout";
 import type { SessionScreen } from "./session-screen";
 import type { Arrangement } from "./use-session-layout";
 
-/* شجرة الحصة الجارية بحسب الترتيب، و`useFullBoard` (ملء الشاشة للسبورة) كما تدفعه الأزرار والمتصفح. النموذج مصنوع باليد بلا لقطة
-   فلا فهرس ولا شريط ولا سلايدات؛ ما تحت الاختبار هنا الشجرة وزرّا الدخول والخروج. */
+/* The running session's tree by arrangement, and `useFullBoard` (full screen for the board) as the buttons and the browser drive it. The model is made by hand with no snapshot,
+   so there is no outline, no bar and no slides; what is under test here is the tree and the enter and exit buttons. */
 
 const t = en.Session;
 
@@ -30,7 +30,7 @@ afterEach(() => {
   delete (window.screen as { orientation?: unknown }).orientation;
 });
 
-/** ما يُعرض: ترتيب الشاشة من المقاس، والسبورة بملء الشاشة بحالة الاختبار نفسها (كما تفعل `Playing`) */
+/** What is shown: the screen's arrangement from the size, and the full-screen board with the test's own state (as `Playing` does) */
 function Harness({ media = "compact", chat = false, onExpanded }: { media?: Arrangement; chat?: boolean; onExpanded?: (value: boolean) => void }) {
   const [expanded, setExpanded] = useState(false);
   const arrangement = expanded ? "board" : media;
@@ -74,8 +74,8 @@ function mount(props: Parameters<typeof Harness>[0] = {}) {
 
 const enter = () => screen.getByRole("button", { name: t.fullBoard });
 
-/* ترتيب الأجزاء في ملف الأنماط (`session-layout.css`): نصّ القاعدة داخل محدِّدها ثم داخل كل غلاف متداخل (`@variant` و`@media`)،
-   بحسب الأقواس. القاعدة الأولى بالمحدِّد نفسه التي فيها الغلاف الأول. */
+/* The order of the parts in the styles file (`session-layout.css`): the text of a rule is taken inside its selector and then inside each nested wrapper (`@variant` and `@media`),
+   by matching braces. It is the first rule with the same selector that contains the first wrapper. */
 const layoutCss = readFileSync(join(process.cwd(), "src/styles/session-layout.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 function inside(text: string, head: string): string | null {
   let from = 0;
@@ -164,7 +164,7 @@ describe("the tree in each arrangement", () => {
   });
 });
 
-/** ملء الشاشة وقفل الاتجاه كما يردّان من المتصفح، بأوامر يراقبها الاختبار */
+/** Full screen and orientation lock as they come back from the browser, with commands the test observes */
 function fullscreen(options: { grant?: boolean; reject?: boolean } = {}) {
   let element: Element | null = null;
   Object.defineProperty(document, "fullscreenElement", { configurable: true, get: () => element });
@@ -182,7 +182,7 @@ function fullscreen(options: { grant?: boolean; reject?: boolean } = {}) {
 }
 
 describe("the safe area in the full-screen board", () => {
-  /* حافات الأمان فيزيائية (يسار/يمين/أسفل) لا منطقية: `ps-`/`pe-` تضعها على الجهة الخطأ في العربية، فيُحشى الجانبان بأكبر الحافتين */
+  /* Safe-area insets are physical (left/right/bottom), not logical: `ps-`/`pe-` put them on the wrong side in Arabic, so both sides are padded by the larger of the two insets */
   it("pads both inline sides by the larger of the two side insets, whatever the direction, and the bottom by at least the bottom inset", async () => {
     mount();
     await userEvent.click(enter());

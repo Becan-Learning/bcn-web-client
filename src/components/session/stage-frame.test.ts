@@ -2,9 +2,9 @@
 import { createStage } from "@becan/stage";
 import { afterEach, describe, expect, it } from "vitest";
 
-/* إطار المسرح يملأ مساحته بأي شكل، والرسم داخله بـ`viewBox` المحرّك و`xMidYMid meet` (أكبر صندوق بنسبته، متوسّطًا).
-   النقر والمؤشّر يمرّان بـ`tapAt` بإحداثيات الشاشة: هنا على المحرّك الحقيقي وإطار أطول من الرسم وأعرض منه (jsdom بلا تخطيط:
-   حدّ الـsvg يُفرض). */
+/* The stage frame fills its space in any shape, and the drawing inside it uses the engine's `viewBox` and `xMidYMid meet` (the largest box at its ratio, centered).
+   Taps and the pointer go through `tapAt` in screen coordinates: here on the real engine with a frame taller than the drawing and wider than it (jsdom has no layout:
+   the svg's bound is forced). */
 
 const stubMeasure = (text: string, size: number) => text.length * size * 0.55;
 const stubTypeset = (tex: string) => ({ w: tex.length * 600, h: 1000, paths: [], texts: [] });

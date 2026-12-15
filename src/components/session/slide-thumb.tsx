@@ -5,10 +5,10 @@ import { Page } from "react-pdf";
 import type { ExplainTarget } from "@/lib/session/slides";
 import type { ObserveItem } from "./slides-observers";
 
-/* ما ترسمه أشكال لوح السلايدات كلها: المصغّر في شريط، وزرّ «اشرح السلايد». */
+/* What all the shapes of the slides board draw: the thumbnail in a strip, and the "اشرح السلايد" (Explain the slide) button. */
 
-/** مصغّر في شريط (`panel` و`strip`): السلايد بعرض المصغّر ونسبة الملف (يُرسم حين يقترب من المرأى)، وتحته رقمه و«اشرح السلايد»
-    حين يقود إلى موضوع آخر. النقر يختاره (`panel`) أو يكبّره (`strip`). */
+/** Thumbnail in a strip (`panel` and `strip`): the slide at the thumbnail's width and the file's aspect ratio (drawn when it nears the viewport), with its number below it and "اشرح السلايد" (Explain the slide)
+    when it leads to another topic. Clicking selects it (`panel`) or enlarges it (`strip`). */
 export function Thumb({
   page,
   width,
@@ -28,9 +28,9 @@ export function Thumb({
   ratio: number;
   drawn: boolean;
   observe: ObserveItem;
-  /** إطار المصغّر وزواياه */
+  /** The thumbnail's frame and corners */
   frame: string;
-  /** عرض الإطار من الجهتين بالبكسل: يُطرح من عرض الصفحة */
+  /** The frame's width on both sides in pixels: subtracted from the page width */
   border: number;
   label: string;
   current: boolean;
@@ -64,8 +64,8 @@ export function Thumb({
   );
 }
 
-/* زرّ بنمط معكوس (حبر على الأرضية) لا كهرماني: الكهرماني للفعل الرئيسي الواحد في الشاشة. الاسم والتلميح يحملان الموضوع
-   الذي يبدأ منه القفز. منطقة اللمس 44px والكبسولة المرئية أقصر منها. */
+/* A button in the inverted style (ink on the ground), not amber: amber is for the one primary action on the screen. The name and hint carry the topic
+   that the jump starts from. The touch area is 44px and the visible capsule is shorter than it. */
 export function ExplainButton({ target, onClick }: { target: ExplainTarget; onClick: () => void }) {
   const t = useTranslations("Session");
   const name = t("Slides.explainFrom", { topic: target.title });

@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/* ما تشترك فيه أشكال لوح السلايدات وتكبيره من القياس والرسم الكسول (`slides-pdf.tsx`). */
+/* What the slides board's shapes and its enlarging share: measuring and lazy drawing (`slides-pdf.tsx`). */
 
-/* عرض العنصر وارتفاعه بمرجع نداء — React 19 يقبل دالّة تنظيف منه. المرجع ثابت الهوية (`useCallback`): مرجعٌ جديد في كل رسم يفكّ
-   المراقب ويعيد إنشاءه مع كل لقطة تعيد رسم اللوح */
+/* An element's width and height through a callback ref — React 19 accepts a cleanup function from it. The ref has a stable identity (`useCallback`): a new ref on every render disconnects
+   the observer and recreates it on every shot that redraws the board */
 export function useSize() {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const ref = useCallback((el: HTMLElement | null) => {
@@ -21,13 +21,13 @@ export function useSize() {
   return [ref, size] as const;
 }
 
-/** مقاس عنصر (`useSize`) ومرجعه */
+/** An element's size (`useSize`) and its ref */
 export type SizeRef = ReturnType<typeof useSize>[0];
 export type Size = ReturnType<typeof useSize>[1];
 
-/** مرجع نداء لكل بطاقة: يُرسم السلايد حين تقترب بطاقته من المرأى (بهامش 600px في المحورين) ولا يُفكّ بعدها فلا يُعاد رسمه عند
-    الرجوع. كل بطاقة تُرصد حين تُركَّب، فتُرصد بطاقات تأتي بعد قياس متأخر (شريط `panel` لا يُرسم قبل أن يُعرف عرضه) أو بعد تبدّل
-    الشكل. المراقب واحد لكل قائمة (جذره القائمة نفسها، أبو البطاقة)، ويُعاد إنشاؤه إن تبدّلت القائمة. */
+/** A callback ref per card: the slide is drawn when its card nears the viewport (with a 600px margin on both axes) and is not disconnected afterwards, so it is not redrawn on
+    return. Each card is observed when it mounts, so cards that arrive after a late measurement (a `panel` strip is not drawn before its width is known) or after the layout
+    changes are observed too. There is one observer per list (its root is the list itself, the card's parent), recreated if the list changes. */
 export function useSeenPages() {
   const [seen, setSeen] = useState<ReadonlySet<number>>(() => new Set());
   const observer = useRef<{ root: Element; io: IntersectionObserver } | null>(null);
@@ -59,5 +59,5 @@ export function useSeenPages() {
   return [seen, observe] as const;
 }
 
-/** مرجع البطاقة الذي يرصدها للرسم الكسول */
+/** The card's ref that observes it for lazy drawing */
 export type ObserveItem = ReturnType<typeof useSeenPages>[1];

@@ -15,56 +15,56 @@ import { useAskState } from "./ask-chat";
 import { sessionLang, type ExplanationLanguage } from "./explanation-language";
 import { startPlayback, type LoadedChapter, type Playback } from "./play-session";
 
-/* نواة الحصة الجارية وما يُنشأ معها ويُتلف معها: الجلسة على المسرح (`startPlayback`)، والاشتراك في لقطاتها، والتحية، و«اسأل» (رابط
-   المدرّس والإقرار وإطار السؤال بعد تحميل عقد الغرفة). `startSessionCore` يفعل ذلك كله بترتيبه ويعيد ما يُتلفه بالترتيب المعاكس
-   المعتمد، بلا React فيُختبر وحده؛ و`useSessionCore` يربطه بالشاشة: أثرٌ واحد يُنشئ النواة عند التركيب ويُتلفها عند الخروج، ويعيد
-   إنشاءها في مكانها بعد فشل (`retry`). */
+/* The core of the running lesson and what is created and destroyed with it: the session on the stage (`startPlayback`), the subscription to its snapshots, the greeting, and "اسأل" (Ask) (the
+   tutor link, the acknowledgement, and the question frame after the room contract loads). `startSessionCore` does all of that in its order and returns what destroys it in the reverse
+   order, without React so it is tested alone; and `useSessionCore` binds it to the screen: one effect creates the core at mount and destroys it at exit, and recreates
+   it in place after a failure (`retry`). */
 
-/** ما يبقى من حصة إلى نواتها التالية بعد فشل: الوتيرة ونقطة الاستئناف كما أصدرتهما النواة، والسقف ووتائر الحصة كما فُتحت بهما
-    (الوتائر لا تتغيّر ما دامت الحصة مفتوحة) */
+/** What stays from one lesson to its next core after a failure: the pace and the resume point as the core issued them, and the cap and the lesson's paces as it was opened with
+    (the paces do not change while the lesson is open) */
 export type CoreProgress = Pick<OpenedSession, "pace" | "paces" | "resume" | "liveAnswers">;
 
-/** «اسأل»: رابط المدرّس والإطار الذي يربطه بالنواة؛ يُنشآن مع النواة ويُتلفان معها */
+/** "اسأل" (Ask): the tutor link and the frame that ties it to the core; they are created with the core and destroyed with it */
 export type CoreAsk = { flow: AskFlow; link: TutorLink };
 
 export type CoreSetup = {
   loaded: LoadedChapter;
   playback: Playback;
   svg: SVGSVGElement;
-  /** موضع المقطع لخطّ التقدّم: يُكتب مع كل لقطة خارج React */
+  /** The clip's position for the progress line: written with every snapshot outside React */
   progress: ProgressFeed & { set: (value: number | null) => void };
   language: ExplanationLanguage;
   origins: { json: string; media: string };
   courseSlug: string;
   sessionId: string;
-  /** من أين تبدأ النواة: ما بلغته السابقة، أو ما فُتحت به الحصة */
+  /** Where the core starts from: what the previous one reached, or what the lesson was opened with */
   from: CoreProgress;
-  /** يُقرأ حين يُرسل سؤال بلا كلمات: النصّان بلغة الحصة يتبعان الرسائل */
+  /** Read when a question is sent with no words: the two texts are in the lesson's language and follow the messages */
   explainThis: { readonly ar: string; readonly en: string };
 };
 
-/** ما تسمعه الشاشة من النواة، بترتيب حدوثه */
+/** What the screen hears from the core, in the order it happens */
 export type CoreListeners = {
-  /** الجلسة الحيّة حين تُنشأ، وnull حين تُتلف */
+  /** The live session when it is created, and null when it is destroyed */
   session: (session: Session | null) => void;
-  /** المسرح الحيّ حين يُرسم، وnull حين تُتلف النواة */
+  /** The live stage when it is drawn, and null when the core is destroyed */
   engine: (stage: StageEngine | null) => void;
-  /** لقطة تختلف في ما يُرى عن آخر ما سُلِّم (`sameScreen`) */
+  /** A snapshot that differs in what is seen from the last one delivered (`sameScreen`) */
   snapshot: (snapshot: SessionSnapshot) => void;
   event: (event: SessionEvent) => void;
-  /** رابط زمن الحصة بالنواة (`SessionTime.bind`) */
+  /** The link of the lesson's time to the core (`SessionTime.bind`) */
   bind: (session: Session) => () => void;
   ask: (ask: CoreAsk | null) => void;
-  /** خرج المدرّس من الحصة (انتهى الدخول) */
+  /** The tutor left the lesson (the entry ended) */
   signedOut: () => void;
-  /** تُتلف النواة: ما ينتظر منها جوابًا يُطوى (نافذة «أنهِ الحصة؟») */
+  /** The core is destroyed: what is waiting on it for an answer is folded away (the "أنهِ الحصة؟" (End the lesson?) dialog) */
   stopping: () => void;
 };
 
 /**
- * يُنشئ النواة بالترتيب: الجلسة على المسرح ← زمن الحصة ← الاشتراك في اللقطات ← التحية ← رابط المدرّس ← الإقرار ← (بعد عقد الغرفة)
- * إطار السؤال. ويعيد ما يُتلفها: المسرح ← ما ينتظر منها ← الإطار ← الرابط ← «اسأل» ← الاشتراك ← زمن الحصة ← الجلسة. عنصر الصوت
- * وساعته والـsvg وخطّ التقدّم ليست منها: تبقى للحصة كلها، فلا تتراكم ساعات ولا يُعاد رسم المسرح من الصفر بعد فشل.
+ * Creates the core in order: the session on the stage → the lesson time → the snapshot subscription → the greeting → the tutor link → the acknowledgement → (after the room contract)
+ * the question frame. And it returns what destroys them: the stage → what waits on it → the frame → the link → "اسأل" (Ask) → the subscription → the lesson time → the session. The audio element,
+ * its clock, the svg and the progress line are not part of it: they stay for the whole lesson, so clocks do not pile up and the stage is not redrawn from scratch after a failure.
  */
 export function startSessionCore(setup: CoreSetup, on: CoreListeners): () => void {
   const { loaded, svg, progress, language, sessionId } = setup;
@@ -81,10 +81,10 @@ export function startSessionCore(setup: CoreSetup, on: CoreListeners): () => voi
   });
   on.session(s);
   const unbind = on.bind(s);
-  /* مقطع عام لم يُحمَّل (تأكيد وتيرة أو «لا أقدر» ناقص في أصوات الدرس): ليس فشل جلسة. الأمر تمّ والشرح عاد إلى مكانه؛
-     لا شريط انقطاع ولا إعادة، والسطر في المحادثة يقول ما حدث. يُسجَّل للمطوّر فقط */
+  /* A generic clip that was not loaded (a pace confirmation or a missing "لا أقدر" (I can't) in the lesson's voices): not a session failure. The command went through and the explanation returned to its place;
+     no disconnection bar and no retry, and the line in the chat says what happened. It is logged for the developer only */
   let warnedClip: unknown = null;
-  /* النواة تُصدر لقطة مع كل إطار ما دام الصوت يُسمع: خطّ التقدّم يتبعها كلها، والشاشة لا تُعاد إلا حين يتغيّر ما يُرى */
+  /* The core emits a snapshot with every frame while audio is heard: the progress line follows all of them, and the screen is re-rendered only when what is seen changes */
   let shown: SessionSnapshot | null = null;
   const off = s.subscribe((snap) => {
     progress.set(clipProgress(snap));
@@ -98,7 +98,7 @@ export function startSessionCore(setup: CoreSetup, on: CoreListeners): () => voi
   });
   s.greet().catch((error) => console.error("Failed to start the greeting:", error));
 
-  /* المدرّس يُنادى بالنيّة لا بالفتح: الرابط ساكن حتى يركّز الطالب صندوق الكتابة أو يرسل */
+  /* The tutor is called by intent, not by opening: the link stays idle until the student focuses the typing box or sends */
   const link = createTutorLink({
     dispatch: async () => {
       const outcome = await callTutor(sessionId);
@@ -122,7 +122,7 @@ export function startSessionCore(setup: CoreSetup, on: CoreListeners): () => voi
       if (cancelled) return;
       flow = createAskFlow({
         session: s, link, contract, ack, lang, explainThis: setup.explainThis,
-        /* عنوان هدف القفزة لسطر المحادثة: الدرس من `chapter.json`، والموضوع من قائمة الدرس الجاري إن كان هو الهدف */
+        /* The jump target's title for the chat line: the lesson from `chapter.json`, and the topic from the current lesson's list if it is the target */
         placeOf: (lesson, topic) => {
           const snap = s.snapshot();
           if (topic && snap.lesson === lesson) {
@@ -151,27 +151,27 @@ export function startSessionCore(setup: CoreSetup, on: CoreListeners): () => voi
   };
 }
 
-/** ما تأخذه الشاشة من النواة */
+/** What the screen takes from the core */
 export type SessionCore = {
-  /** null قبل أول لقطة، وبعد «حاول مرة ثانية» حتى تصل لقطة النواة الجديدة */
+  /** null before the first snapshot, and after "حاول مرة ثانية" (Try again) until the new core's snapshot arrives */
   snapshot: SessionSnapshot | null;
   session: RefObject<Session | null>;
-  /** مسرح الصفحة الحيّ: يُسأل `tapAt` لمؤشّر اليد فوق الأجزاء القابلة للنقر */
+  /** The live page stage: `tapAt` is asked for the hand pointer over the tappable parts */
   engine: RefObject<StageEngine | null>;
   ask: CoreAsk | null;
   askState: AskState;
-  /** نقطة الاستئناف التي بلغتها النواة إن كانت تنهي الحصة الآن (`time-up`، لا ثوانيَ باقية)، وإلا null: الخروج حينها يكتبها بنفسه
-      لأن حدث `end` الذي يكتبها يضيع مع الفكّ */
+  /** The resume point the core reached if it is ending the lesson now (`time-up`, no seconds left), otherwise null: exiting then writes it itself
+      because the `end` event that writes it is lost with the teardown */
   resumeIfEnding: () => CoreProgress["resume"];
-  /** يعيد إنشاء النواة في مكانها بعد فشل (بلا `POST /sessions` ثانية) من حيث بلغت لا من نقطة الفتح */
+  /** Recreates the core in place after a failure (without a second `POST /sessions`) from where it reached, not from the open point */
   retry: () => void;
 };
 
 /**
- * النواة على الشاشة. تعتمد على قيم أولية لا على كائن `origins`: إعادة رسم الصفحة (`router.refresh()`) لا تُتلف جلسة جارية ولا تعيد
- * التحية. الـsvg في الصفحة حين يجري الأثر: الإطار أدخله في أثر التخطيط (`StageFrame`) قبله. `time` ثابتة الهوية للحصة كلها؛ تغيّرها
- * يعيد إنشاء النواة كما يعيدها تغيّر الفصل أو اللغة. النصّان و`signIn` و`onEvent` و`onStopping` في مراجع فلا تُبنى النواة من جديد
- * لتغيّر الموجّه أو اللغة، ولا لأن الشاشة مرّرت دالّة بهوية جديدة: نواة تُعاد بلا داعٍ تعيد التحية وتبدأ الدرس من أوله.
+ * The core on the screen. It depends on primitive values, not on the `origins` object: a page re-render (`router.refresh()`) neither destroys a running session nor replays
+ * the greeting. The svg is in the page when the effect runs: the frame put it in during the layout effect (`StageFrame`) before it. `time` has a stable identity for the whole lesson; changing it
+ * recreates the core just as a change of chapter or language does. The two texts, `signIn`, `onEvent` and `onStopping` are in refs so the core is not rebuilt
+ * when the router or language changes, nor because the screen passed a function with a new identity: a core recreated needlessly replays the greeting and starts the lesson from its beginning.
  */
 export function useSessionCore({
   loaded,
@@ -207,14 +207,14 @@ export function useSessionCore({
   const session = useRef<Session | null>(null);
   const engine = useRef<StageEngine | null>(null);
   const [snapshot, setSnapshot] = useState<SessionSnapshot | null>(null);
-  /* تُنشأ النواة من جديد في مكانها بعد فشل (بلا `POST /sessions` ثانية) من حيث بلغت لا من نقطة الفتح */
+  /* The core is recreated in place after a failure (without a second `POST /sessions`) from where it reached, not from the open point */
   const [attempt, setAttempt] = useState(0);
   const latest = useRef<CoreProgress>({ pace: opened.pace, paces: opened.paces, resume: opened.resume, liveAnswers: opened.liveAnswers });
   const [ask, setAsk] = useState<CoreAsk | null>(null);
   const askState = useAskState(ask?.flow ?? null);
   const { json: jsonOrigin, media: mediaOrigin } = origins;
   const sessionId = opened.sessionId;
-  /* آخر ما مرّرته الشاشة؛ يُكتب في أثرٍ يسبق أثر النواة فيجده عند أول حدث */
+  /* The last thing the screen passed; it is written in an effect that runs before the core's effect so the core finds it at the first event */
   const handlers = useRef({ onEvent, onStopping });
   useEffect(() => {
     handlers.current = { onEvent, onStopping };
@@ -248,7 +248,7 @@ export function useSessionCore({
           stopping: () => handlers.current.onStopping(),
         },
       ),
-    // `chapterNo` يتبع `courseSlug`: فصل آخر نواة أخرى
+    // `chapterNo` follows `courseSlug`: another chapter means another core
     [svg, progress, loaded, playback, language, jsonOrigin, mediaOrigin, courseSlug, chapterNo, time, attempt, sessionId, explainThis, signIn],
   );
 

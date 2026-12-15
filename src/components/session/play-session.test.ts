@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StepTimeoutError, TIMEOUTS_MS } from "@/lib/session/timeouts";
 
-/* ساعة الصوت الحقيقية تحتاج عنصر صوت يعمل؛ هنا ساعة يتحكّم فيها الاختبار، لتُرى المهلة التي يلفّها `createPlayback` حولها */
+/* The real audio clock needs a working audio element; here is a clock the test controls, so the timeout that `createPlayback` wraps around it can be seen */
 const base = vi.hoisted(() => ({
   position: 0,
   load: vi.fn<(url: string) => Promise<void>>(() => new Promise(() => {})),

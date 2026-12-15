@@ -16,9 +16,9 @@ import { useChatPanel, useOutlineState, useSlidesState, useStageHandlers } from 
 import type { Arrangement } from "./use-session-layout";
 
 /**
- * نموذج الشاشة (`SessionScreen`) من النواة وحال الألواح: كل ما يقرّره منطق الحصة الجارية، فيرتّبه `SessionLayout` ولا يقرّر شيئًا.
- * حال الألواح (المحادثة، السلايدات، الفهرس) ومعالجات المسرح من `use-session-panels.ts`، وما يُشتقّ بلا React من `session-screen.ts`
- * و`screen-snapshot.ts`. يُستدعى مرة واحدة في `Playing`؛ و`tourReady` معه لجولة أول حصة.
+ * The screen model (`SessionScreen`) from the core and the panels' state: everything the running lesson's logic decides, so `SessionLayout` only arranges it and decides nothing.
+ * The panels' state (chat, slides, index) and the stage handlers come from `use-session-panels.ts`, and what is derived without React from `session-screen.ts`
+ * and `screen-snapshot.ts`. It is called once in `Playing`; and `tourReady` comes with it for the first-lesson tour.
  */
 export function useSessionScreen({
   course,
@@ -38,9 +38,9 @@ export function useSessionScreen({
 }: {
   course: { name: string; slug: string; chapterNo: number; chapterTitle: string; jsonOrigin: string };
   loaded: LoadedChapter;
-  /** الباقي من الحصة كما فُتحت، قبل أول نبضة */
+  /** The time left in the lesson as it was opened, before the first heartbeat */
   secondsAtOpen: number;
-  /** لغة الشرح */
+  /** The explanation language */
   lang: Lang;
   supportHint: boolean;
   arrangement: Arrangement;
@@ -50,9 +50,9 @@ export function useSessionScreen({
   chatPanel: RefObject<HTMLElement | null>;
   core: SessionCore;
   actions: SessionActions;
-  /** نافذة «أنهِ الحصة؟» من زرّ الشريط العلوي؛ يعود التركيز إلى `opener` حين تُغلق */
+  /** The "أنهِ الحصة؟" (End the lesson?) dialog from the top bar button; focus returns to `opener` when it closes */
   confirmEnd: (opener: HTMLElement) => void;
-  /** ترك الشاشة إلى المقرر */
+  /** Leave the screen to the course */
   leave: () => void;
 }): { screen: SessionScreen; tourReady: boolean } {
   const t = useTranslations("Session");
@@ -62,7 +62,7 @@ export function useSessionScreen({
   const liveAnswersLeft = useLiveAnswersLeft(snapshot, askState.blocked !== null);
   const wide = arrangement === "wide";
 
-  /* فهرس الفصل: دروسه من `chapter.json`، ومواضيع غير الجاري من `lesson.json` بالمحمِّل نفسه الذي تقرأ به النواة */
+  /* The chapter index: its lessons from `chapter.json`, and the topics of lessons other than the current one from `lesson.json` through the same loader the core reads with */
   const outlineSource = useMemo<OutlineSource>(() => ({
     chapter: loaded.chapter,
     loadLesson: (lesson) => loaded.player.loadLesson(loaded.player.releaseLoader(loaded.loader, lesson.slug, lesson.release)),
@@ -75,7 +75,7 @@ export function useSessionScreen({
 
   const chat = useChatPanel(ask?.flow ?? null, askState, snapshot, chatPanel);
 
-  /* لا مكان للسلايدات بجانب السبورة بملء الشاشة، وعلى `compact` يأخذ لوح الإجابة مكانها */
+  /* There is no room for the slides beside the full-screen board, and on `compact` the answer panel takes their place */
   const slides = useSlidesState(
     snapshot,
     { jsonOrigin: course.jsonOrigin, courseSlug: course.slug, chapterNo: course.chapterNo },
@@ -92,7 +92,7 @@ export function useSessionScreen({
     onOutline: navigable ? outline.toggle : undefined,
   };
 
-  /* إنهاء الحصة من الشريط العلوي: نافذة التأكيد. بعد أن انتهت الحصة (وقت أو خمول) لا شيء يُؤكَّد فيُترك الشاشة مباشرة */
+  /* Ending the lesson from the top bar: the confirmation dialog. After the lesson has ended (time or idleness) there is nothing to confirm, so the screen is left directly */
   const requestExit = (opener: HTMLElement) => {
     if (over) leave();
     else confirmEnd(opener);
@@ -100,14 +100,14 @@ export function useSessionScreen({
 
   const stage = useStageHandlers(svg, engine, session, !(askState.blocked && !awaiting));
 
-  /* مواضيع دروس الفصل مرة واحدة للفهرس وللسلايدات («اشرح السلايد» يبحث فيها عن أول موضوع يشرح السلايد): تُجلب حين يُفتح الفهرس
-     أو يُعرض سلايد، وعلى `wide` مع الحصة (شرائح عمود الفهرس) */
+  /* The chapter lessons' topics once for the index and the slides («اشرح السلايد» (Explain the slide) searches them for the first topic that explains the slide): fetched when the index opens
+     or a slide is shown, and on `wide` with the lesson (the index column's slices) */
   const slide = slides.slide;
   const topics = useLessonTopics(outlineSource, outline.open || (slides.shown && slide !== null) || (wide && navigable), snapshot?.manifest ?? null);
   const playingLesson = snapshot?.lesson ?? null;
   const playingTopic = snapshot?.topic ?? null;
   const jump = outline.actions.jump;
-  /* «اشرح السلايد» قفزة كقفزة الفهرس: بلا «ارجع لمكانك»، ورفض النواة تقوله الشريط كما هناك */
+  /* «اشرح السلايد» (Explain the slide) is a jump like the index jump: without «ارجع لمكانك» (Go back to your place), and the bar says the core's rejection as it does there */
   const slidesExplain = useMemo<SlidesExplain | undefined>(
     () =>
       slide
@@ -126,7 +126,7 @@ export function useSessionScreen({
     [slide, outlineSource, topics.topicsOf, playingLesson, playingTopic, lang, jump],
   );
 
-  /* موضع الطالب وعنوان الموضوع (`h1` الشاشة الوحيد) من اللقطة؛ وصفحات الموضوع من الملف المعروض لشريط المصغّرات */
+  /* The student's position and the topic title (the screen's only `h1`) from the snapshot; and the topic's pages from the displayed file for the thumbnail strip */
   const place = screenPlace(snapshot, loaded.chapter.lessons, lang);
   const kicker =
     place.lesson === null

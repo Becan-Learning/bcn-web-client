@@ -6,26 +6,26 @@ import { PanelHideIcon } from "@/components/becan/icons";
 import type { ExplainTarget, SlidePage } from "@/lib/session/slides";
 import type { Arrangement } from "./use-session-layout";
 
-/* السلايدات بجانب المسرح أو تحته: صفحة المصدر التي يشرحها الدرس الآن (`snapshot().slide`). العارض (pdf.js) ثقيل ولا يعمل
-   على الخادم، فيُحمَّل كسولًا حين توجد صفحة تُعرض؛ وبلا مصدر للموضوع ولا لدرسه رسالة هادئة مكانه.
+/* Slides beside or below the stage: the source page the lesson is explaining right now (`snapshot().slide`). The viewer (pdf.js) is heavy and does not run
+   on the server, so it is loaded lazily when there is a page to show; with no source for the topic or its lesson, a quiet message takes its place.
 
-   شكله من ترتيب الشاشة (`slidesShape`): على `compact` بطاقة بشريط أفقي (`strip`). على `wide` لوحٌ برأسه («السلايدات»، كم منها لهذا
-   الموضوع، وزرّ الإخفاء) والسلايد الجاري كبيرًا وشريط مصغّرات تحته (`panel`)، أو بطاقة صغيرة حين تفتح المحادثة فوقه (`card`). العارض
-   نفسه في المكان نفسه من الشجرة في كل شكل فلا يُعاد تحميل الملف ولا يضيع اختيار الطالب حين تُفتح المحادثة وتُغلق أو يتبدّل الترتيب. */
+   Its shape follows the screen arrangement (`slidesShape`): on `compact`, a card with a horizontal strip (`strip`). On `wide`, a board with a header («السلايدات», how many of them belong to this
+   topic, and the hide button), the current slide large and a thumbnail strip below it (`panel`), or a small card when the chat opens over it (`card`). The viewer
+   stays in the same place in the tree in every shape, so the file is not reloaded and the student's selection is not lost when the chat opens and closes or the arrangement changes. */
 
-/** شكل لوح السلايدات: `panel` السلايد الجاري كبيرًا وتحته مصغّرات الموضوع؛ `card` بطاقة صغيرة للسلايد الجاري حين تأخذ المحادثة
-    العمود (وكلاهما على `wide`)؛ `strip` بطاقة `compact`: السلايد الجاري أولًا في شريط أفقي وبعده سلايدات الموضوع. التكبير والاختيار
-    واحد في الثلاثة. */
+/** The slides board shape: `panel` the current slide large with the topic's thumbnails below it; `card` a small card for the current slide when the chat takes
+    the column (both on `wide`); `strip` the `compact` card: the current slide first in a horizontal strip followed by the topic's slides. Enlarging and selection
+    are the same in all three. */
 export type SlidesShape = "panel" | "card" | "strip";
 
-/** شكل السلايدات في كل ترتيب: `strip` على `compact`، وعلى `wide` لوح إلا والمحادثة مفتوحة فوقه (`chatOver`) فبطاقة. لا سلايدات في
-    السبورة بملء الشاشة (`useSlidesState` يخفيها)، فشكلها هناك لا يُرسم. */
+/** The slides shape in each arrangement: `strip` on `compact`, and on `wide` a board unless the chat is open over it (`chatOver`), then a card. There are no slides in the
+    full-screen board (`useSlidesState` hides them), so their shape is not drawn there. */
 export function slidesShape(arrangement: Arrangement, chatOver: boolean): SlidesShape {
   if (arrangement === "compact") return "strip";
   return chatOver ? "card" : "panel";
 }
 
-/** «اشرح السلايد»: هدف القفز لصفحة (أول موضوع يشرحها)، أو null فلا زرّ؛ والقفز نفسه كقفز الفهرس. */
+/** "اشرح السلايد" (Explain the slide): the jump target for a page (the first topic that explains it), or null for no button; the jump itself is like the index jump. */
 export type SlidesExplain = {
   targetFor: (page: number) => ExplainTarget | null;
   onExplain: (target: ExplainTarget) => void;
@@ -54,18 +54,18 @@ export function SlidesPane({
   url: string | null;
   explain?: SlidesExplain;
   shape: SlidesShape;
-  /** صفحات الملف التي يشرحها الموضوع الجاري (`LessonTopic.slides`)؛ فارغة فالصفحات التالية للجاري */
+  /** The file pages the current topic explains (`LessonTopic.slides`); empty means the pages after the current one */
   pages: readonly number[];
-  /** زرّ الإخفاء في رأس اللوح (`panel`) */
+  /** The hide button in the board header (`panel`) */
   onHide: () => void;
-  /** «كل السلايدات» في البطاقة الصغيرة (`card`) */
+  /** "كل السلايدات" (All slides) in the small card (`card`) */
   onShowAll: () => void;
 }) {
   const t = useTranslations("Session");
   const format = useFormatter();
   const count = pages.length;
   const panel = shape === "panel";
-  /* الغلاف نفسه في كل شكل (البطاقة بشريطها على `compact` تسطح نفسها) فيبقى العارض في مكانه من الشجرة */
+  /* The same wrapper in every shape (the card with its strip flattens itself on `compact`), so the viewer keeps its place in the tree */
   return (
     <section
       aria-label={t("slides")}
@@ -97,14 +97,14 @@ export function SlidesPane({
       {!slide || !url ? (
         <SlidesMessage text={t("Slides.none")} compact={shape === "strip"} />
       ) : (
-        /* ملف آخر لوحٌ جديد: لا يرث عدد صفحات الملف السابق ولا اختيار الطالب فيه */
+        /* Another file is a new board: it does not inherit the previous file's page count or the student's selection in it */
         <SlidesPdf key={url} url={url} tutorPage={slide.page} explain={explain} shape={shape} pages={pages} onShowAll={onShowAll} />
       )}
     </section>
   );
 }
 
-/** حالة لوح السلايدات قبل تحميل العارض، أو عند تعذّره، أو بلا مصدر. `compact`: بقدر نصّه لا يملأ مكان اللوح (الجوال) */
+/** The slides board state before the viewer loads, when it fails, or with no source. `compact`: as tall as its text, it does not fill the board's place (mobile) */
 export function SlidesMessage({ text, compact = false }: { text: string; compact?: boolean }) {
   return (
     <div

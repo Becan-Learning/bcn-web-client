@@ -18,7 +18,7 @@ function mount(locale: "ar" | "en", phase: "idle" | "cut" | "live", exit?: "leav
   );
 }
 
-/* الاسم الكامل نصّ للقارئ (`sr-only`) و`title`، لا `aria-label`: الاسم الظاهر على `wide` («مساعدة») يطابق ما يُرى */
+/* The full name is text for the reader (`sr-only`) and `title`, not `aria-label`: the visible name on `wide` («مساعدة») matches what is seen */
 const supportLink = () => screen.getByRole("link", { name: new RegExp(en.Session.supportLabel) });
 
 describe("TopBar support link", () => {

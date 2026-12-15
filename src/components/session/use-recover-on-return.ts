@@ -3,18 +3,18 @@
 import { useEffect, useRef } from "react";
 
 /**
- * شريط الانقطاع («تعذّر الاتصال» و«حاول مرة ثانية») يُعالَج وحده حين تعود الشبكة، فالطالب لا يضغط والجهاز عاد متّصلًا.
+ * The disconnection bar («تعذّر الاتصال» (Could not connect) and «حاول مرة ثانية» (Try again)) is handled on its own when the network returns, so the student does not press anything once the device is back online.
  *
- * - `online` وهو في الانقطاع: محاولة واحدة؛ وكذلك حين يعود التبويب ظاهرًا (`online` لا يصل دائمًا في بعض متصفحات الجوال) إلا إن قال
- *   المتصفح إنه بلا اتصال (محاولة تفشل فورًا لا تفيد، و`online` آتٍ).
- * - لا حلقة: لا شيء يُنفَّذ إلا بحدث، وكل مصدر يُسلَّح بنقيضه (`offline` للأول، إخفاء التبويب للثاني)؛ فمحاولة آلية فشلت يبقى الشريط
- *   بزرّه اليدوي إلى أن يسبق `offline` حدث `online` جديد.
- * - لا تضاعف: بعد المحاولة يُعدّ الشريط غير منقطع في اللحظة نفسها (قبل إعادة الرسم)، فحدثان متتاليان لا ينتجان محاولتين، والمحاولة
- *   الجارية (الشريط زال) لا تُعاد.
- * - لا محاولة آلية والطالب في نقاش أو إجابة حيّة تجري (`hold`، من `snapshot.discussion`): إعادة بناء النواة تتلف تدفّق «اسأل» وتغلق رابط الغرفة،
- *   فيُقطع الجواب لأن الطالب بدّل التبويب وعاد. الحدث يُتجاهل ولا يُستهلك تسليحه، ولا تُؤجَّل المحاولة إلى ما بعد النقاش: زوال النقاش لا يُطلق
- *   شيئًا، ويبقى الشريط بزرّه اليدوي حتى تأتي عودة جديدة.
- * - الزرّ اليدوي كما هو: نداؤه `retry` نفسه، بقرار الطالب.
+ * - `online` while disconnected: one attempt; likewise when the tab becomes visible again (`online` does not always arrive in some mobile browsers), unless
+ *   the browser says it is offline (an attempt that fails at once is no use, and `online` is coming).
+ * - No loop: nothing runs except on an event, and each source is armed by its opposite (`offline` for the first, the tab being hidden for the second); so an automatic attempt that failed leaves the bar
+ *   with its manual button until an `online` event arrives after a new `offline`.
+ * - No duplication: after the attempt the bar counts as not disconnected at the same moment (before the re-render), so two consecutive events do not produce two attempts, and the attempt
+ *   in progress (the bar gone) is not repeated.
+ * - No automatic attempt while the student is in a discussion or a live answer is running (`hold`, from `snapshot.discussion`): rebuilding the core ruins the «اسأل» (Ask) stream and closes the room link,
+ *   cutting the answer because the student switched tabs and came back. The event is ignored and its arming is not consumed, and the attempt is not deferred until after the discussion: the discussion ending does not trigger
+ *   anything, and the bar stays with its manual button until a new return comes.
+ * - The manual button stays as it is: it calls the same `retry`, at the student's decision.
  */
 export function useRecoverOnReturn(cut: boolean, retry: () => void, hold = false) {
   const live = useRef({ cut, retry, hold });

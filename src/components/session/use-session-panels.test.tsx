@@ -8,12 +8,12 @@ import { inLesson, snapshot } from "@/lib/session/fixtures/snapshot-fixture";
 import type { SessionActions } from "./session-controls";
 import { useChatPanel, useOutlineState, useSlidesState } from "./use-session-panels";
 
-/* منطق ألواح الحصة الجارية (`use-session-panels.ts`): ما يفتح كل لوح وما يغلقه، وإلى أين يعود التركيز. ما تراه الشاشة كاملةً من
-   هذه الأزرار في `session-view.test.tsx`؛ هنا الفروع نفسها. */
+/* The logic of the running lesson's panels (`use-session-panels.ts`): what opens and closes each panel, and where focus returns. What the whole screen shows of
+   these buttons is in `session-view.test.tsx`; here are the branches themselves. */
 
 afterEach(cleanup);
 
-/* ————— لوح المحادثة ————— */
+/* ————— The chat panel ————— */
 
 const turns = (count: number) => Array.from({ length: count }, (_, i) => ({ turn: i + 1 })) as never;
 const asked = (count = 0, voice: "idle" | "listening" | "getting-ready" = "idle"): AskState => ({ turns: turns(count), voice: { phase: voice } as never, blocked: null });
@@ -22,7 +22,7 @@ const discussing = (over: Partial<SessionSnapshot> = {}) => inLesson({ discussio
 
 type ChatProps = { ask: AskState; snap: SessionSnapshot };
 
-/** الشاشة كما يركّبها `Playing`: «اسأل» و«وقّف» في الشريط، واللوح (وفيه صندوق الكتابة) ما دام مفتوحًا */
+/** The screen as `Playing` assembles it: «اسأل» (Ask) and «وقّف» (Pause) in the bar, and the panel (with the typing box in it) while it is open */
 function chatHarness({ inputDisabled = false } = {}) {
   const flow = { removeChip: vi.fn(() => true), cancelVoice: vi.fn() };
   const handle: { chat: ReturnType<typeof useChatPanel> } = {} as never;
@@ -237,8 +237,8 @@ describe("useChatPanel: where focus goes", () => {
     h.update({ ask: asked(1), snap: discussing() });
     const input = h.input();
     input.focus();
-    /* Chromium يُطلق `focusout` على العنصر وهو يُزال (ما زال في الصفحة لحظتها، فيبلغ الحدث المستند). وحين يأتي الطيّ من غير حدث
-       (رسالة المدرّس، المهلة) تجري المهمة الصغرى بعد الإزالة وقبل أثر الطيّ: تُلتقط هنا وتُجرى في ذلك الموضع بالضبط. */
+    /* Chromium fires `focusout` on the element as it is removed (it is still in the page at that moment, so the event reaches the document). And when the fold comes with no event
+       (the tutor's message, the timeout) the microtask runs after the removal and before the fold effect: it is captured here and run at exactly that point. */
     const remove = Element.prototype.removeChild;
     const spy = vi.spyOn(Element.prototype, "removeChild").mockImplementation(function (this: Element, child: Node) {
       if (!child.contains(input)) return remove.call(this, child);
@@ -268,8 +268,8 @@ describe("useChatPanel: where focus goes", () => {
     h.update({ ask: asked(1), snap: discussing() });
     const input = h.input() as HTMLInputElement;
     input.focus();
-    /* المتصفح يُطلق `focusout` على عنصر عُطّل وهو على التركيز، والعنصر باقٍ في الصفحة والتركيز على `body`. jsdom لا يفعل،
-       فتُركَّب الحالة نفسها: `focusout` والتركيز على `body`، والعنصر معطّل حين تُفحص */
+    /* The browser fires `focusout` on an element disabled while focused, and the element stays in the page with focus on `body`. jsdom does not,
+       so the same state is composed: `focusout` and focus on `body`, with the element disabled when checked */
     input.blur();
     input.disabled = true;
     expect(document.activeElement).toBe(document.body);
@@ -300,7 +300,7 @@ describe("useChatPanel: where focus goes", () => {
   });
 });
 
-/* ————— السلايدات ————— */
+/* ————— The slides ————— */
 
 const source = { jsonOrigin: "/cdn", courseSlug: "calc", chapterNo: 2 };
 const onPage = (page: number, extra: Partial<SessionSnapshot> = {}) => inLesson({ slide: { file: "deck.pdf", page }, ...extra });
@@ -359,7 +359,7 @@ describe("useSlidesState", () => {
   });
 });
 
-/* ————— الفهرس ————— */
+/* ————— The index ————— */
 
 const outlineActions = (jump: SessionActions["jump"] = vi.fn(async () => true)) => ({ jump, setPace: vi.fn(), restartTopic: vi.fn() }) as unknown as SessionActions;
 const sessionAt = (lesson: string, topic: string) => ({ current: { snapshot: () => ({ lesson, topic }) } }) as never;

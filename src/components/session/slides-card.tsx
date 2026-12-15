@@ -3,8 +3,8 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { Page } from "react-pdf";
 
-/** `card` (`wide` والمحادثة تأخذ العمود): السلايد الجاري مصغّرًا (يُكبَّر بالنقر)، ورقمه، و«كل السلايدات» تعيد اللوح فوق المحادثة.
-    في عمود ضيّق (`wide` على شاشة 1024) ينزل الزرّ سطرًا تحتها كي لا ينضغط النصّ كلمةً في كل سطر. */
+/** `card` (`wide` with the chat taking the column): the current slide as a thumbnail (enlarged on click), its number, and "كل السلايدات" (All slides) puts the board back above the chat.
+    In a narrow column (`wide` on a 1024 screen) the button drops to a line below it so the text is not squeezed to one word per line. */
 export function CardSlide({
   page,
   now,

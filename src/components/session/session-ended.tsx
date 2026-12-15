@@ -3,17 +3,17 @@
 import { useTranslations } from "next-intl";
 import type { SessionEndReason } from "@becan/player";
 
-/* نهاية الحصة بغير أن يتركها الطالب: انتهى الوقت، أو سكتت ساعة (`idle`)، أو فُتحت حصة على جهاز آخر
-   (`superseded`)، أو أغلقها الخادم (`closed`). تحلّ محلّ شريط التحكّم أسفل المسرح، والمسرح يبقى كما هو؛
-   زرّ واحد كهرماني يعيده إلى المقرر (النمط ٨). سطحه سطح الشريط في كل ترتيب: اللوح السفلي على `compact`، والسطح بعرض المسرح على
-   `wide`، وعمود السبورة بملء الشاشة. */
+/* The end of a session without the student leaving it: time ran out, or an hour of silence (`idle`), or a session was opened on another device
+   (`superseded`), or the server closed it (`closed`). It replaces the control bar under the stage, and the stage stays as it is;
+   one amber button takes the student back to the course (pattern 8). Its surface is the bar's surface in every arrangement: the bottom sheet on `compact`, the surface at the stage's width on
+   `wide`, and the full-screen board column. */
 
 const SKIN =
   "flex gap-3 compact:shrink-0 compact:flex-col compact:rounded-t-[1.375rem] compact:bg-surface-2 compact:px-5 compact:pt-5 compact:pb-[max(1.25rem,env(safe-area-inset-bottom))] wide:flex-wrap wide:items-center wide:rounded-xl wide:border wide:border-line wide:bg-panel wide:py-4 wide:pe-3 wide:ps-5 board:flex-col";
 
 export function SessionEnded({ reason, onBack }: { reason: SessionEndReason; onBack: () => void }) {
   const t = useTranslations("Session");
-  /* خريطة مكتوبة: مفتاحٌ ناقص أو زائد في الرسائل يوقف فحص الأنواع */
+  /* A written map: a missing or extra key in the messages stops the type check */
   const copy: Record<SessionEndReason, { title: string; hint: string }> = {
     time_up: { title: t("ended.time_up.title"), hint: t("ended.time_up.hint") },
     idle: { title: t("ended.idle.title"), hint: t("ended.idle.hint") },
@@ -23,7 +23,7 @@ export function SessionEnded({ reason, onBack }: { reason: SessionEndReason; onB
   const { title, hint } = copy[reason];
   return (
     <div className={SKIN}>
-      {/* `alert`: المكوّن يُركَّب لحظة النهاية، ومنطقة `status` تُركَّب بمحتواها لا تُعلَن بثقة */}
+      {/* `alert`: the component mounts at the moment of the end, and a `status` region that mounts with its content is not announced reliably */}
       <div role="alert" className="min-w-0 flex-1">
         <p className="font-bold text-ink">{title}</p>
         <p className="mt-1 text-sm leading-base text-ink-2">{hint}</p>

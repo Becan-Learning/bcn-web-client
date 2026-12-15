@@ -8,8 +8,8 @@ import type { UsedUpQuota } from "@/lib/allowance/presentation";
 import { TopBar } from "./top-bar";
 import { useReducedMotion } from "./use-reduced-motion";
 
-/* الغلاف — سطح الجلسة الداكن، والدخول تلاشٍ 250ms. `style` لمتغيّرات CSS تحتاجها الشاشة كلها (نسبة المسرح)، و`board` السبورة بملء
-   الشاشة (`data-board`، متغيّر `board:` في CSS ويُسكت `compact:` و`wide:` تحته) */
+/* The shell — the dark session surface, and the entrance is a 250ms fade. `style` carries the CSS variables the whole screen needs (the stage ratio), and `board` is the full-screen
+   board (`data-board`, the `board:` variant in CSS, which silences `compact:` and `wide:` beneath it) */
 export function SessionShell({
   children,
   reduce,
@@ -66,7 +66,7 @@ export function SessionUsedUp({ courseName, courseSlug, chapterNo, chapterTitle,
   );
 }
 
-/* الفصل المنشور بلا محتوى قاعدة على الشبكة بعد: «قريبًا»، ولا تُفتح له حصة فلا يُخصم وقت (architecture §11). */
+/* A published Chapter without Base content on the network yet: «قريبًا» (Coming soon), and no session is opened for it so no time is deducted (architecture §11). */
 export function SessionComingSoon({ courseName, courseSlug, chapterNo, chapterTitle }: {
   courseName: string;
   courseSlug: string;

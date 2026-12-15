@@ -11,8 +11,8 @@ import { Outline, canRestartAtNewPace, outlineShape, type OutlineActions } from 
 import type { OutlineModel } from "./session-screen";
 import { useLessonTopics, type OutlineSource } from "./use-lesson-topics";
 
-/* فهرس الفصل بشكليه: العمود الثابت (`wide`) ولوحه الطافي، والورقة (`sheet`) على `compact` وبملء الشاشة. الوتيرة في شريط التحكّم
-   لا هنا (`session-controls.test.tsx`). */
+/* The Chapter outline in its two shapes: the fixed column (`wide`) with its floating panel, and the sheet (`sheet`) on `compact` and in the full-screen board. The pace is in the control bar,
+   not here (`session-controls.test.tsx`). */
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -41,8 +41,8 @@ const actions = (): OutlineActions & { [K in keyof OutlineActions]: ReturnType<t
 
 const NOW_LABEL = "Explaining now";
 
-/** الفهرس كما تشغّله الشاشة (`useOutlineState`): حالة الفتح، ومن فتحه يستعيد التركيز عند الإغلاق، والمواضيع تُجلب مع العمود دائمًا
-    ومع الورقة حين تُفتح */
+/** The outline as the screen runs it (`useOutlineState`): the open state, and whoever opened it gets focus back on close, and the topics are fetched always with the column
+    and with the sheet when it opens */
 function Screen({
   arrangement,
   snap,
@@ -102,7 +102,7 @@ describe("the wide rail", () => {
     const rail = screen.getByRole("navigation", { name: en.Session.outlineList });
     expect(within(rail).getByRole("button", { name: en.Session.outline }).getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("region")).toBeNull();
-    /* مواضيع الفصل كلها (الجاري من اللقطة والبقية مجلوبة): موضع الطالب مكتوبًا لقارئ الشاشة */
+    /* All the Chapter's topics (the current one from the snapshot and the rest fetched): the student's position written for the screen reader */
     expect(await within(rail).findByRole("img", { name: "Topic 1 of 3 in this chapter" })).toBeTruthy();
     expect(within(rail).getByText("1/3")).toBeTruthy();
   });
@@ -311,7 +311,7 @@ describe("the sheet", () => {
 });
 
 describe("right-to-left and left-to-right", () => {
-  /* الاتجاه يرثه العمود من الصفحة: لا `dir` ثابت عليه، ولا خاصية فيزيائية (يسار/يمين) في أصنافه */
+  /* The direction is inherited by the column from the page: no fixed `dir` on it, and no physical property (left/right) in its classes */
   const physical = /(^|\s)(ml|mr|pl|pr|left|right|border-l|border-r|rounded-l|rounded-r|text-left|text-right)-/;
 
   it.each(["ar", "en"] as const)("in %s: the rail and the panel use logical properties only and no fixed direction, with Latin digits", async (locale) => {
@@ -342,7 +342,7 @@ describe("right-to-left and left-to-right", () => {
 });
 
 describe("where each Topic stands in the outline (before, now, after)", () => {
-  /** موضع الموضوع كما يراه الطالب: الجاري `aria-current="step"`، وما قبله قرص ممتلئ، وما بعده دائرة فارغة */
+  /** A topic's position as the student sees it: the current is `aria-current="step"`, what is before it is a filled disc, and what is after it is an empty circle */
   const place = (title: string) => {
     const row = within(screen.getByRole("dialog")).getByRole("button", { name: new RegExp(title) });
     if (row.getAttribute("aria-current") === "step") return "now";
@@ -350,7 +350,7 @@ describe("where each Topic stands in the outline (before, now, after)", () => {
     return marker?.querySelector(".border-ink-2") ? "before" : marker?.querySelector(".border-ink-3") || marker?.classList.contains("border-ink-3") ? "after" : "unknown";
   };
   const places = async (snap: SessionSnapshot) => {
-    /* كل درس يُجلب بمواضيعه هو، والجاري يأخذها من اللقطة */
+    /* Each lesson is fetched with its own topics, and the current one takes them from the snapshot */
     mount("compact", { snap, source: outline(vi.fn(async (lesson: { slug: string }) => (lesson.slug === "l1" ? lessonOne : lessonTwo)) as never) });
     await userEvent.click(screen.getByRole("button", { name: "Open from the bar" }));
     for (const name of ["Alpha", "Beta", "Gamma"]) await within(screen.getByRole("dialog")).findByRole("button", { name: new RegExp(name) });

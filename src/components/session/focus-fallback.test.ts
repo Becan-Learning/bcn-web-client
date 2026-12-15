@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { AFTER_PANEL, AFTER_TRANSIENT, focusAskOrPause, focusFirst } from "./focus-fallback";
 
-/* أين يذهب التركيز حين يزول ما كان عليه: أول موجود من قائمة بترتيبها، والترتيبان المقصودان. */
+/* Where focus goes when what held it disappears: the first existing element of a list, in its order, and the two intended orders. */
 
 afterEach(() => {
   document.body.innerHTML = "";

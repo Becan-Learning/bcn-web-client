@@ -34,7 +34,7 @@ const timeClient = vi.hoisted(() => ({
   end: vi.fn(async () => true),
 }));
 vi.mock("@/lib/session/session-time-client", () => ({ createSessionTimeClient: () => timeClient }));
-/* العارض الحقيقي (pdf.js) لا يعمل في jsdom: بديل يقول أيّ ملف وأيّ صفحة يعرض */
+/* The real viewer (pdf.js) does not run in jsdom: a stand-in that says which file and which page it shows */
 vi.mock("./slides-pdf", () => ({
   SlidesPdf: ({ url, tutorPage, explain }: {
     url: string;
@@ -43,7 +43,7 @@ vi.mock("./slides-pdf", () => ({
   }) => (
     <div>
       <p data-testid="slides-pdf">{`${url}#${tutorPage}`}</p>
-      {/* «اشرح السلايد» كما يحلّها الشاشة: الهدف لكل صفحة، وزرّ يقفز إليه */}
+      {/* «اشرح السلايد» (Explain the slide) as the screen resolves it: the target for each page, and a button that jumps to it */}
       {[1, 2, 3, 4, 9].map((page) => {
         const to = explain?.targetFor(page);
         return to ? <button key={page} data-testid={`explain-${page}`} onClick={() => explain!.onExplain(to)}>{`${to.lesson}/${to.topic}/${to.title}`}</button> : null;
@@ -62,7 +62,7 @@ const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, slide: null, ...over,
 });
 
-/** ما ترسله النواة لسؤال: صالح لعقد الغرفة */
+/** What the core sends for a question: valid for the room contract */
 const askSend = (text?: string) => ({
   type: "send" as const, turn: 1, ...(text ? { text } : {}),
   moment: "base" as const,
@@ -72,7 +72,7 @@ const askSend = (text?: string) => ({
   left: 9,
 });
 
-/** نواة مزيّفة: تحفظ مستمع اللقطة، ويُرسل الاختبار لقطاتها. */
+/** A fake core: it keeps the snapshot listener, and the test sends its snapshots. */
 function fakeSession() {
   const listeners = new Set<(s: SessionSnapshot) => void>();
   const eventListeners = new Set<(e: SessionEvent) => void>();
@@ -121,7 +121,7 @@ function mount(locale: "ar" | "en" = "ar", minutesRemaining: number | null = nul
 }
 
 const playback = { audio: {}, clock: {} } as never;
-/** مقاس الشاشة كما يقرؤه `useArrangement`: `compact` (الافتراضي) و`wide` و`board` (جوال مقلوب أفقيًا). يُبدَّل أثناء الاختبار فيصل الحدث */
+/** The screen size as `useArrangement` reads it: `compact` (the default), `wide` and `board` (a phone flipped to landscape). It is switched during the test so the event arrives */
 function stubViewport(initial: "compact" | "wide" | "board") {
   let current = initial;
   const listeners = new Set<() => void>();
@@ -133,19 +133,19 @@ function stubViewport(initial: "compact" | "wide" | "board") {
   }));
   return { set: (next: typeof initial) => { current = next; act(() => { for (const listener of [...listeners]) listener(); }); } };
 }
-/** زرّ الفهرس: في الشريط السفلي على `compact`، وفي عمود الفهرس على `wide` */
+/** The index button: in the bottom bar on `compact`, and in the index column on `wide` */
 const outlineButton = (locale: "ar" | "en" = "en") => screen.getByRole("button", { name: (locale === "ar" ? ar : en).Session.outline });
 const stageOf = (container: HTMLElement) => container.querySelector('svg[data-tour="stage"]') as SVGSVGElement;
 
-/** ما يشرحه كل موضوع من السلايدات، بمفتاح `درس/موضوع`؛ يُصفَّر قبل كل اختبار */
+/** What each topic explains of the slides, keyed `lesson/topic`; reset before each test */
 const taughtSlides: Record<string, { file: string; pages: number[] }[]> = {};
 const lessonFile = (slug: string, topics: string[]) => ({
   format: 3, lesson: slug, release: `R-${slug}`, title: { ar: `درس ${slug}`, en: `Lesson ${slug}` }, voice_key: "v", stage: "0.3.0", images: [],
   topics: topics.map((t) => ({ slug: t, title: { ar: `موضوع ${t}`, en: `Topic ${t}` }, checkpoint: false, duration_ms: {}, slides: taughtSlides[`${slug}/${t}`] ?? [] })),
 });
-/** فصل من درسين؛ مواضيع الدرس الثاني من `lesson.json` عبر محمِّل إصداره كما تقرؤه النواة */
+/** A chapter of two lessons; the second lesson's topics come from `lesson.json` through its release's loader as the core reads it */
 const loaded = {
-  /* نسبة المسرح من المحرّك نفسه: تُقرأ من وحدته المحمَّلة */
+  /* The stage's aspect ratio from the engine itself: read from its loaded module */
   stage: { STAGE_W: 1000, STAGE_H: 750 },
   chapter: { format: 3, course_id: "calc", chapter_id: "ch_3", lessons: [
     { slug: "one", release: "R-one", title: { ar: "درس one", en: "Lesson one" } },
@@ -169,7 +169,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   cleanup();
-  /* ترك الشاشة يرسل نبضته الأخيرة و`end` بعد دورة: تُنتظر قبل تصفير المحاكيات كي لا تتسرّب إلى الاختبار التالي */
+  /* Leaving the screen sends its last heartbeat and `end` after a tick: it is awaited before the mocks are reset so they do not leak into the next test */
   await new Promise((resolve) => setTimeout(resolve, 5));
   timeClient.heartbeat.mockReset().mockResolvedValue({ kind: "reply", reply: { state: "open", secondsLeft: 1000 } });
   timeClient.end.mockReset().mockResolvedValue(true);
@@ -220,7 +220,7 @@ describe("opening a Session", () => {
     await userEvent.click(await screen.findByRole("button", { name: ar.Session.begin }));
     expect(session.start).toHaveBeenCalledOnce();
 
-    /* حدث نقطة الاستئناف والإيقاع يصلان الخادم */
+    /* The resume-point and pace events reach the server */
     const onEvent = vi.mocked(startPlayback).mock.calls[0][1].onEvent as (e: SessionEvent) => void;
     onEvent({ type: "resume-point", resume: { lesson: "l1", topic: "t1", finished: false } });
     onEvent({ type: "pace", pace: "revision" });
@@ -324,7 +324,7 @@ describe("opening a Session", () => {
       session: { ...opened, resume: { lesson: "one", topic: "y", finished: false }, pace: "revision" },
     });
     const { session, emit } = fakeSession();
-    /* النواة المزيّفة تعيد من لقطتها ما أُعطيته عند الإنشاء، كما تفعل الحقيقية */
+    /* The fake core returns from its snapshot what it was given at creation, as the real one does */
     vi.mocked(startPlayback).mockImplementation(((_loaded: unknown, options: { opened: { pace: SessionSnapshot["pace"]; resume: SessionSnapshot["resume"] } }) => {
       session.snapshot.mockReturnValue(snapshot({ resume: options.opened.resume, pace: options.opened.pace }));
       return session;
@@ -337,7 +337,7 @@ describe("opening a Session", () => {
     await userEvent.click(await screen.findByRole("button", { name: en.Session.continueFrom }));
     expect(session.continue).toHaveBeenCalledOnce();
     expect(screen.queryByRole("button", { name: en.Session.begin })).toBeNull();
-    /* وتيرة الجلسة المخزّنة يقولها زرّ الوتيرة في الشريط */
+    /* The stored session pace is what the pace button in the bar says */
     await userEvent.click(screen.getByRole("button", { name: en.Session.paceNow.replace("{pace}", en.Session.paceOptions.revision) }));
     expect((await screen.findByRole("menuitemradio", { name: "Revision" })).getAttribute("aria-checked")).toBe("true");
   });
@@ -368,7 +368,7 @@ describe("opening a Session", () => {
     emit(snapshot({ phase: "topic", lesson: "one", manifest, topic: "a", pace: "revision", topicPace: "standard", back: { lesson: "one", topic: "a" } }));
 
     await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
-    /* مواضيع الدرس الثاني جُلبت بمحمِّل إصداره، ومواضيع الجاري من اللقطة بلا جلب */
+    /* The second lesson's topics were fetched through its release's loader, and the current one's topics come from the snapshot with no fetch */
     await userEvent.click(await screen.findByRole("button", { name: "Topic y" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const player = (loaded as unknown as { player: { releaseLoader: ReturnType<typeof vi.fn>; loadLesson: ReturnType<typeof vi.fn> } }).player;
@@ -502,7 +502,7 @@ describe("asking by typing", () => {
     });
   });
 
-  /** نواة مفتوحة على موضوع، بنقاش يفتحه `ask()` و`send()` كما تفعل الحقيقية */
+  /** A core open on a topic, with a discussion that `ask()` and `send()` open as the real one does */
   async function openTopic() {
     const fake = fakeSession();
     fake.session.ask.mockImplementation(() => { fake.emit(topicSnapshot({ discussion: { opened: "base", turns: 0 } })); return true; });
@@ -511,8 +511,8 @@ describe("asking by typing", () => {
     await open();
     await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
     fake.emit(topicSnapshot());
-    /* اللوح يُفتح هنا بنقرة على المسرح (سلايد ثم يزول) لا من «اسأل»: «اسأل» يضع التركيز في الصندوق وهذا نيّة تنادي المدرّس،
-       وما تحته من اختبارات يبدأ قبل النيّة. فتح «اسأل» وتركيزه في اختبارات اللوح أدناه. */
+    /* The panel is opened here by a tap on the stage (a slide, then it goes away), not from «اسأل» (Ask): «اسأل» puts focus in the box, and that is an intent that calls the tutor,
+       and the tests below start before the intent. Opening «اسأل» and focusing it are in the panel tests below. */
     fake.emit(topicSnapshot({ chip: { id: "x", chain: ["x"], meaning: "choice", text: "x" } }));
     fake.emit(topicSnapshot());
     await screen.findByRole("region", { name: ar.Session.chat });
@@ -629,7 +629,7 @@ describe("asking by typing", () => {
     const chatBox = () => screen.getByRole("textbox", { name: ar.Session.ask.label }) as HTMLInputElement;
     const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask }) as HTMLButtonElement;
     const sendButton = () => screen.getByRole("button", { name: ar.Session.ask.send }) as HTMLButtonElement;
-    /* حالة «اسأل» في لوح المحادثة ما دام مفتوحًا (يغطّي الشريط على `compact`) */
+    /* The «اسأل» (Ask) status in the chat panel while it is open (it covers the bar on `compact`) */
     const status = () => within(screen.getByRole("region", { name: ar.Session.chat })).getByRole("status");
     const awaitingCheckpoint = {
       phase: "checkpoint", topic: "a", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
@@ -766,7 +766,7 @@ describe("asking by typing", () => {
   });
 
   describe("asking by voice", () => {
-    /** مسار مايك مزيّف يسجّل متى صار حيًّا ومتى أُوقف */
+    /** A fake mic track that records when it became live and when it was stopped */
     const track = { live: false, stopped: false, setLive: vi.fn(async (live: boolean) => { track.live = live; order.push(live ? "mic live" : "mic muted"); }), stop: vi.fn(() => { track.stopped = true; order.push("mic stop"); }) };
     beforeEach(() => {
       track.live = false;
@@ -774,7 +774,7 @@ describe("asking by typing", () => {
       rooms.mic.mockReset().mockImplementation(async () => { order.push("mic captured"); return track; });
     });
     const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask });
-    /** منطقة حالة «اسأل» في لوح المحادثة (للشريط ولغيره مناطق حالة أخرى) */
+    /** The «اسأل» (Ask) status region in the chat panel (the bar and others have other status regions) */
     const status = () => within(screen.getByRole("region", { name: ar.Session.chat })).getByRole("status");
 
     it("captures the mic and calls the tutor inside the press, shows getting ready, and opens the mic only after open", async () => {
@@ -789,7 +789,7 @@ describe("asking by typing", () => {
       expect(screen.getByRole("button", { name: ar.Session.ask.voice.cancel })).toBeTruthy();
       expect(screen.queryByRole("textbox")).toBeNull();
       expect(document.activeElement).toBe(listening);
-      /* مكتوم قبل أن يُنشر، وحيّ بعد `open` فقط */
+      /* Muted before it is published, and live only after `open` */
       expect(order).toEqual(["mic captured", "mic muted", "publish mic", "publish ask", "mic live"]);
       expect(made[0]!.sent).toEqual([{ topic: "ask", message: { type: "open", turn: 1 } }]);
       expect(track.live).toBe(true);
@@ -807,7 +807,7 @@ describe("asking by typing", () => {
       expect(bar().contains(send)).toBe(false);
       expect(bar().contains(cancel)).toBe(false);
       expect(within(panel()).queryByRole("textbox")).toBeNull();
-      /* الشريط باقٍ بأزراره (اسأل، السلايدات) وكهرمانيّ الشاشة الوحيد «أرسل سؤالك» */
+      /* The bar stays with its buttons (Ask, Slides) and the screen's only amber «أرسل سؤالك» (Send your question) */
       expect(within(bar()).getByRole("button", { name: ar.Session.ask.open })).toBeTruthy();
       expect(within(bar()).getByRole("button", { name: ar.Session.slides })).toBeTruthy();
       expect(document.querySelectorAll(".bg-pressable")).toHaveLength(1);
@@ -1004,7 +1004,7 @@ describe("Session time", () => {
       expect(session.reportHeartbeat).toHaveBeenCalledExactlyOnceWith({ state: "open", secondsLeft: 1000 });
       unmount();
       await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
-      /* لا نبضة دورية بعد الإغلاق: ما يلي نبضة الخروج الأخيرة (keepalive) وحدها */
+      /* No periodic heartbeat after closing: only the last exit heartbeat (keepalive) follows */
       const periodic = (timeClient.heartbeat.mock.calls as unknown as [string, number, { keepalive: boolean }][]).filter((call) => !call[2].keepalive);
       expect(periodic).toHaveLength(1);
     } finally {
@@ -1015,7 +1015,7 @@ describe("Session time", () => {
   it("saves the end's Resume point and ends the Session with the core's reason, and shows the ended state with the way back", async () => {
     const { emit } = await mountPlaying(3);
     const resume = { lesson: "l1", topic: "t2", finished: false };
-    /* مثل النواة الحقيقية: `ended` يُوضع قبل أن يصدر حدث `end` */
+    /* Like the real core: `ended` is set before the `end` event is emitted */
     emit(snapshot({ phase: "time-up", ended: "time_up", secondsLeft: 0 }));
     act(() => onEvent()({ type: "end", reason: "time_up", resume }));
 
@@ -1085,7 +1085,7 @@ describe("Session time", () => {
   it("shows the time left in whole minutes from the start of the Session, rounding up, and nothing once it is zero", async () => {
     const { emit } = await mountPlaying();
     emit(snapshot({ secondsLeft: 900 }));
-    /* الرقم في وسم بارز داخل الجملة: الشريط العلوي يحمل الصيغتين القصيرة والطويلة وCSS يُظهر إحداهما */
+    /* The number in a prominent tag inside the sentence: the top bar carries the short and long forms and CSS shows one of them */
     expect(screen.getAllByText("15 دقيقةً").length).toBeGreaterThan(0);
     emit(snapshot({ secondsLeft: 61 }));
     expect(screen.getAllByText("دقيقتين").length).toBeGreaterThan(0);
@@ -1114,7 +1114,7 @@ describe("outcomes that are not a Session", () => {
 
   it("shows the used-up state straight from a refusal, with the current usage, even when the page thought the start was fine", async () => {
     vi.mocked(openSession).mockResolvedValue({ kind: "used-up" });
-    /* 3450 ثانية من 3600: الصفحة (قراءتها قديمة) رأت البدء متاحًا، والخادم يرفض لأن الباقي دون الحدّ الأدنى للبدء */
+    /* 3450 seconds of 3600: the page (its read is stale) saw starting as available, and the server refuses because what remains is below the minimum to start */
     vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify(allowance({ sessions: 4, seconds: 3450 })), { status: 200 }));
     mount();
     await open();
@@ -1200,7 +1200,7 @@ describe("outcomes that are not a Session", () => {
     await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
     await waitFor(() => expect(openSession).toHaveBeenCalledOnce());
     expect(vi.mocked(openSession).mock.calls[0]![0]).toMatchObject({ language: "Arabic" });
-    /* ما فُرض على هذا الفصل لا يمسّ ما اختاره الطالب */
+    /* What is imposed on this chapter does not touch what the student chose */
     expect(localStorage.getItem("becan:explanation-language")).toBe("English");
   });
 
@@ -1252,7 +1252,7 @@ describe("outcomes that are not a Session", () => {
   });
 });
 
-/** `requestIdleCallback` يدويّ: ما سُجّل لا يجري حتى يقول الاختبار إن المتصفح فرغ */
+/** A manual `requestIdleCallback`: what is registered does not run until the test says the browser is idle */
 function stubIdle() {
   const queue = new Map<number, () => void>();
   let next = 0;
@@ -1344,8 +1344,8 @@ describe("warming before the click", () => {
   });
 });
 
-/* ما تتشاركه الشاشة والملفات: `createChapterFiles` الحقيقية خلف `warmChapterFiles` و`loadChapterFiles` (لا محاكاتهما)، ومسرح مزيّف بوعد
-   يتحكّم فيه الاختبار، و`loadChapter` الحقيقية على جلب يحترم إشارة الإلغاء. `POST /sessions` هو `openSession`، يُسجَّل ترتيبه. */
+/* What the screen and the files share: the real `createChapterFiles` behind `warmChapterFiles` and `loadChapterFiles` (not mocked), a fake stage with a promise
+   the test controls, and the real `loadChapter` over a fetch that honors the abort signal. `POST /sessions` is `openSession`, and its order is recorded. */
 describe("what the warm and the click share, with the real files", () => {
   afterEach(() => { vi.useRealTimers(); setSaveData(undefined); vi.mocked(startPlayback).mockReset(); });
   const chapterJson = { format: 3, course_id: "calc", chapter_id: "ch_3", lessons: [] };
@@ -1650,7 +1650,7 @@ describe("when opening stalls or fails", () => {
 });
 
 describe("the cut bar when the network returns", () => {
-  /* ما تبقّى من `mockReturnValueOnce` يتسرّب إلى الاختبار التالي */
+  /* What remains of `mockReturnValueOnce` leaks into the next test */
   afterEach(() => { vi.mocked(startPlayback).mockReset(); });
   async function cutSession() {
     const first = fakeSession(), second = fakeSession();
@@ -1809,17 +1809,17 @@ describe("the classic layout around the Stage", () => {
     expect((await screen.findByTestId("slides-pdf")).textContent).toBe("/cdn/courses/calc/ch_3/base/sources/revenue.pdf#3");
     emit(inTopic({ slide: { file: "revenue.pdf", page: 7 } }));
     expect(screen.getByTestId("slides-pdf").textContent).toBe("/cdn/courses/calc/ch_3/base/sources/revenue.pdf#7");
-    /* قفزة تحمّل درسها: لا وميض لرسالة «لا سلايدات» */
+    /* A jump loads its lesson: no flash of the «لا سلايدات» (No slides) message */
     emit(inTopic({ loading: true, slide: null }));
     expect(screen.getByTestId("slides-pdf").textContent).toBe("/cdn/courses/calc/ch_3/base/sources/revenue.pdf#7");
-    /* موضوع بلا مصدر: الرسالة الهادئة */
+    /* A topic with no source: the quiet message */
     emit(inTopic({ slide: null }));
     expect(screen.queryByTestId("slides-pdf")).toBeNull();
     expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
   });
 
   describe("Explain slide", () => {
-    /* درس one (الجاري) يشرح a الصفحتين 1–2 وb الصفحة 3، ودرس two (يُجلب) يشرح x الصفحتين 3–4 */
+    /* Lesson one (current) explains pages 1–2 for a and page 3 for b, and lesson two (fetched) explains pages 3–4 for x */
     const deck = (...pages: number[]) => [{ file: "revenue.pdf", pages }];
     beforeEach(() => {
       taughtSlides["one/a"] = deck(1, 2);
@@ -1838,7 +1838,7 @@ describe("the classic layout around the Stage", () => {
       const { emit } = await playing();
       emit(slideOn(3));
       await screen.findByTestId("slides-pdf");
-      /* مواضيع الدرس الثاني لم تصل بعد: لا زرّ ولو كان الموضوع الأول في الدرس الجاري */
+      /* The second lesson's topics have not arrived yet: no button even if the first topic is in the current lesson */
       expect(screen.queryByTestId("explain-3")).toBeNull();
       await act(async () => { arrive(); });
       expect((await screen.findByTestId("explain-3")).textContent).toBe("one/b/Topic b");
@@ -1897,13 +1897,13 @@ describe("the classic layout around the Stage", () => {
     const panel = screen.getByRole("region", { name: en.Session.chat });
     const box = within(panel).getByRole("textbox", { name: en.Session.ask.label });
     expect(document.activeElement).toBe(box);
-    /* التركيز على الصندوق هو النيّة الوحيدة: يوقف الشرح ويجهّز المدرّس */
+    /* Focus on the box is the only intent: it pauses the explanation and readies the tutor */
     expect(session.ask).toHaveBeenCalledOnce();
     await waitFor(() => expect(tutor.dispatch).toHaveBeenCalledOnce());
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
     expect(document.activeElement).toBe(chat);
-    /* المحادثة منطقة حيّة دائمة ولو طُوي لوحها */
+    /* The chat is a permanent live region even if its panel is folded */
     expect(screen.getByRole("log", { name: en.Session.ask.transcript })).toBeTruthy();
   });
 
@@ -1941,7 +1941,7 @@ describe("the classic layout around the Stage", () => {
     const panel = await screen.findByRole("region", { name: en.Session.chat });
     expect(within(panel).getByText("Accrual basis")).toBeTruthy();
     expect(screen.getByRole("button", { name: en.Session.ask.open }).getAttribute("aria-pressed")).toBe("true");
-    /* «كمّل»: انتهى النقاش فينطوي اللوح */
+    /* «كمّل» (Continue): the discussion ended so the panel folds */
     emit(inTopic({ discussion: null, chip: null }));
     expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
     expect(screen.getByRole("button", { name: en.Session.ask.open }).getAttribute("aria-pressed")).toBe("false");
@@ -1958,7 +1958,7 @@ describe("the classic layout around the Stage", () => {
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("region", { name: en.Session.chat })).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.ask.open }));
-    /* سلايد لا يُرى لا يُرسل مع سؤال بالصوت لاحق */
+    /* A slide that is not visible is not sent with a later voice question */
     expect(session.removeChip).toHaveBeenCalledOnce();
   });
 
@@ -1994,7 +1994,7 @@ describe("the classic layout around the Stage", () => {
     expect(screen.getByText(en.Session.Slides.none).closest("[inert]")).toBeNull();
     await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
     expect(screen.getByRole("region", { name: en.Session.chat })).toBeTruthy();
-    /* ما تحت السبورة خارج التركيز وشجرة الوصول ما دامت الورقة تغطّيه */
+    /* What is under the board is out of focus and the accessibility tree while the sheet covers it */
     expect(screen.getByText(en.Session.Slides.none).closest("[inert]")).not.toBeNull();
     expect(screen.getByRole("group", { name: en.Session.controls }).closest("[inert]")).not.toBeNull();
     await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
@@ -2163,7 +2163,7 @@ describe("the classic layout around the Stage", () => {
     const main = view.container.querySelector("main")!;
     expect(main.hasAttribute("dir")).toBe(false);
     for (const element of main.querySelectorAll("div, aside, nav, section")) expect(element.hasAttribute("dir")).toBe(false);
-    /* العمود أولًا في الشجرة فيقع على حافة البداية، ثم المسرح، ثم السلايدات */
+    /* The column is first in the tree so it falls on the start edge, then the stage, then the slides */
     const order = [screen.getByRole("navigation", { name: t.outlineList }), view.container.querySelector("svg[data-tour='stage']")!, screen.getByText(t.Slides.none)];
     expect(order[0]!.compareDocumentPosition(order[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(order[1]!.compareDocumentPosition(order[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

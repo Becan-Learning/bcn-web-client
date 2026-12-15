@@ -23,7 +23,7 @@ import {
   type SessionTools,
 } from "./session-controls";
 
-/* نموذج الشريط (`useSituation`) والأجزاء المشتركة بين ترتيباته. الشريط نفسه في كل ترتيب: `controls-bar.test.tsx`. */
+/* The bar's model (`useSituation`) and the parts shared by its arrangements. The bar itself in every arrangement: `controls-bar.test.tsx`. */
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -119,7 +119,7 @@ describe("useSituation: the ends of a lesson and the chapter", () => {
     const english = situationOf(snapshot({ phase: "lesson-end", next }), {}, "en").situation;
     expect(english.buttons).toHaveLength(1);
     expect(english.buttons[0]).toMatchObject({ key: "next", tone: "main", label: "Next lesson: Second lesson", text: en.Session.short.nextLesson });
-    /* لغة الواجهة إنجليزية والشرح بالعربية: عنوان الدرس بلغة الشرح */
+    /* The interface language is English and the explanation is in Arabic: the lesson title is in the Explanation language */
     const mixed = situationOf(snapshot({ phase: "lesson-end", next }), { lang: "ar" }, "en").situation;
     expect(mixed.buttons[0]!.label).toBe("Next lesson: الدرس الثاني");
   });
@@ -226,7 +226,7 @@ describe("useSituation: the Checkpoint", () => {
     const answered = snapshot({ phase: "checkpoint", playback: playback({ phase: "checkpoint", checkpoint: checkpointView({ awaiting: false }) }) });
     expect(situationOf(answered).situation.checkpoint).toBeNull();
     expect(keys(situationOf(answered).situation.buttons)).toEqual([]);
-    /* مرحلة غير مرحلة السؤال لا تعرضه ولو بقي في اللقطة */
+    /* A phase other than the question's does not show it, even if it stays in the snapshot */
     const other = snapshot({ phase: "topic", playback: playback({ checkpoint: checkpointView() }) });
     expect(situationOf(other).situation.checkpoint).toBeNull();
   });

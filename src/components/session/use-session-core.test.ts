@@ -7,7 +7,7 @@ import { inLesson, playback } from "@/lib/session/fixtures/snapshot-fixture";
 import { startPlayback } from "./play-session";
 import { startSessionCore, useSessionCore, type CoreListeners, type CoreSetup } from "./use-session-core";
 
-/* النواة وما يُنشأ معها ويُتلف معها، بلا الشاشة: ترتيب الإنشاء والإتلاف، وما يصل الشاشة من اللقطات، وما يبقى بعد «حاول مرة ثانية». */
+/* The core and what is created and destroyed with it, without the screen: the order of creation and destruction, what reaches the screen from the snapshots, and what stays after "حاول مرة ثانية" (Try again). */
 
 const log = vi.hoisted(() => ({ calls: [] as string[] }));
 vi.mock("./play-session", () => ({ startPlayback: vi.fn() }));
@@ -29,7 +29,7 @@ vi.mock("@/lib/session/ask-flow", () => ({
   createAskFlow: vi.fn(() => (log.calls.push("flow"), { dispose: () => log.calls.push("flow.dispose"), subscribe: () => () => {}, state: () => askState })),
 }));
 
-/** نواة مزيّفة تسجّل ما يُطلب منها، ويُرسل الاختبار لقطاتها */
+/** A fake core that records what is asked of it, and the test sends its snapshots */
 function fakeSession() {
   const listeners = new Set<(s: SessionSnapshot) => void>();
   let current = inLesson();

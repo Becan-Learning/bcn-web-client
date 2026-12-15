@@ -8,8 +8,8 @@ import { toPlanView, type PlanView } from "./view";
 
 export type PlansResult = { ok: true; plans: PlanView[] } | { ok: false };
 
-/* الباقات المعروضة بترتيب العرض — عامّة ومخزّنة خمس دقائق كالكتالوج.
-   الفشل لا يرمي: الصفحة تقرّر ما تعرضه (إخفاء القسم أو حالة خطأ). */
+/* The plans shown, in display order: public and cached for five minutes like the catalog.
+   A failure does not throw: the page decides what to show (hide the section or an error state). */
 export async function getPlans(): Promise<PlansResult> {
   try {
     const response = await fetch(`${backendUrl()}/api/v1/plans`, { next: { revalidate: 300 } });
@@ -31,8 +31,8 @@ export async function getPlans(): Promise<PlansResult> {
 
 export type Viewer = { signedIn: boolean; planId: string | null };
 
-/* من يرى الصفحة: الزائر بلا كوكي لا يستدعي الخادم أصلًا. وفشل قراءة
-   الحدود لا يُسقط الصفحة، فقط لا تُوسَم باقته الحالية. */
+/* Who is viewing the page: a visitor with no cookie does not call the server at all. A failure to read the
+   limits does not bring the page down; their current plan just is not marked. */
 export async function getViewer(): Promise<Viewer> {
   if (!(await requestHasSessionCookie())) return { signedIn: false, planId: null };
   const allowance = await getAllowance();

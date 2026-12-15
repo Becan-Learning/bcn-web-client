@@ -4,7 +4,7 @@ import { createSessionTime, HEARTBEAT_MS, MAX_COUNTED_SECONDS } from "./session-
 import { createSessionTimeClient, type HeartbeatResult, type SessionTimeClient } from "./session-time-client";
 import { TIMEOUTS_MS } from "./timeouts";
 
-/* النواة مزيّفة: ثواني تُعدّ يدويًا، وتقرّر هي (لا التطبيق) ما يحدث لردّ الخادم. */
+/* The core is faked: seconds are counted by hand, and it (not the app) decides what happens to the server's reply. */
 function fakeCore(counted = 0) {
   const state = { counted, ended: null as string | null };
   const core = {
@@ -71,7 +71,7 @@ describe("the heartbeat", () => {
     await tick();
     expect(client.heartbeat).toHaveBeenCalledTimes(1);
 
-    /* StrictMode: إلغاء تركيب فإعادة تركيب فوريان لا ينهيان الحصة */
+    /* StrictMode: an immediate unmount then remount does not end the session */
     time.release();
     time.start();
     await tick(0);
@@ -82,7 +82,7 @@ describe("the heartbeat", () => {
     time.release();
     await tick(0);
     await tick(10 * HEARTBEAT_MS);
-    /* لا نبض بعد الإغلاق، سوى الأخيرة قبل `end` */
+    /* No heartbeat after closing, except the last one before `end` */
     expect(client.end).toHaveBeenCalledExactlyOnceWith("s1", "student");
     expect(client.heartbeat).toHaveBeenCalledTimes(3);
   });

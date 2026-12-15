@@ -1,11 +1,11 @@
-/* أصل شبكة المحتوى (Bunny pull zone) — محتوى القاعدة: `courses/{course}/{chapter}/base/…`.
+/* Content network origin (Bunny pull zone) — Base content: `courses/{course}/{chapter}/base/…`.
 
-   الخادم وحده يقرؤه ولا `NEXT_PUBLIC_`: `next.config.ts` يبني منه إعادة الكتابة `/cdn/*`، والصفحة تمرّره إلى الجلسة
-   لروابط الصوت والصور ولفحص `chapter.json`. **إعادة الكتابة تُثبَّت عند البناء** (تغيير `CONTENT_CDN_URL` يحتاج بناءً جديدًا
-   لتتبعه ملفات JSON)، أما أصل الصوت والصور والفحص ووضع `CONTENT_CDN_DIRECT` فتُقرأ وقت التشغيل.
-   بلا ملفات من المشروع هنا كي يستورده `next.config.ts` بمسار نسبي. */
+   Only the server reads it, and not as `NEXT_PUBLIC_`: `next.config.ts` builds the `/cdn/*` rewrite from it, and the page passes it to the session
+   for audio and image URLs and for probing `chapter.json`. **The rewrite is fixed at build time** (changing `CONTENT_CDN_URL` needs a new build
+   for the JSON files to follow it), while the audio and image origin, the probe and the `CONTENT_CDN_DIRECT` mode are read at run time.
+   No project files are imported here so that `next.config.ts` can import it by a relative path. */
 
-/** شبكة الاختبار — تُستعمل في التطوير فقط حين لا يُضبط المتغير. */
+/** The test network — used in development only, when the variable is not set. */
 export const DEV_CONTENT_CDN = "https://bcn-test.b-cdn.net";
 
 export function contentCdnUrl(env: Record<string, string | undefined> = process.env): string {
@@ -15,7 +15,7 @@ export function contentCdnUrl(env: Record<string, string | undefined> = process.
   return DEV_CONTENT_CDN;
 }
 
-/** `CONTENT_CDN_DIRECT=1` (وقت التشغيل): المتصفح يجلب ملفات JSON من الشبكة مباشرةً حين ترسل رأس CORS لها، فلا تُستعمل `/cdn/*`. */
+/** `CONTENT_CDN_DIRECT=1` (run time): the browser fetches JSON files from the network directly when it sends a CORS header for them, so `/cdn/*` is not used. */
 export function contentCdnDirect(env: Record<string, string | undefined> = process.env): boolean {
   return env.CONTENT_CDN_DIRECT?.trim() === "1";
 }

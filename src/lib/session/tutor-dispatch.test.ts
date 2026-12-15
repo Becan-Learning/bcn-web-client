@@ -12,7 +12,7 @@ describe("callTutor", () => {
       method: "POST",
       cache: "no-store",
     }));
-    /* لغة الحصة ووتائرها يحفظهما الخادم حين تُفتح: لا جسم ولا ترويسة نوع محتوى */
+    /* The session's language and Paces are kept by the server when it opens: no body and no content-type header */
     const init = (fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1];
     expect(init).not.toHaveProperty("body");
     expect(init.headers).toBeUndefined();

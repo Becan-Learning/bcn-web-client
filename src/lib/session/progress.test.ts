@@ -77,7 +77,7 @@ describe("events that are not progress", () => {
 
 describe("a write that hangs", () => {
   afterEach(() => { vi.useRealTimers(); });
-  /** يعلق حتى تُلغى إشارته */
+  /** Hangs until its signal is aborted */
   const stalls = (init?: RequestInit) => new Promise<Response>((_, reject) => {
     init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
   });

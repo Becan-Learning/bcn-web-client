@@ -6,46 +6,46 @@ import type { LinkFailure, TutorLink } from "./tutor-link";
 import { TutorLinkError } from "./tutor-link";
 import { MicError, type MicFailure } from "./tutor-room";
 
-/* «اسأل» بالكتابة (W4) وبالصوت (W6): ما بين صندوق الكتابة ونواة الجلسة ورابط المدرّس. إطار فقط بلا React، فيُختبر بنواة ورابط مزيّفين.
+/* «اسأل» (Ask) by typing (W4) and by voice (W6): what sits between the text box, the session core and the tutor link. A frame only, with no React, so it is tested with a fake core and link.
 
-   - `focus()` — نيّة الطالب: النواة توقف الشرح وتفتح نقاشًا (ADR 0009) ونطلب الوكيل. النقر على المسرح وحده لا يصل إلى هنا.
-   - `send(text)` — يشغَّل الإقرار فورًا (وصوت الوكيل مكتوم حتى ينتهي فلا يتداخلان)، ثم تنشر الرسالة التي تبنيها النواة
-     (`session.send`) على الموضوع `ask` بعد التحقق من عقد الغرفة، وبعد وصول الوكيل (يستدعيه الإرسال إن لم يكن حاضرًا: خمل
-     بعد 60 ثانية أو لم يُركَّز الصندوق قط). سؤال بلا ردّ (`answer_started` أو `refused` أو `control`) خلال 20 ثانية يُعلَّم
-     فاشلًا بزرّ إعادة. الإعادة تنشر الرسالة نفسها (السؤال نفسه) ولا تستدعي `session.send` ثانية ولا تعيد الإقرار.
-     سلايد بلا كلمات تسأل «اشرح لي هذا» بلغة الحصة.
-   - `listen()` — اسأل بالصوت (W6): النواة توقف الشرح وتفتح السؤال (`session.open()`)، ويُكتم صوت الوكيل في الحال (العامل
-     يقطع إجابته عند `open`؛ ما رُسم يبقى)، ثم `prepareMic()` (الإذن والمدرّس معًا) وتنشر `open` ثم يُفتح المايك. **المايك حيّ
-     بين `open` و`send` أو `cancel` فقط.** `sendVoice()` يكتم المايك، يشغّل الإقرار، وينشر `send` بلا نص (النواة تبنيه) ثم يوقف
-     الالتقاط؛ `cancelVoice()` يوقفه وينشر `cancel`. الكلام بلا نصّ حتى يصل `heard` فيظهر نصّه سؤالًا للطالب. لا إعادة
-     لسؤال منطوق (العامل رمى تسجيله): يضغط الطالب «اسأل» ثانية. سقف الطول 110 ثوانٍ فيُرسل وحده (العامل يحتفظ بـ120).
-   - الوارد: `tutor` إلى `session.tutor()` و`stage` إلى `session.liveOp()`، وما تصدره النواة بنفسها (إلغاء سؤال مسموع، تقرير
-     التخطيط) يُنشر على موضوعه.
-   - السقف (W8): `blocked` في الحالة. من `liveAnswersLeft === 0` في لقطة النواة (تحدّثه `answer_started.left` ورفض
-     `live_answers_used_up`) أو من رفض `grant_spent`/`session_closed` (يبقى لآخر الحصة). عندها `focus` و`send` و`listen` لا
-     تفعل شيئًا، وسؤال منطوق جارٍ يُلغى؛ والمحادثة الجارية وزرّ «كمّل» وبقية الشاشة كما هي.
-   - المحادثة التي يعرضها الصندوق (سؤال، نصّ الإجابة، علامة المقاطعة، الرفض) تحفظها هذه الوحدة لنقاش واحد؛ بانتهاء النقاش
-     (كمّل، قفزة، نهاية الحصة) تُفرَّغ ويُكتم صوت الوكيل. */
+   - `focus()` — the student's intent: the core pauses the explanation and opens a discussion (ADR 0009) and we request the agent. Clicking the stage alone does not reach here.
+   - `send(text)` — the acknowledgement plays at once (and the agent's voice is muted until it ends so they do not overlap), then the message the core builds
+     (`session.send`) is published on the `ask` topic after checking the room contract, and after the agent arrives (sending calls for it if it is not present: it went idle
+     after 60 seconds or the box was never focused). A question with no reply (`answer_started`, `refused` or `control`) within 20 seconds is marked
+     failed with a retry button. A retry publishes the same message (the same question) and does not call `session.send` again nor repeat the acknowledgement.
+     A slide with no words asks «اشرح لي هذا» (Explain this to me) in the session language.
+   - `listen()` — ask by voice (W6): the core pauses the explanation and opens the question (`session.open()`), and the agent's voice is muted at once (the worker
+     cuts its answer at `open`; what was drawn stays), then `prepareMic()` (permission and the tutor together) and `open` is published and then the mic opens. **The mic is live
+     only between `open` and `send` or `cancel`.** `sendVoice()` mutes the mic, plays the acknowledgement, and publishes `send` with no text (the core builds it) then stops
+     the capture; `cancelVoice()` stops it and publishes `cancel`. The speech has no text until `heard` arrives, and then its text appears as the student's question. No retry
+     for a spoken question (the worker threw its recording away): the student presses «اسأل» again. The length cap is 110 seconds, after which it is sent on its own (the worker keeps 120).
+   - Incoming: `tutor` goes to `session.tutor()` and `stage` to `session.liveOp()`, and what the core emits itself (cancelling a heard question, the layout
+     report) is published on its topic.
+   - The cap (W8): `blocked` in the state. From `liveAnswersLeft === 0` in the core snapshot (updated by `answer_started.left` and the
+     `live_answers_used_up` rejection) or from a `grant_spent`/`session_closed` rejection (it stays to the end of the session). Then `focus`, `send` and `listen` do
+     nothing, and a running spoken question is cancelled; the current conversation, the «كمّل» (Continue) button and the rest of the screen stay as they are.
+   - The conversation the box shows (a question, the answer text, the interruption mark, the rejection) is kept by this unit for one discussion; when the discussion ends
+     (continue, a jump, the end of the session) it is cleared and the agent's voice is muted. */
 
 export type TurnState = "waiting" | "answering" | "answered" | "handled" | "refused" | "failed";
 
 export type TurnFailure = LinkFailure | "no-reply";
 
-/** ما فعله أمر الباب الأمامي (W7)، كما يُقال للطالب في المحادثة. يُحفظ كاملًا لحظة وصول الأمر (عنوان القفزة ومصير الوتيرة)
-    فلا يتغيّر سطرٌ قديم بما يأتي بعده من تنقّل. */
+/** What the front door's command did, as it is told to the student in the conversation. It is kept complete at the moment the command arrives (the jump's title and the Pace's outcome)
+    so an old line does not change with the navigation that comes after it. */
 export type ControlSummary =
-  /** `place`: عنوان الهدف بلغة الشرح كما كان عند وصول الأمر، أو null إن لم يُعرف */
+  /** `place`: the target's title in the explanation language as it was when the command arrived, or null if it was not known */
   | { action: "jump"; place: string | null }
   | { action: "repeat_topic" }
   | { action: "resume" }
   | { action: "pause" }
-  /** `unchanged`: وتيرة الجلسة بعد الأمر هي التي قبله (طُلبت الوتيرة التي هي عليها أصلًا) */
+  /** `unchanged`: the session's Pace after the command is the one before it (the Pace requested was already the current one) */
   | { action: "set_pace"; pace: Pace; unchanged: boolean }
   | { action: "end_session" }
   | { action: "unsupported"; what: "speed" | "language" | "other" };
 
-/** `paceBefore`: وتيرة الجلسة قبل أن تنفّذ النواة الأمر؛ `place`: يحلّ عنوان هدف القفزة. الوتيرة تُقرأ مما فعلته النواة
-    (`paceAfter`) لا من قاعدة تكرّر قاعدتها. */
+/** `paceBefore`: the session's Pace before the core carries out the command; `place`: resolves the jump target's title. The Pace is read from what the core did
+    (`paceAfter`), not from a rule that duplicates its rule. */
 export function summarizeControl(
   control: Control,
   state: { paceBefore: Pace; paceAfter: Pace },
@@ -68,35 +68,35 @@ export function summarizeControl(
 
 export type ChatTurn = {
   turn: number;
-  /** ما كتبه الطالب، أو نصّ كلامه (`heard`)؛ فارغ لسؤال منطوق لم يصل نصّه بعد */
+  /** What the student wrote, or the text of their speech (`heard`); empty for a spoken question whose text has not arrived yet */
   text: string;
-  /** سؤال منطوق */
+  /** A spoken question */
   spoken: boolean;
   chip: Chip | null;
   state: TurnState;
-  /** نصّ الإجابة كما سمعه الطالب (`answer_ended`) */
+  /** The answer text as the student heard it (`answer_ended`) */
   answer: string | null;
   interrupted: boolean;
   refusal: Refused["reason"] | null;
   failure: TurnFailure | null;
-  /** أمر نفّذه المدرّس بدل أن يجيب (`control`)؛ السؤال حينها بلا إجابة منطوقة */
+  /** A command the tutor carried out instead of answering (`control`); the question then has no spoken answer */
   control: ControlSummary | null;
-  /** عندنا الرسالة المبنية لإعادة نشرها (ما خالف العقد لا رسالة له) */
+  /** We have the built message so it can be republished (what violated the contract has no message) */
   retryable: boolean;
 };
 
-/** `not-ready`: النواة لا تقبل السؤال الآن (قبل التحية) */
+/** `not-ready`: the core does not accept the question now (before the greeting) */
 export type VoiceFailure = MicFailure | LinkFailure | "not-ready";
 
-/** السؤال المنطوق: `getting-ready` (الإذن والمدرّس، المايك مكتوم) ثم `listening` (المايك حيّ) */
+/** The spoken question: `getting-ready` (permission and the tutor, the mic muted) then `listening` (the mic live) */
 export type VoiceState =
   | { phase: "idle" }
   | { phase: "getting-ready" }
   | { phase: "listening" }
   | { phase: "failed"; failure: VoiceFailure };
 
-/** لماذا لا سؤال بعد الآن (W8): سقف الإجابات الحيّة (من العدّ أو من رفض العامل)، أو رفض العامل لوقت الحصة (`grant_spent`) أو
-    لإغلاقها (`session_closed`). نهاية الحصة نفسها تعرضها W3 من النبضة؛ هنا يُعطَّل السؤال وحده ولا تُنهى الحصة. */
+/** Why there is no question from now on (W8): the live-answer cap (from the count or from the worker's rejection), or the worker's rejection for the session's time (`grant_spent`) or
+    for its closing (`session_closed`). The end of the session itself is shown by W3 from the heartbeat; here only the question is disabled and the session is not ended. */
 export type AskBlock = Exclude<Refused["reason"], "unavailable">;
 
 export type AskState = { turns: ChatTurn[]; voice: VoiceState; blocked: AskBlock | null };
@@ -104,21 +104,21 @@ export type AskState = { turns: ChatTurn[]; voice: VoiceState; blocked: AskBlock
 export type AskFlow = {
   state(): AskState;
   subscribe(listener: () => void): () => void;
-  /** نيّة: تركيز صندوق الكتابة. يوقف الشرح ويفتح نقاشًا ويطلب الوكيل. */
+  /** Intent: focusing the text box. Pauses the explanation, opens a discussion and requests the agent. */
   focus(): void;
-  /** ينزع السلايد من السؤال الذي يُكتب */
+  /** Removes the slide from the question being written */
   removeChip(): boolean;
-  /** الطالب يكتب: النواة تعدّه نشاطًا (الخمول لا يُنهي حصة فيها كتابة) */
+  /** The student is typing: the core counts it as activity (idleness does not end a session in which someone is typing) */
   typing(): void;
-  /** يرسل سؤالًا (أو السلايد وحده). false إن لم يكن ما يُرسل أو لم تقبل النواة. */
+  /** Sends a question (or the slide alone). false if there is nothing to send or the core did not accept. */
   send(text: string): boolean;
-  /** اسأل بالصوت: يوقف الشرح ويفتح المايك للسؤال. لا شيء إن كان سؤال منطوق جاريًا. */
+  /** Ask by voice: pauses the explanation and opens the mic for the question. Nothing if a spoken question is running. */
   listen(): void;
-  /** أرسل السؤال المنطوق: يكتم المايك ويشغّل الإقرار وينشر `send`. false إن لم يكن المايك حيًّا. */
+  /** Send the spoken question: mutes the mic, plays the acknowledgement and publishes `send`. false if the mic was not live. */
   sendVoice(): boolean;
-  /** ألغِ السؤال المنطوق (في التجهيز أو الإصغاء): يوقف المايك وينشر `cancel` */
+  /** Cancel the spoken question (while preparing or listening): stops the mic and publishes `cancel` */
   cancelVoice(): void;
-  /** يعيد نشر الرسالة نفسها لسؤال فشل وصوله أو بلا ردّ، أو رُفض بـ`unavailable` */
+  /** Republishes the same message for a question that failed to arrive or got no reply, or was rejected with `unavailable` */
   retry(turn: number): boolean;
   dispose(): void;
 };
@@ -129,13 +129,13 @@ export type AskFlowOptions = {
   contract: RoomContract;
   ack: AckPlayer;
   lang: Lang;
-  /** سؤال السلايد بلا كلمات، بلغة الحصة */
+  /** The slide-without-words question, in the session language */
   explainThis: Record<Lang, string>;
-  /** عنوان الدرس أو الموضوع الذي تقفز إليه القفزة، بلغة الشرح (للسطر الذي يُقال في المحادثة)؛ null إن لم يُعرف */
+  /** The title of the lesson or topic a jump goes to, in the explanation language (for the line said in the conversation); null if not known */
   placeOf?: (lesson: string, topic: string | null) => string | null;
-  /** أطول انتظار لأول ردّ من الوكيل بعد النشر (افتراضيًا 20 ثانية) */
+  /** The longest wait for the agent's first reply after publishing (20 seconds by default) */
   replyTimeoutMs?: number;
-  /** أطول إصغاء قبل أن يُرسل السؤال المنطوق وحده (افتراضيًا 110 ثوانٍ) */
+  /** The longest listening before the spoken question is sent on its own (110 seconds by default) */
   listenCapMs?: number;
 };
 
@@ -144,25 +144,25 @@ const IDLE: VoiceState = { phase: "idle" };
 export function createAskFlow({ session, link, contract, ack, lang, explainThis, placeOf, replyTimeoutMs = 20_000, listenCapMs = 110_000 }: AskFlowOptions): AskFlow {
   let turns: ChatTurn[] = [];
   let voice: VoiceState = IDLE;
-  /** يزيد مع كل بدء أو إنهاء لسؤال منطوق: ما تأخّر من تجهيز قديم لا يفتح المايك */
+  /** Increases with every start or end of a spoken question: whatever arrives late from an old preparation does not open the mic */
   let voiceRun = 0;
   let voiceTurn: number | null = null;
-  /** نُشر `open` للدور الجاري أو بدأ نشره: وإلا فلا عامل يحتاج `cancel` */
+  /** `open` was published for the current turn or its publishing began: otherwise no worker needs a `cancel` */
   let openAttempted = false;
   let capTimer: ReturnType<typeof setTimeout> | undefined;
-  /** رفض العامل لوقت الحصة أو إغلاقها: لا سؤال بعده */
+  /** The worker's rejection for the session's time or its closing: no question after it */
   let refusedBy: Exclude<AskBlock, "live_answers_used_up"> | null = null;
   const blockedNow = (): AskBlock | null => refusedBy ?? (session.snapshot().liveAnswersLeft === 0 ? "live_answers_used_up" : null);
   let lastBlocked = blockedNow();
   let state: AskState = { turns, voice, blocked: lastBlocked };
   const listeners = new Set<() => void>();
-  /** `answer_started` يربط معرّف الإجابة بالسؤال، و`answer_ended` لا يحمل غيره */
+  /** `answer_started` links the answer id to the question, and `answer_ended` carries nothing else */
   const answers = new Map<string, number>();
   let disposed = false;
-  /** الرسائل المبنية بحسب السؤال، للإعادة */
+  /** The built messages by question, for retry */
   const built = new Map<number, ReturnType<RoomContract["ask"]>>();
   const replyTimers = new Map<number, ReturnType<typeof setTimeout>>();
-  /** يزيد كلما انتهى نقاش: ما بدأ في نقاش سابق لا يعيد الصوت */
+  /** Increases whenever a discussion ends: whatever started in an earlier discussion does not bring the sound back */
   let epoch = 0;
 
   const publish = () => {
@@ -196,7 +196,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
 
   const post = async (message: ReturnType<RoomContract["ask"]>, turn: number) => {
     try {
-      /* متزامن حتى هنا (نحن داخل ضغطة الطالب): الصوت يُفتح في `ensure()` قبل أي انتظار */
+      /* Synchronous up to here (we are inside the student's press): the audio is opened in `ensure()` before any waiting */
       await link.ensure();
       await link.publish("ask", message);
       if (!disposed) startReplyTimer(turn);
@@ -207,8 +207,8 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
     }
   };
 
-  /** الإقرار فورًا في ضغطة الإرسال، وصوت الوكيل مكتوم حتى ينتهي كي لا يتداخلا، ثم يُرفع الكتم إلا إن انتهى النقاش
-      أو بدأ سؤال منطوق جديد في الأثناء */
+  /** The acknowledgement at once in the press of send, and the agent's voice muted until it ends so they do not overlap, then the mute is lifted unless the discussion ended
+      or a new spoken question started in the meantime */
   const acknowledge = () => {
     link.setSilenced(true);
     const mine = ++epoch;
@@ -220,7 +220,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
   const ask = (question: string) => {
     const message = session.send(question);
     if (!message) return false;
-    /* الإقرار قبل أي شيء بعد قبول النواة، داخل ضغطة الطالب نفسها */
+    /* The acknowledgement before anything else after the core accepts, inside the student's own press */
     acknowledge();
     let checked;
     try {
@@ -241,7 +241,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
   const onTutor = (raw: unknown) => {
     const message = contract.tutor(raw);
     if (!message) return;
-    /* ما يُقال في السطر يُحسب قبل أن تتحرّك النواة (عنوان الهدف من اللقطة قبل القفزة، والوتيرة قبل الأمر وبعده) */
+    /* What is said in the line is computed before the core moves (the target's title from the snapshot before the jump, and the Pace before and after the command) */
     const paceBefore = session.snapshot().pace;
     const place = message.type === "control" && message.action === "jump" ? (placeOf?.(message.target.lesson, message.target.topic ?? null) ?? null) : null;
     session.tutor(message);
@@ -264,12 +264,12 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
         cancelVoiceIfBlocked();
         return;
       case "control":
-        /* الأمر تنفّذه النواة (clip أو انتقال)؛ هنا السؤال انتهى بلا إجابة منطوقة */
+        /* The core carries out the command (a clip or a transition); here the question has ended with no spoken answer */
         clearReply(message.turn);
         patch(message.turn, { state: "handled", control: summarizeControl(message, { paceBefore, paceAfter }, () => place) });
         return;
       case "heard":
-        /* نصّ الكلام يصير سؤال الطالب في المحادثة؛ والعامل حيّ فتبدأ مهلة الردّ من جديد */
+        /* The speech text becomes the student's question in the conversation; and the worker is alive, so the reply timeout starts afresh */
         patch(message.turn, { text: message.text });
         if (turns.find((t) => t.turn === message.turn)?.state === "waiting") startReplyTimer(message.turn);
         return;
@@ -285,7 +285,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
   const offStage = link.onStage(onStage);
   const offEvents = session.onEvent((event) => {
     if (event.type !== "ask" && event.type !== "stage") return;
-    /* النقاش انتهى (كمّل أو قفزة) وسؤال منطوق مفتوح: النواة ألغته، فالمايك يُوقف هنا */
+    /* The discussion ended (continue or a jump) with a spoken question open: the core cancelled it, so the mic is stopped here */
     if (event.type === "ask" && event.message.type === "cancel" && voiceTurn === event.message.turn) endVoice(IDLE);
     let checked;
     try {
@@ -294,12 +294,12 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       console.error("A message the core sent breaks the room contract", error);
       return;
     }
-    /* الوكيل غادر أو لم يأتِ: لا أحد يقرأ الإلغاء ولا التقرير */
+    /* The agent left or never came: nobody reads the cancel or the report */
     link.publish(event.type, checked).catch(() => undefined);
   });
 
-  /* انتهاء النقاش بأي طريق: المحادثة تُفرَّغ ويُكتم صوت الوكيل (إجابة قيد النطق لا تُسمع فوق الشرح)؛
-     وانتهاء الحصة يغلق الرابط */
+  /* The discussion ending by any route: the conversation is cleared and the agent's voice is muted (an answer being spoken is not heard over the explanation);
+     and the end of the session closes the link */
   let wasOpen = session.snapshot().discussion !== null;
   const offSnapshot = session.subscribe((snapshot: SessionSnapshot) => {
     const open = snapshot.discussion !== null;
@@ -315,20 +315,20 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
     }
     wasOpen = open;
     if (snapshot.ended) link.close();
-    /* السقف بلغه العدّ (`answer_started.left` صفر): الصندوق يُعطَّل، وسؤال منطوق جارٍ يُلغى */
+    /* The count reached the cap (`answer_started.left` is zero): the box is disabled, and a running spoken question is cancelled */
     if (blockedNow() !== lastBlocked) {
       cancelVoiceIfBlocked();
       publish();
     }
   });
 
-  /* -- السؤال المنطوق (W6) ------------------------------------------------------------------------------ */
+  /* -- The spoken question (W6) ------------------------------------------------------------------------ */
 
   const setVoice = (next: VoiceState) => {
     voice = next;
     publish();
   };
-  /** ينهي السؤال المنطوق: يبطل تجهيزه الجاري ويوقف المايك ويضبط الحالة */
+  /** Ends the spoken question: invalidates its running preparation, stops the mic and sets the state */
   const endVoice = (next: VoiceState) => {
     voiceRun += 1;
     voiceTurn = null;
@@ -343,7 +343,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
   };
   const cancelMessage = (turn: number) => contract.ask({ type: "cancel", turn });
 
-  /** تجهيز المايك ثم `open` ثم فتحه. `run` يبطل إن ألغى الطالب أو سقطت الغرفة في الأثناء. */
+  /** Prepares the mic, then `open`, then opens it. `run` is invalidated if the student cancelled or the room dropped in the meantime. */
   const begin = async (run: number, open: ReturnType<RoomContract["ask"]>) => {
     const turn = open.turn;
     try {
@@ -351,7 +351,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       openAttempted = true;
       await link.publish("ask", open);
       if (run !== voiceRun) {
-        /* أُلغي والـ`open` في الطريق: `cancel` بعده يغلق نافذة العامل */
+        /* Cancelled with `open` on its way: a `cancel` after it closes the worker's window */
         link.publish("ask", cancelMessage(turn)).catch(() => undefined);
         return;
       }
@@ -378,8 +378,8 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       setVoice({ phase: "failed", failure: "not-ready" });
       return;
     }
-    /* ضغطة «اسأل»: الإجابة الجارية تُكتم الآن (العامل يقطعها عند `open`) ولا يُرفع الكتم قبل إقرار السؤال؛
-       وإقرار سابق قيد التشغيل يتوقف */
+    /* The press of «اسأل» (Ask): the running answer is muted now (the worker cuts it at `open`) and the mute is not lifted before the question is acknowledged;
+       and an earlier acknowledgement still playing stops */
     link.setSilenced(true);
     ack.stop();
     epoch += 1;
@@ -419,7 +419,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       publish();
       return true;
     }
-    /* مايك هذا السؤال بعينه: سؤال أحدث قد يبدأ قبل أن ينتهي النشر فلا يُسحب مايكه بدلًا من هذا */
+    /* This question's own mic: a newer question may start before publishing finishes, so its mic is not withdrawn in place of this one */
     const mine = link.micHandle();
     const held = link.setMicLive(false);
     voiceRun += 1;
@@ -428,7 +428,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
     turns = [...turns, blank(turn, "", chip, { spoken: true, retryable: false })];
     voice = IDLE;
     publish();
-    /* العامل ينتظر أن يكون المايك قد أُغلق قبل أن يصله `send` (يقرأ ما في الطريق 150 ميلي ثانية فقط) */
+    /* The worker waits for the mic to have been closed before `send` reaches it (it reads only what is in flight for 150 ms) */
     void held
       .then(() => link.publish("ask", checked))
       .then(
@@ -445,7 +445,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
     return true;
   }
 
-  /* بلغ السقف والطالب في تجهيز المايك أو الإصغاء: سؤاله لن يُجاب، فيُلغى بدل أن يُرسل */
+  /* The cap was reached while the student was preparing the mic or listening: their question will not be answered, so it is cancelled instead of sent */
   function cancelVoiceIfBlocked() {
     if (blockedNow()) cancelVoice();
   }
@@ -458,14 +458,14 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
     if (cancel && sent) link.publish("ask", contract.ask(cancel)).catch(() => undefined);
   };
 
-  /* الغرفة سقطت والمايك حيّ (غادر الوكيل أو انقطع الاتصال): الالتقاط أُوقف في الرابط، والطالب يُقال له */
+  /* The room dropped while the mic was live (the agent left or the connection dropped): the capture was stopped in the link, and the student is told */
   const offMicLost = link.onMicLost(() => {
     if (voice.phase !== "listening") return;
     endVoice({ phase: "failed", failure: "unavailable" });
     session.cancel();
   });
 
-  /* الإعادة: الرسالة المبنية نفسها والسؤال نفسه؛ لا `session.send` ثانية (يكرّر السؤال في تاريخ النواة) ولا إقرار */
+  /* Retry: the same built message and the same question; no second `session.send` (it would duplicate the question in the core's history) and no acknowledgement */
   const retry = (turn: number) => {
     const message = built.get(turn);
     const t = turns.find((x) => x.turn === turn);
@@ -483,7 +483,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       return () => listeners.delete(listener);
     },
     focus() {
-      /* السقف: لا نقاش يُفتح لسؤال لن يُجاب (الصندوق معطَّل أصلًا) */
+      /* The cap: no discussion is opened for a question that will not be answered (the box is disabled already) */
       if (blockedNow()) return;
       if (voice.phase === "failed") setVoice(IDLE);
       if (!session.ask()) return;
@@ -495,7 +495,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
     },
     removeChip: () => session.removeChip(),
     send(text) {
-      /* بين الإصغاء والإرسال المنطوق لا نصّ: الإرسال بالزرّ المنطوق */
+      /* Between listening and the spoken send there is no text: sending is by the spoken button */
       if (voice.phase === "getting-ready" || voice.phase === "listening" || blockedNow()) return false;
       if (voice.phase === "failed") setVoice(IDLE);
       const words = text.trim();

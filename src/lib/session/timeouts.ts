@@ -1,40 +1,40 @@
-/* مُهَل مسار فتح الحصة وكتابة التقدّم: القيم كلها في مكان واحد، وكلٌّ منها من حجم ما تنقله الخطوة لا من تخمين واحد للجميع.
+/* Timeouts for the session-opening path and for writing progress: all the values are in one place, and each is sized to what its step transfers, not one guess for all.
 
-   الشبكة الرديئة تجعل الخطوة تعلق بلا خطأ (اتصال معلّق، لا قطع)، فتبقى حالة «جارٍ التحضير» للأبد. بعد المهلة ينزل الطالب إلى
-   حالة التعذّر الموجودة («حاول مرة ثانية») والمحاولة التالية تبدأ من جديد.
+   A poor network makes a step hang with no error (a stalled connection, not a drop), so the «جارٍ التحضير» (Preparing) state stays forever. After the timeout the student drops to
+   the existing failure state («حاول مرة ثانية») and the next attempt starts afresh.
 
-   ما يُلغى بإشارة (`fetch`) يقطع الطلب فعلًا؛ وما لا يُلغى (`import()` ولا `FontFace.load()` ولا تحميل عنصر الصوت) لا يُوقَف:
-   المهلة تتوقف عن انتظاره فقط (`withDeadline`) ويبقى يُنزَّل في الخلفية، فالمحاولة التالية قد تجده جاهزًا. */
+   What is cancelled by a signal (`fetch`) really cuts the request; what cannot be cancelled (`import()`, `FontFace.load()` and loading an audio element) is not stopped:
+   the timeout only stops waiting for it (`withDeadline`) and it keeps downloading in the background, so the next attempt may find it ready. */
 
 export const TIMEOUTS_MS = {
-  /* وحدة المسرح (`import("@becan/stage")`): قطعة واحدة نحو 2.1 ميغابايت خام و700 كيلوبايت مضغوطة، وأكبر ما يُنقَل في الفتح.
-     على 400 كيلوبت/ث تبلغ 15 ثانية وعلى 150 كيلوبت/ث نحو 40 ثانية؛ وما بعد دقيقة ليس بطيئًا بل عالق. لا تُلغى، فتُنتظر فقط */
+  /* The stage module (`import("@becan/stage")`): one chunk of about 2.1 MB raw and 700 KB compressed, the largest transfer at opening.
+     At 400 kbit/s it takes 15 seconds and at 150 kbit/s about 40 seconds; anything beyond a minute is not slow but stuck. It is not cancelled, only waited for */
   engine: 60_000,
-  /* خطوط المسرح: اثنا عشر ملف woff2 مجموعها 284 كيلوبايت (الحزمة تحمّلها كلها مهما كانت اللغة). لا تُلغى كذلك */
+  /* The stage fonts: twelve woff2 files totalling 284 KB (the bundle loads all of them whatever the language). Not cancelled either */
   fonts: 30_000,
-  /* ملفات JSON من الشبكة (`chapter.json` و`lesson.json` وملف الموضوع): حتى 13 كيلوبايت، والزمن زمن رحلة لا زمن نقل
-     (وإعادة الكتابة `/cdn` تضيف قفزة إلى الشبكة). تُلغى بإشارة، وتشمل قراءة الجسم */
+  /* JSON files from the network (`chapter.json`, `lesson.json` and the topic file): up to 13 KB, and the time is round-trip time, not transfer time
+     (and the `/cdn` rewrite adds a hop to the network). Cancelled by a signal, and covers reading the body */
   json: 15_000,
-  /* `POST /sessions`: جسم صغير لكن الخادم يقفل خطة الحساب ويحسب الحدود في معاملة قد تبدأ ببادئة باردة. إن انقطع الطلب وقد
-     نفّذه الخادم فالمحاولة التالية «تكمل المفتوحة» (`issueStudySession`) فلا تُفتح حصة ثانية ولا يُحسب شيء مرتين */
+  /* `POST /sessions`: a small body, but the server locks the account's plan and computes the limits in a transaction that may start with a cold prefix. If the request is cut after
+     the server carried it out, the next attempt "resumes the open one" (`issueStudySession`), so no second session is opened and nothing is counted twice */
   openSession: 20_000,
-  /* جاهزية الصوت (`canplay`) لملف الموضوع (1.5 إلى 2.5 ميغابايت): لا يلزم تنزيله كله بل ما يكفي لبدء التشغيل. لا يُلغى */
+  /* Audio readiness (`canplay`) for the topic file (1.5 to 2.5 MB): it need not be downloaded in full, only enough to start playing. Not cancelled */
   audioReady: 30_000,
-  /* كتابة نقطة الاستئناف والإيقاع: جسم من سطر واحد */
+  /* Writing the resume point and the Pace: a one-line body */
   progressWrite: 10_000,
-  /* قراءة المنحة بعد رفض `used-up` (`GET /me/allowance`): جسم صغير، وخادم يقرأ ولا يقفل. بإشارة `timeoutSignal` لا `AbortSignal.timeout`: مؤقّت هذه داخل Node
-     فلا تحكمه مؤقّتات الاختبار المزيّفة (المزلق في STATE). كانت 5 ثوانٍ في `session-view.tsx` */
+  /* Reading the grant after a `used-up` rejection (`GET /me/allowance`): a small body, and a server that reads and does not lock. Uses the `timeoutSignal` signal, not `AbortSignal.timeout`: the latter's timer is inside Node,
+     so the tests' fake timers do not control it (the pitfall is in STATE). It was 5 seconds in `session-view.tsx` */
   allowanceRead: 5_000,
-  /* مكالمتا زمن الحصة، النبضة و`end` (`session-time-client.ts`): جسمهما سطر واحد كذلك. خارج مسار الفتح، تُجمَع هنا مع بقية المُهَل لا
-     غير؛ القيمة كانت 10 ثوانٍ */
+  /* The two session-time calls, the heartbeat and `end` (`session-time-client.ts`): their body is one line as well. Outside the opening path, they are gathered here with the other timeouts and
+     nothing more; the value was 10 seconds */
   sessionTime: 10_000,
 } as const;
 
 export type TimeoutStep = keyof typeof TIMEOUTS_MS;
 
-/** انتهت مهلة خطوة. `step` اسمها للسجل. */
+/** A step's timeout expired. `step` is its name, for the log. */
 export class StepTimeoutError extends Error {
-  /** `repeated`: انتهت مهلة هذه الخطوة نفسها مرتين متتاليتين (`chapter-files.ts`): الانتظار الثاني لم يُجدِ، فتبقى إعادة تحميل الصفحة */
+  /** `repeated`: this same step timed out twice in a row (`chapter-files.ts`): the second wait did not help, so reloading the page remains */
   constructor(readonly step: TimeoutStep, readonly ms: number, readonly repeated = false) {
     super(`The "${step}" step did not finish within ${ms} ms`);
     this.name = "StepTimeoutError";
@@ -42,24 +42,24 @@ export class StepTimeoutError extends Error {
 }
 
 /**
- * إشارة تُلغي بعد `ms`. بدل `AbortSignal.timeout` لأن مؤقّتها من `setTimeout` فتحكمه الاختبارات بمؤقّتات مزيّفة. تبقى الإشارة
- * حيّة حتى تنتهي قراءة الجسم فتشمل `response.json()`.
+ * A signal that aborts after `ms`. Used instead of `AbortSignal.timeout` because its timer comes from `setTimeout`, so tests control it with fake timers. The signal stays
+ * alive until the body has been read, so it covers `response.json()`.
  */
 export function timeoutSignal(step: TimeoutStep): AbortSignal {
   const controller = new AbortController();
   const ms = TIMEOUTS_MS[step];
   const timer = setTimeout(() => controller.abort(new StepTimeoutError(step, ms)), ms);
-  /* لا يمسك Node (الاختبارات) ولا يضرّ المتصفح */
+  /* Does not hold Node open (tests) and does not harm the browser */
   (timer as { unref?: () => void }).unref?.();
   return controller.signal;
 }
 
-/** مهلة جارية: `promise` يُرفض بعد المهلة أو يتبع العمل، و`cancel` يمسح المؤقّت فقط (الوعد يتبع العمل بعدها ولا يُرفض بالمهلة). */
+/** A running deadline: `promise` rejects after the timeout or follows the work, and `cancel` only clears the timer (the promise follows the work afterwards and is not rejected by the timeout). */
 export type Deadline<T> = { promise: Promise<T>; cancel: () => void };
 
 /**
- * ينتظر عملًا لا يُلغى بحدٍّ أقصى: يُرفض بـ`StepTimeoutError` بعد المهلة، ويبقى العمل نفسه يجري (رفضه المتأخر يُبتلع هنا).
- * من يهمل الانتظار (مالكه ذهب أو حلّ محلّه عمل أحدث) يستدعي `cancel` فلا يبقى مؤقّت يُرفض بعد ذهابه.
+ * Waits for work that cannot be cancelled, with an upper bound: it rejects with `StepTimeoutError` after the timeout, and the work itself keeps running (its late rejection is swallowed here).
+ * Whoever abandons the wait (its owner left or a newer piece of work replaced it) calls `cancel`, so no timer is left to reject after it is gone.
  */
 export function startDeadline<T>(step: TimeoutStep, work: Promise<T>): Deadline<T> {
   const ms = TIMEOUTS_MS[step];

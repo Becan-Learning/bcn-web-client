@@ -1,33 +1,33 @@
 import { titleIn, topicForSlide, type Lang, type LessonTopic, type SessionSnapshot, type SlidePage } from "@becan/player";
 import { chapterBasePath } from "./content";
 
-/* منطق السلايدات النقيّ: صفحة المصدر من لقطة الجلسة ورابط ملفها، ونسبة البطاقة، والسلايد الحالي، وعلامة كل بطاقة، وشريط
-   المصغّرات، ومفاتيح التكبير، وإزاحة التوسيط. المكوّنات (`slides-pdf.tsx` وأشكاله) ترسم فقط. */
+/* Pure slide logic: the source page from the session snapshot and its file's URL, the card ratio, the current slide, each card's mark, the thumbnail
+   strip, the zoom keys, and the centering offset. The components (`slides-pdf.tsx` and its variants) only draw. */
 
-/** صفحة المصدر التي تُعرض بجانب المسرح: ملف PDF منشور في `base/sources/{file}` بجانب `chapter.json`، والصفحة من 1. */
+/** The source page shown beside the stage: a PDF file published at `base/sources/{file}` next to `chapter.json`, with the page numbered from 1. */
 export type { SlidePage };
 
 /**
- * الصفحة المعروضة الآن من لقطة الجلسة (`snapshot().slide`): للموضوع الجاري وإلا لدرسه؛ null بلا مصدر (ودروس نُشرت قبل
- * السلايدات تُقرأ null). أثناء جلبٍ (`loading`: النواة بلا مشغّل بعد، أو قفزة تحمّل درسها) قد تُقرأ null لحظة، فتبقى
- * الصفحة السابقة بدل أن تومض رسالة «لا سلايدات».
+ * The page shown now from the session snapshot (`snapshot().slide`): for the current topic, else for its lesson; null with no source (and lessons published before
+ * slides read as null). During a fetch (`loading`: the core has no player yet, or a jump is loading its lesson) it may read null for a moment, so the
+ * previous page stays instead of a «لا سلايدات» (No slides) message flashing.
  */
 export function shownSlide(previous: SlidePage | null, snapshot: SessionSnapshot | null): SlidePage | null {
   if (!snapshot || snapshot.loading) return snapshot?.slide ?? previous;
   return snapshot.slide;
 }
 
-/** رابط ملف المصدر: من مجلد قاعدة الفصل، بالأصل نفسه الذي تُجلب منه ملفات JSON (`/cdn` بنفس الأصل حين لا ترسل المنطقة CORS)
-    لأن pdf.js يقرأ الملف بـ`fetch` كما يقرأ المحمِّل `chapter.json`. */
+/** The source file's URL: from the Chapter's base folder, with the same origin the JSON files are fetched from (`/cdn` on the same origin when the zone does not send CORS),
+    because pdf.js reads the file with `fetch` the way the loader reads `chapter.json`. */
 export function slideFileUrl(jsonOrigin: string, courseId: string, chapterNumber: number, file: string): string {
   const path = file.split("/").map(encodeURIComponent).join("/");
   return `${jsonOrigin}/${chapterBasePath(courseId, chapterNumber)}sources/${path}`;
 }
 
-/* السلايدات المعتادة 4:3؛ تُستعمل إلى أن تُقرأ نسبة الملف الحقيقية */
+/* Slides are usually 4:3; used until the real ratio of the file is read */
 export const DEFAULT_SLIDE_RATIO = 4 / 3;
 
-/* نسبة العرض إلى الارتفاع من صفحة الملف، أو الافتراضية إن لم تصلح الأبعاد */
+/* Width-to-height ratio from the file's page, or the default if the dimensions are not usable */
 export function slideRatio(width: number, height: number): number {
   return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0
     ? width / height
@@ -37,15 +37,15 @@ export function slideRatio(width: number, height: number): number {
 export type PickedSlide = { page: number; agentPage: number | null };
 
 export type CurrentSlide = {
-  /* السلايد الذي يُفتح عليه العمود الآن: اختيار الطالب أو سلايد المعلّم */
+  /* The slide the column opens on now: the student's pick or the tutor's slide */
   page: number;
-  /* سلايد المعلّم (من `scroll`)، أو null قبل أن يطلب سلايد */
+  /* The tutor's slide (from `scroll`), or null before it asks for a slide */
   tutorPage: number | null;
-  /* الطالب اختار سلايد وما زال اختياره قائمًا */
+  /* The student picked a slide and the pick still stands */
   pickedActive: boolean;
 };
 
-/* اختيار الطالب قائم ما دام المعلّم لم يطلب غير ما كان يطلبه لحظته */
+/* The student's pick stands as long as the tutor has not asked for anything other than what it was asking for at that moment */
 export function currentSlide({
   picked,
   agentPage,
@@ -65,11 +65,11 @@ export function currentSlide({
   };
 }
 
-/* علامة البطاقة:
-   now    — السلايد الذي يشرحه المعلّم: إطار جوزي + وسم «الآن»
-   picked — سلايد اختاره الطالب وليس سلايد المعلّم: إطار محايد بلا وسم
-   start  — لم يطلب المعلّم سلايد بعد وسلايد 1 مفتوح: إطار جوزي بلا وسم
-   other  — غيرها: خافتة */
+/* The card's mark:
+   now    — the slide the tutor is explaining: a jade frame + the «الآن» (Now) tag
+   picked — a slide the student picked that is not the tutor's slide: a neutral frame with no tag
+   start  — the tutor has not asked for a slide yet and slide 1 is open: a jade frame with no tag
+   other  — anything else: dimmed */
 export type SlideMark = "now" | "picked" | "start" | "other";
 
 export function slideMark(p: number, current: CurrentSlide): SlideMark {
@@ -79,21 +79,21 @@ export function slideMark(p: number, current: CurrentSlide): SlideMark {
   return "other";
 }
 
-/* كم صفحة تالية تُعرض في شريط المصغّرات حين لا يُعرف ما يشرحه الموضوع من الملف */
+/* How many following pages are shown in the thumbnail strip when what the topic explains from the file is not known */
 const NEXT_PAGES = 8;
 
-/** شريط المصغّرات تحت السلايد المعروض (`panel` و`strip`): من أين جاء (`topic` أو `next`)، وموضع المعروض بين سلايدات الموضوع. */
+/** The thumbnail strip under the shown slide (`panel` and `strip`): where it came from (`topic` or `next`), and the position of the shown one among the topic's slides. */
 export type SlideStrip = {
   pages: number[];
-  /** `topic` صفحات الموضوع الجاري، و`next` الصفحات التالية للمعروض حين لا يبقى من الموضوع شيء */
+  /** `topic` the current topic's pages, and `next` the pages following the shown one when nothing of the topic remains */
   from: "topic" | "next";
-  /** «2 من 4 في هذا الموضوع»؛ null إن لم يكن المعروض منها */
+  /** «2 من 4 في هذا الموضوع» (2 of 4 in this topic); null if the shown one is not among them */
   inTopic: { number: number; total: number } | null;
 };
 
 /**
- * صفحات الموضوع الجاري (ومعها صفحة المعلّم إن اختار الطالب غيرها) عدا المعروضة؛ وإن لم يبقَ منها شيء فالصفحات التالية للمعروضة.
- * صفحات الموضوع خارج الملف تُهمل (`numPages` صفر: لم يُعرف عددها بعد، فلا حدّ أعلى).
+ * The current topic's pages (with the tutor's page if the student picked another) except the shown one; if none of them remain, the pages following the shown one.
+ * Topic pages outside the file are ignored (`numPages` zero: its count is not known yet, so there is no upper bound).
  */
 export function slideStrip({
   current,
@@ -120,8 +120,8 @@ export function slideStrip({
   };
 }
 
-/** إلى أي صفحة يذهب مفتاح في السلايد المكبَّر، أو null لمفتاح لا يخصّه. الأسهم تتبع لغة الواجهة لا لغة الشرح داخل السبورة: في
-    العربية السهم الأيسر هو التالي. لا يُقصّ هنا (المكبَّر يحصر الصفحة في الملف). */
+/** Which page a key goes to in the zoomed slide, or null for a key that is not its concern. The arrows follow the interface language, not the language of the explanation inside the board: in
+    Arabic the left arrow is next. It is not clamped here (the zoomed view limits the page to the file). */
 export function zoomKeyTarget(key: string, locale: string, zoom: number, numPages: number): number | null {
   const [next, previous] = locale === "ar" ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
   if (key === next) return zoom + 1;
@@ -131,7 +131,7 @@ export function zoomKeyTarget(key: string, locale: string, zoom: number, numPage
   return null;
 }
 
-/* كم يُزاح التمرير ليقع منتصف العنصر في منتصف الحاوية على محورٍ واحد */
+/* How far the scroll is offset so the item's middle lands in the container's middle on one axis */
 export function centerDelta(
   containerStart: number,
   containerSize: number,
@@ -141,7 +141,7 @@ export function centerDelta(
   return itemStart + itemSize / 2 - (containerStart + containerSize / 2);
 }
 
-/* العنصر داخل الحاوية كاملًا على المحور */
+/* Is the item wholly inside the container on the axis */
 export function isWithin(
   containerStart: number,
   containerSize: number,
@@ -151,23 +151,23 @@ export function isWithin(
   return itemStart >= containerStart && itemStart + itemSize <= containerStart + containerSize;
 }
 
-/** إلى أين يقفز «اشرح السلايد»: بداية الموضوع الذي يشرح السلايد، وعنوانه بلغة الشرح للاسم والتلميح. */
+/** Where «اشرح السلايد» (Explain the slide) jumps: the start of the topic that explains the slide, and its title in the explanation language for the name and the hint. */
 export type ExplainTarget = { lesson: string; topic: string; title: string };
 
-/** مواضيع درس كما يجلبها فهرس الحصة (`useLessonTopics`): جاهزة أو فشل جلبها؛ غيابها تحميل. */
+/** A lesson's topics as the session index fetches them (`useLessonTopics`): ready or failed to fetch; their absence is loading. */
 export type LessonTopicsEntry = { status: "ready"; topics: readonly LessonTopic[] } | { status: "error" };
 
 /**
- * هدف «اشرح السلايد» لسلايد، أو null فلا يظهر الزرّ: أول موضوع بترتيب التدريس في الفصل يشرح السلايد (`topicForSlide`)؛
- * null حين لا موضوع يشرحه، أو حين هو الموضوع الجاري نفسه (القفز إليه إعادةٌ لما يُسمع الآن)، أو ما دامت مواضيع درسٍ
- * من الفصل لم تصل بعد (قد يكون الموضوع الأول في درس لم يُجلب فيُقفز إلى موضوع لاحق خطأً).
- * `lessons` دروس الفصل بترتيبها (`chapter.json`) و`topicsOf` مواضيع الدرس (الجاري من اللقطة والبقية مما جُلب).
+ * The target of «اشرح السلايد» (Explain the slide) for a slide, or null so the button does not show: the first topic in teaching order in the Chapter that explains the slide (`topicForSlide`);
+ * null when no topic explains it, or when it is the current topic itself (jumping to it repeats what is being heard now), or while the topics of a lesson
+ * of the Chapter have not arrived yet (the first topic might be in a lesson not fetched, and a later topic would be jumped to by mistake).
+ * `lessons` are the Chapter's lessons in order (`chapter.json`) and `topicsOf` is a lesson's topics (the current one from the snapshot and the rest from what was fetched).
  */
 export function explainTarget({ lessons, topicsOf, slide, playing, lang }: {
   lessons: readonly { slug: string }[];
   topicsOf: (lesson: string) => LessonTopicsEntry | undefined;
   slide: SlidePage;
-  /** الموضع الجاري من اللقطة؛ بلا موضوع (`null`) في الترحيب أو بين الدروس */
+  /** The current position from the snapshot; with no topic (`null`) in the welcome or between lessons */
   playing: { lesson: string | null; topic: string | null } | null;
   lang: Lang;
 }): ExplainTarget | null {

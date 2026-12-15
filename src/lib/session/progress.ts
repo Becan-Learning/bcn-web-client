@@ -1,18 +1,18 @@
 import type { SessionEvent } from "@becan/player";
 import { timeoutSignal } from "./timeouts";
 
-/* ما تحفظه الجلسة من الجهاز: نقطة الاستئناف (`PUT /me/progress/:course/:chapter`) والإيقاع
-   (`PUT /me/pace`) — hand-off §5 و§6. نواة الجلسة تُصدر الحدث وهذا يرسله؛ الإرسال بالترتيب
-   فلا تسبق كتابةٌ قديمة أحدث منها. فشله لا يوقف الشرح: هي حالة استئناف لا تتبّع.
-   لكل كتابة مهلة (`timeouts.ts`): الكتابات في سلسلة واحدة، فكتابة معلّقة بلا مهلة كانت تحجب كل ما بعدها حتى نهاية الحصة. عند المهلة يُقطع
-   الطلب ويفشل كأي فشل وتمضي السلسلة.
+/* What the session saves from the device: the resume point (`PUT /me/progress/:course/:chapter`) and the Pace
+   (`PUT /me/pace`) — hand-off §5 and §6. The session core emits the event and this sends it; sending is in order
+   so an old write never overtakes a newer one. Its failure does not stop the explanation: this is resume state, not tracking.
+   Each write has a timeout (`timeouts.ts`): writes go in one chain, so a hung write with no timeout used to block everything after it until the end of the session. On timeout the
+   request is cut and fails like any failure, and the chain moves on.
 
-   **الترتيب بعد مهلة:** قد يكون الخادم تسلّم الكتابة المقطوعة فعلًا وينفّذها بعد التالية. الخادم «آخر كتابة تغلب» (`upsert`) على الدرس والموضوع،
-   و`finished` لا يعود `false` بعد أن صار `true`؛ فالأسوأ أن تهبط نقطة استئناف أو إيقاع أقدم على أحدث، فيستأنف الطالب من موضوع أقدم قليلًا
-   لا أن يضيع إنهاء فصل. لا يُعاد إرسال المقطوعة (إعادتها بعد التالية هي نفسها كتابة قديمة تتأخر)، ولا تُدمج الكتابات المتراكمة (يبقى كل حدث
-   يُرسَل كما أُصدر). ما يُغلق هذه النافذة كله خادمي: شرط ترتيب على الكتابة.
+   **Ordering after a timeout:** the server may in fact have received the cut write and execute it after the next one. The server is "last write wins" (`upsert`) on the lesson and the topic,
+   and `finished` never goes back to `false` once it is `true`; so the worst case is that an older resume point or Pace lands over a newer one, and the student resumes from a slightly earlier topic,
+   not that a Chapter completion is lost. The cut write is not resent (resending it after the next one is itself an old write arriving late), and accumulated writes are not merged (every event
+   is sent as it was emitted). Closing this window is entirely a server matter: an ordering condition on the write.
 
-   ما ليس نقطة استئناف ولا إيقاعًا يُتجاهل صراحةً: `switch` شامل، فحدثٌ جديد في النواة يوقف البناء هنا. */
+   Anything that is neither a resume point nor a Pace is ignored explicitly: an exhaustive `switch`, so a new event in the core breaks the build here. */
 
 export function createProgressWriter(
   courseId: string,
@@ -27,7 +27,7 @@ export function createProgressWriter(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
         cache: "no-store",
-        /* الخروج من الصفحة لا يقطع آخر كتابة */
+        /* Leaving the page does not cut the last write */
         keepalive: true,
         signal: timeoutSignal("progressWrite"),
       });
@@ -44,19 +44,19 @@ export function createProgressWriter(
       case "pace":
         chain = chain.then(() => put("/api/v1/me/pace", { pace: event.pace }));
         return;
-      /* نهاية الحصة تحمل نقطة الاستئناف التي يجب أن تُحفظ (الحفظ مستقل عن إغلاق الحصة).
-         نداء `end` نفسه في `session-time.ts`. */
+      /* The end of the session carries the resume point that must be saved (saving is independent of closing the session).
+         The same `end` call is in `session-time.ts`. */
       case "end":
         if (event.resume) {
           const resume = event.resume;
           chain = chain.then(() => put(`/api/v1/me/progress/${encodeURIComponent(courseId)}/${chapterNumber}`, resume));
         }
         return;
-      /* رسائل الغرفة (`ask` و`stage`) ينشرها رابط المدرّس (`ask-flow.ts`) لا الخادم */
+      /* Room messages (`ask` and `stage`) are published by the tutor link (`ask-flow.ts`), not by the server */
       case "ask":
       case "stage":
         return;
-      /* «أنهِ الحصة؟» من الأمر `end_session` للباب الأمامي: واجهة التأكيد في W7 */
+      /* «أنهِ الحصة؟» (End the session?) from the front door's `end_session` command: the confirmation UI is in W7 */
       case "confirm-end":
         return;
       default: {

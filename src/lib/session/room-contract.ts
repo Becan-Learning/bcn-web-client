@@ -1,17 +1,17 @@
 import type { AskMessage, LayoutReport, StageOp, TutorMessage } from "@becan/stage";
 
-/* عقد الغرفة (architecture §6.3): مخطّط واحد في bcn-stage يقرؤه الجهاز والعامل. كل رسالة تخرج من الجهاز تُتحقَّق منه
-   قبل النشر، وكل رسالة تصل من الوكيل تُتحقَّق منه قبل أن تبلغ النواة؛ ما لا يطابقه يُرمى ويُسجَّل، فلا تتعطّل الحصة
-   برسالة تالفة. مدخل `@becan/stage/schema` وحدة منفصلة صغيرة (المسرح نفسه يُحمَّل عند فتح الحصة). */
+/* Room contract (architecture §6.3): one schema in bcn-stage that the device and the worker both read. Every message leaving the device is validated against it
+   before publishing, and every message arriving from the agent is validated against it before it reaches the core; whatever does not match is thrown and logged, so the session
+   does not break on one corrupt message. The `@becan/stage/schema` entry is a separate small module (the stage itself is loaded when the session opens). */
 
 export type RoomContract = {
-  /** `AskMessage` من الجهاز إلى العامل؛ يرمي إن خالف العقد. */
+  /** An `AskMessage` from the device to the worker; throws if it violates the contract. */
   ask(message: unknown): AskMessage;
-  /** تقرير التخطيط للموضوع `stage` من الجهاز إلى العامل؛ يرمي إن خالف العقد. */
+  /** A layout report for the `stage` topic from the device to the worker; throws if it violates the contract. */
   layout(message: unknown): LayoutReport;
-  /** رسالة `tutor` من الوكيل، أو `null` إن خالفت العقد. */
+  /** A `tutor` message from the agent, or `null` if it violates the contract. */
   tutor(raw: unknown): TutorMessage | null;
-  /** رسالة `stage` من الوكيل، أو `null` إن خالفت العقد. */
+  /** A `stage` message from the agent, or `null` if it violates the contract. */
   stage(raw: unknown): StageOp | null;
 };
 

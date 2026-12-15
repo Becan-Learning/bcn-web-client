@@ -1,17 +1,17 @@
-/* ما لا يزاحم أول رسم للصفحة ولا ترطيبها: يُنفَّذ حين يفرغ الخيط، ولا يُنفَّذ أصلًا إن طلب المتصفح توفير البيانات. */
+/* What must not compete with the page's first paint or its hydration: it runs when the thread is free, and does not run at all if the browser asks to save data. */
 
-/** احتياطي سفاري (لا `requestIdleCallback` فيه): بعد الترطيب بقليل */
+/** Safari fallback (it has no `requestIdleCallback`): shortly after hydration */
 const FALLBACK_DELAY_MS = 1_500;
-/** أبعد ما يُؤخَّر إليه التنفيذ إن بقي الخيط مشغولًا */
+/** The furthest the execution is deferred if the thread stays busy */
 const IDLE_TIMEOUT_MS = 3_000;
 
-/** هل يطلب المتصفح توفير البيانات؟ التسخين يُترك وطريق الضغط يعمل بدونه. */
+/** Does the browser ask to save data? Warm-up is skipped and the press path works without it. */
 export function dataSaverOn(): boolean {
   const connection = (typeof navigator === "undefined" ? undefined : navigator) as (Navigator & { connection?: { saveData?: boolean } }) | undefined;
   return connection?.connection?.saveData === true;
 }
 
-/** ينفّذ `task` وقت الفراغ؛ الدالة المعادة تلغيه إن لم يبدأ. */
+/** Runs `task` when idle; the returned function cancels it if it has not started. */
 export function whenIdle(task: () => void): () => void {
   if (typeof requestIdleCallback === "function") {
     const handle = requestIdleCallback(task, { timeout: IDLE_TIMEOUT_MS });

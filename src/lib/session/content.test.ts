@@ -74,7 +74,7 @@ describe("createContentLoader", () => {
 describe("the JSON files' time limit", () => {
   afterEach(() => { vi.useRealTimers(); });
   const origins = { json: "/cdn", media: "https://cdn.example.com" };
-  /** اتصال معلّق: لا يرد حتى تُلغى الإشارة، وحينها يُرفض كما يفعل `fetch` */
+  /** A pending connection: it does not reply until the signal is aborted, and then it rejects as `fetch` does */
   const hanging = () => vi.fn((_input: unknown, init?: RequestInit) => new Promise<Response>((_, reject) => {
     init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
   }));

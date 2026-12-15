@@ -3,10 +3,10 @@ import type { DispatchOutcome } from "./tutor-dispatch";
 import { createTutorLink, TutorLinkError, type TutorLink } from "./tutor-link";
 import { MicError, type MicTrack, type RoomEvents, type TutorRoom } from "./tutor-room";
 
-/** غرفة مزيّفة: الاختبار يتحكّم في وصول الوكيل ومغادرته وانقطاع الاتصال */
+/** A fake room: the test controls the agent's arrival, its departure and the connection dropping */
 function fakeRooms() {
   const rooms: { events: RoomEvents; audio?: HTMLMediaElement; agent: boolean; sent: { topic: string; json: string }[]; silenced: boolean; unlocked: number; closed: boolean; mics: MicTrack[]; unpublished: MicTrack[]; log: string[]; join: { serverUrl: string; token: string; audio?: HTMLMediaElement } }[] = [];
-  /** ما يفعله نشر المايك في الغرفة المزيّفة؛ يبدّله الاختبار ليبطئه أو يُفشله */
+  /** What publishing the mic does in the fake room; the test replaces it to slow it down or make it fail */
   const mic = { publish: async (): Promise<void> => {} };
   const connect = vi.fn(async (join: { serverUrl: string; token: string; audio?: HTMLMediaElement }, events: RoomEvents): Promise<TutorRoom> => {
     const state = { events, audio: join.audio, agent: false, sent: [] as { topic: string; json: string }[], silenced: false, unlocked: 0, closed: false, mics: [] as MicTrack[], unpublished: [] as MicTrack[], log: [] as string[], join };
@@ -38,7 +38,7 @@ describe("the tutor link", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  /** يسمح لسلسلة الوعود (النداء، الانضمام) أن تجري */
+  /** Lets the promise chain (the call, the join) run */
   const settle = () => vi.advanceTimersByTimeAsync(0);
 
   it("does nothing until the student shows intent", async () => {
@@ -249,7 +249,7 @@ describe("the tutor link", () => {
   });
 
   describe("the microphone", () => {
-    /** مسار مزيّف: يسجّل كل ما يُفعل به، ومعه ما إذا كان حيًّا الآن وإن بدأ الالتقاط */
+    /** A fake track: records everything done to it, including whether it is live now and whether capture has started */
     function fakeMic() {
       const mic = {
         live: true,
@@ -284,7 +284,7 @@ describe("the tutor link", () => {
       arrive();
       expect(await ready).toBe(true);
       expect(rooms.last().mics).toEqual([mic]);
-      /* مكتوم قبل أن يُنشر، ولا فتح إلا بطلب */
+      /* Muted before it is published, and opened only on request */
       expect(mic.log).toEqual(["muted"]);
       expect(liveWhenPublished).toBe(false);
       expect(mic.live).toBe(false);
@@ -303,7 +303,7 @@ describe("the tutor link", () => {
       mics.releaseMic();
       expect(mic.stopped).toBe(true);
       expect(rooms.last().unpublished).toEqual([mic]);
-      /* بلا مسار لا أثر ولا خطأ */
+      /* With no track there is no effect and no error */
       await mics.setMicLive(true);
       mics.releaseMic();
       expect(mic.log).toEqual(["muted", "live", "muted", "stop"]);

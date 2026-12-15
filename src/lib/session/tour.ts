@@ -1,6 +1,6 @@
-/* «رأى الجولة» لكل حساب على هذا الجهاز: لا حقل في الخادم لهذا، فيُحفظ في `localStorage` بمفتاح فيه معرّف الحساب
-   (طالبان على متصفح واحد لا يرثان ما رآه الآخر). التخزين قد يرمي (وضع خاص، بيانات موقع محجوبة): القراءة تعدّ
-   «لم يرَ» والكتابة تُهمَل، ويبقى «مرة واحدة» داخل الصفحة الجارية بحالة المكوّن. */
+/* "Has seen the tour" per account on this device: there is no field on the server for this, so it is kept in `localStorage` under a key that includes the account id
+   (two students on one browser do not inherit what the other saw). Storage may throw (private mode, blocked site data): reading counts as
+   "has not seen" and writing is dropped, and "once" holds within the current page through the component's state. */
 
 export const tourKey = (accountId: string) => `becan:session-tour:${accountId}`;
 
@@ -16,6 +16,6 @@ export function markTourSeen(accountId: string): void {
   try {
     localStorage.setItem(tourKey(accountId), "1");
   } catch {
-    /* التخزين محجوب — تُعرض الجولة مرة واحدة في هذه الصفحة وحسب. */
+    /* Storage is blocked — the tour is shown once on this page only. */
   }
 }

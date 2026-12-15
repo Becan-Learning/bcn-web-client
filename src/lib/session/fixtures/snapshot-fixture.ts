@@ -1,6 +1,6 @@
 import type { SessionSnapshot, Snapshot as PlaybackSnapshot } from "@becan/player";
 
-/* لقطات الجلسة لاختبارات الشاشة: كاملة الحقول بقيم الانتظار، ويُغيَّر منها ما يحتاجه الاختبار. للاختبارات فقط. */
+/* Session snapshots for the screen tests: complete in fields with waiting values, and the test changes what it needs. For tests only. */
 
 export const playback = (over: Partial<PlaybackSnapshot> = {}): PlaybackSnapshot => ({
   phase: "topic", topic: "t1", playing: false, loading: false,
@@ -18,17 +18,17 @@ export const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot =
 
 const topic = (slug: string, title: string) => ({ slug, title: { ar: title, en: title }, checkpoint: false, duration_ms: {}, slides: [] }) as never;
 
-/** درس بموضوعين، للقطات داخل الدرس */
+/** A lesson with two topics, for snapshots inside the lesson */
 export const lessonOne = {
   format: 3, lesson: "l1", release: "R1", title: { ar: "الأول", en: "First" }, voice_key: "v", stage: "0.3.0", images: [],
   topics: [topic("a", "Alpha"), topic("b", "Beta")],
 } as never;
 
-/** لقطة داخل الموضوع `a` من الدرس `l1` */
+/** A snapshot inside the topic `a` of the lesson `l1` */
 export const inLesson = (over: Partial<SessionSnapshot> = {}): SessionSnapshot =>
   snapshot({ phase: "topic", lesson: "l1", manifest: lessonOne, topic: "a", ...over });
 
-/** سؤال فهم ينتظر الإجابة */
+/** A comprehension question awaiting an answer */
 export const checkpointView = (over: object = {}) =>
   ({
     type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [],

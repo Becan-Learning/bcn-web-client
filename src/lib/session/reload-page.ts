@@ -1,2 +1,2 @@
-/* إعادة تحميل الصفحة: في ملف وحده ليستبدله الاختبار (jsdom لا يعيد التحميل). تُستعمل حين لا تشفى المحاولة الثانية في الصفحة نفسها (`needsPageReload`). */
+/* Page reload: in its own file so the test can replace it (jsdom does not reload). Used when the second attempt does not heal on the same page (`needsPageReload`). */
 export const reloadPage = () => window.location.reload();

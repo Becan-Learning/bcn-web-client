@@ -3,16 +3,16 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { EXCLUDED_STATIC, PRIVATE_PREFIXES, SITEMAP_PATHS } from "./sitemap-paths";
 
-/* الحارس: خريطة الموقع لا تتقادم بصمت.
-   (١) كل مسار فيها له `page.tsx` تحت `src/app/[locale]/`.
-   وليس مسارًا ديناميكيًّا (`[…]`) ولا تحت ما يمنعه `robots.ts`.
-   (٢) كل صفحة في `MUST_BE_STATIC` (`scripts/check-static.mjs`) إمّا في الخريطة وإمّا في `EXCLUDED_STATIC` بسبب
-   مكتوب؛ فمن أضاف صفحةً ثابتة اضطُرّ إلى القرار. */
+/* The guard: the sitemap does not silently go stale.
+   (1) Every path in it has a `page.tsx` under `src/app/[locale]/`,
+   is not a dynamic path (`[…]`), and is not under what `robots.ts` blocks.
+   (2) Every page in `MUST_BE_STATIC` (`scripts/check-static.mjs`) is either in the sitemap or in `EXCLUDED_STATIC` with a
+   written reason; whoever adds a static page is forced to make the decision. */
 
 const root = fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "");
 const localeDir = `${root}/src/app/[locale]`;
 
-/* مسار الرابط لكل `page.tsx`: مجموعات المسارات `(اسم)` لا تظهر في الرابط، والمجلدات `_اسم` خاصة لا توجَّه. */
+/* The link path of each `page.tsx`: route groups `(name)` do not appear in the link, and `_name` folders are private and not routed. */
 function pagePaths(dir: string, segments: string[] = []): string[] {
   return readdirSync(dir).flatMap((name) => {
     const full = `${dir}/${name}`;

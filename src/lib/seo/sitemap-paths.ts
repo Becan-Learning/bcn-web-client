@@ -1,6 +1,6 @@
-/* صفحات الموقع التي يفتحها الزائر بلا دخول وتصلح وجهةً في نتائج البحث. المسار بلا بادئة لغة؛ `/` اللاندينج.
-   يحرسها `sitemap-paths.test.ts`: لكل مسار صفحةٌ حقيقية، وكل صفحة ثابتة في `scripts/check-static.mjs`
-   إمّا هنا وإمّا في `EXCLUDED_STATIC` بسبب مكتوب. */
+/* Site pages a visitor opens without signing in that make a good destination in search results. The path has no locale prefix; `/` is the landing page.
+   `sitemap-paths.test.ts` guards it: every path has a real page, and every static page in `scripts/check-static.mjs`
+   is either here or in `EXCLUDED_STATIC` with a written reason. */
 export const SITEMAP_PATHS = [
   "/",
   "/contact",
@@ -14,13 +14,13 @@ export const SITEMAP_PATHS = [
   "/terms",
 ] as const;
 
-/* ثابتة لكنها ليست وجهات: لا تدخل الخريطة. */
+/* Static but not destinations: they do not enter the sitemap. */
 export const EXCLUDED_STATIC = {
-  "/maintenance": "شاشة صيانة تُعرض عند الحاجة لا صفحة تُقصد",
-  "/status": "حالة الخدمة لحظية فلا تُفهرَس",
-  "/request/sent": "شاشة ما بعد إرسال النموذج",
+  "/maintenance": "A maintenance screen shown when needed, not a page anyone goes to",
+  "/status": "Service status is real-time, so it is not indexed",
+  "/request/sent": "The screen after the form is submitted",
 } as const;
 
-/* ما يُمنع على الزاحف في `robots.ts`: ما يتطلّب دخولًا أو يخصّ الدفع. بلا بادئة لغة؛ المطابقة بالبادئة، فـ`/settings` بلا شرطة
-   أخيرة يشمل صفحة الإعدادات الرئيسة، و`/checkout` يشمل `/checkout/result`. هنا لا في `robots.ts` ليمنع الحارس دخول أيٍّ منها الخريطة. */
+/* What a crawler is blocked from in `robots.ts`: what requires sign-in or concerns payment. No locale prefix; matching is by prefix, so `/settings` with no trailing
+   slash covers the main settings page, and `/checkout` covers `/checkout/result`. Here and not in `robots.ts` so the guard stops any of them entering the sitemap. */
 export const PRIVATE_PREFIXES = ["/home", "/session/", "/settings", "/checkout"] as const;

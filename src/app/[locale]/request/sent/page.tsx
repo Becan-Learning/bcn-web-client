@@ -6,7 +6,8 @@ import type { Metadata } from "next";
 import { BecanFace } from "@/components/becan/becan-face";
 import { ShareButton } from "./share-button";
 import { TypedHeadline } from "@/components/becan/typed-headline";
-import { PageShell, PrimaryButton, Section, SiteHeader } from "@/components/becan/kit";
+import { PrimaryButton, Section } from "@/components/becan/kit";
+import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/request/sent">): Promise<Metadata> {
   const { locale } = await params;

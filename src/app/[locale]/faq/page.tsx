@@ -3,7 +3,8 @@ import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { Metadata } from "next";
-import { PageShell, QuietLink, Section, SiteHeader } from "@/components/becan/kit";
+import { QuietLink, Section } from "@/components/becan/kit";
+import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
 import { FaqView } from "./faq-view";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/faq">): Promise<Metadata> {

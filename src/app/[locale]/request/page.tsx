@@ -8,7 +8,8 @@ import type { Metadata } from "next";
 import { RequestForm } from "./request-form";
 import { BecanFace } from "@/components/becan/becan-face";
 import { TypedHeadline } from "@/components/becan/typed-headline";
-import { Eyebrow, PageShell, Section, SiteHeader } from "@/components/becan/kit";
+import { Eyebrow, Section } from "@/components/becan/kit";
+import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/request">): Promise<Metadata> {
   const { locale } = await params;

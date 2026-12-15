@@ -8,7 +8,7 @@ import { getCourses } from "@/lib/courses/server";
 import { getAccount } from "@/lib/auth/session";
 import { ignoreOutage, readOrThrow } from "@/lib/backend/backend-outage";
 import { Finder } from "./finder";
-import { PageShell, SiteHeader } from "@/components/becan/kit";
+import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/courses">): Promise<Metadata> {
   const { locale } = await params;

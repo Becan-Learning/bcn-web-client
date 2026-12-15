@@ -13,11 +13,13 @@ vi.mock("@/i18n/navigation", () => ({
   Link: (props: ComponentProps<"a">) => <a {...props} />,
 }));
 vi.mock("@/components/becan/kit", () => ({
-  PageShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  SiteHeader: () => null,
   Section: ({ children }: { children: ReactNode }) => <section>{children}</section>,
   PrimaryButton: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => <button type="button" onClick={onClick}>{children}</button>,
   QuietLink: ({ children, href }: { children: ReactNode; href: string }) => <a href={href}>{children}</a>,
+}));
+vi.mock("@/components/becan/site-chrome", () => ({
+  PageShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  SiteHeader: () => null,
 }));
 
 afterEach(() => { cleanup(); nav.refresh.mockClear(); nav.calls.length = 0; });

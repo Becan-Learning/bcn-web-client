@@ -6,14 +6,10 @@ import { motion } from "motion/react";
 import { Chevron, GaugeIcon, ListIcon, SlidesIcon } from "@/components/becan/icons";
 import type { ProgressFeed } from "@/lib/session/screen-snapshot";
 import {
-  asksNumber,
-  ChoiceButtons,
   AskButton,
   ConnectionFailed,
   ControlsGroup,
   JumpFailed,
-  NumberAnswer,
-  numberKey,
   offersPaces,
   PaceMenu,
   PhaseStatus,
@@ -24,6 +20,7 @@ import {
   type ControlsProps,
   type Situation,
 } from "./session-controls";
+import { asksNumber, ChoiceButtons, NumberAnswer, numberKey } from "./checkpoint-inputs";
 import { ProgressLine } from "./stage-frame";
 import type { Arrangement } from "./use-session-layout";
 import { useReducedMotion } from "./use-reduced-motion";

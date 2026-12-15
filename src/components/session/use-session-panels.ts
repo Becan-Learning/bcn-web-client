@@ -6,7 +6,7 @@ import type { Stage as StageEngine } from "@becan/stage";
 import type { AskFlow, AskState } from "@/lib/session/ask-flow";
 import { placeKey } from "@/lib/session/screen-snapshot";
 import { shownSlide, slideFileUrl, type SlidePage } from "@/lib/session/slides";
-import { isVoiceBusy } from "./ask-chat";
+import { isVoiceBusy } from "./ask-composer";
 import { focusAskOrPause } from "./focus-fallback";
 import type { SessionActions } from "./session-controls";
 import type { OutlineActions } from "./session-outline";

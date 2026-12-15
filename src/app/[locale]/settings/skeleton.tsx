@@ -1,4 +1,5 @@
-import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
+import { Section } from "@/components/becan/kit";
+import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
 import { LoadingStatus, Skeleton } from "@/components/becan/skeleton";
 
 /* Skeleton of the settings sections that read data (account, subscription and delete): the `SettingsShell` shell with its side column

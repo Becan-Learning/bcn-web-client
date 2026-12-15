@@ -7,8 +7,8 @@ import ts from "typescript";
    and only those must reach the browser.
 
    **The method: as close as possible to what is actually rendered, not only what is imported.** A module is not taken whole: it is split into
-   its top-level declarations (function · constant · class), and each declaration is followed through the names it mentions, so from `kit.tsx` only what the
-   importer mentioned is reached (`PrimaryButton` does not drag in `SiteFooter`). The server/client boundary:
+   its top-level declarations (function · constant · class), and each declaration is followed through the names it mentions, so from a module only what the
+   importer mentioned is reached (importing `PrimaryButton` does not drag in the rest of its file). The server/client boundary:
    - a file with a `"use client"` directive starts client mode for everything reached from it;
    - a file without a directive inherits it from its importer: server if a server imports it, client if a client imports it (it may render on both sides, so it is analysed in both modes);
    - server mode reads nothing from the provider (`useTranslations` there reads the request config), so its reads are not recorded.

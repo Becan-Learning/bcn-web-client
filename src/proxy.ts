@@ -17,7 +17,7 @@ export default function proxy(request: NextRequest) {
     (route) => path === route || path.startsWith(`${route}/`),
   );
 
-  /* وجود الكوكي فحص سريع فقط؛ الصفحات تتحقّق من الجلسة لدى الخادم. */
+  /* The cookie's presence is only a quick check; the pages verify the session on the server. */
   if (gated && !getSessionCookie(request)) {
     const url = request.nextUrl.clone();
     url.pathname = locale === "en" ? "/en/sign-in" : "/sign-in";
@@ -26,7 +26,7 @@ export default function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  /* فتح رابط إنجليزي لا يُسجّل اختيارًا؛ نقرأ اختيار المبدّل فقط. */
+  /* Opening an English link does not record a choice; we read only the switcher's choice. */
   if (!prefixed && request.cookies.get("NEXT_LOCALE")?.value === "en") {
     const url = request.nextUrl.clone();
     url.pathname = `/en${pathname === "/" ? "" : pathname}`;

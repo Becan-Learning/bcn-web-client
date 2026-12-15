@@ -1,44 +1,44 @@
 /* -------------------------------------------------------------
-   شاشة الحصة الجارية: ترتيب أجزائها بحسب الترتيب (`session-layout.tsx`).
+   The running session screen: how its parts are arranged per layout (`session-layout.tsx`).
 
-   الشجرة واحدة في كل ترتيب، وهذه القواعد ترتّبها: شبكة بخانات مسمّاة (`rail` الفهرس، `head` العنوان، `stage` المسرح ونصّه
-   المنطوق على `wide`، `caption` النصّ المنطوق، `controls` الشريط، `slides` و`aside` و`chat` الألواح)، وموضع كل جزء ومقاسه فيها.
-   الترتيبات بالمتغيّرات نفسها (`compact` و`wide` و`board` في `globals.css`)، والسبورة بملء الشاشة أفقيًا أو رأسيًا بالاتجاه. ما
-   لا يتغيّر بالترتيب يبقى أصنافًا على العنصر.
+   The tree is the same in every layout, and these rules arrange it: a grid with named areas (`rail` the outline, `head` the title, `stage` the Stage and its spoken
+   text on `wide`, `caption` the spoken text, `controls` the bar, `slides`, `aside` and `chat` the panels), and the position and size of each part in it.
+   The layouts use the same variables (`compact`, `wide` and `board` in `globals.css`), and the full-screen board runs horizontally or vertically depending on orientation. What
+   does not change with the layout stays as classes on the element.
 
-   حال الألواح سماتٌ على الشبكة يضعها `SessionLayout`: `data-aside` (عمود جانبي على `wide`: سلايدات أو محادثة)، و`data-chat`
-   (المحادثة مفتوحة: في السبورة بملء الشاشة تأخذ مكان العمودين).
+   The state of the panels is attributes on the grid that `SessionLayout` sets: `data-aside` (a side column on `wide`: slides or chat), and `data-chat`
+   (the chat is open: on the full-screen board it takes the place of the two columns).
 
-   خارج أي طبقة (كـ`.bcn-sheet`): تغلب أدوات Tailwind على العنصر نفسه كما كانت متغيّراتها تغلب أدواته بلا متغيّر. لذا لا تبقى على
-   عنصر هنا أداةٌ بمتغيّر ترتيب للخاصية نفسها.
+   Outside any layer (like `.bcn-sheet`): Tailwind utilities win on the same element, just as their variables used to win over its utilities without a variable. So no
+   utility with a layout variable for the same property stays on an element here.
    ------------------------------------------------------------- */
 
-/* ————— المقاسات ————— */
+/* ————— Sizes ————— */
 
 .session-grid {
-  /* عمود المسرح على `wide` وحده يتوسّط ما بقي: أكبر ما يتّسع له الارتفاع بنسبة المحرّك (ناقص العنوان والنصّ المنطوق والسطح
-     وفجواتها، نحو 15rem)، ولا يزيد على ما يبقى بعد عمود الفهرس (4.5rem) والفجوات الثلاث (8.25rem معه) */
+  /* The Stage column on `wide` alone centres what is left: the largest the height allows at the engine's aspect ratio (minus the title, the spoken text, the surface
+     and their gaps, about 15rem), and no more than what remains after the outline column (4.5rem) and the three gaps (8.25rem with it) */
   --stage-col: min(calc(100cqw - 8.25rem), calc((100cqh - 15rem) * var(--stage-aspect, 1.3333)));
-  /* السبورة بملء الشاشة أفقيًا: كل الارتفاع بنسبة المحرّك، ويبقى للعمودين بجانبها 20rem على الأقل أو ربع العرض على الشاشات
-     الكبيرة (فلا يلتفّ زرّ الخروج في عمود ضيّق) */
+  /* The full-screen board horizontally: the whole height at the engine's aspect ratio, leaving the two columns beside it at least 20rem or a quarter of the width on
+     large screens (so the exit button does not wrap in a narrow column) */
   --board-w: min(calc(100cqh * var(--stage-aspect, 1.3333)), calc(100cqw - max(20rem, 25cqw)));
 }
 .session-grid[data-aside] {
-  /* مع العمود الجانبي: ما يبقى بعد عمود الفهرس والفجوتين وأدنى عرض للعمود الجانبي (20rem): 27rem */
+  /* With the side column: what remains after the outline column, the two gaps and the minimum width of the side column (20rem): 27rem */
   --stage-col: min(calc(100cqw - 27rem), calc((100cqh - 15rem) * var(--stage-aspect, 1.3333)));
 }
 .session-grid[data-chat] {
-  /* و2rem زيادة لعمود المحادثة (وعمود السبورة معها أعرض بهامش بدايتها) */
+  /* and 2rem extra for the chat column (the board column is wider with it by the margin at its start) */
   --board-w: min(calc(100cqh * var(--stage-aspect, 1.3333)), calc(100cqw - max(22rem, 25cqw + 2rem)));
 }
 
-/* ————— الغلاف والشبكة ————— */
+/* ————— The shell and the grid ————— */
 
 .session-main {
   @variant wide {
     padding: --spacing(6);
   }
-  /* حافات الأمان فيزيائية (المزلق 27): الجانبان بأكبر الحافتين فتبقى السبورة في الوسط، والأسفل بحدّ أدنى */
+  /* The safe-area insets are physical (pitfall 27): the sides take the larger of the two insets so the board stays in the middle, and the bottom has a minimum */
   @variant board {
     @media (orientation: landscape) {
       padding-top: --spacing(3);
@@ -53,7 +53,7 @@
 }
 
 .session-grid {
-  /* عمود واحد لا يتجاوز عرض الجوال الكبير ويتوسّط على التابلت الرأسي */
+  /* A single column no wider than a large phone, centred on a portrait tablet */
   @variant compact {
     margin-inline: auto;
     max-width: --theme(--container-session-column);
@@ -61,7 +61,7 @@
     grid-template-rows: auto auto minmax(0, 1fr) auto;
     grid-template-areas: "stage" "caption" "slides" "controls";
   }
-  /* عمود الفهرس | عمود المسرح | العمود الجانبي؛ وبلا عمود جانبي يتوسّط عمود المسرح ما بقي */
+  /* Outline column | Stage column | side column; without a side column the Stage column centres what is left */
   @variant wide {
     grid-template-columns: 4.5rem minmax(0, 1fr) var(--stage-col) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
@@ -69,8 +69,8 @@
     column-gap: --spacing(5);
     row-gap: --spacing(3);
   }
-  /* أفقيًا: عمود البداية (الخروج والعنوان والنصّ المنطوق) | السبورة بكل الارتفاع | عمود الشريط. رأسيًا: السبورة بعرض الشاشة في
-     وسطها والشريط تحتها */
+  /* Horizontally: the start column (exit, title and spoken text) | the board at full height | the bar column. Vertically: the board at screen width in
+     the middle with the bar below it */
   @variant board {
     @media (orientation: landscape) {
       grid-template-columns: minmax(0, 1fr) var(--board-w) minmax(0, 1fr);
@@ -89,7 +89,7 @@
     grid-template-areas: "rail head aside" "rail stage aside" "rail controls aside";
   }
 }
-/* المحادثة في السبورة بملء الشاشة: تأخذ مكان العمودين أفقيًا، ومكان الشريط رأسيًا */
+/* The chat on the full-screen board: it takes the place of the two columns horizontally, and the place of the bar vertically */
 .session-grid[data-chat] {
   @variant board {
     @media (orientation: landscape) {
@@ -104,9 +104,9 @@
   }
 }
 
-/* ————— الأجزاء ————— */
+/* ————— The parts ————— */
 
-/* العنوان: فوق المسرح على `wide` وفي نهاية سطره حالة السؤال أو تلميح النقر؛ في السبورة بملء الشاشة الخروج والعنوان */
+/* The title: above the Stage on `wide`, with the question state or the tap hint at the end of its line; on the full-screen board, the exit and the title */
 .session-head {
   @variant wide {
     align-items: flex-end;
@@ -127,7 +127,7 @@
     }
   }
 }
-/* والمحادثة تأخذ مكان العمود أفقيًا فيبقى العنوان (`h1` الشاشة) لقارئ الشاشة */
+/* And the chat takes the place of the column horizontally, so the title (the screen's `h1`) stays for the screen reader */
 .session-grid[data-chat] .session-head {
   @variant board {
     @media (orientation: landscape) {
@@ -136,8 +136,8 @@
   }
 }
 
-/* المسرح ونصّه المنطوق: على `wide` خانة واحدة (حاوية بمقاسها، فالإطار يُحتوى بها ولا يُقصّ لو زاد ما فوقه أو تحته)؛ في غيره
-   يذوب الغلاف (`contents`) فلكلٍّ خانته */
+/* The Stage and its spoken text: on `wide` a single area (a container with its own size, so the frame is contained by it and not clipped if what is above or below it grows); otherwise
+   the wrapper dissolves (`contents`) and each part has its own area */
 .session-stage-column {
   @variant wide {
     display: flex;
@@ -150,8 +150,8 @@
   }
 }
 
-/* إطار المسرح بنسبة المحرّك. `compact`: بعرض العمود ولا يأخذ من الارتفاع ما يحتاجه ما تحته (16rem). `wide`: أكبر ما تتّسع له خانته
-   بعد النصّ تحته (4.25rem). السبورة بملء الشاشة: بعرض عمودها (من الارتفاع) أفقيًا، وبعرض الشاشة رأسيًا */
+/* The Stage frame at the engine's aspect ratio. `compact`: the column's width, and it does not take from the height what is needed by what is below it (16rem). `wide`: the largest its area allows
+   after the text below it (4.25rem). The full-screen board: the width of its column (from the height) horizontally, and the screen width vertically */
 .session-stage {
   @variant compact {
     width: min(calc(100% - 1rem), calc((100cqh - 16rem) * var(--stage-aspect, 1.3333)));
@@ -183,8 +183,8 @@
   }
 }
 
-/* النصّ المنطوق: سطران محجوزان تحت المسرح (ارتفاع الخط 1.75)؛ وبملء الشاشة أفقيًا يأخذ ما بقي من عمود البداية بطوله ويُمرَّر إن
-   زاد عليه */
+/* The spoken text: two lines reserved under the Stage (line height 1.75); on the full-screen board horizontally it takes what is left of the start column at its length and scrolls if
+   it grows beyond that */
 .session-caption {
   @variant compact {
     margin-inline: --spacing(5);
@@ -215,7 +215,7 @@
     }
   }
 }
-/* المحادثة تغطّيه في السبورة بملء الشاشة أفقيًا */
+/* The chat covers it on the full-screen board horizontally */
 .session-grid[data-chat] .session-caption {
   @variant board {
     @media (orientation: landscape) {
@@ -224,7 +224,7 @@
   }
 }
 
-/* الشريط: عمود بجانب السبورة بملء الشاشة أفقيًا، وصفّ تحتها رأسيًا */
+/* The bar: a column beside the board on the full-screen board horizontally, and a row below it vertically */
 .session-controls {
   @variant board {
     @media (orientation: landscape) {
@@ -241,7 +241,7 @@
   }
 }
 
-/* الألواح: عمود جانبي على `wide`؛ وفي غيره يذوب الغلاف (`contents`) فيأخذ كلٌّ خانته */
+/* The panels: a side column on `wide`; otherwise the wrapper dissolves (`contents`) and each takes its own area */
 .session-aside {
   @variant wide {
     display: flex;
@@ -253,8 +253,8 @@
   }
 }
 
-/* لوح المحادثة: على `compact` ورقة تقف تحت السبورة فتغطّي ما تحتها (من خانة النصّ المنطوق إلى الشريط)، وفي السبورة بملء الشاشة
-   خانته `chat` */
+/* The chat panel: on `compact` a sheet that stands below the board and covers what is under it (from the spoken text area to the bar), and on the full-screen board
+   its `chat` area */
 .session-chat {
   @variant compact {
     grid-column-start: 1;
@@ -273,7 +273,7 @@
   }
 }
 
-/* السلايدات: بطاقة بشريطها في خانتها على `compact`؛ على `wide` يذوب الغلاف في العمود الجانبي */
+/* The slides: a card with its strip in its area on `compact`; on `wide` the wrapper dissolves into the side column */
 .session-slides {
   @variant compact {
     display: flex;

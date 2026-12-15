@@ -18,8 +18,8 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/settings
   return { title: t("metadataTitle") };
 }
 
-/* فهرس الإعدادات — هو نفسه «قائمة الأقسام على الجوال» التي يطلبها
-   البريف، ويصير على الديسكتوب عمودًا جانبيًا ملازمًا داخل كل قسم. */
+/* The settings index — it is the very "list of sections on mobile" that the
+   brief asks for, and on desktop it becomes a sticky side column inside each section. */
 
 export default async function SettingsIndexPage(props: PageProps<"/[locale]/settings">) {
   const { locale } = await props.params;
@@ -53,7 +53,7 @@ export default async function SettingsIndexPage(props: PageProps<"/[locale]/sett
                   </span>
                 </span>
 
-                {/* السهم يشير إلى نهاية السطر — يسارًا في RTL */}
+                {/* The arrow points to the end of the line — left in RTL */}
                 <ArrowForward className="h-4 w-4 shrink-0 text-ink-2" />
               </Link>
             </li>

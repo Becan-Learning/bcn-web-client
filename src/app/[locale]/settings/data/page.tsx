@@ -15,11 +15,11 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/settings
   return { title: t("metadataTitle") };
 }
 
-/* S4 — بياناتك.
+/* S4 — your data.
 
-   ⚠️ نظام حماية البيانات الشخصية السعودي (PDPL) يمنح المستخدم حقوقًا
-   محدَّدة في الوصول والتصحيح والحذف ومدد التنفيذ — الصياغة والمدد هنا
-   تحتاج مراجعة المستشار القانوني قبل النشر. */
+   ⚠️ The Saudi Personal Data Protection Law (PDPL) gives the user specific
+   rights of access, correction and deletion, with execution periods — the wording and periods here
+   need review by the legal advisor before publishing. */
 
 export default async function DataPage(props: PageProps<"/[locale]/settings/data">) {
   const { locale } = await props.params;

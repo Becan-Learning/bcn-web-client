@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/settings
   return { title: t("metadataTitle") };
 }
 
-/* تسبق آثار الحذف التأكيد حتى يبني الطالب قراره على معرفة. */
+/* The effects of deletion come before the confirmation so the student bases the decision on knowledge. */
 
 const DELETED = [
   "deletedAccount",
@@ -39,7 +39,7 @@ export default async function DeletePage(props: PageProps<"/[locale]/settings/de
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   const sp = await props.searchParams;
-  /* القراءتان لا تنتظران الحساب (الوسيط ضمن وجود الكوكي) فتبدآن معه؛ والحساب يُنتظر أولًا ليسبق تحويلُ غير المسجَّل. */
+  /* The two reads do not wait for the account (the middleware guarantees the cookie exists), so they start with it; the account is awaited first so that the redirect of a non-enrolled student comes before them. */
   const accountRead = markHandled(requireAccount(locale, accountReturnPath("/settings/delete", sp)));
   const allowanceRead = markHandled(getAllowance());
   const plansRead = markHandled(getPlans());
@@ -51,7 +51,7 @@ export default async function DeletePage(props: PageProps<"/[locale]/settings/de
     allowanceRead,
     plansRead,
   ]);
-  /* تحذير الاشتراك المدفوع لمن باقته الحالية بسعر أكبر من صفر وحدهم. */
+  /* The paid-subscription warning is for those whose current plan has a price greater than zero only. */
   const paid = allowance.ok ? currentPaidPlan(allowance.data.plan.id, plans.ok ? plans.plans : null) : null;
   const activeUntil = paid && allowance.ok ? formatRenewalDate(format, new Date(allowance.data.period.end)) : null;
 

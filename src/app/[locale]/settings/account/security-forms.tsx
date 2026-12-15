@@ -148,8 +148,8 @@ export function PasswordForm({ onDone, onCancel, onPendingChange, disabled }: Fo
   );
 }
 
-/* حساب بلا كلمة مرور (دخل بـGoogle): نرسل رابط إعادة التعيين نفسه إلى بريده، فينشئ له
-   مسار إعادة التعيين كلمة مرور. */
+/* An account without a password (signed in with Google): we send the same reset link to its email, and the reset
+   flow creates a password for it. */
 export function AddPasswordForm({ email, disabled, onPendingChange }: {
   email: string;
   disabled: boolean;

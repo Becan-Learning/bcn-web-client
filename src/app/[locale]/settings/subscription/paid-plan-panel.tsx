@@ -6,27 +6,27 @@ import { localize } from "@/i18n/localized";
 import { GhostButton, PrimaryButton } from "@/components/becan/kit";
 import { METHODS, type MethodId } from "@/lib/data/billing";
 
-/* P4 — إدارة الاشتراك المدفوع.
+/* P4 — manage the paid subscription.
 
-   **لا يظهر إلا لمن باقته الحالية بسعر أكبر من صفر** (يقرّر ذلك `page.tsx`
-   بسعر الباقة من `GET /plans`). والدفع تجريبي حتى تتوفّر بوابة، فلا أحد
-   على باقة مدفوعة اليوم؛ الشيفرة باقية لتُوصَل بالبوابة والخادم حينها.
-   وكل ما يُعرض هنا يأتي بالخاصيّات لا من بيانات عرض مكتوبة: السعر من
-   الخادم، وموعد التجديد نهاية دورة الاستخدام. ووسيلة الدفع وآخر أربعة
-   أرقام تُعرضان إن مُرّرتا (`payment`) ولا مصدر لهما قبل البوابة.
+   **It appears only for someone whose current plan has a price greater than zero** (`page.tsx` decides this
+   with the plan's price from `GET /plans`). And payment is a stand-in until a gateway is available, so nobody
+   is on a paid plan today; the code stays to be wired to the gateway and the server then.
+   Everything shown here comes through props, not from written display data: the price comes from the
+   server, and the renewal date is the end of the usage cycle. The payment method and the last four
+   digits are shown if they are passed (`payment`), and they have no source before the gateway.
 
-   **الإلغاء ظاهر غير مخفيّ**، وبخطوة تأكيد واحدة تذكر ما يبقى له — لا
-   محاولة إقناع متكرّرة ولا عروض متتالية. وبعد الإلغاء تبقى باقته مفعّلة
-   حتى نهاية المدة المدفوعة، والتاريخ مذكور صراحة. (حالة الإلغاء هنا في
-   الواجهة فقط حتى يوجد استدعاء في الخادم.)
+   **Cancellation is visible, not hidden**, with a single confirmation step that states what remains for them — no
+   repeated attempts to persuade and no successive offers. And after cancellation their plan stays active
+   until the end of the paid period, and the date is stated explicitly. (The cancellation state here is in the
+   UI only until there is a server call.)
 
-   لوحة التأكيد **داخل الصفحة لا نافذة منبثقة**: النافذة تحتاج حبس تركيز،
-   ولا تعطي هنا شيئًا لا تعطيه لوحة في مكانها. والتركيز يُنقل إليها كي يبلغها
-   القارئ الصوتي فور فتحها. */
+   The confirmation panel is **inside the page, not a popup**: a popup needs focus trapping,
+   and gives nothing here that a panel in place does not. And focus is moved to it so a screen
+   reader reaches it as soon as it opens. */
 
 export type PaidPlanPanelProps = {
   plan: { name: { ar: string; en: string }; priceLabel: string };
-  /** نهاية دورة الاستخدام الحالية، منسّقة */
+  /** The end of the current usage cycle, formatted */
   renewsOn: string;
   payment?: { method: MethodId; last4: string } | null;
 };
@@ -37,8 +37,8 @@ export function PaidPlanPanel({ plan, renewsOn, payment = null }: PaidPlanPanelP
   const [canceled, setCanceled] = useState(false);
   const [confirming, setConfirming] = useState(false);
 
-  /* التركيز ينتقل إلى عنوان اللوحة بمرجع نداء لا بـ`requestAnimationFrame`:
-     النداء يقع لحظة تركيب العنصر، بينما rAF لا يتقدّم في لوح غير معروض. */
+  /* Focus moves to the panel's title with a callback ref, not with `requestAnimationFrame`:
+     the callback runs the moment the element is mounted, while rAF does not advance in a tab that is not rendered. */
   const focusConfirm = useCallback((node: HTMLHeadingElement | null) => {
     node?.focus();
   }, []);
@@ -131,8 +131,8 @@ function Row({ term, value }: { term: string; value: React.ReactNode }) {
   );
 }
 
-/* بطاقة الإعدادات نفسها (`SettingsCard`) — منسوخة هنا لأن `_shell` مكوّن خادم
-   ولا يُستورد من مكوّن عميل. */
+/* The settings card itself (`SettingsCard`) — copied here because `_shell` is a server component
+   and cannot be imported from a client component. */
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border border-line bg-surface p-5 md:p-6">

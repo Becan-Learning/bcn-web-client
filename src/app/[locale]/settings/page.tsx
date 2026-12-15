@@ -6,10 +6,10 @@ import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
 import { ArrowForward } from "@/components/becan/icons";
 import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
-import { SETTINGS_SECTIONS } from "./_shell";
+import { SETTINGS_SECTIONS } from "./shell";
 import { requireAccount } from "@/lib/auth/session";
 import { accountReturnPath } from "@/lib/auth/next-path";
-import { SignOut } from "./_sign-out";
+import { SignOut } from "./sign-out";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/settings">): Promise<Metadata> {
   const { locale } = await params;

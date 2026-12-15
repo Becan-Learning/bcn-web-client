@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChapterLesson } from "@becan/player";
-import { inLesson, snapshot } from "@/lib/session/fixtures/snapshot-fixture";
+import { inLesson, snapshot } from "@/lib/session/snapshot.test-helper";
 import { chatPlacement, offersStageHint, screenPlace, topicPagesIn } from "./session-screen";
 
 /* What the screen model derives without React: the student's position, the topic's pages, where the chat and «كمّل» (Continue) are, and the board hint. */

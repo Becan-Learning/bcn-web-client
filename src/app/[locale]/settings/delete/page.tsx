@@ -3,7 +3,7 @@ import { hasLocale } from "next-intl";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import type { Metadata } from "next";
-import { SettingsCard, SettingsShell } from "../_shell";
+import { SettingsCard, SettingsShell } from "../shell";
 import { DeleteForm } from "./delete-form";
 import { requireAccount } from "@/lib/auth/session";
 import { markHandled } from "@/lib/auth/backend-outage";

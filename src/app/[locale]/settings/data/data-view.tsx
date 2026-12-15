@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 
 import { useState } from "react";
 import { GhostButton, QuietLink } from "@/components/becan/kit";
-import { SettingsCard } from "../_shell";
+import { SettingsCard } from "../shell";
 
 /* S4 — download your data.
 

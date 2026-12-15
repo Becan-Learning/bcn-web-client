@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import { createProgressFeed } from "@/lib/session/screen-snapshot";
-import { checkpointView, inLesson, playback, snapshot } from "@/lib/session/fixtures/snapshot-fixture";
+import { checkpointView, inLesson, playback, snapshot } from "@/lib/session/snapshot.test-helper";
 import { ControlsBar } from "./controls-bar";
 import type { SessionActions, SessionTools } from "./session-controls";
 import type { Arrangement } from "./use-session-layout";

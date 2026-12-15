@@ -16,7 +16,7 @@ vi.mock("next-intl/server", () => ({
   getTranslations: async () => createTranslator({ locale: "ar", messages: ar, namespace: "Settings.Delete" }),
   getFormatter: async ({ locale }: { locale: "ar" | "en" }) => createFormatter({ locale, timeZone: "UTC" }),
 }));
-vi.mock("../_shell", () => ({
+vi.mock("../shell", () => ({
   SettingsShell: ({ title, children }: { title: string; children: ReactNode }) => <main><h1>{title}</h1>{children}</main>,
   SettingsCard: ({ title, children }: { title?: string; children: ReactNode }) => <section>{title ? <h2>{title}</h2> : null}{children}</section>,
 }));

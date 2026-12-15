@@ -16,7 +16,7 @@ const FORMATS = {};
 
 type Props = { locale: "ar" | "en"; error: Error & { digest?: string }; reset: () => void };
 
-export default function GlobalErrorContent(props: Props) {
+export function GlobalErrorContent(props: Props) {
   return (
     <NextIntlClientProvider locale={props.locale} messages={messages[props.locale]} timeZone="UTC" now={NOW} formats={FORMATS}>
       <Content {...props} />

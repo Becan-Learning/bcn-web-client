@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createLiveRig, flush, LAUNCH_VERSIONS, type LiveRig } from "./live-test-rig";
+import { createLiveRig, flush, LAUNCH_VERSIONS, type LiveRig } from "./live-rig.test-helper";
 
 /* Launch release (ADR 0019): Arabic in two Paces, regular and review. A session on the real core opens with both Paces (`paces` as returned by
    `POST /sessions`) and plays the Chapter without asking for an English file or for a «مفصّل» (detailed) Pace file: the release does not carry them, so asking for them is a failure. */

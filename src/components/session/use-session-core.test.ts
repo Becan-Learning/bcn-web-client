@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { SessionEvent, SessionSnapshot } from "@becan/player";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProgressFeed } from "@/lib/session/screen-snapshot";
-import { inLesson, playback } from "@/lib/session/fixtures/snapshot-fixture";
+import { inLesson, playback } from "@/lib/session/snapshot.test-helper";
 import { startPlayback } from "./play-session";
 import { startSessionCore, useSessionCore, type CoreListeners, type CoreSetup } from "./use-session-core";
 

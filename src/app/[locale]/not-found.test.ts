@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ getTranslations: vi.fn() }));
 vi.mock("next-intl/server", () => ({ getTranslations: mocks.getTranslations }));
-vi.mock("./not-found-content", () => ({ default: () => null }));
+vi.mock("./not-found-content", () => ({ NotFoundContent: () => null }));
 
 import { generateMetadata } from "./not-found";
 

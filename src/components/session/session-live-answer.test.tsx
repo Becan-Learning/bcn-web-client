@@ -10,7 +10,7 @@ import { createMemoryLoader, type FakeClock } from "@becan/player/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import stream from "@/lib/session/fixtures/live_stream_ar.json";
-import { chapterFiles, createTestStage, flush, liveClock } from "@/lib/session/live-test-rig";
+import { chapterFiles, createTestStage, flush, liveClock } from "@/lib/session/live-rig.test-helper";
 import { markTourSeen } from "@/lib/session/tour";
 import { SessionView } from "./session-view";
 import { createPlayback, loadChapterFiles, startPlayback } from "./play-session";

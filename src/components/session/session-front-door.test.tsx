@@ -11,7 +11,7 @@ import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 import type { ChatTurn } from "@/lib/session/ask-flow";
 import { AskTranscript } from "./ask-chat";
-import { chapterFiles, createTestStage, flush, liveClock } from "@/lib/session/live-test-rig";
+import { chapterFiles, createTestStage, flush, liveClock } from "@/lib/session/live-rig.test-helper";
 import { markTourSeen } from "@/lib/session/tour";
 import { SessionView } from "./session-view";
 import { createPlayback, loadChapterFiles, startPlayback } from "./play-session";

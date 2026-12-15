@@ -19,7 +19,7 @@ import { directionOf } from "@/i18n/direction";
    (`ChunkBoundary`). Its text is fixed in both languages together (the language may not be known) and it is the only exception to «no fixed text in components»: there are no messages
    it can rely on, by virtue of its position, so it keeps the minimum that is understood. */
 
-const Content = dynamic(() => import("./global-error-content"), { loading: () => <LastResort /> });
+const Content = dynamic(() => import("./global-error-content").then((m) => m.GlobalErrorContent), { loading: () => <LastResort /> });
 
 function LastResort() {
   return (

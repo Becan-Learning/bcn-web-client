@@ -10,7 +10,7 @@ import { googleReauthRequest } from "@/lib/auth/google";
 import { ErrorText, FieldLabel, GhostButton, TextField } from "@/components/becan/kit";
 import { useHasPassword } from "@/components/auth/use-has-password";
 import { useGoogleRedirect } from "@/components/auth/use-google-redirect";
-import { runSettingsAuthMutation } from "../_auth-mutations";
+import { runSettingsAuthMutation } from "../auth-mutations";
 import { deleteFailure, planDelete } from "./delete-flow";
 
 /* S4 — confirm account deletion.

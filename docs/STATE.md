@@ -1980,7 +1980,7 @@ pnpm dev          # المنفذ 3001
 pnpm lint && pnpm type-check && pnpm test && pnpm build
 ```
 
-وافحص الهوية:
+وافحص الهوية (`pnpm check:identity` يشغّل الفحصين ويعمل في CI؛ ويتجاوز ملفات الاختبار):
 
 ```bash
 grep -rnE '#[0-9a-fA-F]{3,8}|rgb\(' src/ --include=*.tsx --include=*.ts

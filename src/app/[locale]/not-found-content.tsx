@@ -20,7 +20,7 @@ const WAYS = [
   { href: "/", label: "home" },
 ] as const;
 
-export default function NotFoundContent() {
+export function NotFoundContent() {
   const t = useTranslations("NotFound");
   return (
     <PageShell>

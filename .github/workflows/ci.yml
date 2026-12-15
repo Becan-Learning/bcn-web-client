@@ -53,3 +53,6 @@ jobs:
           CONTENT_CDN_URL: https://bcn-test.b-cdn.net
 
       - run: pnpm check:static
+
+      # No explicit colours and no physical-direction utilities in components (CLAUDE.md, "Identity" and "Direction").
+      - run: pnpm check:identity

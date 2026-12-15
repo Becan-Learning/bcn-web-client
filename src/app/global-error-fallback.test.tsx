@@ -30,7 +30,7 @@ async function show() {
   vi.doMock("./global-error-content", async () => {
     if (chunk.mode === "fail") throw new Error("Loading chunk 123 failed");
     await chunk.gate.promise;
-    return { default: () => <p>real content</p> };
+    return { GlobalErrorContent: () => <p>real content</p> };
   });
   const { default: Screen } = await import("./global-error");
   await act(async () => { root = createRoot(document); root.render(<Screen error={new Error("boom")} reset={() => {}} />); });

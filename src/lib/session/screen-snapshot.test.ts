@@ -13,7 +13,7 @@ import {
   tourReady,
   sameScreen,
 } from "./screen-snapshot";
-import { checkpointView, inLesson, playback, snapshot } from "./fixtures/snapshot-fixture";
+import { checkpointView, inLesson, playback, snapshot } from "./snapshot.test-helper";
 
 describe("isSpeaking", () => {
   it("is false with no playback, and for a clip that is not playing", () => {

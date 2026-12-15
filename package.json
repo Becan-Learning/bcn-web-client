@@ -1,5 +1,5 @@
 {
-  "name": "web-client-snd",
+  "name": "bcn-web-client",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -10,15 +10,15 @@
     "test": "vitest run",
     "type-check": "tsc --noEmit",
     "check:static": "node scripts/check-static.mjs",
+    "check:identity": "node scripts/check-identity.mjs",
     "update-stage": "./scripts/update-stage.sh"
   },
   "dependencies": {
     "@becan/player": "file:vendor/becan-player-0.10.0.tgz",
     "@becan/stage": "file:vendor/becan-stage-0.10.0.tgz",
-    "@vercel/analytics": "1.3.1",
+    "@vercel/analytics": "^1.3.1",
     "@vercel/speed-insights": "^2.0.0",
     "better-auth": "^1.7.30",
-    "clsx": "^2.1.1",
     "livekit-client": "^2.26.0",
     "motion": "^13.2.0",
     "next": "^16.5.1",
@@ -28,7 +28,6 @@
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "react-pdf": "10.5.0",
-    "tailwind-merge": "^3.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -36,7 +35,7 @@
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",
-    "@types/node": "^22",
+    "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9.39.4",

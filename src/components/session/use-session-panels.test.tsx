@@ -4,7 +4,7 @@ import { act, cleanup, render, renderHook, screen } from "@testing-library/react
 import type { SessionSnapshot } from "@becan/player";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AskFlow, AskState } from "@/lib/session/ask-flow";
-import { inLesson, snapshot } from "@/lib/session/fixtures/snapshot-fixture";
+import { inLesson, snapshot } from "@/lib/session/snapshot.test-helper";
 import type { SessionActions } from "./session-controls";
 import { useChatPanel, useOutlineState, useSlidesState } from "./use-session-panels";
 

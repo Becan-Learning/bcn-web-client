@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { authClient } from "@/lib/auth/client";
 import { authErrorKey } from "@/lib/auth/errors";
 import { ErrorText, FieldLabel, GhostButton, TextField } from "@/components/becan/kit";
-import { runSettingsAuthMutation } from "../_auth-mutations";
+import { runSettingsAuthMutation } from "../auth-mutations";
 
 type FormActions = {
   onDone: () => void;

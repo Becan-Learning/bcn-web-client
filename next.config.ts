@@ -62,18 +62,10 @@ const nextConfig: NextConfig = {
       source: "/api/v1/:path*",
       destination: `${backendUrl || "http://localhost:3000"}/api/v1/:path*`,
     }, {
-      source: "/cdn/:path*",
-      destination: `${contentCdn}/:path*`,
+      /* Every file the client requests under `/cdn` is a Chapter file: `courses/{course}/ch_{n}/base/…` (the player's `chapter` and `release` scopes and the slide sources). */
+      source: "/cdn/courses/:path*",
+      destination: `${contentCdn}/courses/:path*`,
     }];
-  },
-  images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "snd-zone.b-cdn.net", // Allows all Supabase storage domains
-        pathname: "/**",
-      },
-    ],
   },
 };
 

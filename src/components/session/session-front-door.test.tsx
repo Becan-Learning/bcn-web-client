@@ -97,7 +97,7 @@ describe("the front door's controls on the Session screen", () => {
   async function askSomething(text = "غيّر الوتيرة") {
     render(
       <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
-        <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={["Arabic", "English"]}
+        <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={["Arabic", "English"]} liveAnswersResetsAt={null}
           origins={{ json: "/cdn", media: "https://cdn.example.com" }} />
       </NextIntlClientProvider>,
     );
@@ -168,7 +168,7 @@ describe("the front door's controls on the Session screen", () => {
   it("returns focus to Pause when the element that was focused is gone by the time the dialog closes", async () => {
     render(
       <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
-        <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={["Arabic", "English"]}
+        <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={["Arabic", "English"]} liveAnswersResetsAt={null}
           origins={{ json: "/cdn", media: "https://cdn.example.com" }} />
       </NextIntlClientProvider>,
     );
@@ -356,7 +356,7 @@ describe("the front door's controls on the Session screen", () => {
     it("shows Pause (not Play) while a Pace confirmation plays over Base content, and Play again once the audio is held", async () => {
       render(
         <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
-          <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={["Arabic", "English"]}
+          <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={["Arabic", "English"]} liveAnswersResetsAt={null}
             origins={{ json: "/cdn", media: "https://cdn.example.com" }} />
         </NextIntlClientProvider>,
       );

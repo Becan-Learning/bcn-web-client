@@ -19,7 +19,7 @@ import { useAskState } from "./use-ask-state";
    no device) are said in the status line above the capsule, and typing is always the alternative.
 
    The cap (W8): when the live answers run out (or time is refused and closed, `AskState.blocked`) the box, both mic buttons and «أرسل» are disabled and the
-   reason is said in the status region, and a cap with a known count shows its count under the box («باقي لك…» (You have … left); with no cap, nothing). «كمّل» (Continue) and the bar's other
+   reason is said in the status region. The Live answer cap's own reason, and the count under the box, belong to `LiveAnswerNotice`. «كمّل» (Continue) and the bar's other
    tools are outside this component, so they keep working. */
 
 const SECONDARY =
@@ -143,7 +143,7 @@ export function AskStatus({ flow, link }: { flow: AskFlow; link: TutorLink }) {
           ? t("voice.gettingReady")
           : voice.phase === "listening"
             ? t("voice.listening")
-            : blocked
+            : blocked && blocked !== "live_answers_used_up"
               ? t(`blocked.${blocked}`)
               : voice.phase === "failed"
               ? failureText(t, voice.failure as Exclude<VoiceFailure, "load">)

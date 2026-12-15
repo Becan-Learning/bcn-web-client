@@ -7,7 +7,7 @@ export function planEndsAt({ plan, period }: Pick<Allowance, "plan" | "period">)
   return plan.termEndsOn ? new Date(`${plan.termEndsOn}T12:00:00+03:00`) : new Date(period.end);
 }
 
-export function formatRenewalDate(format: Pick<ReturnType<typeof createFormatter>, "dateTime">, date: Date): string {
+export function formatPlanDate(format: Pick<ReturnType<typeof createFormatter>, "dateTime">, date: Date): string {
   return format.dateTime(date, {
     day: "numeric",
     month: "long",

@@ -61,8 +61,8 @@ export type SessionScreen = {
 
 export type ChatModel = {
   shown: boolean;
-  /** «باقي لك N إجابات حيّة» (You have N live answers left) in the panel's header */
-  leftText: string | null;
+  /** The Live answer line under the input box: the Free count, the paid warning or the reason at the cap (`LiveAnswerNotice`) */
+  notice: ReactNode;
   close: () => void;
   /** «كمّل» (Continue) for the discussion is at the bottom of the panel, not in the bar */
   continueHere: boolean;

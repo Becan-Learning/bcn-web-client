@@ -24,8 +24,8 @@ import { deleteFailure, planDelete } from "./delete-flow";
    **An account without a password** (signed in with Google): we do not ask for it, and the server requires a fresh session;
    if the session is old we invite them to sign in with Google again and then they return to this page.
 
-   **The paid-subscription warning** appears when the student's current plan has a price greater than zero
-   (`activeUntil` is the end date of their cycle); today nobody is on a paid plan, so it does not appear. */
+   **The paid-Plan warning** appears when the student's current Plan has a price greater than zero
+   (`activeUntil` is its Term end). */
 
 export function DeleteForm({ googleError = "", activeUntil = null }: { googleError?: string; activeUntil?: string | null }) {
   const t = useTranslations("Settings.Delete");
@@ -131,7 +131,7 @@ export function DeleteForm({ googleError = "", activeUntil = null }: { googleErr
     >
       {activeUntil ? (
         <p className="mb-5 max-w-measure leading-base text-ink-2">
-          {t.rich("activeSubscription", { date: activeUntil, strong: (chunks) => <span className="font-semibold text-ink">{chunks}</span>, cancel: (chunks) => <Link href="/settings/subscription" className="font-semibold text-pressable underline underline-offset-4">{chunks}</Link> })}
+          {t.rich("activeSubscription", { date: activeUntil, strong: (chunks) => <span className="font-semibold text-ink">{chunks}</span> })}
         </p>
       ) : null}
 

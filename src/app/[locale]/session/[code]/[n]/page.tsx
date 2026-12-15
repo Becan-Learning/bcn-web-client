@@ -102,6 +102,7 @@ export default async function SessionPage(
       chapterTitle={localize(chapter.title, locale)}
       minutes={chapter.minutes}
       languages={languages}
+      liveAnswersResetsAt={allowanceResult.ok ? allowanceResult.data.liveAnswers.resetsAt : null}
       origins={{ json: contentCdnDirect() ? cdn : "/cdn", media: cdn }}
     />
   );

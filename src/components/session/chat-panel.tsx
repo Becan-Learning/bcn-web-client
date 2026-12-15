@@ -9,7 +9,7 @@ import { SheetGrab } from "./sheet-grab";
 import { useSheetDrag } from "./use-sheet-drag";
 import type { Arrangement } from "./use-session-layout";
 
-/* The chat panel («اسأل المدرّس», "Ask the tutor"): its header (the title, the remaining live answers, and the close button), the conversation, and at
+/* The chat panel («اسأل المدرّس», "Ask the tutor"): its header (the title and the close button), the conversation, and at
    the bottom «كمّل» (Continue) when the discussion shows it (then the only amber button) and the input box. It takes focus when it opens while the input box
    is disabled (`panel`), and closes on Escape. Its shape comes from the arrangement: the sheet (`compact`) is a different tree (the drag handle and the
    slide-up motion), so it is chosen in JS; the others are classes driven by arrangement variants:
@@ -44,7 +44,6 @@ export function ChatPanel({
     <>
       <div className="flex min-w-0 flex-1 flex-col leading-snug">
         <h2 className="text-base font-semibold text-ink">{t("ask.form")}</h2>
-        {chat.leftText ? <p className="text-sm text-ink-2">{chat.leftText}</p> : null}
       </div>
       {/* The slides above the folded conversation: a button that brings them back */}
       {collapsed ? (
@@ -113,6 +112,7 @@ export function ChatPanel({
               </button>
             ) : null}
             {chat.composer}
+            {chat.notice}
           </div>
         </>
       )}

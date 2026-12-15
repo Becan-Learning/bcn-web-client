@@ -15,7 +15,7 @@ export const whatsappHref = (context?: string) =>
    The owner replaces every value here with Becan's real account before launch; no other change is needed. Until then each value says
    "PLACEHOLDER" or is all zeros, so nobody can mistake it for an account that exists.
    The IBAN is stored as the bank prints it, with no spaces (`SA` + 22 digits, 24 characters): the page shows it grouped in fours and copies this exact string.
-   `bank-details.test.ts` checks the IBAN and account-number shapes, so a real value pasted in wrongly fails the tests. */
+   `support.test.ts` checks the IBAN and account-number shapes, so a real value pasted in wrongly fails the tests. */
 export const BANK_DETAILS: {
   bankName: Localized;
   accountHolder: Localized;

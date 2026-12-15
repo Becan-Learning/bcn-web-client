@@ -33,6 +33,7 @@ export function Playing({
   chapterTitle,
   courseSlug,
   chapterNo,
+  liveAnswersResetsAt,
   origins,
   loaded,
   opened,
@@ -151,6 +152,8 @@ export function Playing({
   const { screen, tourReady } = useSessionScreen({
     course: { name: courseName, slug: courseSlug, chapterNo, chapterTitle, jsonOrigin: origins.json },
     loaded,
+    opened,
+    liveAnswersResetsAt,
     lang,
     supportHint,
     arrangement,

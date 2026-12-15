@@ -117,10 +117,12 @@ function fakeSession() {
   return { session: session as unknown as Session & typeof session, emitEvent: (e: SessionEvent) => act(() => { for (const l of [...eventListeners]) l(e); }), emit: (s: SessionSnapshot) => act(() => { current = s; for (const l of [...listeners]) l(s); }) };
 }
 
+/** The Allowance's `resetsAt` the page passes down; a test sets it before mounting */
+let resetsAt: string | null = null;
 type Languages = ComponentProps<typeof SessionView>["languages"];
 const tree = (locale: "ar" | "en", origins = { json: "/cdn", media: "https://cdn.example.com" }, languages: Languages = ["Arabic", "English"]) => (
   <NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="UTC">
-    <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={languages}
+    <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={languages} liveAnswersResetsAt={resetsAt}
       origins={origins} />
   </NextIntlClientProvider>
 );
@@ -174,6 +176,7 @@ beforeEach(() => {
   vi.mocked(loadChapterFiles).mockResolvedValue(loaded);
   vi.mocked(createPlayback).mockReturnValue(playback);
   vi.mocked(openSession).mockResolvedValue({ kind: "opened", session: opened });
+  resetsAt = null;
 });
 afterEach(async () => {
   cleanup();
@@ -658,36 +661,47 @@ describe("asking by typing", () => {
     const chatBox = () => screen.getByRole("textbox", { name: ar.Session.ask.label }) as HTMLInputElement;
     const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask }) as HTMLButtonElement;
     const sendButton = () => screen.getByRole("button", { name: ar.Session.ask.send }) as HTMLButtonElement;
-    /* The «اسأل» (Ask) status in the chat panel while it is open (it covers the bar on `compact`) */
-    const status = () => within(screen.getByRole("region", { name: ar.Session.chat })).getByRole("status");
+    /* The «اسأل» (Ask) status in the chat panel while it is open (it covers the bar on `compact`); the Live answer line under the box is the panel's last status region */
+    const status = () => within(screen.getByRole("region", { name: ar.Session.chat })).getAllByRole("status")[0]!;
+    const notice = () => within(screen.getByRole("region", { name: ar.Session.chat })).getAllByRole("status").at(-1)!;
     const awaitingCheckpoint = {
       phase: "checkpoint", topic: "a", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
       checkpoint: { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [{ key: "a", text: "A" }] },
       greeting: null, generic: null, clipError: null, pace: "standard", error: null, slide: null,
     } as never;
+    /** What `POST /sessions` says for a paid Plan: no count shown, the warning at 10 */
+    const paidOpened = { ...opened, liveAnswers: { cap: 100, used: 0, countShown: false, warnAt: 10 } };
 
-    it("shows the count left, quietly, only when capped, and nothing with no cap", async () => {
+    it("shows a Free student the count of the Period under the box, and nothing with no cap", async () => {
       const { emit } = await openTopic();
-      expect(screen.queryByText(/باقي لك/)).toBeNull();
+      expect(notice().textContent).toBe("");
       emit(topicSnapshot({ liveAnswersLeft: 3 }));
-      expect(screen.getByText("باقي لك 3 إجابات حيّة")).toBeTruthy();
+      expect(notice().textContent).toBe("باقي لك 3 إجابات حيّة في هذه الدورة");
       emit(topicSnapshot({ liveAnswersLeft: 1 }));
-      expect(screen.getByText("باقي لك إجابة حيّة واحدة")).toBeTruthy();
+      expect(notice().textContent).toBe("باقي لك إجابة حيّة واحدة في هذه الدورة");
+      emit(topicSnapshot({ liveAnswersLeft: 10 }));
+      expect(notice().textContent).toBe("باقي لك 10 إجابات حيّة في هذه الدورة");
+      expect(notice().textContent).not.toMatch(/الحصة/);
       emit(topicSnapshot({ liveAnswersLeft: null }));
-      expect(screen.queryByText(/باقي لك/)).toBeNull();
+      expect(notice().textContent).toBe("");
       expect(chatBox().disabled).toBe(false);
       expect(status().textContent).toBe("");
     });
 
-    it("disables the chat box, Ask by voice and Send at the cap with a note in the status region, while Continue and the other controls work", async () => {
+    it("at the cap disables the box, the mic and Send for Free, says the Period is used with the date it comes back and a plans button, while Continue and the other controls work", async () => {
+      resetsAt = "2026-12-30T21:00:00Z";
       const { session, emit } = await openTopic();
       emit(topicSnapshot({ discussion: { opened: "base", turns: 1 }, liveAnswersLeft: 0 }));
       expect(chatBox().disabled).toBe(true);
       expect(micButton().disabled).toBe(true);
       expect(sendButton().disabled).toBe(true);
-      expect(status().textContent).toBe(ar.Session.ask.blocked.live_answers_used_up);
       expect(chatBox().getAttribute("placeholder")).toBe(ar.Session.ask.placeholderBlocked);
-      expect(screen.queryByText(/باقي لك/)).toBeNull();
+      expect(status().textContent).toBe("");
+      expect(notice().textContent).toContain("خلصت إجاباتك الحيّة المجانية لهذه الدورة، وترجع لك في 31 ديسمبر 2026.");
+      expect(notice().textContent).not.toMatch(/\d+ إجابات|الحصة/);
+      const plans = within(notice()).getByRole("link", { name: ar.Session.ask.notice.plans });
+      expect(plans.getAttribute("href")).toBe("/plans?course=calc");
+      expect(within(notice()).queryByRole("link", { name: ar.Session.ask.notice.support })).toBeNull();
 
       await userEvent.click(micButton());
       expect(session.open).not.toHaveBeenCalled();
@@ -698,7 +712,7 @@ describe("asking by typing", () => {
       expect((outlineButton("ar") as HTMLButtonElement).disabled).toBe(false);
     });
 
-    it("says the cap in English too", async () => {
+    it("says the Free cap without a date when the Allowance could not be read, and in English too", async () => {
       vi.mocked(startPlayback).mockClear();
       const fake = fakeSession();
       vi.mocked(startPlayback).mockReturnValue(fake.session);
@@ -709,7 +723,74 @@ describe("asking by typing", () => {
       await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
       const box = await screen.findByRole("textbox", { name: en.Session.ask.label });
       expect((box as HTMLInputElement).disabled).toBe(true);
-      expect(within(screen.getByRole("region", { name: en.Session.chat })).getByRole("status").textContent).toBe(en.Session.ask.blocked.live_answers_used_up);
+      const region = within(screen.getByRole("region", { name: en.Session.chat })).getAllByRole("status").at(-1)!;
+      expect(region.textContent).toContain("You've used this Period's free Live answers. The lesson keeps playing.");
+      expect(region.textContent).not.toMatch(/session/i);
+      expect(within(region).getByRole("link", { name: en.Session.ask.notice.plans }).getAttribute("href")).toBe("/plans?course=calc");
+    });
+
+    it("shows a Free student that a Session which opens already at the cap is capped from the start", async () => {
+      resetsAt = "2026-12-30T21:00:00Z";
+      vi.mocked(openSession).mockResolvedValue({ kind: "opened", session: { ...opened, liveAnswers: { ...opened.liveAnswers, cap: 10, used: 10 } } });
+      const { emit } = await openTopic();
+      emit(topicSnapshot({ liveAnswersLeft: 0 }));
+      expect(chatBox().disabled).toBe(true);
+      expect(notice().textContent).toContain("وترجع لك في 31 ديسمبر 2026");
+    });
+
+    it("never shows a paid student a number, warns once when the count left reaches the threshold, and lets them dismiss it for good", async () => {
+      vi.mocked(openSession).mockResolvedValue({ kind: "opened", session: paidOpened });
+      const { emit } = await openTopic();
+      emit(topicSnapshot({ liveAnswersLeft: 100 }));
+      expect(notice().textContent).toBe("");
+      emit(topicSnapshot({ liveAnswersLeft: 11 }));
+      expect(notice().textContent).toBe("");
+      emit(topicSnapshot({ liveAnswersLeft: 10 }));
+      expect(notice().textContent).toBe("للعلم، اقتربت من حد الاستخدام العادل في باقتك.");
+      expect(notice().textContent).not.toMatch(/\d/);
+      expect(chatBox().disabled).toBe(false);
+      emit(topicSnapshot({ liveAnswersLeft: 9 }));
+      expect(notice().textContent).toBe("للعلم، اقتربت من حد الاستخدام العادل في باقتك.");
+
+      await userEvent.click(within(notice()).getByRole("button", { name: ar.Session.ask.notice.dismiss }));
+      expect(notice().textContent).toBe("");
+      emit(topicSnapshot({ liveAnswersLeft: 8 }));
+      emit(topicSnapshot({ liveAnswersLeft: 5 }));
+      expect(notice().textContent).toBe("");
+    });
+
+    it("at the paid cap says the fair-use limit is reached with the WhatsApp button, no number and no date, and Continue works", async () => {
+      resetsAt = "2026-12-30T21:00:00Z";
+      vi.mocked(openSession).mockResolvedValue({ kind: "opened", session: paidOpened });
+      const { session, emit } = await openTopic();
+      emit(topicSnapshot({ liveAnswersLeft: 10 }));
+      emit(topicSnapshot({ discussion: { opened: "base", turns: 1 }, liveAnswersLeft: 0 }));
+      expect(chatBox().disabled).toBe(true);
+      expect(micButton().disabled).toBe(true);
+      expect(sendButton().disabled).toBe(true);
+      expect(notice().textContent).toContain("وصلت إلى حد الاستخدام العادل في باقتك. يمكنك متابعة الدرس.");
+      expect(notice().textContent).not.toMatch(/\d|اقتربت|الدورة/);
+      const support = within(notice()).getByRole("link", { name: ar.Session.ask.notice.support });
+      expect(support.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/\d+\?text=/);
+      expect(within(notice()).queryByRole("link", { name: ar.Session.ask.notice.plans })).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: ar.Session.continue }));
+      expect(session.continue).toHaveBeenCalledOnce();
+    });
+
+    it("says the fair-use cap in English", async () => {
+      vi.mocked(openSession).mockResolvedValue({ kind: "opened", session: paidOpened });
+      const fake = fakeSession();
+      vi.mocked(startPlayback).mockReturnValue(fake.session);
+      mount("en");
+      await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
+      await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
+      fake.emit(topicSnapshot({ liveAnswersLeft: 10 }));
+      await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
+      const region = () => within(screen.getByRole("region", { name: en.Session.chat })).getAllByRole("status").at(-1)!;
+      expect(region().textContent).toBe("Heads up: you're close to your Plan's fair-use limit.");
+      fake.emit(topicSnapshot({ liveAnswersLeft: 0 }));
+      expect(region().textContent).toContain("You've reached the fair-use limit of your Plan. You can keep going with the lesson.");
+      expect(within(region()).getByRole("link", { name: en.Session.ask.notice.support })).toBeTruthy();
     });
 
     it("ignores a tap on the Stage at the cap: no Discussion that cannot be answered", async () => {
@@ -804,7 +885,7 @@ describe("asking by typing", () => {
     });
     const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask });
     /** The «اسأل» (Ask) status region in the chat panel (the bar and others have other status regions) */
-    const status = () => within(screen.getByRole("region", { name: ar.Session.chat })).getByRole("status");
+    const status = () => within(screen.getByRole("region", { name: ar.Session.chat })).getAllByRole("status")[0]!;
 
     it("captures the mic and calls the tutor inside the press, shows getting ready, and opens the mic only after open", async () => {
       const { session } = await openTopic();

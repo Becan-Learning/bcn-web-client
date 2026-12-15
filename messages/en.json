@@ -177,7 +177,7 @@
       "cancel": "Cancel",
       "phraseInvalid": "Type “{phrase}” exactly to confirm this is intentional",
       "phraseHint": "Type this exactly: {phrase}",
-      "activeSubscription": "You have a paid subscription active until <strong>{date}</strong>. Deleting your account stops it now, and we don’t refund the remaining period. <cancel>Canceling without deleting</cancel> lets you use it until the end."
+      "activeSubscription": "You have a paid Plan running until <strong>{date}</strong>. Deleting your account ends it now, and we don’t refund the remaining period."
     },
     "Subscription": {
       "metadataTitle": "Plan — Becan",
@@ -186,30 +186,11 @@
       "errorBody": "We couldn’t get your plan right now. Try again.",
       "lede": "What your plan opens",
       "retry": "Try again",
-      "upgrade": "Upgrade plan",
-      "compare": "Compare plans",
-      "paidTitle": "Your paid subscription",
-      "paidPrice": "SAR {price} every 30 days",
-      "vatNote": "The price includes VAT.",
-      "renewsOn": "Next renewal",
-      "endsOn": "Ends on",
-      "method": "Payment method",
-      "canceledTitle": "Renewal canceled",
-      "canceledBody": "Your {plan} stays active until <strong>{date}</strong>, then you return to the free plan. You won’t be charged.",
-      "resume": "Resume subscription",
-      "cancelTitle": "Cancel subscription",
-      "cancelBody": "You can cancel renewal anytime. Your plan stays active until the end of your paid period.",
-      "cancel": "Cancel renewal",
-      "confirmTitle": "Canceling returns you to the free plan",
-      "activeUntil": "Your {plan} stays active until {date}.",
-      "confirm": "Confirm cancellation",
-      "keep": "Keep my plan",
-      "until": "Your plan runs until {date}",
-      "scope": {
-        "free-chapter": "Opens one free chapter of every course.",
-        "one-course": "Opens every chapter of one course, and one free chapter of every other course.",
-        "all-courses": "Opens every chapter of every course."
-      }
+      "plans": "See plans",
+      "liveLeft": "{leftLabel} of {capLabel} Live answers left",
+      "resetsOn": "Your Live answers come back on {date}",
+      "course": "Course",
+      "validUntil": "Valid until the end of finals"
     }
   },
   "Error": {
@@ -712,9 +693,7 @@
       "placeholder": "Ask anything about the explanation",
       "placeholderChip": "Ask about this part, or send it as it is",
       "placeholderBlocked": "Questions are closed",
-      "left": "{countLabel} live {count, plural, one {answer} other {answers}} left",
       "blocked": {
-        "live_answers_used_up": "You've used this session's live answers. The lesson goes on: press Continue.",
         "grant_spent": "Your session time is up, so questions are closed.",
         "session_closed": "This session has ended, so questions are closed."
       },
@@ -742,7 +721,7 @@
         "no-reply": "The tutor didn't reply. Try again."
       },
       "refused": {
-        "live_answers_used_up": "You've used all the questions this session allows.",
+        "live_answers_used_up": "You have no Live answers left.",
         "grant_spent": "Your session time is up.",
         "session_closed": "This session has ended, so you can't ask in it.",
         "unavailable": "The tutor couldn't answer this time. Try again."
@@ -788,6 +767,17 @@
         },
         "heard": "Heard:",
         "refusedHeard": "We heard your question but the tutor couldn't answer. Press the microphone and try again."
+      },
+      "notice": {
+        "count": "{countLabel} Live {count, plural, one {answer} other {answers}} left this Period",
+        "warning": "Heads up: you're close to your Plan's fair-use limit.",
+        "dismiss": "Dismiss the notice",
+        "capFree": "You've used this Period's free Live answers. The lesson keeps playing.",
+        "capFreeUntil": "You've used this Period's free Live answers. They come back on {date}. The lesson keeps playing.",
+        "capPaid": "You've reached the fair-use limit of your Plan. You can keep going with the lesson.",
+        "plans": "See plans",
+        "support": "Message customer service on WhatsApp",
+        "supportContext": "Hello, I've reached my Plan's fair-use limit on Live answers and have a question."
       }
     },
     "phase": {

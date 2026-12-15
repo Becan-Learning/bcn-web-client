@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type RefObject } from "react";
+import { useMemo, useState, type RefObject } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { Lang } from "@becan/player";
 import { isNavigable, isOver, phaseOf, tourReady, type ProgressFeed } from "@/lib/session/screen-snapshot";
@@ -12,7 +12,9 @@ import type { SessionActions, SessionTools } from "./session-controls";
 import { chatPlacement, offersStageHint, screenPlace, topicPagesIn, type BoardModel, type SessionScreen } from "./session-screen";
 import type { SlidesExplain } from "./slides-pane";
 import { useLessonTopics, type OutlineSource } from "./use-lesson-topics";
-import { useLiveAnswersLeft } from "./use-live-answers-left";
+import { liveAnswerNotice } from "@/lib/session/live-answer-notice";
+import type { OpenedSession } from "@/lib/session/open-session";
+import { LiveAnswerNotice } from "./live-answer-notice";
 import type { SessionCore } from "./use-session-core";
 import { useChatPanel, useOutlineState, useSlidesState, useStageHandlers } from "./use-session-panels";
 import type { Arrangement } from "./use-session-layout";
@@ -25,6 +27,8 @@ import type { Arrangement } from "./use-session-layout";
 export function useSessionScreen({
   course,
   loaded,
+  opened,
+  liveAnswersResetsAt,
   lang,
   supportHint,
   arrangement,
@@ -39,6 +43,10 @@ export function useSessionScreen({
 }: {
   course: { name: string; slug: string; chapterNo: number; chapterTitle: string; jsonOrigin: string };
   loaded: LoadedChapter;
+  /** The Session's opening: whether the count is shown and the warning threshold (`opened.liveAnswers`) */
+  opened: Pick<OpenedSession, "liveAnswers">;
+  /** When a Free count starts again, from the Allowance the page read; null when it could not be read or the Plan has no reset */
+  liveAnswersResetsAt: string | null;
   /** The time left in the lesson as it was opened, before the first heartbeat */
   /** The explanation language */
   lang: Lang;
@@ -59,7 +67,15 @@ export function useSessionScreen({
   const format = useFormatter();
   const number = (value: number) => format.number(value, { numberingSystem: "latn" });
   const { snapshot, ask, askState, session, engine } = core;
-  const liveAnswersLeft = useLiveAnswersLeft(snapshot, askState.blocked !== null);
+  /* The warning is shown once per Session: after the student dismisses it, it does not come back (a new Session starts with it unseen) */
+  const [warningDismissed, setWarningDismissed] = useState(false);
+  const notice = liveAnswerNotice({
+    countShown: opened.liveAnswers.countShown,
+    warnAt: opened.liveAnswers.warnAt,
+    left: snapshot?.liveAnswersLeft ?? null,
+    capped: askState.blocked === "live_answers_used_up",
+    warningDismissed,
+  });
   const wide = arrangement === "wide";
 
   /* The chapter index: its lessons from `chapter.json`, and the topics of lessons other than the current one from `lesson.json` through the same loader the core reads with */
@@ -176,7 +192,7 @@ export function useSessionScreen({
     askStatus,
     chat: {
       shown: chat.shown,
-      leftText: liveAnswersLeft,
+      notice: <LiveAnswerNotice notice={notice} courseId={course.slug} resetsAt={liveAnswersResetsAt} onDismiss={() => setWarningDismissed(true)} />,
       close: chat.close,
       continueHere: continueInChat,
       recording: chat.voiceBusy,

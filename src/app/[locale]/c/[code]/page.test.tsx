@@ -42,7 +42,7 @@ const freePlan: Allowance = {
   unlimited: false,
   plan: { id: "free", name: { ar: "مجانية", en: "Free" }, scope: "free-chapter", courseId: null, termEndsOn: null },
   period: { start: "2026-10-01T00:00:00Z", end: "2026-10-31T00:00:00Z" },
-  liveAnswers: { cap: 10, used: 3, left: 7, countShown: true, warnAt: 3, resetsAt: "2026-10-31T00:00:00Z" },
+  liveAnswers: { cap: 10, used: 3, granted: 0, left: 7, countShown: true, warnAt: 3, resetsAt: "2026-10-31T00:00:00Z" },
 };
 const singlePlan = (courseId: string): Allowance => ({ ...freePlan, plan: { ...freePlan.plan, id: "single-course", scope: "one-course", courseId, termEndsOn: "2027-01-20" } });
 const allPlan: Allowance = { ...freePlan, plan: { ...freePlan.plan, id: "all-courses", scope: "all-courses", termEndsOn: "2027-01-20" } };

@@ -41,6 +41,8 @@ export type SessionViewProps = {
   minutes: number;
   /** The explanation languages available for the chapter (its availability, ADR 0019): one language means no choice and the saved one is not read; two languages mean the choice and the saved one work as before */
   languages: AvailableLanguages;
+  /** When a Free student's Live answer count starts again, from the Allowance the page read; null when it could not be read or the Plan has no reset */
+  liveAnswersResetsAt: string | null;
   /** Where the JSON files are fetched from and where the audio and images are — the server decides it from `CONTENT_CDN_URL` */
   origins: ContentOrigins;
 };

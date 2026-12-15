@@ -3,10 +3,10 @@ import { hasLocale } from "next-intl";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import type { Metadata } from "next";
-import { getInstitutions } from "@/lib/auth/catalog";
-import { getCourses } from "@/lib/auth/courses";
+import { getInstitutions } from "@/lib/courses/catalog";
+import { getCourses } from "@/lib/courses/server";
 import { getAccount } from "@/lib/auth/session";
-import { ignoreOutage, readOrThrow } from "@/lib/auth/backend-outage";
+import { ignoreOutage, readOrThrow } from "@/lib/backend/backend-outage";
 import { Finder } from "./finder";
 import { PageShell, SiteHeader } from "@/components/becan/kit";
 

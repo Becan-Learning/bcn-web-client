@@ -6,8 +6,8 @@ import { z } from "zod";
 import { redirect } from "@/i18n/navigation";
 import type { AccountSession } from "./types";
 import { safeNext } from "./next-path";
-import { backendUrl } from "./backend";
-import { BackendUnavailableError } from "./backend-outage";
+import { readAuthSession } from "@/lib/backend/read-backend";
+import { BackendUnavailableError } from "@/lib/backend/backend-outage";
 import { hasSessionCookie } from "./session-cookie";
 import { studentHeaders } from "./forwarded-headers";
 
@@ -48,35 +48,12 @@ const accountSessionSchema = z.object({
    Even so, a 429 stays an outage (the error screen, with a retry): a signed-in student who was briefly rate-limited and counted as "signed out"
    would be redirected to sign-in from protected pages, or see the visitor view on `/c/[code]` while signed in, and that is worse than a screen they can retry from. */
 export async function getAccountFromHeaders(incoming: Pick<Headers, "get">): Promise<AccountSession | null> {
-  let response: Response;
-  try {
-    response = await fetch(`${backendUrl()}/api/auth/get-session`, {
-      headers: studentHeaders(incoming),
-      cache: "no-store",
-    });
-  } catch {
-    console.error("Account session request failed");
-    throw new BackendUnavailableError({ kind: "network" });
-  }
-  if (response.status === 401) return null;
-  if (response.status !== 200) {
-    console.error("Account session request failed", { status: response.status });
-    throw new BackendUnavailableError({ kind: "http", status: response.status });
-  }
-  let data: unknown;
-  try {
-    data = await response.json();
-  } catch {
-    console.error("Invalid Account session response");
-    throw new BackendUnavailableError({ kind: "invalid", status: response.status });
-  }
-  if (data === null) return null;
-  const parsed = accountSessionSchema.safeParse(data);
-  if (!parsed.success) {
-    console.error("Invalid Account session response");
-    throw new BackendUnavailableError({ kind: "invalid", status: response.status });
-  }
-  return parsed.data;
+  const result = await readAuthSession(accountSessionSchema.nullable(), { headers: studentHeaders(incoming), cache: "no-store" });
+  if (result.ok) return result.data;
+  if (result.status === 401) return null;
+  /* Any status other than 200 is an HTTP refusal, whatever its body (a rate-limit 429 has a plain `{ message }` body, not the error envelope) */
+  const refused = result.status !== undefined && result.status !== 200;
+  throw new BackendUnavailableError({ kind: refused ? "http" : result.kind, status: result.status, code: result.code });
 }
 
 /* Does the request carry a session cookie? Asked before the student's reads start early (see `hasSessionCookie`). */

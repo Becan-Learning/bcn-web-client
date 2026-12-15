@@ -1,6 +1,6 @@
 import "server-only";
 
-import { backendUrl } from "@/lib/auth/backend";
+import { readBackend } from "@/lib/backend/read-backend";
 import { getAllowance } from "@/lib/allowance/server";
 import { requestHasSessionCookie } from "@/lib/auth/session";
 import { plansResponseSchema } from "./schema";
@@ -11,22 +11,8 @@ export type PlansResult = { ok: true; plans: PlanView[] } | { ok: false };
 /* The plans shown, in display order: public and cached for five minutes like the catalog.
    A failure does not throw: the page decides what to show (hide the section or an error state). */
 export async function getPlans(): Promise<PlansResult> {
-  try {
-    const response = await fetch(`${backendUrl()}/api/v1/plans`, { next: { revalidate: 300 } });
-    if (!response.ok) {
-      console.error("Plans request failed", { status: response.status });
-      return { ok: false };
-    }
-    const parsed = plansResponseSchema.safeParse(await response.json());
-    if (!parsed.success) {
-      console.error("Invalid plans response");
-      return { ok: false };
-    }
-    return { ok: true, plans: parsed.data.plans.map(toPlanView) };
-  } catch {
-    console.error("Plans request failed");
-    return { ok: false };
-  }
+  const result = await readBackend("/plans", plansResponseSchema, { next: { revalidate: 300 } });
+  return result.ok ? { ok: true, plans: result.data.plans.map(toPlanView) } : { ok: false };
 }
 
 export type Viewer = { signedIn: boolean; planId: string | null };

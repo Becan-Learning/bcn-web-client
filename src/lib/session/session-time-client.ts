@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { HeartbeatReply } from "@becan/player";
-import { timeoutSignal } from "./timeouts";
+import { browserBackend } from "@/lib/backend/browser";
 
 /* The two session-time calls (hand-off §2): `POST /sessions/:id/heartbeat` and `POST /sessions/:id/end`.
    A plain POST request with the session cookies (no beacon, and nothing that depends on the cookie alone). `keepalive` keeps the request
@@ -26,43 +26,33 @@ export type SessionTimeClient = {
   end(sessionId: string, reason: EndReason): Promise<boolean>;
 };
 
-export function createSessionTimeClient(fetchImpl: typeof fetch = (...args) => fetch(...args)): SessionTimeClient {
-  const post = (sessionId: string, action: "heartbeat" | "end", body: unknown, keepalive: boolean) =>
-    fetchImpl(`/api/v1/sessions/${encodeURIComponent(sessionId)}/${action}`, {
+export function createSessionTimeClient(fetchImpl?: typeof fetch): SessionTimeClient {
+  const backend = browserBackend(fetchImpl);
+  const post = <T>(sessionId: string, action: "heartbeat" | "end", body: unknown, keepalive: boolean, schema: z.ZodType<T>) =>
+    backend.request(`/api/v1/sessions/${encodeURIComponent(sessionId)}/${action}`, schema, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       cache: "no-store",
       keepalive,
-      signal: timeoutSignal("sessionTime"),
+      timeout: "sessionTime",
     });
 
   return {
     async heartbeat(sessionId, countedSeconds, options) {
-      try {
-        const response = await post(sessionId, "heartbeat", { countedSeconds }, options?.keepalive ?? false);
-        if (response.status === 401) return { kind: "signed-out" };
-        if (response.status === 404) return { kind: "gone" };
-        if (!response.ok) {
-          console.error("Heartbeat failed", { status: response.status });
-          return { kind: "failed" };
-        }
-        const parsed = replySchema.safeParse(await response.json().catch(() => null));
-        return parsed.success ? { kind: "reply", reply: parsed.data } : { kind: "failed" };
-      } catch (error) {
-        console.error("Heartbeat failed", error);
-        return { kind: "failed" };
-      }
+      const result = await post(sessionId, "heartbeat", { countedSeconds }, options?.keepalive ?? false, replySchema);
+      if (result.ok) return { kind: "reply", reply: result.data };
+      if (result.status === 401) return { kind: "signed-out" };
+      if (result.status === 404) return { kind: "gone" };
+      console.error("Heartbeat failed", { status: result.status, kind: result.kind });
+      return { kind: "failed" };
     },
     async end(sessionId, reason) {
-      try {
-        const response = await post(sessionId, "end", { reason }, true);
-        if (!response.ok) console.error("Ending the session failed", { status: response.status });
-        return response.ok;
-      } catch (error) {
-        console.error("Ending the session failed", error);
-        return false;
-      }
+      /* Only whether the server took it matters, not the reply's body: a 2xx whose body is not JSON still counts */
+      const result = await post(sessionId, "end", { reason }, true, z.unknown());
+      const taken = result.ok || (result.status !== undefined && result.status >= 200 && result.status < 300);
+      if (!taken) console.error("Ending the session failed", { status: result.status, kind: result.kind });
+      return taken;
     },
   };
 }

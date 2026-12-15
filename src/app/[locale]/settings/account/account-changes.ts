@@ -1,4 +1,4 @@
-import type { Institution } from "@/lib/auth/catalog";
+import type { Institution } from "@/lib/courses/catalog";
 import type { Account } from "@/lib/auth/types";
 import { toE164Saudi } from "@/lib/auth/phone";
 

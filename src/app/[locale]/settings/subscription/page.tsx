@@ -10,7 +10,7 @@ import { getAllowance } from "@/lib/allowance/server";
 import { formatRenewalDate } from "@/lib/allowance/format";
 import { minutesLeft, usedUp } from "@/lib/allowance/rules";
 import { requireAccount } from "@/lib/auth/session";
-import { markHandled } from "@/lib/auth/backend-outage";
+import { markHandled } from "@/lib/backend/backend-outage";
 import { accountReturnPath } from "@/lib/auth/next-path";
 import { getPlans } from "@/lib/plans/server";
 import { currentPaidPlan, formatPrice } from "@/lib/plans/view";

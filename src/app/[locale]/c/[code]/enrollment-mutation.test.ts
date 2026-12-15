@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TIMEOUTS_MS } from "@/lib/session/timeouts";
 import { mutateEnrollment } from "./enrollment-mutation";
 
 const enrollment = {
@@ -24,7 +25,7 @@ describe("Enrollment mutations", () => {
     await expect(mutateEnrollment("acct-101", "PUT", refresh)).resolves.toBeUndefined();
     expect(refresh).toHaveBeenCalledOnce();
     expect(console.error).not.toHaveBeenCalled();
-    expect(request).toHaveBeenCalledWith("/api/v1/me/enrollments/acct-101", { method: "PUT", cache: "no-store" });
+    expect(request).toHaveBeenCalledWith("/api/v1/me/enrollments/acct-101", { method: "PUT", cache: "no-store", signal: expect.any(AbortSignal) });
   });
   it.each([200, 201])("accepts an enrolled course with status %i and refreshes", async (status) => {
     mockResponse(Response.json(enrollment, { status }));
@@ -64,7 +65,46 @@ describe("Enrollment mutations", () => {
     const request = mockResponse(Response.json(enrollment));
     request.mockRejectedValue(new Error("Offline"));
     const refresh = vi.fn();
-    await expect(mutateEnrollment("acct-101", "PUT", refresh)).rejects.toThrow("Offline");
+    await expect(mutateEnrollment("acct-101", "PUT", refresh)).rejects.toThrow();
     expect(refresh).not.toHaveBeenCalled();
+  });
+  it("sends a signed-out student to sign-in instead of showing the generic error", async () => {
+    mockResponse(Response.json({ error: { message: "Sign in", code: "UNAUTHORIZED" } }, { status: 401 }));
+    const refresh = vi.fn();
+    const signedOut = vi.fn();
+    await expect(mutateEnrollment("acct-101", "PUT", refresh, signedOut)).resolves.toBeUndefined();
+    expect(signedOut).toHaveBeenCalledOnce();
+    expect(refresh).not.toHaveBeenCalled();
+    expect(console.error).not.toHaveBeenCalled();
+  });
+  it("does the same for a 401 on un-enrolling, even when the body is not the error envelope", async () => {
+    mockResponse(new Response("<html>", { status: 401 }));
+    const signedOut = vi.fn();
+    await mutateEnrollment("acct-101", "DELETE", vi.fn(), signedOut);
+    expect(signedOut).toHaveBeenCalledOnce();
+  });
+  it("fails with the generic error on a 401 when the caller gave no sign-in handler", async () => {
+    mockResponse(Response.json({ error: { message: "Sign in", code: "UNAUTHORIZED" } }, { status: 401 }));
+    await expect(mutateEnrollment("acct-101", "PUT", vi.fn())).rejects.toThrow("Enrollment request failed");
+  });
+  it.each(["PUT", "DELETE"] as const)("ends a hung %s in the error state once its limit passes", async (method) => {
+    vi.useFakeTimers();
+    try {
+      const request = mockResponse(Response.json(enrollment));
+      request.mockImplementation((_url: unknown, init?: RequestInit) => new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+      }));
+      const refresh = vi.fn();
+      const signedOut = vi.fn();
+      const outcome = expect(mutateEnrollment("acct-101", method, refresh, signedOut)).rejects.toThrow("Enrollment request failed");
+      await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.enrollmentWrite - 1);
+      expect(request.mock.calls[0][1].signal.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await outcome;
+      expect(refresh).not.toHaveBeenCalled();
+      expect(signedOut).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

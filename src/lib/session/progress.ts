@@ -1,5 +1,6 @@
 import type { SessionEvent } from "@becan/player";
-import { timeoutSignal } from "./timeouts";
+import { z } from "zod";
+import { browserBackend } from "@/lib/backend/browser";
 
 /* What the session saves from the device: the resume point (`PUT /me/progress/:course/:chapter`) and the Pace
    (`PUT /me/pace`) — hand-off §5 and §6. The session core emits the event and this sends it; sending is in order
@@ -17,24 +18,23 @@ import { timeoutSignal } from "./timeouts";
 export function createProgressWriter(
   courseId: string,
   chapterNumber: number,
-  fetchImpl: typeof fetch = (...args) => fetch(...args),
+  fetchImpl?: typeof fetch,
 ) {
   let chain: Promise<unknown> = Promise.resolve();
+  const backend = browserBackend(fetchImpl);
   const put = async (path: string, body: unknown) => {
-    try {
-      const response = await fetchImpl(path, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        cache: "no-store",
-        /* Leaving the page does not cut the last write */
-        keepalive: true,
-        signal: timeoutSignal("progressWrite"),
-      });
-      if (!response.ok) console.error("Progress write failed", { path, status: response.status });
-    } catch (error) {
-      console.error("Progress write failed", { path, error });
-    }
+    const result = await backend.request(path, z.unknown(), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+      /* Leaving the page does not cut the last write */
+      keepalive: true,
+      timeout: "progressWrite",
+    });
+    /* The reply's body is not read: a 2xx whose body is not JSON is still a write that was taken */
+    const taken = result.ok || (result.status !== undefined && result.status >= 200 && result.status < 300);
+    if (!taken) console.error("Progress write failed", { path, status: result.status, kind: result.kind });
   };
   return (event: SessionEvent) => {
     switch (event.type) {

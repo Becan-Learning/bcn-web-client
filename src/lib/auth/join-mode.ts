@@ -1,4 +1,4 @@
-import type { Institution } from "./catalog";
+import type { Institution } from "@/lib/courses/catalog";
 import type { AuthErrorKey } from "./errors";
 import { validateJoinStepOne, validateJoinStepTwo } from "./join-validation";
 

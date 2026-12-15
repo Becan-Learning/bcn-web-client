@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { backendErrorSchema } from "@/lib/courses/schema";
+import { browserBackend } from "@/lib/backend/browser";
 
 /* Calling the tutor (hand-off §3): `POST /api/v1/sessions/:id/tutor` with no body (the session's language and Paces are kept by the server when it opens). The server checks that the session is open and has a grant,
    makes sure an agent is dispatched to room `ss_<sessionId>`, and returns the join token. It is called when the student shows intent (focusing the
@@ -18,32 +18,22 @@ export type DispatchOutcome =
 
 export type TutorDispatcher = (sessionId: string) => Promise<DispatchOutcome>;
 
-const TIMEOUT_MS = 15_000;
-
 export async function callTutor(
   sessionId: string,
-  fetchImpl: typeof fetch = (...args) => fetch(...args),
+  fetchImpl?: typeof fetch,
 ): Promise<DispatchOutcome> {
-  let response: Response;
-  try {
-    response = await fetchImpl(`/api/v1/sessions/${encodeURIComponent(sessionId)}/tutor`, {
-      method: "POST",
-      cache: "no-store",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch (error) {
-    console.error("Calling the tutor failed", error);
+  const result = await browserBackend(fetchImpl).request(`/api/v1/sessions/${encodeURIComponent(sessionId)}/tutor`, replySchema, {
+    method: "POST",
+    cache: "no-store",
+    timeout: "tutorDispatch",
+  });
+  if (result.ok) return { kind: "ok", ...result.data };
+  if (result.kind === "network") {
+    console.error("Calling the tutor failed");
     return { kind: "failed" };
   }
-  const body: unknown = await response.json().catch(() => null);
-  if (response.ok) {
-    const parsed = replySchema.safeParse(body);
-    return parsed.success ? { kind: "ok", ...parsed.data } : { kind: "failed" };
-  }
-  if (response.status === 401) return { kind: "signed-out" };
-  const code = backendErrorSchema.safeParse(body);
-  const errorCode = code.success ? code.data.error.code : undefined;
-  if (response.status === 404 || errorCode === "SESSION_CLOSED") return { kind: "closed" };
-  console.error("Calling the tutor failed", { status: response.status, errorCode });
+  if (result.status === 401) return { kind: "signed-out" };
+  if (result.status === 404 || result.code === "SESSION_CLOSED") return { kind: "closed" };
+  console.error("Calling the tutor failed", { status: result.status, errorCode: result.code });
   return { kind: "failed" };
 }

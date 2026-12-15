@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { toE164Saudi } from "./phone";
-import type { Institution } from "./catalog";
+import type { Institution } from "@/lib/courses/catalog";
 
 export function validateJoinStepOne(values: {
   name: string;

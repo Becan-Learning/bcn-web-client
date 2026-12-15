@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BackendUnavailableError } from "@/lib/auth/backend-outage";
+import { BackendUnavailableError } from "@/lib/backend/backend-outage";
 import CoursesLayout from "./layout";
 
 const backend = vi.hoisted(() => ({ courses: vi.fn() }));
-vi.mock("@/lib/auth/courses", () => ({ getCourses: backend.courses }));
+vi.mock("@/lib/courses/server", () => ({ getCourses: backend.courses }));
 
 const layout = () => CoursesLayout({ children: "page", params: Promise.resolve({ locale: "ar" }) });
 

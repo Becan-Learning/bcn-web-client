@@ -173,7 +173,7 @@ export function CourseView({
     setError(null);
     startTransition(async () => {
       try {
-        await mutateEnrollment(course.id, method, () => router.refresh());
+        await mutateEnrollment(course.id, method, () => router.refresh(), () => router.push(`/sign-in?${new URLSearchParams({ next: `/c/${course.id}` })}`));
         setConfirmOpen(false);
       } catch {
         setError(method === "PUT" ? "enrollError" : "unenrollError");

@@ -1,5 +1,5 @@
-import { getCourses } from "@/lib/auth/courses";
-import { readOrThrow } from "@/lib/auth/backend-outage";
+import { getCourses } from "@/lib/courses/server";
+import { readOrThrow } from "@/lib/backend/backend-outage";
 import { SegmentMessages } from "@/i18n/segment-messages";
 
 /* The course list is the core of the page: if it cannot be read, that is settled here before `loading.tsx` starts streaming the skeleton, because the status code cannot change

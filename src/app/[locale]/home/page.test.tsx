@@ -6,13 +6,13 @@ import ar from "../../../../messages/ar.json";
 import en from "../../../../messages/en.json";
 import type { Allowance } from "@/lib/allowance/schema";
 import type { Enrollment } from "@/lib/courses/schema";
-import { BackendUnavailableError } from "@/lib/auth/backend-outage";
+import { BackendUnavailableError } from "@/lib/backend/backend-outage";
 import HomePage from "./page";
 import { HomeView } from "./home-view";
 
 const backend = vi.hoisted(() => ({ allowance: vi.fn(), enrollments: vi.fn(), account: vi.fn(), locale: "ar" as "ar" | "en" }));
 vi.mock("@/lib/allowance/server", () => ({ getAllowance: backend.allowance }));
-vi.mock("@/lib/auth/courses", () => ({ getEnrollments: backend.enrollments }));
+vi.mock("@/lib/courses/server", () => ({ getEnrollments: backend.enrollments }));
 vi.mock("@/lib/auth/session", () => ({ requireAccount: backend.account }));
 vi.mock("next-intl/server", () => ({
   setRequestLocale: (locale: "ar" | "en") => { backend.locale = locale; },

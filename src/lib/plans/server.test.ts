@@ -42,12 +42,12 @@ describe("getPlans", () => {
   it("logs and fails on an HTTP error", async () => {
     mockFetch(new Response("down", { status: 503 }));
     expect(await getPlans()).toEqual({ ok: false });
-    expect(console.error).toHaveBeenCalledWith("Plans request failed", { status: 503 });
+    expect(console.error).toHaveBeenCalledWith("Invalid backend JSON", { path: "/api/v1/plans", status: 503 });
   });
   it("logs and fails on an invalid body", async () => {
     mockFetch(Response.json({ plans: [{ id: "free" }] }));
     expect(await getPlans()).toEqual({ ok: false });
-    expect(console.error).toHaveBeenCalledWith("Invalid plans response");
+    expect(console.error).toHaveBeenCalledWith("Invalid backend response", { path: "/api/v1/plans", status: 200 });
   });
   it("logs and fails on an empty list", async () => {
     mockFetch(Response.json({ plans: [] }));
@@ -61,7 +61,7 @@ describe("getPlans", () => {
   it("logs and fails on a network error", async () => {
     mockFetch(new Error("ECONNREFUSED"));
     expect(await getPlans()).toEqual({ ok: false });
-    expect(console.error).toHaveBeenCalledWith("Plans request failed");
+    expect(console.error).toHaveBeenCalledWith("Backend request failed", { path: "/api/v1/plans" });
   });
 });
 

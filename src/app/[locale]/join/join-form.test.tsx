@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ar, authRig, renderForm, resetAuthRig } from "@/components/auth/auth-rig.test-helper";
-import type { Institution } from "@/lib/auth/catalog";
+import type { Institution } from "@/lib/courses/catalog";
 import { saveGoogleJoinDraft } from "@/lib/auth/google";
 import { JoinForm } from "./join-form";
 

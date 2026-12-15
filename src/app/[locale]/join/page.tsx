@@ -7,7 +7,7 @@ import { BecanFace } from "@/components/becan/becan-face";
 import { TypedHeadline } from "@/components/becan/typed-headline";
 import { JoinForm } from "./join-form";
 import { PageShell, SiteHeader } from "@/components/becan/kit";
-import { getInstitutions } from "@/lib/auth/catalog";
+import { getInstitutions } from "@/lib/courses/catalog";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/join">): Promise<Metadata> {
   const { locale } = await params;

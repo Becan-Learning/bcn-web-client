@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { getCourse, getCourses, getEnrollments } from "./courses";
+import { getCourse, getCourses, getEnrollments } from "./server";
 
 vi.mock("server-only", () => ({}));
 const incoming = vi.hoisted(() => vi.fn());

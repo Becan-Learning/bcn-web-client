@@ -6,11 +6,11 @@ import ar from "../../../../../messages/ar.json";
 import en from "../../../../../messages/en.json";
 import type { Course } from "@/lib/courses/schema";
 import type { Allowance } from "@/lib/allowance/schema";
-import { BackendUnavailableError } from "@/lib/auth/backend-outage";
+import { BackendUnavailableError } from "@/lib/backend/backend-outage";
 import CoursePage from "./page";
 
 const backend = vi.hoisted(() => ({ course: vi.fn(), account: vi.fn(), cookie: vi.fn(), enrollments: vi.fn(), allowance: vi.fn(), refresh: vi.fn() }));
-vi.mock("@/lib/auth/courses", () => ({ getCourse: backend.course, getEnrollments: backend.enrollments }));
+vi.mock("@/lib/courses/server", () => ({ getCourse: backend.course, getEnrollments: backend.enrollments }));
 vi.mock("@/lib/auth/session", () => ({ getAccount: backend.account, requestHasSessionCookie: backend.cookie }));
 vi.mock("@/lib/allowance/server", () => ({ getAllowance: backend.allowance }));
 vi.mock("next-intl/server", () => ({ setRequestLocale: vi.fn() }));

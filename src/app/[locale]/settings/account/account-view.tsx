@@ -6,7 +6,7 @@ import { localize } from "@/i18n/localized";
 import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth/client";
 import type { Account } from "@/lib/auth/types";
-import type { Institution } from "@/lib/auth/catalog";
+import type { Institution } from "@/lib/courses/catalog";
 import { authErrorKey } from "@/lib/auth/errors";
 import { toLocalSaudi } from "@/lib/auth/phone";
 import { ErrorText, FieldLabel, SelectField, TextField } from "@/components/becan/kit";

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BackendUnavailableError } from "./backend-outage";
+import { BackendUnavailableError } from "@/lib/backend/backend-outage";
 import { getAccount, getAccountFromHeaders, requestHasSessionCookie } from "./session";
 
 vi.mock("server-only", () => ({}));

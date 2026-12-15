@@ -5,10 +5,7 @@ import { TIMEOUTS_MS } from "./timeouts";
 const input = { courseId: "demo-ifrs", chapterNumber: 18, language: "Arabic" } as const;
 const opened = {
   sessionId: "11111111-1111-4111-8111-111111111111",
-  grantedSeconds: 1500,
-  secondsLeft: 1200,
-  sessionLimit: "session",
-  liveAnswers: { cap: 10, used: 0 },
+  liveAnswers: { cap: 10, used: 0, countShown: true, warnAt: 3 },
   resume: { lesson: "five-step-model", topic: "five-steps", finished: false },
   pace: "standard",
   paces: ["standard", "revision"],
@@ -41,16 +38,25 @@ describe("openSession", () => {
   });
 
   it("accepts no Resume point and an unlimited Live answer cap", async () => {
-    const outcome = await openSession(input, reply(200, { ...opened, resume: null, liveAnswers: { cap: null, used: 2 }, sessionLimit: "allowance" }));
-    expect(outcome).toMatchObject({ kind: "opened", session: { resume: null, liveAnswers: { cap: null, used: 2 } } });
+    const outcome = await openSession(input, reply(200, { ...opened, resume: null, liveAnswers: { cap: null, used: 2, countShown: false, warnAt: 10 } }));
+    expect(outcome).toMatchObject({ kind: "opened", session: { resume: null, liveAnswers: { cap: null, used: 2, countShown: false, warnAt: 10 } } });
   });
 
-  it.each(["SESSIONS_USED_UP", "MINUTES_USED_UP"])("maps %s (403) to used-up", async (code) => {
-    expect(await openSession(input, error(403, code))).toEqual({ kind: "used-up" });
+  it("maps 403 CHAPTER_LOCKED (the Plan does not open the Chapter) to locked", async () => {
+    expect(await openSession(input, error(403, "CHAPTER_LOCKED"))).toEqual({ kind: "locked" });
   });
 
-  it.each(["NOT_ENROLLED", "CHAPTER_NOT_PUBLISHED"])("maps %s to not-allowed", async (code) => {
-    expect(await openSession(input, error(403, code))).toEqual({ kind: "not-allowed" });
+  it("maps 403 CHAPTER_NOT_PUBLISHED to not-allowed", async () => {
+    expect(await openSession(input, error(403, "CHAPTER_NOT_PUBLISHED"))).toEqual({ kind: "not-allowed" });
+  });
+
+  it("no longer knows the time and Enrollment refusals the backend removed (ADR 0021): they are plain failures", async () => {
+    for (const code of ["SESSIONS_USED_UP", "MINUTES_USED_UP", "NOT_ENROLLED"]) expect(await openSession(input, error(403, code))).toEqual({ kind: "failed" });
+  });
+
+  it("drops the time fields an older backend still sent", async () => {
+    const outcome = await openSession(input, reply(200, { ...opened, grantedSeconds: 1500, secondsLeft: 1200, sessionLimit: "session" }));
+    expect(outcome).toEqual({ kind: "opened", session: opened });
   });
 
   it("maps 401 to signed-out, whatever the body", async () => {

@@ -37,9 +37,7 @@ export type SessionScreen = {
   caption: string;
   stage: StageHandle;
   progress: ProgressFeed;
-  /** What remains of the session in seconds; null after its end */
-  secondsLeft: number | null;
-  /** The session ended (time or idleness): exit leaves the screen without confirmation */
+  /** The session ended (idleness, or another device or the server closed it): exit leaves the screen without confirmation */
   over: boolean;
   /** A bubble pointing to support */
   supportHint: boolean;

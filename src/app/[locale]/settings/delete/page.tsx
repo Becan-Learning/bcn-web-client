@@ -9,7 +9,7 @@ import { requireAccount } from "@/lib/auth/session";
 import { markHandled } from "@/lib/backend/backend-outage";
 import { accountReturnPath } from "@/lib/auth/next-path";
 import { getAllowance } from "@/lib/allowance/server";
-import { formatRenewalDate } from "@/lib/allowance/format";
+import { formatRenewalDate, planEndsAt } from "@/lib/allowance/format";
 import { getPlans } from "@/lib/plans/server";
 import { currentPaidPlan } from "@/lib/plans/view";
 
@@ -53,7 +53,7 @@ export default async function DeletePage(props: PageProps<"/[locale]/settings/de
   ]);
   /* The paid-subscription warning is for those whose current plan has a price greater than zero only. */
   const paid = allowance.ok ? currentPaidPlan(allowance.data.plan.id, plans.ok ? plans.plans : null) : null;
-  const activeUntil = paid && allowance.ok ? formatRenewalDate(format, new Date(allowance.data.period.end)) : null;
+  const activeUntil = paid && allowance.ok ? formatRenewalDate(format, planEndsAt(allowance.data)) : null;
 
   return (
     <SettingsShell

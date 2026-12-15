@@ -68,7 +68,7 @@ function setup(over: Partial<CoreSetup> = {}): CoreSetup {
     origins: { json: "/cdn", media: "https://cdn.example.com" },
     courseSlug: "calc",
     sessionId: "s1",
-    from: { pace: "standard", paces: ["detailed", "standard", "revision"], resume: null, liveAnswers: { cap: 10, used: 0 } },
+    from: { pace: "standard", paces: ["detailed", "standard", "revision"], resume: null, liveAnswers: { cap: 10, used: 0, countShown: true, warnAt: 3 } },
     explainThis: { ar: "اشرح", en: "Explain" },
     ...over,
   };
@@ -116,7 +116,7 @@ describe("startSessionCore", () => {
   });
 
   it("starts the Session from where it is told, on the Session's own audio clock and svg, in the Explanation language", () => {
-    const from = { pace: "detailed" as const, paces: ["detailed", "standard"] as ("detailed" | "standard")[], resume: { lesson: "l1", topic: "t2", finished: false }, liveAnswers: { cap: 10, used: 3 } };
+    const from = { pace: "detailed" as const, paces: ["detailed", "standard"] as ("detailed" | "standard")[], resume: { lesson: "l1", topic: "t2", finished: false }, liveAnswers: { cap: 10, used: 3, countShown: true, warnAt: 3 } };
     const made = setup({ from, language: "English" });
     startSessionCore(made, listeners());
     expect(vi.mocked(startPlayback).mock.calls[0]).toEqual([made.loaded, expect.objectContaining({
@@ -180,7 +180,7 @@ describe("startSessionCore", () => {
 });
 
 describe("useSessionCore", () => {
-  const opened = { sessionId: "s1", grantedSeconds: 1500, secondsLeft: 1500, sessionLimit: "session" as const, liveAnswers: { cap: 10, used: 0 }, resume: null, pace: "standard" as const, paces: ["detailed", "standard", "revision"] as ("detailed" | "standard" | "revision")[] };
+  const opened = { sessionId: "s1", liveAnswers: { cap: 10, used: 0, countShown: true, warnAt: 3 }, resume: null, pace: "standard" as const, paces: ["detailed", "standard", "revision"] as ("detailed" | "standard" | "revision")[] };
   function mount(onEvent = vi.fn()) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     const progress = createProgressFeed();
@@ -258,15 +258,6 @@ describe("useSessionCore", () => {
     view.unmount();
     expect(first.onStopping).not.toHaveBeenCalled();
     expect(second.onStopping).toHaveBeenCalledTimes(1);
-  });
-
-  it("gives the Resume point to write on leaving only while the core is ending the Session", () => {
-    const { result } = mount();
-    act(() => eventsOf(0)({ type: "resume-point", resume: { lesson: "l1", topic: "t4", finished: false } } as SessionEvent));
-    session.emit(inLesson({ secondsLeft: 30 }));
-    expect(result.current.resumeIfEnding()).toBeNull();
-    session.emit(inLesson({ secondsLeft: 0 }));
-    expect(result.current.resumeIfEnding()).toEqual({ lesson: "l1", topic: "t4", finished: false });
   });
 
   it("tells the screen it is stopping, and drops the Session, when it unmounts", () => {

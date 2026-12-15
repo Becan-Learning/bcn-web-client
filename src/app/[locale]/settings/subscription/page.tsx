@@ -7,8 +7,7 @@ import { QuietLink, PrimaryButton } from "@/components/becan/kit";
 import { SettingsCard, SettingsShell } from "../shell";
 import { localize } from "@/i18n/localized";
 import { getAllowance } from "@/lib/allowance/server";
-import { formatRenewalDate } from "@/lib/allowance/format";
-import { minutesLeft, usedUp } from "@/lib/allowance/rules";
+import { formatRenewalDate, planEndsAt } from "@/lib/allowance/format";
 import { requireAccount } from "@/lib/auth/session";
 import { markHandled } from "@/lib/backend/backend-outage";
 import { accountReturnPath } from "@/lib/auth/next-path";
@@ -30,7 +29,7 @@ export default async function SubscriptionPage(
   const { locale } = await props.params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  /* The two reads do not wait for the account (the middleware guarantees the cookie exists), so they start with it; the account is awaited first so that the redirect of a non-enrolled student comes before them. */
+  /* The two reads do not wait for the account (the middleware guarantees the cookie exists), so they start with it. */
   const accountRead = markHandled(requireAccount(locale, accountReturnPath("/settings/subscription", await props.searchParams)));
   const allowanceRead = markHandled(getAllowance());
   const plansRead = markHandled(getPlans());
@@ -56,17 +55,8 @@ export default async function SubscriptionPage(
   }
 
   const allowance = result.data;
-  const remaining = minutesLeft(allowance);
-  const number = (value: number) => format.number(value, { numberingSystem: "latn" });
-  const usage = (used: number, limit: number | null) => limit === null
-    ? number(used)
-    : t("usage", { used: number(used), limit: number(limit) });
-  const rows = [
-    { label: t("sessions"), value: usage(allowance.usage.sessions, allowance.limits.sessions) },
-    { label: t("minutesUsed"), value: usage(Math.ceil(allowance.usage.seconds / 60), allowance.limits.seconds === null ? null : Math.floor(allowance.limits.seconds / 60)) },
-    { label: t("courses"), value: usage(allowance.usage.enrollments, allowance.limits.enrollments) },
-  ];
-  const renewal = formatRenewalDate(format, new Date(allowance.period.end));
+  /* What the Plan opens, and until when: only a Plan with a Term end has a date to show. Free has none. */
+  const endsOn = formatRenewalDate(format, planEndsAt(allowance));
   /* Payment, renewal and cancellation are for those whose current plan has a price greater than zero only; the price comes from
      `GET /plans` by plan id, and a failure to read it means none of that appears. */
   const paid = currentPaidPlan(allowance.plan.id, plans.ok ? plans.plans : null);
@@ -74,31 +64,15 @@ export default async function SubscriptionPage(
   return (
     <SettingsShell active="subscription" title={t("title")} lede={t("lede")}>
       <SettingsCard>
-        <p className="text-sm leading-base text-ink-2">{t("minutesLeft")}</p>
-        <p className="mt-3 text-4xl leading-none font-bold tracking-tight text-ink tabular-nums">
-          {remaining === null ? t("unlimited") : number(remaining)}
-        </p>
-        {usedUp(allowance) ? (
-          <p className="mt-3 text-sm leading-base text-ink-2">{t("usedUp", { date: renewal })}</p>
+        <p className="text-4xl leading-none font-bold tracking-tight text-ink">{localize(allowance.plan.name, locale)}</p>
+        <p className="mt-3 max-w-measure leading-base text-ink-2">{t(`scope.${allowance.plan.scope}`)}</p>
+        {allowance.plan.termEndsOn ? (
+          <p className="mt-3 text-sm leading-base text-ink-2">{t("until", { date: endsOn })}</p>
         ) : null}
-
-        <dl className="mt-8 divide-y divide-line">
-          {rows.map((row) => (
-            <div key={row.label} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
-              <dt className="text-ink-2">{row.label}</dt>
-              <dd className="text-end font-semibold text-ink tabular-nums">{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-
-        <div className="mt-5 border-t border-line pt-5">
-          <p className="font-semibold text-ink">{localize(allowance.plan.name, locale)}</p>
-          <p className="mt-1 text-sm leading-base text-ink-2">{t("renewal", { date: renewal })}</p>
-        </div>
       </SettingsCard>
 
       {paid ? (
-        <PaidPlanPanel plan={{ name: paid.name, priceLabel: formatPrice(paid.price) }} renewsOn={renewal} />
+        <PaidPlanPanel plan={{ name: paid.name, priceLabel: formatPrice(paid.price) }} renewsOn={endsOn} />
       ) : null}
 
       <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">

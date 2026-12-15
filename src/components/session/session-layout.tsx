@@ -56,7 +56,6 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
           onExit={screen.requestExit}
           session={{
             heading: compact ? heading : null,
-            secondsLeft: screen.secondsLeft,
             language: screen.lang,
             chatPhase: chat.shown ? screen.phase : null,
           }}

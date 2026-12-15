@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { SessionEndReason } from "@becan/player";
 
-/* The end of a session without the student leaving it: time ran out, or an hour of silence (`idle`), or a session was opened on another device
+/* The end of a session without the student leaving it: an hour of silence (`idle`), or a session was opened on another device
    (`superseded`), or the server closed it (`closed`). It replaces the control bar under the stage, and the stage stays as it is;
    one amber button takes the student back to the course (pattern 8). Its surface is the bar's surface in every arrangement: the bottom sheet on `compact`, the surface at the stage's width on
    `wide`, and the full-screen board column. */
@@ -15,7 +15,8 @@ export function SessionEnded({ reason, onBack }: { reason: SessionEndReason; onB
   const t = useTranslations("Session");
   /* A written map: a missing or extra key in the messages stops the type check */
   const copy: Record<SessionEndReason, { title: string; hint: string }> = {
-    time_up: { title: t("ended.time_up.title"), hint: t("ended.time_up.hint") },
+    /* The core ends with `time_up` only after a `grant_spent` heartbeat reply, which the backend no longer sends (ADR 0021): the copy of `closed` stands in so the map stays total */
+    time_up: { title: t("ended.closed.title"), hint: t("ended.closed.hint") },
     idle: { title: t("ended.idle.title"), hint: t("ended.idle.hint") },
     superseded: { title: t("ended.superseded.title"), hint: t("ended.superseded.hint") },
     closed: { title: t("ended.closed.title"), hint: t("ended.closed.hint") },

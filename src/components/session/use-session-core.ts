@@ -24,9 +24,6 @@ export type SessionCore = {
   /** The room contract did not load, so `ask` never arrives: the screen says so and offers a reload, and the first-lesson tour does not wait for Ask */
   askLoadFailed: boolean;
   askState: AskState;
-  /** The resume point the core reached if it is ending the lesson now (`time-up`, no seconds left), otherwise null: exiting then writes it itself
-      because the `end` event that writes it is lost with the teardown */
-  resumeIfEnding: () => CoreProgress["resume"];
   /** Recreates the core in place after a failure (without a second `POST /sessions`) from where it reached, not from the open point */
   retry: () => void;
 };
@@ -123,10 +120,5 @@ export function useSessionCore({
     setAskLoadFailed(false);
     setAttempt((n) => n + 1);
   }, []);
-  const resumeIfEnding = useCallback(() => {
-    const resume = latest.current.resume;
-    return resume && session.current?.snapshot().secondsLeft === 0 ? resume : null;
-  }, []);
-
-  return { snapshot, session, engine, ask, askLoadFailed, askState, resumeIfEnding, retry };
+  return { snapshot, session, engine, ask, askLoadFailed, askState, retry };
 }

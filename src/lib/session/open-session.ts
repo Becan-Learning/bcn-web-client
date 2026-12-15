@@ -4,17 +4,15 @@ import { paceSchema } from "@/lib/courses/schema";
 import { browserBackend } from "@/lib/backend/browser";
 import type { ExplanationLanguage } from "./explanation-language";
 
-/* Opening the session — `POST /api/v1/sessions` (hand-off §1). No room and no agent: the server checks the usage limits
-   and returns the grant, the resume point, the Pace and the session's Paces, and rejects with 409 a language the Chapter does not offer. It replaces requesting a LiveKit token. */
+/* Opening the session — `POST /api/v1/sessions` (hand-off §1). No room and no agent: the server checks that the student's Plan opens the Chapter (no Enrollment is needed and nothing is limited by time),
+   returns the Live answer count, the resume point, the Pace and the session's Paces, and rejects with 409 a language the Chapter does not offer and with 403 a Chapter the Plan does not open. */
 
 const resumeSchema = z.object({ lesson: z.string().min(1), topic: z.string().min(1), finished: z.boolean() });
 
 export const openedSessionSchema = z.object({
   sessionId: z.string().min(1),
-  grantedSeconds: z.number(),
-  secondsLeft: z.number(),
-  sessionLimit: z.enum(["allowance", "session"]),
-  liveAnswers: z.object({ cap: z.number().nullable(), used: z.number() }),
+  /** The count of the Plan assignment (not of the Session): whether the student sees it and when the tutor warns are the Live answer screen's to use */
+  liveAnswers: z.object({ cap: z.number().nullable(), used: z.number(), countShown: z.boolean(), warnAt: z.number() }),
   resume: resumeSchema.nullable(),
   pace: paceSchema,
   /** The session's Paces (ADR 0019): those the Chapter offered in its language when the session opened, ordered detailed, regular, review; `pace` is always one of them */
@@ -23,10 +21,7 @@ export const openedSessionSchema = z.object({
 
 export type OpenedSession = {
   sessionId: string;
-  grantedSeconds: number;
-  secondsLeft: number;
-  sessionLimit: "allowance" | "session";
-  liveAnswers: { cap: number | null; used: number };
+  liveAnswers: { cap: number | null; used: number; countShown: boolean; warnAt: number };
   resume: ResumePoint;
   pace: Pace;
   paces: Pace[];
@@ -34,8 +29,8 @@ export type OpenedSession = {
 
 export type OpenOutcome =
   | { kind: "opened"; session: OpenedSession }
-  /** The session or minutes limit (the server may reject it while the page saw it as available): the exhausted state is shown directly from this outcome. */
-  | { kind: "used-up" }
+  /** 403 `CHAPTER_LOCKED`: the student's Plan does not open this Chapter (the page saw it as open, or the link was opened directly): the student goes back to the course page, which shows it locked. */
+  | { kind: "locked" }
   /** The sign-in session has ended: the student goes back to sign-in. */
   | { kind: "signed-out" }
   /** Not signed in, or the Chapter is not published: the page is re-read and decides. */
@@ -60,8 +55,8 @@ export async function openSession(
   if (result.ok) return { kind: "opened", session: result.data };
   if (result.status === 401) return { kind: "signed-out" };
   const errorCode = result.code;
-  if (result.status === 403 && (errorCode === "SESSIONS_USED_UP" || errorCode === "MINUTES_USED_UP")) return { kind: "used-up" };
+  if (result.status === 403 && errorCode === "CHAPTER_LOCKED") return { kind: "locked" };
   if (result.status === 409 && errorCode === "LANGUAGE_NOT_AVAILABLE") return { kind: "language-not-available" };
-  if (errorCode === "NOT_ENROLLED" || errorCode === "CHAPTER_NOT_PUBLISHED") return { kind: "not-allowed" };
+  if (errorCode === "CHAPTER_NOT_PUBLISHED") return { kind: "not-allowed" };
   return { kind: "failed" };
 }

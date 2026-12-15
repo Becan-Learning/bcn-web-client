@@ -28,6 +28,8 @@ export const chapterSchema = z.object({
   minutes: z.number().int().positive(),
   lessonCount: countSchema,
   published: z.boolean(),
+  /** The Course's Free chapter (its lowest-numbered published Chapter): every Plan opens it, and exactly one Chapter of a Course with a published Chapter has it (ADR 0021) */
+  free: z.boolean(),
   availability: availabilitySchema,
 });
 export const courseSchema = courseSummarySchema.extend({ chapters: z.array(chapterSchema) });

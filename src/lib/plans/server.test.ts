@@ -10,8 +10,8 @@ vi.mock("@/i18n/navigation", () => ({ redirect: vi.fn() }));
 
 const body = {
   plans: [
-    { id: "free", name: { ar: "باقة مجانية", en: "Free plan" }, priceHalalas: 0, featured: false, badge: null, limits: { sessions: 6, seconds: 3600, enrollments: 1, sessionSeconds: 1800, minStartSeconds: 180 } },
-    { id: "lite", name: { ar: "باقة لايت", en: "Lite plan" }, priceHalalas: 9000, featured: true, badge: { ar: "الأنسب للبداية", en: "Best for getting started" }, limits: { sessions: 25, seconds: 15000, enrollments: null, sessionSeconds: 1800, minStartSeconds: 180 } },
+    { id: "free", name: { ar: "باقة مجانية", en: "Free plan" }, priceHalalas: 0, featured: false, badge: null, liveAnswers: { cap: 10 } },
+    { id: "lite", name: { ar: "باقة لايت", en: "Lite plan" }, priceHalalas: 9000, featured: true, badge: { ar: "الأنسب للبداية", en: "Best for getting started" }, liveAnswers: null },
   ],
 };
 
@@ -33,8 +33,8 @@ describe("getPlans", () => {
     expect(result).toEqual({
       ok: true,
       plans: [
-        { id: "free", name: body.plans[0].name, price: 0, minutes: 60, hours: 1, courses: 1, sessions: 6, badge: null, featured: false },
-        { id: "lite", name: body.plans[1].name, price: 90, minutes: 250, hours: 4, courses: null, sessions: 25, badge: body.plans[1].badge, featured: true },
+        { id: "free", name: body.plans[0].name, price: 0, minutes: null, hours: null, courses: null, sessions: null, badge: null, featured: false },
+        { id: "lite", name: body.plans[1].name, price: 90, minutes: null, hours: null, courses: null, sessions: null, badge: body.plans[1].badge, featured: true },
       ],
     });
     expect(console.error).not.toHaveBeenCalled();

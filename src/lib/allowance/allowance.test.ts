@@ -1,187 +1,89 @@
 import { describe, expect, it } from "vitest";
 import { allowanceSchema, type Allowance } from "./schema";
-import { minutesLeft, nearlyOut, slotsFull, startDecision, usedUp } from "./rules";
+import { chapterAccess } from "./rules";
+import { planEndsAt } from "./format";
 
-const allowance: Allowance = {
+const free: Allowance = {
   unlimited: false,
-  plan: { id: "free", name: { ar: "الباقة المجانية", en: "Free plan" } },
+  plan: { id: "free", name: { ar: "الباقة المجانية", en: "Free plan" }, scope: "free-chapter", courseId: null, termEndsOn: null },
   period: { start: "2026-10-01T00:00:00Z", end: "2026-10-31T00:00:00Z" },
-  limits: { sessions: 6, seconds: 3600, enrollments: 1, sessionSeconds: 1800, minStartSeconds: 180 },
-  usage: { sessions: 4, seconds: 2280, enrollments: 1 },
+  liveAnswers: { cap: 10, used: 3, left: 7, countShown: true, warnAt: 3, resetsAt: "2026-10-31T00:00:00Z" },
 };
-const limitKeys = ["sessions", "seconds", "enrollments", "sessionSeconds", "minStartSeconds"] as const;
-const usageKeys = ["sessions", "seconds", "enrollments"] as const;
+const single: Allowance = { ...free, plan: { ...free.plan, id: "single-course", scope: "one-course", courseId: "cs101", termEndsOn: "2027-01-20" } };
+const all: Allowance = { ...free, plan: { ...free.plan, id: "all-courses", scope: "all-courses", termEndsOn: "2027-01-20" } };
+const admin: Allowance = { ...free, unlimited: true };
 
-function withSeconds(seconds: number, limits: Partial<Allowance["limits"]> = {}): Allowance {
-  return { ...allowance, limits: { ...allowance.limits, ...limits }, usage: { ...allowance.usage, seconds } };
-}
+const freeChapter = { published: true, free: true };
+const paidChapter = { published: true, free: false };
+const soon = { published: false, free: false };
 
 describe("allowance backend contract", () => {
   it("parses the real contract and timezone offsets", () => {
-    expect(allowanceSchema.parse(allowance)).toEqual(allowance);
-    expect(allowanceSchema.safeParse({ ...allowance, period: { ...allowance.period, end: "2026-10-31T03:00:00+03:00" } }).success).toBe(true);
+    expect(allowanceSchema.parse(free)).toEqual(free);
+    expect(allowanceSchema.parse(single)).toEqual(single);
+    expect(allowanceSchema.safeParse({ ...free, period: { ...free.period, end: "2026-10-31T03:00:00+03:00" } }).success).toBe(true);
   });
-  it("defaults unlimited to false when an older backend omits it", () => {
-    const older: Record<string, unknown> = { ...allowance };
-    delete older.unlimited;
-    expect(allowanceSchema.parse(older).unlimited).toBe(false);
-  });
-  it("parses an explicit unlimited flag", () => {
-    expect(allowanceSchema.parse({ ...allowance, unlimited: true }).unlimited).toBe(true);
-    expect(allowanceSchema.parse({ ...allowance, unlimited: false }).unlimited).toBe(false);
-  });
-  it("rejects a non-boolean unlimited flag", () => {
-    expect(allowanceSchema.safeParse({ ...allowance, unlimited: "yes" }).success).toBe(false);
-  });
-  it.each(limitKeys)("accepts a null %s limit", (key) => {
-    expect(allowanceSchema.parse({ ...allowance, limits: { ...allowance.limits, [key]: null } }).limits[key]).toBeNull();
-  });
-  it("accepts zero limits, all unlimited limits, and over-limit usage", () => {
-    for (const value of [0, null]) {
-      const limits = Object.fromEntries(limitKeys.map((key) => [key, value]));
-      expect(allowanceSchema.safeParse({ ...allowance, limits }).success).toBe(true);
-    }
-    expect(allowanceSchema.safeParse(withSeconds(4000)).success).toBe(true);
-  });
-  it.each(limitKeys)("rejects invalid or missing %s limits", (key) => {
-    for (const value of [-1, 1.5, "6", undefined, Infinity, NaN]) {
-      expect(allowanceSchema.safeParse({ ...allowance, limits: { ...allowance.limits, [key]: value } }).success).toBe(false);
-    }
-  });
-  it.each(usageKeys)("rejects invalid or missing %s usage", (key) => {
-    for (const value of [-1, 1.5, "4", null, undefined, Infinity, NaN]) {
-      expect(allowanceSchema.safeParse({ ...allowance, usage: { ...allowance.usage, [key]: value } }).success).toBe(false);
-    }
+  it("accepts an unlimited Live answer cap and a paid Plan's count, which has no reset", () => {
+    const unlimited = { cap: null, used: 2, left: null, countShown: false, warnAt: 10, resetsAt: null };
+    expect(allowanceSchema.parse({ ...free, liveAnswers: unlimited }).liveAnswers).toEqual(unlimited);
   });
   it.each([
-    { plan: { id: "", name: allowance.plan.name } },
-    { plan: { id: "free", name: { ar: "الباقة المجانية" } } },
-    { plan: { id: "free", name: { ...allowance.plan.name, en: "" } } },
-    { period: { ...allowance.period, start: "yesterday" } },
-    { period: { ...allowance.period, end: "2026-10-31T00:00:00" } },
-    { period: { ...allowance.period, end: "2026-02-30T00:00:00Z" } },
-    { limits: undefined }, { usage: undefined },
-  ])("rejects malformed required fields %j", (fields) => {
-    expect(allowanceSchema.safeParse({ ...allowance, ...fields }).success).toBe(false);
+    { unlimited: undefined },
+    { unlimited: "yes" },
+    { plan: { ...free.plan, id: "" } },
+    { plan: { ...free.plan, name: { ar: "الباقة المجانية" } } },
+    { plan: { ...free.plan, scope: "everything" } },
+    { plan: { ...free.plan, courseId: undefined } },
+    { plan: { ...free.plan, termEndsOn: "20 January" } },
+    { period: { ...free.period, start: "yesterday" } },
+    { liveAnswers: { ...free.liveAnswers, cap: -1 } },
+    { liveAnswers: { ...free.liveAnswers, countShown: "yes" } },
+    { liveAnswers: { ...free.liveAnswers, resetsAt: "tomorrow" } },
+    { liveAnswers: { cap: 10 } },
+    { liveAnswers: undefined },
+  ])("rejects an invalid shape %#", (patch) => {
+    expect(allowanceSchema.safeParse({ ...free, ...patch }).success).toBe(false);
+  });
+  it("rejects the old time-based shape", () => {
+    expect(allowanceSchema.safeParse({
+      unlimited: false,
+      plan: { id: "free", name: free.plan.name },
+      period: free.period,
+      limits: { sessions: 6, seconds: 3600, enrollments: 1, sessionSeconds: 1800, minStartSeconds: 180 },
+      usage: { sessions: 4, seconds: 2280, enrollments: 1 },
+    }).success).toBe(false);
+    expect(allowanceSchema.safeParse({ ...free, liveAnswers: undefined, limits: { liveAnswersPerSession: 10 } }).success).toBe(false);
   });
 });
 
-describe("minutesLeft", () => {
-  it.each([[2280, 22], [2281, 21], [2290, 21], [3599, 0], [3600, 0], [4000, 0]])("subtracts rounded-up usage of %i seconds to leave %i minutes", (seconds, expected) => {
-    expect(minutesLeft(withSeconds(seconds))).toBe(expected);
+describe("chapterAccess", () => {
+  it("a Free student opens the Free chapter only", () => {
+    expect(chapterAccess({ allowance: free, courseId: "cs101", chapter: freeChapter })).toBe("open");
+    expect(chapterAccess({ allowance: free, courseId: "cs101", chapter: paidChapter })).toBe("locked");
   });
-  it.each([0, 1, 59, 60, 61, 2290, 3599, 3600])("keeps used and remaining minutes consistent for %i seconds used", (seconds) => {
-    const data = withSeconds(seconds);
-    expect(Math.ceil(data.usage.seconds / 60) + minutesLeft(data)!).toBe(60);
+  it("a Single course student opens every Chapter of their Course and only the Free chapter of others", () => {
+    expect(chapterAccess({ allowance: single, courseId: "cs101", chapter: paidChapter })).toBe("open");
+    expect(chapterAccess({ allowance: single, courseId: "cs101", chapter: freeChapter })).toBe("open");
+    expect(chapterAccess({ allowance: single, courseId: "math2", chapter: paidChapter })).toBe("locked");
+    expect(chapterAccess({ allowance: single, courseId: "math2", chapter: freeChapter })).toBe("open");
   });
-  it("uses the displayed limit minutes when the limit includes partial minutes", () => {
-    expect(minutesLeft(withSeconds(1, { seconds: 3601 }))).toBe(59);
-    expect(minutesLeft(withSeconds(2290, { seconds: 3601 }))).toBe(21);
+  it("an All courses student has nothing locked", () => {
+    expect(chapterAccess({ allowance: all, courseId: "anything", chapter: paidChapter })).toBe("open");
   });
-  it("returns null for unlimited minutes", () => {
-    expect(minutesLeft(withSeconds(10000, { seconds: null }))).toBeNull();
+  it("an unpublished Chapter is never started, except by the unlimited account", () => {
+    for (const allowance of [free, single, all]) expect(chapterAccess({ allowance, courseId: "cs101", chapter: soon })).toBe("unpublished");
+    expect(chapterAccess({ allowance: admin, courseId: "cs101", chapter: soon })).toBe("open");
+    expect(chapterAccess({ allowance: admin, courseId: "cs101", chapter: paidChapter })).toBe("open");
   });
-});
-
-describe("usedUp", () => {
-  it.each([6, 7])("is true at or above the session limit (%i)", (sessions) => {
-    expect(usedUp({ ...allowance, usage: { ...allowance.usage, sessions } })).toBe(true);
-  });
-  it.each([[3420, false], [3421, true], [3600, true], [4000, true]])("compares %i seconds used against the minimum start time", (seconds, expected) => {
-    expect(usedUp(withSeconds(seconds))).toBe(expected);
-  });
-  it.each([[3599, false], [3600, true], [4000, true]])("treats null minStartSeconds as one second (%i used)", (seconds, expected) => {
-    expect(usedUp(withSeconds(seconds, { minStartSeconds: null }))).toBe(expected);
-  });
-  it("keeps an explicit zero minimum start time", () => {
-    expect(usedUp(withSeconds(3600, { minStartSeconds: 0 }))).toBe(false);
-  });
-  it("ignores unlimited counters while keeping the other finite limit", () => {
-    expect(usedUp(withSeconds(4000, { sessions: null }))).toBe(true);
-    expect(usedUp({ ...withSeconds(4000, { seconds: null }), usage: { ...allowance.usage, sessions: 6 } })).toBe(true);
-    expect(usedUp({ ...withSeconds(4000, { sessions: null, seconds: null }), usage: { sessions: 100, seconds: 4000, enrollments: 1 } })).toBe(false);
-  });
-  it("does not treat enrollment or per-session limits as exhaustion", () => {
-    expect(usedUp(withSeconds(2280, { enrollments: 0, sessionSeconds: 0 }))).toBe(false);
-  });
-  it("recognizes zero session and seconds limits", () => {
-    expect(usedUp(withSeconds(0, { sessions: 0 }))).toBe(true);
-    expect(usedUp(withSeconds(0, { seconds: 0 }))).toBe(true);
+  it("leaves the refusal to the server when the Allowance could not be read", () => {
+    expect(chapterAccess({ allowance: null, courseId: "cs101", chapter: paidChapter })).toBe("open");
+    expect(chapterAccess({ allowance: null, courseId: "cs101", chapter: soon })).toBe("unpublished");
   });
 });
 
-describe("nearlyOut", () => {
-  it.each([
-    [3599, { minStartSeconds: null }],
-    [60, { seconds: 119, minStartSeconds: 30 }],
-    [3600, { minStartSeconds: 0 }],
-  ] as const)("does not report zero rounded minutes while starting is still allowed (%i seconds used)", (seconds, limits) => {
-    const data = withSeconds(seconds, limits);
-    expect(usedUp(data)).toBe(false);
-    expect(minutesLeft(data)).toBe(0);
-    expect(nearlyOut(data)).toBe(false);
-  });
-
-  it.each([[2700, false], [2701, true], [3420, true], [3421, false]])("handles the 15-minute and minimum-start edges (%i seconds used)", (seconds, expected) => {
-    expect(nearlyOut(withSeconds(seconds))).toBe(expected);
-  });
-  it("is false when sessions are exhausted even with minutes left", () => {
-    expect(nearlyOut({ ...withSeconds(3000), usage: { sessions: 6, seconds: 3000, enrollments: 1 } })).toBe(false);
-  });
-  it("is false for unlimited minutes", () => {
-    expect(nearlyOut(withSeconds(10000, { seconds: null }))).toBe(false);
-  });
-});
-
-const spent: Allowance = withSeconds(3600);
-const unlimited = (data: Allowance): Allowance => ({ ...data, unlimited: true });
-
-describe("unlimited accounts", () => {
-  it("never read as used up, nearly out, or slot-limited", () => {
-    const data = unlimited({ ...withSeconds(3600), usage: { sessions: 6, seconds: 3600, enrollments: 1 } });
-    expect(usedUp(data)).toBe(false);
-    expect(nearlyOut(unlimited(withSeconds(3000)))).toBe(false);
-    expect(minutesLeft(data)).toBeNull();
-    expect(slotsFull(data, [], "math-101")).toBe(false);
-  });
-});
-
-describe("startDecision", () => {
-  const student = { ...allowance };
-  it("lets an enrolled student with allowance left start a published chapter", () => {
-    expect(startDecision({ allowance: student, enrolled: true, published: true })).toEqual({ ok: true });
-  });
-  it("lets an enrolled student start when the allowance could not be read", () => {
-    expect(startDecision({ allowance: null, enrolled: true, published: true })).toEqual({ ok: true });
-  });
-  it("refuses a student who is not enrolled", () => {
-    expect(startDecision({ allowance: student, enrolled: false, published: true })).toEqual({ ok: false, reason: "not-enrolled" });
-    expect(startDecision({ allowance: null, enrolled: false, published: true })).toEqual({ ok: false, reason: "not-enrolled" });
-  });
-  it("refuses an enrolled student whose usage is used up", () => {
-    expect(startDecision({ allowance: spent, enrolled: true, published: true })).toEqual({ ok: false, reason: "used-up" });
-  });
-  it("reports not-enrolled before used-up for a student who is both", () => {
-    expect(startDecision({ allowance: spent, enrolled: false, published: true })).toEqual({ ok: false, reason: "not-enrolled" });
-  });
-  it("refuses an unpublished chapter for a student", () => {
-    expect(startDecision({ allowance: student, enrolled: true, published: false })).toEqual({ ok: false, reason: "unpublished" });
-  });
-  it("lets an unlimited account start a published chapter without enrolling", () => {
-    expect(startDecision({ allowance: unlimited(student), enrolled: false, published: true })).toEqual({ ok: true });
-  });
-  it("lets an unlimited account start with usage used up", () => {
-    expect(startDecision({ allowance: unlimited(spent), enrolled: true, published: true })).toEqual({ ok: true });
-    expect(startDecision({ allowance: unlimited(spent), enrolled: false, published: true })).toEqual({ ok: true });
-  });
-  it("refuses an unpublished chapter before anything else for a student", () => {
-    expect(startDecision({ allowance: student, enrolled: false, published: false })).toEqual({ ok: false, reason: "unpublished" });
-    expect(startDecision({ allowance: spent, enrolled: true, published: false })).toEqual({ ok: false, reason: "unpublished" });
-    expect(startDecision({ allowance: null, enrolled: true, published: false })).toEqual({ ok: false, reason: "unpublished" });
-  });
-  it("lets an unlimited account start an unpublished chapter, enrolled or not", () => {
-    expect(startDecision({ allowance: unlimited(student), enrolled: true, published: false })).toEqual({ ok: true });
-    expect(startDecision({ allowance: unlimited(student), enrolled: false, published: false })).toEqual({ ok: true });
-    expect(startDecision({ allowance: unlimited(spent), enrolled: false, published: false })).toEqual({ ok: true });
+describe("planEndsAt", () => {
+  it("is the Term end day in Riyadh for a paid Plan and the end of the Period for Free", () => {
+    expect(planEndsAt(single).toISOString()).toBe("2027-01-20T09:00:00.000Z");
+    expect(planEndsAt(free).toISOString()).toBe("2026-10-31T00:00:00.000Z");
   });
 });

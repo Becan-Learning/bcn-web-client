@@ -1,9 +1,7 @@
 import { z } from "zod";
 
-/* The `GET /api/v1/plans` contract: docs/backend-courses-handoff.md.
-   Every limit may be null, which means no limit. */
+/* The `GET /api/v1/plans` contract: docs/backend-courses-handoff.md, as changed by ADR 0021 in the workspace repo: a Plan carries only its Live answer cap, and only when the count is shown to the student (Free). */
 
-const limitSchema = z.number().int().nonnegative().nullable();
 const localizedSchema = z.object({ ar: z.string().min(1), en: z.string().min(1) });
 
 export const planSchema = z.object({
@@ -13,13 +11,8 @@ export const planSchema = z.object({
   priceHalalas: z.number().int().nonnegative(),
   featured: z.boolean(),
   badge: localizedSchema.nullable(),
-  limits: z.object({
-    sessions: limitSchema,
-    seconds: limitSchema,
-    enrollments: limitSchema,
-    sessionSeconds: limitSchema,
-    minStartSeconds: limitSchema,
-  }),
+  /** The cap per assignment, null for a Plan whose count is not published or whose cap is unlimited (`cap: null`) */
+  liveAnswers: z.object({ cap: z.number().int().nonnegative().nullable() }).nullable(),
 });
 
 /* An empty list shows nothing, so it is treated as an invalid response. */

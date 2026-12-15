@@ -45,7 +45,6 @@ function Harness({ media = "compact", chat = false, onExpanded }: { media?: Arra
     caption: "A sentence.",
     stage: { svg: document.createElementNS("http://www.w3.org/2000/svg", "svg"), handlers: {} },
     progress: createProgressFeed(),
-    secondsLeft: 600,
     over: false,
     supportHint: false,
     requestExit: () => {},

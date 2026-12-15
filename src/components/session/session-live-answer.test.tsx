@@ -25,7 +25,7 @@ vi.mock("@/lib/session/play-session", () => ({ loadChapterFiles: vi.fn(), warmCh
 vi.mock("@/lib/session/open-session", () => ({
   openSession: vi.fn(async () => ({
     kind: "opened",
-    session: { sessionId: "s1", grantedSeconds: 1500, secondsLeft: 1500, sessionLimit: "session", liveAnswers: { cap: 10, used: 0 }, resume: null, pace: "standard", paces: ["detailed", "standard", "revision"] },
+    session: { sessionId: "s1", liveAnswers: { cap: 10, used: 0, countShown: true, warnAt: 3 }, resume: null, pace: "standard", paces: ["detailed", "standard", "revision"] },
   })),
 }));
 vi.mock("@/lib/session/tutor-dispatch", () => ({ callTutor: vi.fn(async () => ({ kind: "ok", token: "jwt", serverUrl: "wss://lk.example.com" })) }));
@@ -104,7 +104,7 @@ describe("the Live answer on the Session screen", () => {
     render(
       <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
         <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={["Arabic", "English"]}
-          origins={{ json: "/cdn", media: "https://cdn.example.com" }} minutesRemaining={null} />
+          origins={{ json: "/cdn", media: "https://cdn.example.com" }} />
       </NextIntlClientProvider>,
     );
     await userEvent.click(screen.getByRole("button", { name: ar.Session.open }));

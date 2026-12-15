@@ -7,8 +7,7 @@ import { notFound } from "next/navigation";
 import { CourseView, type ViewState } from "./course-view";
 import { getCourse, getEnrollments } from "@/lib/courses/server";
 import { getAllowance } from "@/lib/allowance/server";
-import { slotsFull, startDecision } from "@/lib/allowance/rules";
-import { usedUpQuota } from "@/lib/allowance/presentation";
+import { chapterAccess } from "@/lib/allowance/rules";
 import { getAccount, requestHasSessionCookie } from "@/lib/auth/session";
 import { isOutage, markHandled, readOrNull } from "@/lib/backend/backend-outage";
 import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
@@ -37,7 +36,7 @@ export default async function CoursePage(props: PageProps<"/[locale]/c/[code]">)
 
   const { code } = await props.params;
   /* Everything that does not depend on an earlier answer starts together: the course and the account, and the two student reads for someone with a cookie (they do not wait for the account,
-     and if it turns out the student is not enrolled they are discarded). A visitor without a cookie requests none of them. */
+     and if it turns out there is no account they are discarded). A visitor without a cookie requests none of them. */
   const courseRead = getCourse(code);
   const hasCookie = await requestHasSessionCookie();
   const accountRead = markHandled(getAccount());
@@ -46,28 +45,14 @@ export default async function CoursePage(props: PageProps<"/[locale]/c/[code]">)
   /* Not found (404 from the server) -> 404; server outage -> the error screen (`readOrNull` throws). */
   const course = readOrNull(await courseRead) ?? notFound();
   const account = await accountRead;
-  /* The limits with the enrollments: an enrolled account needs them after the session (the used-up limits block), and a non-enrolled one to know whether it is unlimited. */
+  /* A failed read of either is a deliberate degradation: with no enrollments there is no "remove" button, and with no Allowance `chapterAccess` leaves the refusal to the server (the session screen returns the student here). */
   const [enrollments, allowance] = account && studentRead ? await studentRead : [null, null];
-  const enrollmentError = enrollments !== null && !enrollments.ok;
-  const baseState: ViewState = !account ? "guest" : enrollments?.ok && enrollments.data.some((e) => e.course.id === course.id) ? "enrolled" : "new";
-
-  /* The unlimited account starts any chapter without enrollment, including an unpublished chapter so it can be tested before it is published. */
+  const state: ViewState = account ? "student" : "guest";
+  const held = enrollments?.ok === true && enrollments.data.some((e) => e.course.id === course.id);
   const viewer = allowance?.ok ? allowance.data : null;
-  const state: ViewState = baseState === "new"
-    && startDecision({ allowance: viewer, enrolled: false, published: true }).ok
-    ? "open"
-    : baseState;
-  const opensUnpublished = startDecision({ allowance: viewer, enrolled: false, published: false }).ok;
-  const slotQuota = allowance?.ok && allowance.data.limits.enrollments !== null && enrollments?.ok && slotsFull(allowance.data, enrollments.data, course.id)
-    ? {
-      limit: allowance.data.limits.enrollments,
-      courses: enrollments.data.map(({ course: held }) => ({ id: held.id, name: localize(held.name, locale) })),
-    }
-    : null;
-
-  /* The used-up limits block for someone who has a session here (it used to be in the session summary). */
-  const startsHere = state === "enrolled" || state === "open";
-  const usedUp = startsHere ? usedUpQuota(allowance?.ok ? allowance.data : null) : null;
+  const access = account
+    ? Object.fromEntries(course.chapters.map((chapter) => [chapter.number, chapterAccess({ allowance: viewer, courseId: course.id, chapter })]))
+    : {};
 
   return (
     <PageShell withFooter>
@@ -77,11 +62,9 @@ export default async function CoursePage(props: PageProps<"/[locale]/c/[code]">)
         <CourseView
           course={course}
           chapters={course.chapters}
-          enrollmentError={enrollmentError}
           state={state}
-          opensUnpublished={opensUnpublished}
-          slotQuota={slotQuota}
-          usedUp={usedUp}
+          held={held}
+          access={access}
         />
       </Section>
     </PageShell>

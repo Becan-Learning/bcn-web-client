@@ -27,10 +27,9 @@ vi.mock("./delete-form", () => ({
 const lite: PlanView = { id: "lite", name: { ar: "باقة لايت", en: "Lite plan" }, price: 90, minutes: 250, hours: 4, courses: null, sessions: 25, badge: null, featured: true };
 const allowance: Allowance = {
   unlimited: false,
-  plan: { id: "lite", name: lite.name },
+  plan: { id: "lite", name: lite.name, scope: "one-course", courseId: "math-101", termEndsOn: "2026-12-31" },
   period: { start: "2026-10-01T00:00:00Z", end: "2026-10-31T00:00:00Z" },
-  limits: { sessions: 6, seconds: 3600, enrollments: 1, sessionSeconds: 1800, minStartSeconds: 180 },
-  usage: { sessions: 4, seconds: 2280, enrollments: 1 },
+  liveAnswers: { cap: 100, used: 3, left: 97, countShown: false, warnAt: 10, resetsAt: null },
 };
 const props = () => ({ params: Promise.resolve({ locale: "ar" as const }), searchParams: Promise.resolve({}) });
 

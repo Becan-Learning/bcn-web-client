@@ -3,14 +3,11 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
-import { readSessionAllowance } from "@/lib/allowance/client";
-import { reachedAllowanceQuota, type UsedUpQuota } from "@/lib/allowance/presentation";
 import { isPoisonedChunk, needsPageReload } from "@/lib/session/chapter-files";
 import { ContentNotFoundError, type ContentOrigins } from "@/lib/session/content";
 import { dataSaverOn, whenIdle } from "@/lib/session/idle";
 import { reloadPage } from "@/lib/session/reload-page";
 import { openSession, type OpenedSession } from "@/lib/session/open-session";
-import { timeoutSignal } from "@/lib/session/timeouts";
 import {
   getExplanationLanguage,
   getServerExplanationLanguage,
@@ -23,8 +20,7 @@ import {
 import { LanguageChoice } from "./language-choice";
 import { createPlayback, loadChapterFiles, releasePlayback, warmChapterFiles, type LoadedChapter, type Playback } from "@/lib/session/play-session";
 import { Playing } from "./session-playing";
-import { RemainingMinutes } from "./remaining-minutes";
-import { SessionComingSoon, SessionShell as Shell, SessionUsedUp } from "./session-start";
+import { SessionComingSoon, SessionShell as Shell } from "./session-start";
 import { TopBar } from "./top-bar";
 import { useReducedMotion } from "./use-reduced-motion";
 import { useSupportHint } from "./use-support-hint";
@@ -47,10 +43,9 @@ export type SessionViewProps = {
   languages: AvailableLanguages;
   /** Where the JSON files are fetched from and where the audio and images are — the server decides it from `CONTENT_CDN_URL` */
   origins: ContentOrigins;
-  minutesRemaining: number | null;
 };
 
-type Stage = "idle" | "opening" | "playing" | "coming-soon" | "used-up";
+type Stage = "idle" | "opening" | "playing" | "coming-soon";
 
 export function SessionView(props: SessionViewProps) {
   const { courseSlug, chapterNo, origins, languages } = props;
@@ -79,7 +74,6 @@ export function SessionView(props: SessionViewProps) {
 
   const [stage, setStage] = useState<Stage>("idle");
   const [failed, setFailed] = useState(false);
-  const [quota, setQuota] = useState<UsedUpQuota | null>(null);
   const [playing, setPlaying] = useState<{ loaded: LoadedChapter; opened: OpenedSession; playback: Playback } | null>(null);
   /* The audio element and its clock are created once on the student's tap (the autoplay policy) and stay for the whole lesson, so dead clocks
      do not pile up however many times the session is recreated on top of them */
@@ -91,8 +85,8 @@ export function SessionView(props: SessionViewProps) {
   const courseHref = `/c/${courseSlug}`;
   const exit = useCallback(() => router.push(courseHref), [router, courseHref]);
 
-  /* The screen is mounted here while opening is possible (the gates are in the page; "coming soon", exhausted allowance and sign-in do not mount it): the stage module, its fonts and `chapter.json` are warmed up
-     in idle time so the tap finds them ready or on the way. No `POST /sessions` here (it opens a lesson and starts the allowance counter): its place is after the tap. No warm-up after opening
+  /* The screen is mounted here while opening is possible (the gates are in the page; "coming soon", a locked Chapter and sign-in do not mount it): the stage module, its fonts and `chapter.json` are warmed up
+     in idle time so the tap finds them ready or on the way. No `POST /sessions` here (it opens a lesson): its place is after the tap. No warm-up after opening
      has started, nor with data saving. The network and chapter origins are primitive values so `router.refresh()` does not reschedule. */
   const openStarted = useRef(false);
   const { json: jsonOrigin, media: mediaOrigin } = origins;
@@ -143,12 +137,10 @@ export function SessionView(props: SessionViewProps) {
         setStage("idle");
         return;
       }
-      if (outcome.kind === "used-up") {
-        /* The server may refuse (for example with a minimum to start) while the page saw starting as available: the state is shown from the result itself with the current usage numbers */
-        const allowance = await readSessionAllowance(timeoutSignal("allowanceRead"));
-        if (!allowance) throw new Error("Allowance unreadable after a used-up refusal");
-        setQuota(reachedAllowanceQuota(allowance));
-        setStage("used-up");
+      if (outcome.kind === "locked") {
+        /* The Plan does not open this Chapter (the page read it as open, for example after the Plan changed): the course page shows it locked, as it does for a direct link */
+        setStage("idle");
+        exit();
         return;
       }
       /* Not signed in or the chapter is no longer published: the page is re-read so it redirects or returns 404 */
@@ -163,7 +155,7 @@ export function SessionView(props: SessionViewProps) {
       /* A chunk the runtime rejected is not opened without reloading the page (the warm-up failed before the tap or it fails now): the tap itself reloads instead of "جرّب مرة ثانية" (Try again),
          which waits for another tap. No loop: nothing after the reload opens without a tap, so behind every reload there is a tap. And the screen stays "جارٍ التحضير" (Preparing) until
          the reload starts. **The opening does not complete on its own after the reload** (a flag in `sessionStorage`, for example): the student's tap is what unlocks the audio element for playback (Safari requires
-         a touch), and an opening with no touch starts the allowance counter with audio that may not play. */
+         a touch), and an opening with no touch opens a Session with audio that may not play. */
       if (isPoisonedChunk(error) && navigator.onLine !== false) {
         reloadPage();
         return;
@@ -179,10 +171,6 @@ export function SessionView(props: SessionViewProps) {
 
   if (stage === "coming-soon") {
     return <SessionComingSoon courseName={props.courseName} courseSlug={courseSlug} chapterNo={chapterNo} chapterTitle={props.chapterTitle} />;
-  }
-
-  if (stage === "used-up" && quota) {
-    return <SessionUsedUp courseName={props.courseName} courseSlug={courseSlug} chapterNo={chapterNo} chapterTitle={props.chapterTitle} quota={quota} />;
   }
 
   if (stage === "playing" && playing) {
@@ -218,7 +206,6 @@ export function SessionView(props: SessionViewProps) {
             estimate: (chunks) => <span dir="ltr">{chunks}</span>,
           })}
         </p>
-        {props.minutesRemaining !== null ? <RemainingMinutes count={props.minutesRemaining} /> : null}
         {languages.length > 1 ? <LanguageChoice value={language} languages={languages} onChange={chooseLanguage} /> : null}
         {failed ? <p role="alert" className="mt-6 leading-base text-ink-2">{t("connectionFailed")}</p> : null}
         <div className="mt-auto pt-8 md:mt-8">

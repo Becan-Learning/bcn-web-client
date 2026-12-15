@@ -26,7 +26,7 @@ export async function readBackend<T>(path: string, schema: z.ZodType<T>, init: R
   }
   if (!response.ok) {
     const parsed = backendErrorSchema.safeParse(data);
-    /* 401 من قراءة `/me/*` جوابٌ متوقَّع لا عطل (كوكي منتهٍ والقراءة بدأت قبل أن يُسأل الحساب)، فلا يُسجَّل خطأً. */
+    /* A 401 from a `/me/*` read is an expected answer, not a fault (an expired cookie, with the read started before the account was queried), so it is not logged as an error. */
     if (!(response.status === 401 && parsed.success)) {
       console.error("Backend request failed", { path, status: response.status, code: parsed.success ? parsed.data.error.code : undefined });
     }

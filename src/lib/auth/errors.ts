@@ -3,7 +3,7 @@ const ERROR_KEYS = {
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "emailTaken",
   INVALID_EMAIL_OR_PASSWORD: "invalidCredentials",
   EMAIL_NOT_VERIFIED: "emailNotVerified",
-  /* رسالة الخادم الإنجليزية لهذا الرمز لا تُعرض أبدًا؛ نعرض نصّنا المترجم. */
+  /* The server's English message for this code is never shown; we show our own translated text. */
   BANNED_USER: "accountBanned",
   PASSWORD_TOO_SHORT: "passwordTooShort",
   PASSWORD_TOO_LONG: "passwordTooLong",
@@ -16,23 +16,23 @@ const ERROR_KEYS = {
   PHONE_NUMBER_TAKEN: "phoneNumberTaken",
   INVALID_INSTITUTION: "invalidInstitution",
   INVALID_MAJOR: "invalidMajor",
-  /* المشرف يدخل بكلمة المرور والتحقق بخطوتين فقط؛ الخادم يرفض Google له. */
+  /* An admin signs in with password and two-step verification only; the server rejects Google for them. */
   ADMIN_GOOGLE_FORBIDDEN: "adminGoogleForbidden",
-  /* رمز التحقق بخطوتين الخاطئ (التطبيق أو الاحتياطي) رسالة واحدة. */
+  /* A wrong two-step verification code (app or backup) gets a single message. */
   INVALID_CODE: "invalidTwoFactorCode",
   INVALID_BACKUP_CODE: "invalidTwoFactorCode",
-  /* كوكي الخطوة الثانية مؤقت (10 دقائق)؛ غيابه يعني أن الدخول لم يبدأ أو انتهى. */
+  /* The second-step cookie is temporary (10 minutes); its absence means sign-in never started or has expired. */
   INVALID_TWO_FACTOR_COOKIE: "twoFactorExpired",
   ACCOUNT_TEMPORARILY_LOCKED: "twoFactorLocked",
-  /* حذف الحساب بلا كلمة مرور يشترط جلسة طازجة (`SESSION_EXPIRED` في Better Auth). */
+  /* Deleting an account without a password requires a fresh session (`SESSION_EXPIRED` in Better Auth). */
   SESSION_EXPIRED: "sessionNotFresh",
-  /* رموز الرجوع من Google تصل في `?error=` بحروف صغيرة (oauth/errors في Better Auth).
-     `signup_disabled` يعني أن بريد Google بلا حساب عندنا. */
+  /* Return codes from Google arrive in `?error=` in lowercase (oauth/errors in Better Auth).
+     `signup_disabled` means the Google email has no account with us. */
   signup_disabled: "noAccountYet",
   access_denied: "googleCancelled",
-  /* الخادم لا يثق بـGoogle وحده للربط: يلزم أن يكون بريد الحساب القائم مؤكَّدًا أيضًا. */
+  /* The server does not trust Google alone for linking: the existing account's email must also be verified. */
   account_not_linked: "googleAccountNotLinked",
-  /* بريد Google غير مؤكَّد في تسجيل جديد: أُنشئ الحساب وأُرسل رابط التأكيد بلا جلسة. */
+  /* An unverified Google email on a new sign-up: the account was created and a verification link was sent, with no session. */
   email_not_verified: "googleEmailNotVerified",
 } as const;
 
@@ -47,8 +47,8 @@ export function authErrorKey(error: { code?: string; status?: number } | null | 
   return code && Object.hasOwn(ERROR_KEYS, code) ? ERROR_KEYS[code as keyof typeof ERROR_KEYS] : "generic";
 }
 
-/* رمز `?error=` العائد من Google: المعروف يُترجم، وأي رمز OAuth صغير الحروف غيره
-   (`account_not_linked` · `state_mismatch` …) رسالة واحدة عن تعذّر Google بدل `generic`. */
+/* The `?error=` code returned from Google: a known one is translated, and any other lowercase OAuth code
+   (`account_not_linked` · `state_mismatch` …) gets one message about Google failing instead of `generic`. */
 export function oauthErrorKey(code: string | null | undefined): AuthErrorKey | null {
   if (!code) return null;
   const key = authErrorKey({ code });

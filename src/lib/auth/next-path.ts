@@ -1,4 +1,4 @@
-/* next مسار بلا بادئة لغة؛ المتصلون يضيفونها عبر أدوات التنقّل. */
+/* `next` is a path without a locale prefix; callers add it through the navigation helpers. */
 export function safeNext(raw: string | null | undefined, fallback = "/home"): string {
   const hasControl = (value: string) => Array.from(value).some(
     (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,
@@ -6,7 +6,7 @@ export function safeNext(raw: string | null | undefined, fallback = "/home"): st
   if (!raw || hasControl(raw)) return fallback;
   let decoded = raw.split(/[?#]/, 1)[0];
   try {
-    /* نفحص طبقات ترميز الوجهة وحدها؛ معاملات الرابط ليست وجهة إعادة التوجيه. */
+    /* We check only the encoding layers of the destination; the link's query parameters are not the redirect destination. */
     while (true) {
       if (!/^\/[^/\\]/.test(decoded) || decoded.includes("\\") ||
         hasControl(decoded)) {

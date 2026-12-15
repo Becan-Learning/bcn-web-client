@@ -1,24 +1,24 @@
 import type messages from "../../messages/ar.json";
 
-/* أيّ فضاءات أسماء (`Namespace`) من `messages/` تصل المتصفّح، وعند أيّ مقطع.
+/* Which namespaces (`Namespace`) of `messages/` reach the browser, and at which segment.
 
-   مزوّد `NextIntlClientProvider` بلا `messages` كان يشحن الملف كلّه في حمولة كل صفحة (نحو 77KB للعربية). ومكوّنات
-   الخادم لا تحتاج شيئًا منه: تقرأ بـ`getTranslations` وترسل نصًّا مرسومًا. فلا يُشحن إلا ما يقرؤه **مكوّن عميل**
-   قد يُرسَم تحت المقطع.
+   A `NextIntlClientProvider` without `messages` used to ship the whole file in the payload of every page (about 77KB for Arabic). Server
+   components need nothing from it: they read with `getTranslations` and send rendered text. So only what a **client component**
+   that may render under the segment reads is shipped.
 
-   - `[locale]` مزوّد التخطيط الجذري (`[locale]/layout.tsx`): ما يلزم كل صفحة (الرأس ومبدّل اللغة وشريط الانقطاع) وشاشة
-     الخطأ `error.tsx` وشاشة الـ404 `[locale]/not-found.tsx`. ما يقرؤه مكوّنٌ عميل يستورده هذا التخطيط يُحسب هنا أيضًا.
-   - الـ404 الجذرية (`app/not-found.tsx`) ومزوّدها الخاص خارج `[locale]`: قائمتها `ROOT_NOT_FOUND_NAMESPACES` أدناه.
-   - ما سواه مقطع له `layout.tsx` يلفّ أبناءه بـ`<SegmentMessages scope="…">`، فيحمل مزوّده **المقطع نفسه وكل
-     ما فوقه** (المزوّد المتداخل يستبدل رسائل أبيه ولا يدمجها). فالقائمة هنا **إضافات** المقطع فوق أبيه.
-   - المفتاح مسار المقطع من `src/app`، كما هو في المجلّد (بأقواسه).
+   - `[locale]` is the provider of the root layout (`[locale]/layout.tsx`): what every page needs (the header, the language switcher and the offline bar), the
+     error screen `error.tsx` and the 404 screen `[locale]/not-found.tsx`. What a client component imported by this layout reads is counted here too.
+   - The root 404 (`app/not-found.tsx`) and its own provider live outside `[locale]`: its list is `ROOT_NOT_FOUND_NAMESPACES` below.
+   - Anything else is a segment with a `layout.tsx` that wraps its children in `<SegmentMessages scope="…">`, so its provider carries **the segment itself and everything
+     above it** (a nested provider replaces its parent's messages and does not merge them). So the list here holds the segment's **additions** over its parent.
+   - The key is the segment's path from `src/app`, exactly as in the folder (brackets included).
 
-   **لا تعدّل هذه القائمة بالتخمين.** `segment-messages.test.ts` يمشي على الاستيرادات من كل ملف مسار عبر مكوّنات
-   العميل ويفشل في الاتجاهين: فضاء يقرؤه عميلٌ ولم يُعلَن (يظهر المفتاح الخام أو يرمي)، وفضاء مُعلَن ولا يقرؤه أحد
-   (يُشحن بلا فائدة). حين يبدأ مكوّن عميل بقراءة فضاء جديد: أعلنه في أخفض مقطع يغطّي كل المسارات التي يُرسَم عليها،
-   وإن لم يكن لذلك المقطع `layout.tsx` فأنشئه بسطر `SegmentMessages` كما في `sign-in/layout.tsx`؛ وإن كان له تخطيط فلُفَّ
-   `children` فيه بـ`SegmentMessages` ولا تُنشئ ثانيًا (يجوز أن يعمل التخطيط خادميًّا قبل ذلك، لكن مكوّنًا عميلًا يرسمه
-   التخطيط نفسه يقع فوق مزوّده فيأخذ رسائل أبيه). */
+   **Do not edit this list by guessing.** `segment-messages.test.ts` walks the imports from every route file through the client
+   components and fails in both directions: a namespace a client reads but that was not declared (the raw key shows or it throws), and a declared namespace nobody reads
+   (shipped for nothing). When a client component starts reading a new namespace: declare it in the lowest segment that covers all the routes it renders on,
+   and if that segment has no `layout.tsx`, create one with a `SegmentMessages` line as in `sign-in/layout.tsx`; if it has a layout, wrap
+   `children` in it with `SegmentMessages` and do not create a second one (the layout may run on the server before that, but a client component rendered
+   by the layout itself sits above its provider and takes its parent's messages). */
 
 export type Namespace = keyof typeof messages;
 export type Messages = typeof messages;
@@ -43,12 +43,12 @@ export const SEGMENT_NAMESPACES = {
 
 export type Scope = keyof typeof SEGMENT_NAMESPACES;
 
-/* ما تقرؤه مكوّنات العميل في شاشة الـ404 الجذرية: `[locale]` كلّه إلا `Error` (تقرؤه `error.tsx` وحدها). الـ404 ترسمها Next
-   داخل شجرة كل صفحة (بالعربية دائمًا) فتُشحن هذه الرسائل مع كل صفحة ولو بالإنجليزية؛ فلا يدخلها إلا ما يقرؤه عنصرها فعلًا.
-   الاختبار يحسبها من الاستيرادات في الاتجاهين (`segment-messages.test.ts`). */
+/* What the client components read in the root 404 screen: all of `[locale]` except `Error` (only `error.tsx` reads it). Next renders the 404
+   inside the tree of every page (always in Arabic), so these messages ship with every page, even an English one; so only what its elements actually read goes in.
+   The test computes it from the imports in both directions (`segment-messages.test.ts`). */
 export const ROOT_NOT_FOUND_NAMESPACES = ["Brand", "LanguageSwitcher", "NotFound", "OfflineBar", "SiteFooter", "SiteHeader", "SupportButton"] as const satisfies readonly Namespace[];
 
-/** فضاءات أسماء المقطع كلّها: إضافاته وإضافات كل مقطع معلَن فوقه. */
+/** All the namespaces of a segment: its own additions and those of every declared segment above it. */
 export function namespacesOf(scope: Scope): Namespace[] {
   const parts = scope.split("/");
   const out = new Set<Namespace>();
@@ -59,14 +59,14 @@ export function namespacesOf(scope: Scope): Namespace[] {
   return [...out];
 }
 
-/** من الرسائل الكاملة لا يبقى إلا الفضاءات المذكورة. */
+/** From the full messages, only the listed namespaces remain. */
 export function pickNamespaces(all: Messages, namespaces: readonly Namespace[]): Partial<Messages> {
   const picked: Partial<Messages> = {};
   for (const ns of namespaces) Object.assign(picked, { [ns]: all[ns] });
   return picked;
 }
 
-/** من الرسائل الكاملة لا يبقى إلا ما يحمله المقطع (انظر أعلاه). */
+/** From the full messages, only what the segment carries remains (see above). */
 export function pickMessages(all: Messages, scope: Scope): Partial<Messages> {
   return pickNamespaces(all, namespacesOf(scope));
 }

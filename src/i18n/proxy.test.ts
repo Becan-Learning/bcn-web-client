@@ -16,7 +16,7 @@ const { handleI18nRouting, createMiddleware } = vi.hoisted(() => {
   };
 });
 
-/* وسيط Next يُحمَّل في بيئة Next؛ هنا نراقب تسليم الطلب إليه بلا تغيير. */
+/* The Next proxy is loaded in the Next environment; here we only observe that the request is handed to it unchanged. */
 vi.mock("next-intl/middleware", () => ({ default: createMiddleware }));
 
 const configuredRouting = createMiddleware.mock.calls[0]?.[0];
@@ -26,7 +26,7 @@ beforeEach(() => {
   handleI18nRouting.mockReturnValue(NextResponse.next());
 });
 
-/* نختبر حدود الاختيار من الطلب الحقيقي: اللغة المحفوظة والبادئة مستقلّتان. */
+/* We test the selection boundaries on the real request: the saved language and the prefix are independent. */
 function request(path: string, cookie?: string, language = "en-US,en;q=0.9") {
   const headers = new Headers({ "accept-language": language });
   if (cookie) headers.set("cookie", `NEXT_LOCALE=${cookie}`);

@@ -22,8 +22,8 @@ export default async function CoursesPage(props: PageProps<"/[locale]/courses">)
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
 
-  /* القراءات الثلاث معًا. الحساب لا يفيد هنا إلا ليسبق اختيارَ جامعته: تعذّره يعني «بلا اختيار» لا شاشة خطأ،
-     أما قائمة المقررات فصلب الصفحة: تعذّرها خطأ لا قائمة فارغة. */
+  /* The three reads together. The account only helps here to precede choosing its university: its failure means "no choice", not an error screen,
+     whereas the course list is the core of the page: its failure is an error, not an empty list. */
   const [institutions, courses, account] = await Promise.all([getInstitutions(), getCourses(), getAccount().catch(ignoreOutage)]);
 
   return (

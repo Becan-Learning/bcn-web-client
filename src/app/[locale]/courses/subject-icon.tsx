@@ -2,19 +2,19 @@
 
 import { motion, type Variant, type Variants } from "motion/react";
 
-/* أيقونات خطّية، رمز لكل مقرر، بلون واحد يرثه من الأب (currentColor).
-   كل أيقونة تحمل حركتها الخاصة عند المرور — تنتقل إليها من البطاقة
-   عبر متغيّر "hover" فلا تحتاج مستمعًا مستقلًا. */
+/* Line icons, a symbol per course, in one color inherited from the parent (currentColor).
+   Each icon carries its own hover animation — it is passed down to it from the card
+   through a "hover" variant, so it needs no separate listener. */
 
 import type { IconKey } from "@/lib/courses/presentation";
 
 const spring = { type: "spring" as const, stiffness: 300, damping: 14 };
 
-/** الحركة نفسها تحت مفتاحين: hover للماوس · play للظهور بالتمرير. */
+/** The same animation under two keys: hover for the mouse · play for appearing on scroll. */
 const v = (anim: Variant): Variants => ({ hover: anim, play: anim });
 
 const ICONS: Record<IconKey, React.ReactNode> = {
-  /* محاسبة — كومة عملات، العليا ترتفع */
+  /* Accounting — a stack of coins, the top one rises */
   coins: (
     <>
       <path d="M10 17v13c0 3 6.3 5.5 14 5.5s14-2.5 14-5.5V17" />
@@ -25,7 +25,7 @@ const ICONS: Record<IconKey, React.ReactNode> = {
     </>
   ),
 
-  /* اقتصاد — أعمدة تنمو تباعًا */
+  /* Economics — bars that grow one after another */
   bars: (
     <>
       <path d="M8 40h32" />
@@ -47,7 +47,7 @@ const ICONS: Record<IconKey, React.ReactNode> = {
     </>
   ),
 
-  /* إدارة — مكعّبات تتباعد */
+  /* Management — cubes that move apart */
   blocks: (
     <>
       <motion.rect
@@ -77,7 +77,7 @@ const ICONS: Record<IconKey, React.ReactNode> = {
     </>
   ),
 
-  /* رياضيات — حلقة تدور */
+  /* Mathematics — a ring that rotates */
   torus: (
     <motion.g
       style={{ originX: "24px", originY: "24px" }}
@@ -89,7 +89,7 @@ const ICONS: Record<IconKey, React.ReactNode> = {
     </motion.g>
   ),
 
-  /* كيمياء — دورق تصعد فقاعاته */
+  /* Chemistry — a flask whose bubbles rise */
   flask: (
     <>
       <path d="M19 6h10" />
@@ -117,7 +117,7 @@ const ICONS: Record<IconKey, React.ReactNode> = {
     </>
   ),
 
-  /* فيزياء — مدارات تدور حول النواة */
+  /* Physics — orbits revolving around the nucleus */
   atom: (
     <>
       <motion.g
@@ -144,7 +144,7 @@ const ICONS: Record<IconKey, React.ReactNode> = {
     </>
   ),
 
-  /* إحصاء — قطاع ينفصل عن الحلقة */
+  /* Statistics — a sector that separates from the ring */
   donut: (
     <>
       <circle cx="24" cy="24" r="15" />
@@ -157,7 +157,7 @@ const ICONS: Record<IconKey, React.ReactNode> = {
     </>
   ),
 
-  /* برمجة — مكعّب يميل */
+  /* Programming — a cube that tilts */
   cube: (
     <motion.g
       variants={v({ rotate: -12, scale: 1.06, transition: spring })}
@@ -169,7 +169,7 @@ const ICONS: Record<IconKey, React.ReactNode> = {
     </motion.g>
   ),
 
-  /* كهرباء — صاعقة تومض */
+  /* Electricity — a lightning bolt that flashes */
   bolt: (
     <motion.path
       d="M27 5 12 27h10l-3 16 17-23H25z"

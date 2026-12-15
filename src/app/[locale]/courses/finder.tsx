@@ -68,8 +68,8 @@ function Select({
   );
 }
 
-/* موضع مؤشّر الكتابة بإحداثيات الشاشة: نقيس عرض النص المكتوب حتى
-   المؤشّر ثم نزيحه عن حافة البداية بحسب اتجاه الحقل. */
+/* The position of the typing caret in screen coordinates: we measure the width of the typed text up to
+   the caret, then offset it from the start edge according to the field's direction. */
 let measureCtx: CanvasRenderingContext2D | null = null;
 
 function caretPoint(input: HTMLInputElement): LookPoint {
@@ -93,7 +93,7 @@ function caretPoint(input: HTMLInputElement): LookPoint {
   return { x: Math.max(box.left, Math.min(box.right, x)), y };
 }
 
-/** مراقب تقاطع مباشر — أوثق من useInView مع motion.a الحامل لـ layout. */
+/** A direct intersection observer — more reliable than useInView with a motion.a that carries layout. */
 function useInViewport(ref: React.RefObject<Element | null>, threshold = 0.6) {
   const [inView, setInView] = useState(false);
   useEffect(() => {
@@ -108,7 +108,7 @@ function useInViewport(ref: React.RefObject<Element | null>, threshold = 0.6) {
   return inView;
 }
 
-/** الأجهزة اللمسية بلا hover — تُشغَّل الحركة عند دخول البطاقة الشاشة. */
+/** Touch devices have no hover — the animation runs when the card enters the screen. */
 function useTouch() {
   return useSyncExternalStore(
     (onChange) => {
@@ -169,8 +169,8 @@ function CourseCard({
       transition={{ type: "spring", stiffness: 260, damping: 26 }}
       className={`group relative flex min-h-36 flex-col justify-between overflow-hidden rounded-lg border p-3 shadow-soft hover:shadow-lift ${tone.card}`}
     >
-      {/* الختم — نفس الأيقونة بحجم كبير، تنزف من الزاوية وتصنع نسيج
-          البطاقة. شفافية منخفضة فلا تنافس النص. */}
+      {/* The stamp — the same icon at a large size, bleeding from the corner and making the card's
+          texture. Low opacity so it does not compete with the text. */}
       <motion.span
         aria-hidden="true"
         variants={
@@ -200,7 +200,7 @@ function CourseCard({
         </span>
       </div>
 
-      {/* قفل الاسم — الرمز الصغير ملتصق بالاسم فيقرآن وحدةً واحدة */}
+      {/* Name lockup — the small symbol is attached to the name so they read as one unit */}
       <div className="relative mt-3">
         <div className="flex items-start gap-2">
           <SubjectIcon
@@ -237,7 +237,7 @@ export function Finder({ institutions, courses, institutionId }: {
   const inputRef = useRef<HTMLInputElement>(null);
   const [look, setLook] = useState<LookPoint>(null);
 
-  /* الوجه يتابع مؤشّر الكتابة، ويعود للنظر أمامه عند مغادرة الحقل */
+  /* The face follows the typing caret, and looks straight ahead again when the field is left */
   const trackCaret = () => {
     const el = inputRef.current;
     if (el) setLook(caretPoint(el));
@@ -266,7 +266,7 @@ export function Finder({ institutions, courses, institutionId }: {
       <section className="mx-auto w-full max-w-page px-4 pt-12 pb-8 md:px-8 md:pt-20 xl:px-10">
         <p className="text-sm font-semibold text-ink-2">{t("eyebrow")}</p>
 
-        {/* الأفتار بجانب العنوان — يرمش ويغمز ويميل */}
+        {/* The avatar beside the title — blinks, winks and tilts */}
         <div className="mt-3 flex items-center gap-4">
           <BecanFace className="w-24 shrink-0 md:w-32 xl:w-36" lookAt={look} />
           <TypedHeadline prefix={headlinePrefix.trimEnd()} word={headlineWord} suffix={headlineSuffix} className="mt-0" />

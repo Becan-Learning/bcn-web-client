@@ -3,11 +3,8 @@ import type { ApiPlan, PlanScope } from "./schema";
 
 /* Plans as the web shows them: derived from the server response, not written here, so a price or a
    struck-through price changed in the backend's Plan data changes the cards with no web change.
-   Prices **include 15% VAT**, so the net amount is derived from them, not the reverse:
-   the student sees 99 and pays 99, and only the breakdown separates the parts. The visible phrases
+   Prices **include 15% VAT**: the student sees 99 and pays 99, and the pages only say that VAT is included. The visible phrases
    are in `messages/` and chosen by `scope`, not here. */
-
-export const VAT = 0.15;
 
 export type PlanView = {
   id: string;
@@ -49,16 +46,6 @@ export const planById = (plans: PlanView[], id: string) => plans.find((plan) => 
 
 /** The price for display in Latin digits: 149 or 99.90 */
 export const formatPrice = (price: number) => (Number.isInteger(price) ? String(price) : price.toFixed(2));
-
-/** The net amount and tax are derived from a tax-inclusive price. */
-export function breakdown(gross: number) {
-  const net = gross / (1 + VAT);
-  return {
-    net: Math.round(net * 100) / 100,
-    vat: Math.round((gross - net) * 100) / 100,
-    gross,
-  };
-}
 
 /* The current plan if it is paid (its price is above zero), otherwise null.
    The price is looked up in the plan list by its ID; if the list is unavailable (null) or the

@@ -11,6 +11,26 @@ export const whatsappHref = (context?: string) =>
   `https://wa.me/${WHATSAPP}` +
   (context ? `?text=${encodeURIComponent(context)}` : "");
 
+/* ⚠️ PLACEHOLDERS — NOT REAL BANK DETAILS. The payment page (`/checkout`) renders its four bank rows from this object and from nothing else.
+   The owner replaces every value here with Becan's real account before launch; no other change is needed. Until then each value says
+   "PLACEHOLDER" or is all zeros, so nobody can mistake it for an account that exists.
+   The IBAN is stored as the bank prints it, with no spaces (`SA` + 22 digits, 24 characters): the page shows it grouped in fours and copies this exact string.
+   `bank-details.test.ts` checks the IBAN and account-number shapes, so a real value pasted in wrongly fails the tests. */
+export const BANK_DETAILS: {
+  bankName: Localized;
+  accountHolder: Localized;
+  iban: string;
+  accountNumber: string;
+} = {
+  bankName: { ar: "PLACEHOLDER — اسم البنك", en: "PLACEHOLDER — bank name" },
+  accountHolder: { ar: "PLACEHOLDER — اسم صاحب الحساب", en: "PLACEHOLDER — account holder" },
+  iban: "SA0000000000000000000000",
+  accountNumber: "000000000000",
+};
+
+/** An IBAN in groups of four for reading (`SA03 8000 …`); the copy button still copies the ungrouped string. */
+export const groupIban = (iban: string) => iban.replace(/\s+/g, "").replace(/(.{4})(?=.)/g, "$1 ");
+
 /* Reply times: explicit, with no "24/7" promise: a promise we do not keep costs
    more trust than it earns. */
 export const HOURS: {

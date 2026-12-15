@@ -5,9 +5,8 @@ import { FAQ } from "@/lib/data/faq";
 
 /* The finals offer is one payment by bank transfer, arranged with customer service on WhatsApp, valid until the end of finals (ADR 0021).
    Nothing on the site may promise a payment method, a gateway or a renewal that does not exist.
-   Two namespaces are exempt until their own tickets land: `Checkout` (web ticket 130 replaces the mock payment page and deletes its messages)
-   and `Settings` (ticket 131 removes the subscription page's renewal and cancel copy). */
-const PENDING = new Set(["Checkout", "Settings"]);
+   One namespace is exempt until its own ticket lands: `Settings` (web ticket 131 removes the subscription page's renewal and cancel copy). */
+const PENDING = new Set(["Settings"]);
 
 const BANNED: [string, RegExp][] = [
   ["mada", /\bmada\b|(^|\s)مدى(\s|$|[،.:])/i],

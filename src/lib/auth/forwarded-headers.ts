@@ -1,4 +1,4 @@
-/* لا تعبر إلى الخادم إلا كوكي الحساب وعنوان الطالب. */
+/* Only the account cookie and the student's address cross to the server. */
 export function studentHeaders(incoming: Pick<Headers, "get">): Headers {
   const forwarded = new Headers();
   for (const name of ["cookie", "x-forwarded-for"]) {

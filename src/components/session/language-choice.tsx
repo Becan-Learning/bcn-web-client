@@ -4,14 +4,14 @@ import { useId } from "react";
 import { useTranslations } from "next-intl";
 import type { ExplanationLanguage } from "./explanation-language";
 
-/** اختيار لغة الشرح — قبل فتح الحصة وحده، لأنها تُرسل معها وتُحدّد اتجاه السبورة. */
+/** The Explanation language choice: before opening the session only, because it is sent with it and it decides the board's direction. */
 export function LanguageChoice({
   value,
   languages,
   onChange,
 }: {
   value: ExplanationLanguage;
-  /** ما يتيحه الفصل وحده: لا خيار لا يُفتح */
+  /** What the Chapter alone offers: no choice that cannot be opened */
   languages: readonly ExplanationLanguage[];
   onChange: (v: ExplanationLanguage) => void;
 }) {

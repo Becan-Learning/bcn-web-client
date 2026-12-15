@@ -1,8 +1,8 @@
 import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
 import { LoadingStatus, Skeleton } from "@/components/becan/skeleton";
 
-/* هيكل أقسام الإعدادات التي تقرأ بيانات (الحساب والاشتراك والحذف): قشرة `SettingsShell` بعمودها الجانبي
-   على الديسكتوب، وعنوان وبطاقة في المتن. تُعاد تصديره من `loading.tsx` كل قسم منها. */
+/* Skeleton of the settings sections that read data (account, subscription and delete): the `SettingsShell` shell with its side column
+   on desktop, and a title and card in the body. Each of those sections re-exports it from its `loading.tsx`. */
 export function SettingsSkeleton() {
   return (
     <PageShell>
@@ -22,7 +22,7 @@ export function SettingsSkeleton() {
 
           <div className="mt-6 md:mt-0">
             <Skeleton className="h-[2.375rem] w-48 md:h-[2.8125rem]" />
-            {/* التمهيد سطران على الجوال وسطر من md */}
+            {/* The intro takes two lines on mobile and one line from md up */}
             <Skeleton className="mt-3 h-14 w-full max-w-measure md:h-7" />
             <Skeleton className="mt-8 h-[25rem] rounded-xl" />
           </div>

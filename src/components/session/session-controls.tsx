@@ -12,16 +12,16 @@ import { canRestartAtNewPace } from "./session-outline";
 import { AFTER_TRANSIENT, focusFirst } from "./focus-fallback";
 import { PulseDot } from "./pulse-dot";
 
-/* أزرار الحصة: ما يُعرض مشتقّ من لقطة الجلسة وحدها (`useSituation`)، و`ControlsBar` (`controls-bar.tsx`) يرتّبه في كل ترتيب.
-   هنا النموذج والأزرار نفسها.
+/* The session's buttons: what is shown is derived from the session snapshot alone (`useSituation`), and `ControlsBar` (`controls-bar.tsx`) arranges it in every arrangement.
+   Here are the model and the buttons themselves.
 
-   التحية تنتظر البدء أو المتابعة، ونهاية الدرس تنتظر المتابعة، وسؤال الفهم ينتظر نقرة على المسرح أو رقمًا في الحقل، ونهاية الفصل
-   تعيد إلى المقرر. أزرار الموقف بتسمية قصيرة ظاهرة (`Session.short.*`) واسمها الكامل في `aria-label` و`title`. الأزرار العابرة
-   («ارجع لمكانك»، «أعد الموضوع») قبل الثابتة، وإن زالت وهي على التركيز انتقل التركيز إلى «وقّف» أو «اسأل».
+   The greeting waits for a start or a resume, the end of a lesson waits for a continue, a comprehension question waits for a tap on the stage or a number in the field, and the end of the Chapter
+   returns to the course. The situation buttons have a short visible label (`Session.short.*`) and their full name in `aria-label` and `title`. The transient buttons
+   («ارجع لمكانك» (Go back to your place), «أعد الموضوع» (Replay the topic)) come before the permanent ones, and if one disappears while it holds focus, focus moves to «وقّف» (Pause) or «اسأل» (Ask).
 
-   زرّ كهرماني واحد في كل لحظة (النمط ٨): ما يتقدّم به الطالب الآن («ابدأ»، «كمّل»، «الدرس التالي»…)؛ وحين لا يطلب الموقف
-   شيئًا يصير «اسأل» هو الكهرماني. وأثناء السؤال المنطوق «أرسل سؤالك» في لوح المحادثة هو الكهرماني الوحيد فيهبط ما في الشريط
-   إلى محدّد الإطار. */
+   One amber button at any moment (pattern 8): what the student advances with now («ابدأ» (Start), «كمّل» (Continue), «الدرس التالي» (Next lesson)…); and when the situation asks
+   for nothing, «اسأل» (Ask) becomes the amber one. During the spoken question «أرسل سؤالك» (Send your question) in the chat panel is the only amber button, so what is in the bar drops
+   to outlined. */
 
 export type SessionActions = {
   start: () => void;
@@ -31,84 +31,84 @@ export type SessionActions = {
   skip: () => void;
   answerChoice: (key: string) => void;
   answerNumber: (value: number, text: string) => void;
-  /** يعيد إنشاء الجلسة في مكانها بعد فشل في النواة (بلا `POST /sessions` جديد) */
+  /** Recreates the session in place after a failure in the core (with no new `POST /sessions`) */
   retry: () => void;
   backToCourse: () => void;
-  /** قفزة إلى بداية درس (بمقدّمته) أو موضوع (بلا مقدّمة) */
+  /** A jump to the start of a lesson (with its intro) or a topic (without an intro) */
   jump: (to: { lesson: string; topic?: string }) => Promise<boolean>;
-  /** «ارجع لمكانك»: يُعرض بعد قفزة وتسحبه النواة بعد عشر ثوانٍ */
+  /** «ارجع لمكانك» (Go back to your place): shown after a jump, and the core withdraws it after ten seconds */
   back: () => void;
-  /** وتيرة الجلسة من الموضوع التالي */
+  /** The session's pace from the next topic */
   setPace: (pace: Pace) => void;
   restartTopic: () => void;
 };
 
-/** أدوات الشريط: لوح المحادثة («اسأل») والسلايدات والفهرس. `opener` يستعيد التركيز عند الإغلاق. */
+/** The bar's tools: the chat panel («اسأل» (Ask)), the slides and the outline. `opener` gets focus back on close. */
 export type SessionTools = {
-  /** لوح المحادثة مفتوح */
+  /** The chat panel is open */
   chat: boolean;
   onChat: (opener: HTMLElement) => void;
   slides: boolean;
   onSlides: () => void;
-  /** يفتح الفهرس (زرّه على الجوال، و«اختر درسًا» في نهاية الفصل)؛ بلا فهرس لا زرّ */
+  /** Opens the outline (its button on mobile, and «اختر درسًا» (Choose a lesson) at the end of the Chapter); with no outline there is no button */
   onOutline?: (opener: HTMLElement) => void;
 };
 
-/** «اسأل» في الشريط (W4، W6): ما يلزم الزرّ من حالة السؤال، وسطر حالته. الكتابة والصوت داخل اللوح لا هنا. */
+/** «اسأل» (Ask) in the bar (W4, W6): what the button needs from the question state, and its status line. Typing and voice are inside the panel, not here. */
 type AskSlot = {
-  /** لا إجابات حيّة (W8): الزرّ يبهت، ويبقى يفتح اللوح ليُرى السبب والمحادثة */
+  /** No live answers (W8): the button dims, and still opens the panel so the reason and the conversation can be seen */
   blocked: boolean;
-  /** سؤال منطوق في التجهيز أو الإصغاء: «أرسل سؤالك» في اللوح هو الكهرماني الوحيد، فما في الشريط محدّد الإطار */
+  /** A spoken question is being prepared or listened to: «أرسل سؤالك» (Send your question) in the panel is the only amber button, so what is in the bar is outlined */
   recording: boolean;
-  /** منطقة الحالة (`role="status"`) وزرّ «اضغط لتسمع الإجابة» */
+  /** The status region (`role="status"`) and the «اضغط لتسمع الإجابة» (Tap to hear the answer) button */
   status: ReactNode;
 };
 
-/** ما تأخذه أشرطة الحصة كلها */
+/** What all the session's bars take */
 export type ControlsProps = {
   snapshot: SessionSnapshot;
-  /** لغة الشرح — أزرار الاختيار وحقل الرقم محتوى بلغتها لا بلغة الواجهة */
+  /** The Explanation language — the choice buttons and the number field are content in its language, not the interface language */
   lang: Lang;
   actions: SessionActions;
   tools: SessionTools;
   ask?: AskSlot;
-  /** حالة الشرح («يشرح الآن»، «متوقّف»…) */
+  /** The explanation status («يشرح الآن» (Explaining now), «متوقّف» (Paused)…) */
   phase: Phase;
-  /** قفزة من الفهرس رفضتها النواة والموضع لم يتغيّر */
+  /** A jump from the outline that the core rejected and the position did not change */
   jumpFailed: boolean;
-  /** «كمّل» النقاش في لوح المحادثة المفتوح لا في الشريط، فلا يتكرّر الكهرماني */
+  /** «كمّل» (Continue) for the discussion is in the open chat panel, not in the bar, so the amber button is not repeated */
   continueInChat?: boolean;
 };
 
 type Tone = "main" | "secondary";
 
-/** زرّ يطلبه الموقف الآن */
+/** A button the situation asks for now */
 type SituationButton = {
   key: string;
   tone: Tone;
-  /** الاسم الكامل: `aria-label` و`title` */
+  /** The full name: `aria-label` and `title` */
   label: string;
-  /** التسمية القصيرة الظاهرة */
+  /** The short visible label */
   text: string;
   onClick: (event: React.MouseEvent<HTMLElement>) => void;
-  /** يظهر ويزول بحالة الجلسة: إن زال وهو على التركيز انتقل التركيز إلى زرّ ثابت */
+  /** Appears and disappears with the session state: if it disappears while it holds focus, focus moves to a permanent button */
   transient?: boolean;
 };
 
-/** ما يُعرض في الشريط الآن، مشتقًّا من اللقطة */
+/** What is shown in the bar now, derived from the snapshot */
 export type Situation = {
-  /** أزرار الموقف: العابرة أولًا ثم الثابتة، والكهرماني آخرها */
+  /** The situation buttons: the transient first, then the permanent, with the amber last */
   buttons: SituationButton[];
-  /** سؤال الفهم ينتظر الإجابة */
+  /** A comprehension question is waiting for the answer */
   checkpoint: CheckpointView | null;
-  /** «أجب» في حقل الرقم كهرماني: لا «كمّل» فوقه ولا سؤال منطوق */
+  /** «أجب» (Answer) in the number field is amber: no «كمّل» (Continue) above it and no spoken question */
   answerPrimary: boolean;
-  /** الحصة جارية: بعد نهايتها (وقت أو خمول) ترفض النواة كل أمر */
+  /** The session is running: after its end (time or idleness) the core rejects every command */
   live: boolean;
   askable: boolean;
-  /** «اسأل» هو الكهرماني: لا فعل للموقف، ولا سؤال منطوق، واللوح مغلق */
+  /** «اسأل» (Ask) is the amber one: no situation action, no spoken question, and the panel is closed */
   askPrimary: boolean;
-  /** صوتٌ يُوقَف الآن ولا نقاش مفتوح: زرّ «وقّف/شغّل»، وإلا وجه بيكان */
+  /** Audio that can be paused now and no open discussion: the «وقّف/شغّل» (Pause/Play) button, otherwise the Becan face */
   showPause: boolean;
   speaking: boolean;
 };
@@ -121,8 +121,8 @@ export function useSituation({ snapshot, lang, actions, tools, ask, continueInCh
   const chapterFinished = phase === "greeting" && snapshot.resume?.finished === true;
   const live = snapshot.ended === null && phase !== "time-up";
   const navigable = tools.onOutline !== undefined && live;
-  /* نقاش مفتوح (ADR 0009): الشرح موقوف ولا يستأنف إلا بـ«كمّل». في الموضوع والمقدّمة وسؤال الفهم يقدّم الشريط «كمّل» بدل «شغّل»؛
-     وفي التحية ونهايتي الدرس والفصل لزرّها الأساسي معناه (يُنهي النقاش ثم يفعل ما يفعله) */
+  /* An open discussion (ADR 0009): the explanation is paused and resumes only with «كمّل» (Continue). In the topic, the intro and a comprehension question the bar offers «كمّل» instead of «شغّل» (Play);
+     in the greeting and the ends of the lesson and the Chapter, their primary button keeps its meaning (it ends the discussion and then does what it does) */
   const discussing = offersContinue(snapshot);
   const askable = ask !== undefined && live;
   const recording = askable && ask.recording;
@@ -141,7 +141,7 @@ export function useSituation({ snapshot, lang, actions, tools, ask, continueInCh
     buttons.push({ key: "back", tone: "secondary", label: t("backToPlace"), text: t("short.backToPlace"), onClick: actions.back, transient: true });
   }
   const startOver = (tone: Tone): SituationButton => ({ key: "over", tone, label: t("startLessonOver"), text: t("short.startLessonOver"), onClick: actions.startOver });
-  /* التحية: لا استئناف فـ«ابدأ»؛ استئناف فـ«كمّل» أو إعادة الدرس؛ وفصل مُنهى «اختر درسًا» من الفهرس أو إعادة الدرس */
+  /* The greeting: no resume gives «ابدأ» (Start); a resume gives «كمّل» (Continue) or replaying the lesson; and a finished Chapter gives «اختر درسًا» (Choose a lesson) from the outline or replaying the lesson */
   if (phase === "greeting" && !snapshot.resume) {
     primary = true;
     buttons.push({ key: "begin", tone: main, label: t("begin"), text: t("short.begin"), onClick: actions.start });
@@ -197,9 +197,9 @@ export function useSituation({ snapshot, lang, actions, tools, ask, continueInCh
   };
 }
 
-/* ————— الأجزاء المشتركة ————— */
+/* ————— The shared parts ————— */
 
-/** غلاف كل شريط: مجموعة باسمها، ومرساة جولة أول حصة حين لا زرّ «وقّف» */
+/** The wrapper of every bar: a named group, and the first-session tour's anchor when there is no «وقّف» (Pause) button */
 export function ControlsGroup({ className, children }: { className: string; children: ReactNode }) {
   const t = useTranslations("Session");
   return (
@@ -209,12 +209,12 @@ export function ControlsGroup({ className, children }: { className: string; chil
   );
 }
 
-/** زرّ عابر زال وهو على التركيز: إلى زرّ ثابت في الشريط نفسه («وقّف»، ثم «اسأل»، ثم «السلايدات») لا إلى `body` */
+/** A transient button that disappeared while it held focus: focus goes to a permanent button in the same bar («وقّف» (Pause), then «اسأل» (Ask), then «السلايدات» (Slides)), not to `body` */
 function focusSteady(from: HTMLElement) {
   focusFirst(AFTER_TRANSIENT, from.closest("[data-controls]"));
 }
 
-/** زرّ موقف: كلمته قصيرة، واسمه الكامل `label` في `aria-label` و`title`؛ كهرماني للأساسي ومحدّد الإطار لغيره. يلتفّ نصّه الطويل. */
+/** A situation button: its word is short, and its full name `label` is in `aria-label` and `title`; amber for the primary one and outlined for the others. Its long text wraps. */
 function Pill({
   tone,
   label,
@@ -244,7 +244,7 @@ function Pill({
   );
 }
 
-/** زرّ يظهر ويزول بحسب حالة الجلسة. إن زال وهو على التركيز نُقل التركيز قبل إزالته من الشجرة، فلا يسقط. */
+/** A button that appears and disappears with the session state. If it disappears while it holds focus, focus is moved before it is removed from the tree, so it does not fall. */
 function TransientButton(props: React.ComponentProps<typeof Pill>) {
   const ref = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => () => {
@@ -253,7 +253,7 @@ function TransientButton(props: React.ComponentProps<typeof Pill>) {
   return <Pill ref={ref} {...props} />;
 }
 
-/** زرّ موقف من النموذج */
+/** A situation button from the model */
 export function SituationPill({ button }: { button: SituationButton }) {
   const Button = button.transient ? TransientButton : Pill;
   return (
@@ -263,7 +263,7 @@ export function SituationPill({ button }: { button: SituationButton }) {
   );
 }
 
-/** «وقّف/شغّل»: دائرة محدّدة الإطار، 64px على سطح الشريط السفلي وبجانب السبورة، و56px في سطح `wide` */
+/** «وقّف/شغّل» (Pause/Play): an outlined circle, 64px on the bottom bar's surface and beside the board, and 56px on the `wide` surface */
 export function PlayPause({ speaking, onToggle }: { speaking: boolean; onToggle: () => void }) {
   const t = useTranslations("Session");
   const icon = "h-6 w-6 wide:h-[22px] wide:w-[22px]";
@@ -283,7 +283,7 @@ export function PlayPause({ speaking, onToggle }: { speaking: boolean; onToggle:
   );
 }
 
-/** لا شيء يُوقَف: وجه بيكان مكان «وقّف» وبمقاسه، يتكلّم ما دام مقطع يُسمع */
+/** Nothing can be paused: the Becan face in place of «وقّف» (Pause) and at its size, it speaks while a clip is heard */
 export function TutorGlyph({ speaking }: { speaking: boolean }) {
   return (
     <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center text-ink-2 wide:h-14 wide:w-14">
@@ -292,7 +292,7 @@ export function TutorGlyph({ speaking }: { speaking: boolean }) {
   );
 }
 
-/** حالة الشرح: نبضة خضراء هادئة (2.6ث) و«يشرح الآن» أثناء الشرح وحده، ونقطة محايدة لغيره، و`sub` سطر تحتها. */
+/** The explanation status: a calm green pulse (2.6s) and «يشرح الآن» (Explaining now) during the explanation only, and a neutral dot otherwise, and `sub` is a line under it. */
 export function PhaseStatus({ phase, sub = null, ref }: { phase: Phase; sub?: string | null; ref?: Ref<HTMLParagraphElement> }) {
   const t = useTranslations("Session");
   const live = phase === "live";
@@ -308,11 +308,11 @@ export function PhaseStatus({ phase, sub = null, ref }: { phase: Phase; sub?: st
   );
 }
 
-/** هل تُعرض قائمة الوتيرة: وتيرتان فأكثر في الحصة (ADR 0019). بوتيرة واحدة لا اختيار فلا قائمة ولا خانة لها في الشريط. */
+/** Is the pace menu shown: two or more paces in the session (ADR 0019). With one pace there is no choice, so no menu and no slot for it in the bar. */
 export const offersPaces = (snapshot: Pick<SessionSnapshot, "paces">): boolean => snapshot.paces.length > 1;
 
-/** وتيرة الشرح: قائمة Radix (تركيز وEscape وبوابة) بوتائر الحصة وحدها (`paces` من اللقطة، بترتيب المشغّل)؛ الاختيار قرار صريح فيُرسل حين يتغيّر. الزرّ من الترتيب
-    (`trigger`، يأخذ اسم الوتيرة الحالية). البوابة خارج سطح الجلسة فتعيد `data-theme` و`data-surface`. */
+/** The explanation pace: a Radix menu (focus, Escape and a portal) with the session's paces only (`paces` from the snapshot, in the player's order); the choice is an explicit decision, so it is sent when it changes. The button comes from the arrangement
+    (`trigger`, which takes the current pace's name). The portal is outside the session surface, so it restores `data-theme` and `data-surface`. */
 export function PaceMenu({
   pace,
   paces,
@@ -321,11 +321,11 @@ export function PaceMenu({
   children,
 }: {
   pace: Pace;
-  /** وتائر الحصة (`snapshot.paces`): بوتيرة واحدة لا تُرسم القائمة */
+  /** The session's paces (`snapshot.paces`): with one pace the menu is not drawn */
   paces: readonly Pace[];
   onPace: (pace: Pace) => void;
   className: string;
-  /** محتوى الزرّ */
+  /** The button's content */
   children: (name: string) => ReactNode;
 }) {
   const t = useTranslations("Session");
@@ -380,7 +380,7 @@ const SECONDARY =
   "inline-flex min-h-11 items-center justify-center rounded-pill border border-line bg-surface px-5 font-semibold text-ink hover:bg-surface-2";
 const PRIMARY = "inline-flex min-h-11 items-center justify-center rounded-pill bg-pressable px-5 font-semibold text-on-pressable";
 
-/** «تعذّر الاتصال» في مكان الشريط: «حاول مرة ثانية» الكهرماني و«ارجع للمقرر» */
+/** «تعذّر الاتصال» (Connection failed) in place of the bar: «حاول مرة ثانية» (Try again) is the amber one, and «ارجع للمقرر» (Back to the course) */
 export function ConnectionFailed({
   actions,
   group,
@@ -388,7 +388,7 @@ export function ConnectionFailed({
   center = false,
 }: {
   actions: SessionActions;
-  /** غلاف الشريط (`ControlsGroup`) بشكل الشريط الذي يحلّ محلّه */
+  /** The bar's wrapper (`ControlsGroup`) in the shape of the bar it replaces */
   group: string;
   className: string;
   center?: boolean;
@@ -408,9 +408,9 @@ export function ConnectionFailed({
 }
 
 /**
- * «اسأل» في كل شريط: يفتح لوح المحادثة ويضع التركيز في صندوق الكتابة، أو يغلقه. مرساة جولة أول حصة (`data-tour`) ومرساة يعود
- * إليها التركيز (`data-tool`). معطّل حين لا يُفهم السؤال (`askable`)، ويبهت كالمعطّل بعد السقف وهو يعمل (اللوح يقول السبب).
- * `className` شكله في الشريط، و`wrap` غلافه (مرساة الجولة).
+ * «اسأل» (Ask) in every bar: opens the chat panel and puts focus in the input box, or closes it. It is the first-session tour's anchor (`data-tour`) and an anchor focus returns
+ * to (`data-tool`). Disabled when the question is not understood (`askable`), and it dims like a disabled one after the cap while still working (the panel says the reason).
+ * `className` is its shape in the bar, and `wrap` is its wrapper (the tour anchor).
  */
 export function AskButton({
   tools,
@@ -445,7 +445,7 @@ export function AskButton({
   );
 }
 
-/** أزرار اختيار سؤال الفهم. `badges`: لوح الإجابة على الجوال، كل اختيار بعرض السطر وحرفه في مربّع كما على السبورة. */
+/** The comprehension question's choice buttons. `badges`: the answer panel on mobile, each choice at the line's width with its letter in a box as on the board. */
 export function ChoiceButtons({
   lang,
   checkpoint,
@@ -489,7 +489,7 @@ export function ChoiceButtons({
   );
 }
 
-/** حقل رقم سؤال الفهم (ADR 0005): تسميته ووحدته من الدرس بلغة الشرح، والرقم لاتيني دائمًا. */
+/** The comprehension question's number field (ADR 0005): its label and unit come from the lesson in the Explanation language, and the number is always Latin. */
 export function NumberAnswer({
   lang,
   checkpoint,
@@ -499,7 +499,7 @@ export function NumberAnswer({
   lang: Lang;
   checkpoint: CheckpointView;
   onAnswer: (value: number, text: string) => void;
-  /** «أجب» كهرماني ما لم يكن «كمّل» في الشريط (نقاش مفتوح فوق السؤال) أو سؤال منطوق */
+  /** «أجب» (Answer) is amber unless «كمّل» (Continue) is in the bar (an open discussion over the question) or there is a spoken question */
   primary: boolean;
 }) {
   const t = useTranslations("Session");
@@ -548,15 +548,15 @@ export function NumberAnswer({
   );
 }
 
-/** ما يقوله الشريط تحت أزراره حين رفضت النواة قفزة الفهرس */
+/** What the bar says under its buttons when the core rejected an outline jump */
 export function JumpFailed() {
   const t = useTranslations("Session");
   return <p role="alert" className="text-center text-sm leading-base text-ink-2">{t("jumpFailed")}</p>;
 }
 
-/** حقل الرقم يُعاد مع كل محاولة جديدة (المحاولة الثانية بحقل فارغ) */
+/** The number field is remounted with every new attempt (the second attempt with an empty field) */
 export const numberKey = (checkpoint: CheckpointView) => `number-${checkpoint.attempt}`;
 
-/** هل يُرسم حقل الرقم؟ (سؤال رقمي بحقل معرَّف) */
+/** Is the number field drawn? (a numeric question with a defined field) */
 export const asksNumber = (checkpoint: CheckpointView) => checkpoint.type === "number" && checkpoint.field !== null;
 

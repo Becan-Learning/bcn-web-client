@@ -1,7 +1,7 @@
 import type { PlanView } from "./view";
 
-/* العبارات الظاهرة للباقة — تُبنى من أرقام `PlanView` بنصوص `PlanFacts` في
-   `messages/`. الأرقام تُمرَّر نصًّا (`…Label`) كي تبقى لاتينية (0–9) في اللغتين. */
+/* The visible phrases of a plan: built from the numbers of `PlanView` with the `PlanFacts` texts in
+   `messages/`. The numbers are passed as text (`…Label`) so they stay Latin (0–9) in both languages. */
 
 type FactKey =
   | "minutes"
@@ -18,7 +18,7 @@ export function minutesLabel(t: FactsTranslator, plan: PlanView): string {
   return plan.minutes === null ? t("minutesUnlimited") : t("minutes", { count: plan.minutes, countLabel: String(plan.minutes) });
 }
 
-/** ≈ 4 ساعات مذاكرة موجّهة — null حين لا ترجمة تفيد */
+/** ≈ 4 hours of guided study: null when no translation helps */
 export function hoursLabel(t: FactsTranslator, plan: PlanView): string | null {
   return plan.hours === null ? null : t("hours", { count: plan.hours, countLabel: String(plan.hours) });
 }

@@ -2,19 +2,19 @@ import { z } from "zod";
 import type { HeartbeatReply } from "@becan/player";
 import { timeoutSignal } from "./timeouts";
 
-/* مكالمتا زمن الحصة (hand-off §2): `POST /sessions/:id/heartbeat` و`POST /sessions/:id/end`.
-   طلب POST عادي بكوكيز الجلسة (لا beacon ولا شيء يعتمد على الكوكي وحده). `keepalive` يُبقي الطلب
-   حيًّا بعد مغادرة الصفحة. الفشل لا يُرمى: الناتج يقول إن كان ردًّا أم تعذّرًا، فيقرّر المستدعي. */
+/* The two session-time calls (hand-off §2): `POST /sessions/:id/heartbeat` and `POST /sessions/:id/end`.
+   A plain POST request with the session cookies (no beacon, and nothing that depends on the cookie alone). `keepalive` keeps the request
+   alive after the page is left. Failure is not thrown: the outcome says whether it was a reply or a failure, and the caller decides. */
 
 const replySchema = z.object({
   state: z.enum(["open", "grant_spent", "superseded", "closed"]),
   secondsLeft: z.number(),
 });
 
-/** سبب الإنهاء الذي يقبله الخادم؛ `superseded` و`closed` لا تُرسل (الخادم أغلق الحصة أصلًا). */
+/** The end reason the server accepts; `superseded` and `closed` are not sent (the server already closed the session). */
 export type EndReason = "student" | "time_up" | "idle";
 
-/** `signed-out`: 401، لا يشفى بالتكرار (يعود الطالب إلى الدخول). `gone`: 404، الخادم لا يعرف الحصة. `failed`: ما عداهما، يُعاد في النبضة التالية. */
+/** `signed-out`: 401, does not heal by repeating (the student goes back to sign-in). `gone`: 404, the server does not know the session. `failed`: anything else, retried on the next heartbeat. */
 export type HeartbeatResult =
   | { kind: "reply"; reply: HeartbeatReply }
   | { kind: "signed-out" }

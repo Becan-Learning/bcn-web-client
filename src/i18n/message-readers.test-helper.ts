@@ -1,76 +1,76 @@
 import ts from "typescript";
 
-/* ماسح قراءات الرسائل — عدّة اختبار `segment-messages.test.ts`، لا يدخل حزمة التطبيق.
+/* Message-read scanner: a test aid for `segment-messages.test.ts`; it does not enter the app bundle.
 
-   السؤال: انطلاقًا من ملف مسار (`page` · `layout` · `template` · `default` · `loading` · `error` · `not-found`
-   · `global-error`)، أيّ فضاءات أسماء (`Namespace`) من `messages/` قد يقرؤها مكوّن عميل يُرسَم على هذا المسار؟ تلك
-   وحدها يجب أن تصل المتصفّح.
+   The question: starting from a route file (`page` · `layout` · `template` · `default` · `loading` · `error` · `not-found`
+   · `global-error`), which namespaces (`Namespace`) of `messages/` may a client component rendered on this route read? Those
+   and only those must reach the browser.
 
-   **الطريقة: أقرب ما يمكن إلى ما يُرسم فعلًا، لا ما يُستورَد فقط.** الوحدة لا تُؤخذ كلُّها: تُقسَّم إلى
-   تصريحاتها العليا (دالّة · ثابت · صنف)، ويُتتبَّع كل تصريح بما يذكره من أسماء، فمن `kit.tsx` يُبلغ فقط ما
-   ذكره المستورِد (`PrimaryButton` لا يجرّ `SiteFooter`). والحدّ بين الخادم والعميل:
-   - ملف بتوجيه `"use client"` يبدأ منه وضع العميل لكل ما يُبلغ منه؛
-   - ملف بلا توجيه يرثه من مستورِده: خادم إن استورده خادم، وعميل إن استورده عميل (قد يُرسم في الطرفين فيُحلَّل بالوضعين)؛
-   - وضع الخادم لا يقرأ من المزوّد شيئًا (`useTranslations` هناك تقرأ إعداد الطلب)، فلا تُسجَّل قراءاته.
-   - الاستيراد الديناميكي (`import()` · `require()` · `next/dynamic` · `lazy`) يُحسب مبلَغًا منه بكل صادراته؛
-     والاستيراد بلا ارتباط (`import "./register"`) يُنفَّذ ما في أعلى وحدته وحده (ما يذكره من أسماء)، لا صادراتها.
+   **The method: as close as possible to what is actually rendered, not only what is imported.** A module is not taken whole: it is split into
+   its top-level declarations (function · constant · class), and each declaration is followed through the names it mentions, so from `kit.tsx` only what the
+   importer mentioned is reached (`PrimaryButton` does not drag in `SiteFooter`). The server/client boundary:
+   - a file with a `"use client"` directive starts client mode for everything reached from it;
+   - a file without a directive inherits it from its importer: server if a server imports it, client if a client imports it (it may render on both sides, so it is analysed in both modes);
+   - server mode reads nothing from the provider (`useTranslations` there reads the request config), so its reads are not recorded.
+   - A dynamic import (`import()` · `require()` · `next/dynamic` · `lazy`) counts as reached with all its exports;
+     a bare import (`import "./register"`) runs only what is at the top of its module (the names it mentions), not its exports.
 
-   **الأشكال التي تُتبَع:** `useTranslations("Ns")` و`useTranslations("Ns.Sub")` (حرفي أو قالب بلا بدائل)
-   من `next-intl` أو `use-intl` أو `use-intl/react`، ولو باسم مستعار، ولو مرّت بوحدة محلية تعيد تصديرها بالاسم
-   (`export { useTranslations [as x] } from "next-intl"` أو استيرادها وتصديرها، عبر أي عدد من الوحدات
-   و`export *` المحلية وعضو من استيراد شامل محلي `hooks.useTranslations(…)`)، وفضاء يُستورَد بالاسم من ملف الرسائل
-   (ولو أعادت وحدة محلية تصديره). **الأمر يتبع النداء لا التصدير:** الإعادة تُحَلّ عند مواضع النداء.
+   **The forms that are followed:** `useTranslations("Ns")` and `useTranslations("Ns.Sub")` (a literal or a template without substitutions)
+   from `next-intl`, `use-intl` or `use-intl/react`, even under an alias, even when passed through a local module that re-exports it by name
+   (`export { useTranslations [as x] } from "next-intl"` or importing and exporting it, through any number of modules,
+   local `export *`, and a member of a local namespace import `hooks.useTranslations(…)`), and a namespace imported by name from the messages file
+   (even when a local module re-exports it). **What counts is the call, not the export:** a re-export is resolved at the call sites.
 
-   **كل ما لا يُحسم سكونيًّا يُبلَّغ مشكلةً** (ملف وسطر) لا يُتخطّى: `useTranslations()` بلا اسم أو باسم غير حرفي
-   (ومنه كل دالّة أو خطّاف يغلّفها ويستقبل الفضاء معاملًا: يُبلَّغ داخل الغلاف)، `useMessages` و`useExtracted`
-   و`createTranslator`، استيراد ملف الرسائل كلّه، استيراد `next-intl` بالاسم الشامل (`* as` · `import x = require`)
-   وتصديره (`export * as`)، تمرير `useTranslations` قيمةً (`const f = useTranslations` · `export default`)،
-   `export *` من حزمة الترجمة (لا يُعرف أيّ أسمائها يمرّ)، استعمال وحدة محلية تعيد تصدير الخطّاف ككتلة
-   (`hooks[…]` · تفكيك) بدل عضو مسمّى، `import()` و`require()` بمحدِّد غير حرفي أو لحزمة الترجمة،
-   ومسار فرعي من `next-intl` أو `use-intl` ليس في القوائم أدناه (يُراجَع ثم يُضاف إلى إحداها). المسارات الفرعية
-   التي لا تقرأ من المزوّد العميل (`next-intl/server` · `/navigation` · `/routing`…) تُهمَل كما كانت، في الوضعين.
-   الشكل المعتمد في `src/` هو `useTranslations("Ns")` و`useTranslations("Ns.Sub")` من `next-intl`. */
+   **Anything that cannot be resolved statically is reported as a problem** (file and line), not skipped: `useTranslations()` without a name or with a non-literal name
+   (including any function or hook that wraps it and receives the namespace as a parameter: it is reported inside the wrapper), `useMessages` and `useExtracted`
+   and `createTranslator`, importing the whole messages file, importing `next-intl` as a namespace import (`* as` · `import x = require`)
+   and exporting it (`export * as`), passing `useTranslations` as a value (`const f = useTranslations` · `export default`),
+   `export *` from the translation package (it is not known which of its names pass through), using a local module that re-exports the hook as a block
+   (`hooks[…]` · destructuring) instead of a named member, `import()` and `require()` with a non-literal specifier or for the translation package,
+   and a sub-path of `next-intl` or `use-intl` that is not in the lists below (review it, then add it to one of them). The sub-paths
+   that read nothing from the client provider (`next-intl/server` · `/navigation` · `/routing`…) are ignored as before, in both modes.
+   The form used in `src/` is `useTranslations("Ns")` and `useTranslations("Ns.Sub")` from `next-intl`. */
 
 export type Host = {
-  /** نصّ الملف، أو `null` إن لم يوجد. */
+  /** The text of the file, or `null` if it does not exist. */
   read(file: string): string | null;
-  /** جذر `src` المطلق (لحلّ `@/…`). */
+  /** The absolute root of `src` (to resolve `@/…`). */
   srcRoot: string;
-  /** جذر مجلّد `messages` المطلق. */
+  /** The absolute root of the `messages` folder. */
   messagesRoot: string;
-  /** فضاءات الأسماء الموجودة فعلًا (مفاتيح الجذر في `messages/ar.json`). */
+  /** The namespaces that actually exist (the root keys in `messages/ar.json`). */
   namespaces: ReadonlySet<string>;
 };
 
 export type Problem = { file: string; line: number; message: string };
 export type Analysis = {
-  /** فضاء الأسماء → مواضع القراءة (`ملف:سطر`): `read` و`imported` معًا. */
+  /** Namespace → read sites (`file:line`): `read` and `imported` together. */
   needs: Map<string, Set<string>>;
-  /** منها ما يُقرأ بـ`useTranslations` (مزوّد يحمل الفضاء). */
+  /** Those read with `useTranslations` (a provider carries the namespace). */
   read: Map<string, Set<string>>;
-  /** ومنها ما يُستورَد بالاسم من ملف الرسائل (مزوّد يبنيه الملف بنفسه كـ`global-error-content`). */
+  /** And those imported by name from the messages file (a provider the file builds itself, like `global-error-content`). */
   imported: Map<string, Set<string>>;
   problems: Problem[];
 };
 
-/** ارتباط استيراد أو طرف سلسلة إعادة تصدير: حزمة (`file` فارغ) أو ملف. */
+/** An import binding or the end of a re-export chain: a package (`file` empty) or a file. */
 type Binding = { spec: string; file: string | null; name: string };
-/** حجّة النداء الأولى: لا شيء · نصّ حرفي · أي شيء آخر. */
+/** The first argument of a call: nothing · a literal string · anything else. */
 type Arg = { kind: "none" } | { kind: "literal"; text: string } | { kind: "other" };
-/** ذكر لاسم مستورَد (نداءً أو قيمةً أو عضوًا `ns.member`): يُحسم عند التحليل لا عند القراءة، فالوحدات تُحمَّل كسولًا. */
+/** A mention of an imported name (as a call, a value or a member `ns.member`): resolved at analysis time, not at read time, since modules are loaded lazily. */
 type Site = { local: string; member?: string; line: number; call: Arg | null };
 type Decl = {
   id: number;
   names: string[];
   refs: Set<string>;
   dynamic: Set<string>;
-  /** وحدات يُنفَّذ أعلاها فقط (`import "./register"`). */
+  /** Modules of which only the top runs (`import "./register"`). */
   sideEffects: Set<string>;
   sites: Site[];
   problems: { message: string; line: number }[];
-  /** تصريح بلا اسم (تعبير على مستوى الوحدة): يُنفَّذ بمجرّد استيراد الوحدة. */
+  /** A declaration without a name (a module-level expression): it runs as soon as the module is imported. */
   always: boolean;
-  /** ثابت أو تصدير افتراضي يُحسب مبدؤه عند تحميل الوحدة (ليس دالّة ولا صنفًا): يُتبَع حين تُحمَّل الوحدة لأثرها وحده. */
+  /** A constant or default export whose start is evaluated when the module loads (not a function or a class): followed when the module is loaded only for its effect. */
   eager: boolean;
 };
 type Module = {
@@ -85,12 +85,12 @@ type Module = {
 
 const EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs"];
 const ASSET = /\.(css|svg|png|jpe?g|webp|avif|ico|woff2?|ttf|mp3|pdf)$/;
-/* تقرأ الرسائل بلا فضاء أسماء محدَّد، فلا يُعرف ما يحتاجه من يستعملها. */
+/* These read the messages without a specific namespace, so what their users need is not known. */
 const UNRESOLVABLE_READERS = new Set(["useMessages", "useExtracted", "_useExtracted", "createTranslator"]);
-/* مسارات حزمتَي الترجمة وما تصدّره (من `exports` في `package.json` لكلٍّ منهما):
-   - `hooks`: تصدّر خطّافات تقرأ المزوّد العميل (`useTranslations`…): تُحلَّل بأسمائها.
-   - `inert`: لا تقرأ منه شيئًا (إعداد الخادم · الملاحة · التوجيه · الإضافة · تنسيق رسالة بين يديك)؛ تُهمَل.
-   - أيّ مسار فرعي آخر `unknown`: يُبلَّغ حتى يُراجَع ويُضاف إلى إحدى القائمتين. */
+/* The paths of the two translation packages and what they export (from `exports` in each one's `package.json`):
+   - `hooks`: export hooks that read the client provider (`useTranslations`…): analysed by name.
+   - `inert`: read nothing from it (server config · navigation · routing · the plugin · formatting a message you already hold); ignored.
+   - Any other sub-path is `unknown`: reported until it is reviewed and added to one of the two lists. */
 const INTL_HOOK_SPECS = new Set(["next-intl", "use-intl", "use-intl/react", "use-intl/core"]);
 const INTL_INERT_SPECS = new Set([
   "next-intl/server",
@@ -112,7 +112,7 @@ function intlKind(spec: string): "hooks" | "inert" | "unknown" | null {
   return /^(next-intl|use-intl)(\/|$)/.test(spec) ? "unknown" : null;
 }
 
-const unknownSubpath = (spec: string) => `مسار فرعي غير معروف «${spec}» من حزمة الترجمة: لا يُعرف أيقرأ الرسائل (راجع صادراته ثم أضفه إلى قوائم الماسح)`;
+const unknownSubpath = (spec: string) => `unknown sub-path «${spec}» of the translation package: it is not known whether it reads messages (check its exports, then add it to the scanner's lists)`;
 
 export function createWalker(host: Host) {
   const modules = new Map<string, Module>();
@@ -125,7 +125,7 @@ export function createWalker(host: Host) {
     if (ASSET.test(base)) return { file: null };
     const candidates = [base, ...EXTENSIONS.map((e) => base + e), ...EXTENSIONS.map((e) => `${base}/index${e}`)];
     for (const c of candidates) if (host.read(c) !== null) return { file: c };
-    return { file: null, problem: `تعذّر حلّ الاستيراد «${spec}»` };
+    return { file: null, problem: `could not resolve the import «${spec}»` };
   }
 
   function load(file: string): Module {
@@ -139,8 +139,8 @@ export function createWalker(host: Host) {
 
   const isMessagesFile = (f: string) => f.startsWith(`${host.messagesRoot}/`);
 
-  /* الطرف الذي ينتهي إليه اسم مستورَد بعد اتّباع إعادات التصدير: حزمة أو ملف الرسائل، و`null` إن انتهى إلى تصريح محلي
-     (ذاك يحلّله الماسح بنفسه). يعمل عند التحليل لا عند القراءة: تحميل وحدة من داخل قراءة أخرى يدور في الدورات. */
+  /* The end an imported name reaches after following the re-exports: a package or the messages file, and `null` if it ends at a local declaration
+     (the scanner analyses that one itself). It runs at analysis time, not at read time: loading a module from inside another read loops on cycles. */
   function bindingLeaf(b: Binding, trail: Set<string>): Binding | null {
     if (!b.file) return { spec: b.spec, file: null, name: b.name };
     if (isMessagesFile(b.file)) return b;
@@ -173,7 +173,7 @@ export function createWalker(host: Host) {
     return exportLeaf(e.from, e.name, trail);
   }
 
-  /** هل تصل وحدةٌ محلية خطّافَ الترجمة بأي صادر لها؟ (لاستعمالها ككتلة بلا عضو مسمّى). */
+  /** Does a local module reach the translation hook through any of its exports? (for its use as a block without a named member). */
   function exportsIntlHooks(file: string, seen = new Set<string>()): boolean {
     if (seen.has(file) || isMessagesFile(file) || file.endsWith(".json")) return false;
     seen.add(file);
@@ -202,10 +202,10 @@ export function createWalker(host: Host) {
       break;
     }
 
-    /* الاستيرادات أولًا: الأسماء المحلية لازمة لتحليل التصريحات. */
+    /* Imports first: the local names are needed to analyse the declarations. */
     const importProblems: { message: string; line: number }[] = [];
     const sideEffects = new Set<string>();
-    /* حزمة بلا ملف: مسار فرعي مجهول من حزمة الترجمة يُبلَّغ، وغيره لا يعنينا. */
+    /* A package without a file: an unknown sub-path of the translation package is reported; anything else does not concern us. */
     const packageProblem = (spec: string, line: number) => {
       if (intlKind(spec) === "unknown") importProblems.push({ message: unknownSubpath(spec), line });
     };
@@ -251,15 +251,15 @@ export function createWalker(host: Host) {
       return d;
     };
 
-    /* يجمع الأسماء التي يذكرها التصريح ومواضع ذكر المستورَد والمشكلات. الأنواع لا تُنفَّذ فلا تُحسب. */
+    /* Collects the names a declaration mentions, the sites where an imported name is mentioned, and the problems. Types do not run, so they are not counted. */
     function analyseNode(root: ts.Node, d: Decl) {
-      /* وجهة `import()` و`require()`: ملف محلي يُبلَغ بكل صادراته، وحزمة الترجمة وملف الرسائل لا يُحلَّلان هنا. */
+      /* Target of `import()` and `require()`: a local file is reached with all its exports, and the translation package and the messages file are not analysed here. */
       const dynamicTarget = (spec: string, form: string, line: number) => {
         const r = resolveSpec(file, spec);
-        if (r.file && isMessagesFile(r.file)) d.problems.push({ message: `${form} لملف الرسائل كلّه في مكوّن عميل`, line });
+        if (r.file && isMessagesFile(r.file)) d.problems.push({ message: `${form} of the whole messages file in a client component`, line });
         else if (r.file) d.dynamic.add(r.file);
         else if (r.problem) d.problems.push({ message: r.problem, line });
-        else if (intlKind(spec) === "hooks") d.problems.push({ message: `${form} لـ«${spec}»: ما يُقرأ منها لا يُحسم سكونيًّا`, line });
+        else if (intlKind(spec) === "hooks") d.problems.push({ message: `${form} of «${spec}»: what is read from it cannot be resolved statically`, line });
         else if (intlKind(spec) === "unknown") d.problems.push({ message: unknownSubpath(spec), line });
       };
       const argOf = (call: ts.CallExpression): Arg => {
@@ -274,17 +274,17 @@ export function createWalker(host: Host) {
         if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) {
           const arg = n.arguments[0];
           if (arg && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))) dynamicTarget(arg.text, "`import()`", lineOf(n));
-          else d.problems.push({ message: "`import()` بمحدِّد غير حرفي: لا يُعرف ما يُحمَّل", line: lineOf(n) });
+          else d.problems.push({ message: "`import()` with a non-literal specifier: it is not known what is loaded", line: lineOf(n) });
           return;
         }
         if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === "require" && !mod.imports.has("require")) {
           const arg = n.arguments[0];
           if (arg && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))) dynamicTarget(arg.text, "`require()`", lineOf(n));
-          else d.problems.push({ message: "`require()` بمحدِّد غير حرفي: لا يُعرف ما يُحمَّل", line: lineOf(n) });
+          else d.problems.push({ message: "`require()` with a non-literal specifier: it is not known what is loaded", line: lineOf(n) });
           return;
         }
         if (ts.isCallExpression(n)) {
-          /* منادى مستورَد (`f(…)` أو `ns.f(…)`): يُحسم أهو خطّاف الترجمة بعد اتّباع إعادات التصدير، فلا يُقرَّر هنا. */
+          /* A called import (`f(…)` or `ns.f(…)`): whether it is the translation hook is resolved after following the re-exports, so it is not decided here. */
           const callee = n.expression;
           const local = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) ? callee.expression.text : null;
           if (local && mod.imports.has(local)) {
@@ -340,7 +340,7 @@ export function createWalker(host: Host) {
             if (r.problem) problem(r.problem);
             else if (intlKind(spec) === "unknown") problem(unknownSubpath(spec));
             else if (intlKind(spec) === "hooks") {
-              if (!s.exportClause) problem(`\`export *\` من «${spec}»: لا يُعرف أيّ أسمائها يمرّ، فاستعمالها لا يُتتبَّع (أعد تصدير الاسم نفسه: \`export { useTranslations } from "${spec}"\`)`);
+              if (!s.exportClause) problem(`\`export *\` from «${spec}»: it is not known which of its names pass through, so their use is not followed (re-export the name itself: \`export { useTranslations } from "${spec}"\`)`);
               else if (ts.isNamespaceExport(s.exportClause)) mod.exports.set(s.exportClause.name.text, { pkg: spec, name: "*" });
               else for (const el of s.exportClause.elements) if (!el.isTypeOnly) mod.exports.set(el.name.text, { pkg: spec, name: (el.propertyName ?? el.name).text });
             }
@@ -388,7 +388,7 @@ export function createWalker(host: Host) {
       }
       addDecl([], s, true);
     }
-    /* مشكلات الاستيراد والاستيراد بلا ارتباط تُنسب لتصريح وهمي يُنفَّذ مع الوحدة. */
+    /* Problems from imports and bare imports are attributed to a dummy declaration that runs with the module. */
     if (importProblems.length || sideEffects.size) {
       const d = addDecl([], null, true);
       d.problems.push(...importProblems);
@@ -397,7 +397,7 @@ export function createWalker(host: Host) {
     return mod;
   }
 
-  /** كل ما قد يقرؤه عميلٌ يُرسَم انطلاقًا من `entry` (ملف مسار). */
+  /** Everything a client rendered starting from `entry` (a route file) may read. */
   function analyse(entry: string): Analysis {
     const needs = new Map<string, Set<string>>();
     const read = new Map<string, Set<string>>();
@@ -406,7 +406,7 @@ export function createWalker(host: Host) {
     const seen = new Set<string>();
     const touched = new Set<string>();
 
-    /* ذكر مستورَد في وضع العميل: أخطّاف ترجمة هو أم فضاء من ملف الرسائل؟ */
+    /* A mention of an import in client mode: is it a translation hook or a namespace from the messages file? */
     const noteSite = (mod: Module, s: Site) => {
       const b = mod.imports.get(s.local);
       if (!b) return;
@@ -419,7 +419,7 @@ export function createWalker(host: Host) {
       let leaf: Binding | null;
       if (b.name === "*" && b.file && !isMessagesFile(b.file)) {
         if (s.member === undefined) {
-          if (exportsIntlHooks(b.file)) problem(`وحدة محلية تعيد تصدير حزمة الترجمة تُستعمل ككتلة (\`${s.local}\`) لا بعضو مسمّى: ما يُقرأ منها لا يُتتبَّع`);
+          if (exportsIntlHooks(b.file)) problem(`a local module that re-exports the translation package is used as a block (\`${s.local}\`) instead of a named member: what is read from it is not followed`);
           return;
         }
         leaf = exportLeaf(b.file, s.member, new Set());
@@ -430,26 +430,26 @@ export function createWalker(host: Host) {
 
       if (leaf.file !== null) {
         if (!isMessagesFile(leaf.file)) return;
-        if (leaf.name === "default" || leaf.name === "*") problem("استيراد ملف الرسائل كلّه في مكوّن عميل");
+        if (leaf.name === "default" || leaf.name === "*") problem("import of the whole messages file in a client component");
         else if (host.namespaces.has(leaf.name)) record(imported, leaf.name);
-        else problem(`فضاء أسماء غير موجود في messages: «${leaf.name}»`);
+        else problem(`namespace not found in messages: «${leaf.name}»`);
         return;
       }
       if (intlKind(leaf.spec) !== "hooks") return;
       if (leaf.name === "useTranslations") {
         const arg = s.call;
-        if (!arg) problem("`useTranslations` تُستعمل قيمةً لا نداءً مباشرًا");
-        else if (arg.kind === "none") problem("`useTranslations()` بلا فضاء أسماء: المفاتيح المنقوطة لا تُحسم سكونيًّا");
-        else if (arg.kind === "other") problem("`useTranslations(…)` بحجّة غير حرفية: فضاء الأسماء لا يُحسم سكونيًّا");
+        if (!arg) problem("`useTranslations` is used as a value, not as a direct call");
+        else if (arg.kind === "none") problem("`useTranslations()` without a namespace: dotted keys cannot be resolved statically");
+        else if (arg.kind === "other") problem("`useTranslations(…)` with a non-literal argument: the namespace cannot be resolved statically");
         else {
           const ns = arg.text.split(".")[0];
           if (host.namespaces.has(ns)) record(read, ns);
-          else problem(`فضاء أسماء غير موجود في messages: «${arg.text}»`);
+          else problem(`namespace not found in messages: «${arg.text}»`);
         }
       } else if (UNRESOLVABLE_READERS.has(leaf.name)) {
-        problem(`\`${leaf.name}\` تقرأ الرسائل بلا فضاء أسماء محدَّد`);
+        problem(`\`${leaf.name}\` reads messages without a specific namespace`);
       } else if (leaf.name === "*" || leaf.name === "default") {
-        problem(`استيراد \`${leaf.spec}\` بالاسم الشامل لا يُحلَّل`);
+        problem(`import of \`${leaf.spec}\` as a namespace import is not analysed`);
       }
     };
 
@@ -475,7 +475,7 @@ export function createWalker(host: Host) {
       for (const f of d.sideEffects) runForEffect(load(f), eff);
     };
 
-    /* وحدة تُحمَّل لأثرها (`import "./register"`): يُنفَّذ أعلاها كلّه — التعبيرات وما يُحسب مبدؤه من الثوابت. */
+    /* A module loaded for its effect (`import "./register"`): its whole top runs, the expressions and whatever constants are evaluated at their start. */
     const runForEffect = (mod: Module, mode: "server" | "client") => {
       touch(mod, mode);
       const eff = mod.isClient ? "client" : mode;

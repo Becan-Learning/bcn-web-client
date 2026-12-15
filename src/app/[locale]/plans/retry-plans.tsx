@@ -2,7 +2,7 @@
 
 import { useRouter } from "@/i18n/navigation";
 
-/* إعادة المحاولة بعد تعذّر قراءة الباقات — يعيد رسم الصفحة من الخادم. */
+/* Retry after reading the plans failed — it re-renders the page from the server. */
 export function RetryPlans({ label }: { label: string }) {
   const router = useRouter();
 

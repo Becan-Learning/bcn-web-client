@@ -17,15 +17,17 @@ export async function generateMetadata(
   return { title: t("metadataTitle"), description: t("metadataDescription") };
 }
 
-/* L3 — الاسترجاع والإلغاء.
+/* L3 — refunds and cancellation.
 
-   **ليست اختيارية**: بوابات الدفع السعودية تشترط نشر هذه السياسة قبل
-   تفعيل الحساب التجاري. غيابها يعطّل الإيراد لا التصميم — ولهذا هي
-   أول ما يُبنى من صفحات السياسات.
+   **Not optional**: Saudi payment gateways require this policy to be
+   published before the merchant account is activated. Its absence blocks
+   revenue, not the design — which is why it is the first of the policy
+   pages to be built.
 
-   ⚠️ الأرقام هنا قرار مؤسّس لا قرار تصميم: مدة الاسترجاع (7 أيام)
-   وسقف الاستهلاك (20٪ من الحصة) مقترحان معقولان، ويحتاجان تثبيتًا
-   من المؤسّس ومراجعة المستشار القانوني قبل النشر. مسجَّل في
+   ⚠️ The numbers here are a founder decision, not a design decision: the
+   refund window (7 days) and the usage cap (20% of the session) are
+   reasonable proposals, and need to be fixed by the founder and reviewed
+   by the legal advisor before publishing. Recorded in
    docs/STATE.md. */
 
 export default async function RefundsPage(props: PageProps<"/[locale]/refunds">) {

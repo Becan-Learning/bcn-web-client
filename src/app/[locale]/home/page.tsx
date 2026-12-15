@@ -18,19 +18,19 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/home">):
   return { title: t("metadataTitle") };
 }
 
-/* الشاشة ٨ — الداشبورد `/home`.
-   مقصورة الآن على المقررات المسجَّلة. */
+/* Screen 8 — the `/home` dashboard.
+   Now limited to enrolled courses. */
 export default async function HomePage(props: PageProps<"/[locale]/home">) {
   const { locale } = await props.params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  /* القراءتان لا تنتظران الحساب (الوسيط ضمن وجود الكوكي) فتبدآن معه؛ والحساب يُنتظر أولًا ليسبق تحويلُ غير المسجَّل. */
+  /* The two reads do not wait for the account (the middleware guarantees the cookie exists), so they start with it; the account is awaited first so that the redirect of a non-enrolled student comes before them. */
   const accountRead = markHandled(requireAccount(locale, accountReturnPath("/home", await props.searchParams)));
   const enrollmentsRead = markHandled(getEnrollments());
   const allowanceRead = markHandled(getAllowance());
   const { user: account } = await accountRead;
 
-  /* تعذّر المقررات أو الحدود تدهور مقصود (رسالة `loadError` وبلا كتلة الحدود)؛ أما تعذّر الحساب فيرمي. */
+  /* Failing to read the courses or the limits is an intentional degradation (the `loadError` message and no limits block); failing to read the account throws. */
   const [enrollments, allowance] = await Promise.all([enrollmentsRead, allowanceRead]);
   return <HomeView name={account.name} enrollments={enrollments.ok ? enrollments.data : null}
     quota={usedUpQuota(allowance.ok ? allowance.data : null)} />;

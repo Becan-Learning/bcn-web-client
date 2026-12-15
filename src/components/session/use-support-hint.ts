@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-/* فقاعة «الدعم من هنا» تظهر مرة واحدة حين تُرسم الشاشة ثم تختفي وحدها: تنبيه لمرة واحدة لا حالة تتبع الجلسة. تُرسم في الخادم
-   وفي الترطيب كما في المتصفح، والعدّ يبدأ مع التركيب. */
+/* The "الدعم من هنا" (Support is here) bubble appears once when the screen is drawn and then disappears on its own: a one-time notice, not a state that follows the session. It is rendered on the server
+   and in hydration as in the browser, and the count starts at mount. */
 export const SUPPORT_HINT_MS = 3_000;
 
 export function useSupportHint() {

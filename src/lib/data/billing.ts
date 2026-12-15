@@ -1,23 +1,23 @@
 import type { Localized } from "@/i18n/localized";
 
-/* وسائل الدفع المعروضة في الدفع التجريبي — لا أكثر.
+/* The payment methods shown in the test checkout, and nothing more.
 
-   لا اشتراك ولا فواتير هنا: ما يراه الطالب من باقته يأتي من الخادم
-   (`/me/allowance` و`/plans`)، وحتى تتوفّر بوابة دفع لا يُحصَّل شيء ولا
-   توجد فواتير. السعر لا يُكتب في هذا الملف، والصافي والضريبة من
-   `breakdown` في `src/lib/plans/view.ts` وحدها.
+   There is no subscription and no invoices here: what the student sees of their plan comes from the server
+   (`/me/allowance` and `/plans`), and until a payment gateway exists nothing is charged and
+   there are no invoices. The price is not written in this file, and the net amount and tax come from
+   `breakdown` in `src/lib/plans/view.ts` alone.
 
-   مدى أولًا: كثير من الطلاب بلا بطاقة ائتمانية، وغيابها يقطع شريحة
-   كبيرة من السوق. الترتيب في المصفوفة هو ترتيب العرض. */
+   mada first: many students have no credit card, and its absence cuts off a large
+   share of the market. The order in the array is the display order. */
 
 export type MethodId = "mada" | "applepay" | "card";
 
 export type Method = {
   id: MethodId;
   label: Localized;
-  /** يُكتب بعد الاسم — ما يحتاجه الطالب ليقرّر، لا وصف تسويقي */
+  /** Written after the name: what the student needs to decide, not marketing copy */
   note: Localized;
-  /** الاسم اللاتيني يُلَفّ بـ dir="ltr" في الواجهة */
+  /** The Latin name is wrapped in dir="ltr" in the UI */
   latin?: Localized;
 };
 

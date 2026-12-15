@@ -1,23 +1,23 @@
-/* الإقرار (Acknowledgement): مقطع قصير يُشغَّل فور «أرسل»، قبل أن يصل أي ردّ من الوكيل (ADR 0003). صياغته محايدة تصلح
-   لسؤال ولطلب معًا. مقاطعه `voices/{voice_key}/{lang}/ack-1 … ack-n.mp3` (مواصفة الحزمة §2.3) و`ack-1` وحده مضمون،
-   وعددهم لا يقوله الدرس: نتدرّج في الأرقام، وأول رقم لا مقطع له (خطأ تحميل) يحدّد العدد فنرجع إلى `ack-1` ولا نكرّره.
-   عنصر صوت مستقل عن ساعة المشغّل: ساعة المشغّل مصدر واحد في كل لحظة وعليها الشرح الموقوف.
+/* Acknowledgement: a short clip played as soon as «أرسل» is pressed, before any reply arrives from the agent (ADR 0003). Its wording is neutral
+   so it fits a question and a request alike. Its clips are `voices/{voice_key}/{lang}/ack-1 … ack-n.mp3` (bundle spec §2.3); only `ack-1` is guaranteed,
+   and the lesson does not say how many there are: we step through the numbers, and the first number with no clip (a load error) fixes the count, so we go back to `ack-1` and do not repeat it.
+   It is an audio element independent of the player clock: the player clock is the single source at any moment, and the paused explanation runs on it.
 
-   `play()` يعد حين ينتهي المقطع أو يفشل أو يُوقَف (لا يُرفض أبدًا): صوت الوكيل يبقى مكتومًا حتى ذلك الحين فلا يتداخلان. */
+   `play()` resolves when the clip ends, fails or is stopped (it never rejects): the agent's voice stays muted until then so the two do not overlap. */
 
 export type AckPlayer = {
-  /** يختار المقطع التالي ويشغّله الآن، ويعود حين ينتهي أو يفشل أو يُوقَف. بلا رابط (صوت الدرس مجهول) يعود فورًا. يُنادى داخل ضغطة الطالب. */
+  /** Picks the next clip and plays it now; resolves when it ends, fails or is stopped. With no URL (the lesson's voice is unknown) it resolves at once. Called inside the student's press. */
   play(): Promise<void>;
   stop(): void;
 };
 
 export type AckOptions = {
-  /** رابط `ack-<n>` للدرس الجاري، أو null إن لم يُعرف صوته بعد */
+  /** URL of `ack-<n>` for the current lesson, or null if its voice is not known yet */
   urlFor(n: number): string | null;
   createAudio?: () => HTMLAudioElement;
-  /** سقف التدرّج حين لا يُعرف العدد */
+  /** Cap on the stepping when the count is not known */
   max?: number;
-  /** أطول انتظار لنهاية مقطع لا يصدر حدث نهايته (شبكة معلّقة) */
+  /** Longest wait for the end of a clip whose end event never fires (a hung network) */
   limitMs?: number;
 };
 

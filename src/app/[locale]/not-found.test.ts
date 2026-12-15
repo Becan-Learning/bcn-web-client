@@ -13,8 +13,8 @@ beforeEach(() => {
   mocks.getTranslations.mockResolvedValue(() => "title");
 });
 
-/* بلا لغة صريحة يقرأ `getTranslations` لغة الطلب من الترويسات، فيصير مقطع
-   `[locale]` المجهول (`/foo.bar`) 500 بدل 404. */
+/* Without an explicit locale, `getTranslations` reads the request locale from the headers, so
+   an unknown `[locale]` segment (`/foo.bar`) becomes a 500 instead of a 404. */
 describe("[locale] not-found metadata", () => {
   it.each(["ar", "en"])("asks for %s explicitly, never from the request", async (locale) => {
     await run(locale);

@@ -38,24 +38,24 @@ export function useAuthReturn(next: string, remember = true) {
     ? consumedReturn.destination
     : storedDestination;
 
-  /* الوجهة وحدها تُحفظ كي ينجو اختيار الفصل من رحلة رابط البريد. */
+  /* Only the destination is saved, so the Chapter choice survives the email-link round trip. */
   useEffect(() => {
     if (!next || !remember) return;
     try {
       sessionStorage.setItem(NEXT_KEY, safeNext(next));
       window.dispatchEvent(new Event(NEXT_KEY));
     } catch {
-      /* منع التخزين لا يمنع التسجيل. */
+      /* Blocked storage does not block sign-up. */
     }
   }, [next, remember]);
 
   const clearReturn = useCallback(() => {
-    /* حذف النسخة المخزّنة لا يغيّر وجهة الروابط المفتوحة في هذه الشاشة. */
+    /* Deleting the stored copy does not change the destination of links already open on this screen. */
     setConsumedReturn({ next, destination });
     try {
       sessionStorage.removeItem(NEXT_KEY);
     } catch {
-      /* منع التخزين لا يمنع الدخول. */
+      /* Blocked storage does not block sign-in. */
     }
   }, [next, destination]);
 

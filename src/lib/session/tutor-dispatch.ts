@@ -1,19 +1,19 @@
 import { z } from "zod";
 import { backendErrorSchema } from "@/lib/courses/schema";
 
-/* نداء المدرّس (hand-off §3): `POST /api/v1/sessions/:id/tutor` بلا جسم (لغة الحصة ووتائرها يحفظهما الخادم حين تُفتح). الخادم يتأكد أن الحصة مفتوحة وفيها منحة،
-   ويضمن أن وكيلًا مُرسَلًا إلى غرفة `ss_<sessionId>`، ويعيد رمز الانضمام. يُنادى حين يُظهر الطالب نيّة (تركيز صندوق
-   الكتابة أو الإرسال) لا عند النقر وحده (ADR 0003). الفشل لا يُرمى: الناتج يقول ما حدث. */
+/* Calling the tutor (hand-off §3): `POST /api/v1/sessions/:id/tutor` with no body (the session's language and Paces are kept by the server when it opens). The server checks that the session is open and has a grant,
+   makes sure an agent is dispatched to room `ss_<sessionId>`, and returns the join token. It is called when the student shows intent (focusing the
+   text box or sending), not on the click alone (ADR 0003). Failure is not thrown: the outcome says what happened. */
 
 const replySchema = z.object({ token: z.string().min(1), serverUrl: z.string().min(1) });
 
 export type DispatchOutcome =
   | { kind: "ok"; token: string; serverUrl: string }
-  /** 401: انتهت جلسة الدخول. */
+  /** 401: the sign-in session has ended. */
   | { kind: "signed-out" }
-  /** 409 `SESSION_CLOSED` أو 404: الحصة لم تعد مفتوحة؛ لا يشفى بالتكرار. */
+  /** 409 `SESSION_CLOSED` or 404: the session is no longer open; does not heal by repeating. */
   | { kind: "closed" }
-  /** 502 `TUTOR_DISPATCH_FAILED` وما عداه (شبكة، مهلة): قد يشفى بمحاولة أخرى. */
+  /** 502 `TUTOR_DISPATCH_FAILED` and anything else (network, timeout): may heal on another attempt. */
   | { kind: "failed" };
 
 export type TutorDispatcher = (sessionId: string) => Promise<DispatchOutcome>;

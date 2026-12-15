@@ -17,11 +17,12 @@ export async function generateMetadata(
   return { title: t("metadataTitle"), description: t("metadataDescription") };
 }
 
-/* L1 — الشروط والأحكام.
+/* L1 — terms and conditions.
 
-   ⚠️ نصّ مبدئي بلغة بسيطة، مكتوب ليُراجَع لا ليُنشَر كما هو:
-   الصياغة النهائية تحتاج المستشار القانوني. البنود التي تحتاج قرار
-   المؤسّس (السنّ، حدود الاستعمال) معلَّمة في docs/STATE.md. */
+   ⚠️ A provisional text in plain language, written to be reviewed, not
+   published as it is: the final wording needs the legal advisor. The items
+   that need a founder decision (age, usage limits) are marked in
+   docs/STATE.md. */
 
 export default async function TermsPage(props: PageProps<"/[locale]/terms">) {
   const { locale } = await props.params;

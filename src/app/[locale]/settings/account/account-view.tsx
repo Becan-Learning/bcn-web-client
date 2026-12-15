@@ -19,7 +19,7 @@ import { runSettingsAuthMutation } from "../_auth-mutations";
 import { retryAccountInstitutions } from "./retry-catalog";
 import { useHasPassword } from "@/components/auth/use-has-password";
 
-/* الحفظ التلقائي للبيانات العادية فقط؛ البريد وكلمة المرور يحتاجان قرارًا صريحًا. */
+/* Automatic saving is for ordinary data only; the email and the password need an explicit decision. */
 export function AccountView({ account, institutions }: { account: Account; institutions: Institution[] }) {
   const t = useTranslations("Settings.Account");
   const authErrors = useTranslations("Auth.Errors");

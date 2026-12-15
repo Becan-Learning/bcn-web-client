@@ -1,11 +1,11 @@
 import "server-only";
 import type { GoogleFormConfig } from "./google-forms";
 
-/* نموذج «اطلب مقررًا» في Google Forms.
-   **تغيير النموذج في Google يعني تحديث هذه المعرّفات هنا.** كل الحقول مطلوبة
-   في النموذج، وحقلا نوع التواصل ولغة الواجهة اختيار من متعدد: قيمتاهما حرفيًا
-   كما في `CONTACT_KIND` و`INTERFACE_LANGUAGE` وإلا رفضتهما Google
-   (لاحظ الحرف الكبير في "Phone"). */
+/* The "Request a course" form in Google Forms.
+   **Changing the form in Google means updating these IDs here.** All fields are required
+   in the form, and the contact-kind and interface-language fields are multiple choice: their values are literally
+   as in `CONTACT_KIND` and `INTERFACE_LANGUAGE` or Google rejects them
+   (note the capital letter in "Phone"). */
 
 export type RequestField =
   | "university"
@@ -26,5 +26,5 @@ export const REQUEST_FORM: GoogleFormConfig<RequestField> = {
   },
 };
 
-/** قناة التواصل ← خيار النموذج (`byEmail` يعني البريد). */
+/** Contact channel to form option (`byEmail` means email). */
 export const CONTACT_KIND = { email: "email", phone: "Phone" } as const;

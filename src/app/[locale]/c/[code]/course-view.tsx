@@ -16,7 +16,7 @@ import type { Chapter, Course } from "@/lib/courses/schema";
 import { TONES } from "@/lib/courses/presentation";
 import { directionOf } from "@/i18n/direction";
 
-/* صفحة المقرر قابلة للتصفّح، وفتح الفصل يتطلّب تسجيلًا نشطًا في المقرر. */
+/* The course page is browsable, and opening a chapter requires an active enrollment in the course. */
 
 const TABS = [
   { id: "chapters", label: "chapters", ready: true },
@@ -24,12 +24,12 @@ const TABS = [
   { id: "sources", label: "sources", ready: false },
 ] as const;
 
-/* "open": حساب غير محدود (مشرف) غير مسجَّل — يبدأ الفصول المنشورة مباشرة. */
+/* "open": an unlimited account (admin) that is not enrolled — starts published chapters directly. */
 export type ViewState = "guest" | "new" | "enrolled" | "open";
 
-/* بطاقات الفصول داكنة. اللوحة لا تملك كهرمانيًا أو جوزيًا داكنًا
-   يصلح تعبئةً تحمل نصًا، فالعائلتان المتاحتان: الباذنجاني والزيتي.
-   لونان متناوبان داخل كل عائلة يعطيان إيقاعًا بلا خروج عنها. */
+/* The chapter cards are dark. The palette has no dark amber or walnut that
+   works as a fill carrying text, so the two available families are eggplant and olive.
+   Two alternating colors within each family give a rhythm without leaving the family. */
 const SKINS = {
   purple: {
     fills: ["bg-aubergine-base", "bg-aubergine-deep"],
@@ -73,7 +73,7 @@ function ChapterCard({
   const number = (value: number) => format.number(value, { numberingSystem: "latn" });
   const skin = skinOf(course.tone);
   const fill = skin.fills[(chapter.number - 1) % skin.fills.length];
-  /* الفصل غير المنشور «قريبًا» بلا فعل، إلا للحساب غير المحدود: يفتحه بوسم «غير منشور». */
+  /* An unpublished chapter is "coming soon" with no action, except for the unlimited account: it opens it with an "unpublished" badge. */
   const opens = chapter.published || opensUnpublished;
 
   return (
@@ -86,8 +86,8 @@ function ChapterCard({
           : "opacity-45"
       }`}
     >
-      {/* رقم الفصل ختمًا يملأ البطاقة — خلف المحتوى بشفافية خفيفة
-          فلا ينافس النص رغم حجمه */}
+      {/* The chapter number as a stamp filling the card — behind the content with slight transparency
+          so it does not compete with the text despite its size */}
       <span
         aria-hidden="true"
         className="pointer-events-none absolute -bottom-5 start-3 z-0 font-display text-[8rem] leading-none font-bold text-on-dominant opacity-[0.14] transition-opacity duration-200 select-none group-hover:opacity-25"
@@ -150,10 +150,10 @@ export function CourseView({
   chapters: Chapter[];
   enrollmentError: boolean;
   state: ViewState;
-  /* الحساب غير المحدود يفتح الفصول غير المنشورة ليختبرها قبل نشرها. */
+  /* The unlimited account opens unpublished chapters to test them before they are published. */
   opensUnpublished: boolean;
   slotQuota: CourseSlotQuota | null;
-  /* المسجَّل (أو غير المحدود) وقد استنفد حدود استخدامه: كتلة هادئة بما ذاكره وموعد التجدّد. */
+  /* An enrolled (or unlimited) account that has used up its limits: a quiet block with what it studied and the renewal date. */
   usedUp?: UsedUpQuota | null;
 }) {
   const t = useTranslations("Course");
@@ -183,7 +183,7 @@ export function CourseView({
 
   return (
     <>
-      {/* ————— الترويسة ————— */}
+      {/* ————— Header ————— */}
       <div className="flex items-start gap-4">
         <span
           className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-xl md:h-20 md:w-20 ${tone.card}`}
@@ -246,7 +246,7 @@ export function CourseView({
         {enrollmentError ? <p role="alert" className="mt-3 text-error">{t("enrollmentLoadError")}</p> : error && !confirmOpen ? <p role="alert" className="mt-3 text-error">{t(error)}</p> : null}
       </div>
 
-      {/* ————— التبويبات ————— */}
+      {/* ————— Tabs ————— */}
       <div
         role="tablist"
         aria-label={t("content")}

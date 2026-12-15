@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createSessionTime, type SessionTime } from "./session-time";
 
-/** زمن حصةٍ مفتوحة: النبض يبدأ مع الشاشة ويتوقف بتركها، وإخفاء الصفحة أو مغادرتها تُرسل نبضة أخيرة بـ`keepalive`. */
+/** Time of an open session: the heartbeat starts with the screen and stops when it is left, and hiding or leaving the page sends a last heartbeat with `keepalive`. */
 export function useSessionTime(sessionId: string, { onSignedOut }: { onSignedOut: () => void }): SessionTime {
   const [time] = useState(() => createSessionTime({ sessionId, onSignedOut }));
   useEffect(() => {
@@ -12,8 +12,8 @@ export function useSessionTime(sessionId: string, { onSignedOut }: { onSignedOut
 
   useEffect(() => {
     time.start();
-    /* `pagehide` وإخفاء التبويب: نبضة فقط، لا `end`. إعادة تحميل الصفحة تكمل الحصة نفسها (`POST /sessions` يكمل
-       المفتوحة لنفس الفصل) فلا تحرق حصة من الدورة؛ والخادم يغلق ما سكت 120 ثانية. */
+    /* `pagehide` and hiding the tab: a heartbeat only, not `end`. Reloading the page continues the same session (`POST /sessions` resumes
+       the one open for the same Chapter), so it does not burn a session from the cycle; and the server closes whatever has been silent for 120 seconds. */
     const onHide = () => time.flush();
     const onVisibility = () => {
       if (document.visibilityState === "hidden") time.flush();

@@ -13,22 +13,22 @@ import type { OutlineActions } from "./session-outline";
 import type { StageHandle } from "./stage-frame";
 import type { Arrangement } from "./use-session-layout";
 
-/* حالة ألواح الحصة الجارية (المحادثة، السلايدات، الفهرس) ومعالجات المسرح، يركّبها `useSessionScreen` (`use-session-screen.tsx`) في نموذج الشاشة. */
+/* The state of the running lesson's panels (chat, slides, index) and the stage handlers, assembled by `useSessionScreen` (`use-session-screen.tsx`) into the screen model. */
 
 /**
- * لوح المحادثة (يُفتح من «اسأل»): ينفتح وحده حين ينقر الطالب جزءًا من المسرح أو يصل سطر جديد إلى المحادثة، ويُطوى وحده حين
- * ينتهي النقاش. لا يغطّي المسرح: الإجابة الحيّة تُرسم عليه (W5). السؤال المنطوق يعيش في اللوح (مسجّله يحلّ محلّ صفّ الكتابة):
- * ما دام مفتوحًا لا يُطوى اللوح من تحته.
+ * The chat panel (opened from «اسأل» (Ask)): it opens on its own when the student taps a part of the stage or a new line reaches the chat, and it folds on its own when
+ * the discussion ends. It does not cover the stage: the live answer is drawn on it (W5). The spoken question lives in the panel (its recorder takes the place of the typing row):
+ * while it is open the panel is not folded from under it.
  *
- * `panel` لوح المحادثة في الترتيب الحالي: يأخذ التركيز حين يُفتح من «اسأل» وصندوق الكتابة معطّل.
+ * `panel` is the chat panel in the current arrangement: it takes focus when opened from «اسأل» (Ask) while the typing box is disabled.
  */
 export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot: SessionSnapshot | null, panel: RefObject<HTMLElement | null>) {
   const [open, setOpen] = useState(false);
   const chip = snapshot?.chip ?? null;
   const discussing = (snapshot?.discussion ?? null) !== null;
   const [seen, setSeen] = useState({ turns: 0, chip: null as typeof chip, discussing: false });
-  /* `wide`: «كل السلايدات» في البطاقة الصغيرة يعيد اللوح فوق المحادثة (تُطوى إلى رأسها). كل فتح للمحادثة يعيدها: سطر جديد،
-     ونقرة على المسرح، و«اسأل»؛ وإغلاقها ينسى الطلب فلا تعود مطويّةً في الفتح التالي */
+  /* `wide`: «كل السلايدات» (All slides) in the small card puts the board back above the chat (it folds to its header). Every opening of the chat resets it: a new line,
+     a tap on the stage, and «اسأل» (Ask); and closing it forgets the request so it does not come back folded on the next opening */
   const [slidesFirst, setSlidesFirst] = useState(false);
   if (askState.turns.length !== seen.turns || chip !== seen.chip || discussing !== seen.discussing) {
     if (askState.turns.length > seen.turns || (chip !== null && chip !== seen.chip)) {
@@ -42,14 +42,14 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
 
   const opener = useRef<HTMLElement | null>(null);
   const focusInput = useRef(false);
-  /* إلى أين يعود التركيز حين يُغلق اللوح: من فتحه، أو `steady` («اسأل» ثم «وقّف»). يُحلّ بعد الرسم: على `compact` الشريط تحت
-     الورقة خارج التركيز (`inert`) حتى تُغلق، وبملء الشاشة لا يُرسم «اسأل» إلا بعد زوال اللوح. فتحٌ جديد ينسى ما سبقه */
+  /* Where focus returns when the panel closes: whoever opened it, or `steady` («اسأل» (Ask) then «وقّف» (Pause)). It is resolved after the paint: on `compact` the bar below
+     the sheet is out of focus (`inert`) until it closes, and in full screen «اسأل» is only drawn once the panel is gone. A new opening forgets what came before */
   const refocus = useRef<HTMLElement | "steady" | null>(null);
   const heldRef = useHeldInside(panel);
   useEffect(() => {
     if (shown) {
       refocus.current = null;
-      /* فتح اللوح من «اسأل» نيّة سؤال: التركيز إلى صندوق الكتابة (وهو ما يوقف الشرح ويجهّز المدرّس)؛ وإن تعطّل الصندوق (سقف) إلى اللوح */
+      /* Opening the panel from «اسأل» (Ask) is an intent to ask: focus goes to the typing box (which pauses the explanation and readies the tutor); if the box is disabled (a cap), to the panel */
       if (focusInput.current) {
         const input = panel.current?.querySelector<HTMLElement>('[data-ask="input"]:not(:disabled)');
         (input ?? panel.current)?.focus();
@@ -63,18 +63,18 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
         if (target !== "steady" && target.isConnected) target.focus();
         else focusAskOrPause();
       } else if (inside && lostWith(inside)) {
-        /* طُوي وحده (انتهى النقاش من المدرّس أو بالمهلة، أو أُفرغت المحادثة) والتركيز كان فيه: إلى «اسأل» لا إلى `body` */
+        /* It folded on its own (the discussion ended from the tutor or by timeout, or the chat was emptied) and focus was in it: to «اسأل» (Ask), not to `body` */
         focusAskOrPause();
       }
     }
     focusInput.current = false;
   }, [shown, panel, heldRef]);
 
-  /* المسوّدة في الشاشة لا في الصندوق: تبقى إن أُغلق اللوح وفُتح */
+  /* The draft lives in the screen, not in the box: it stays if the panel is closed and opened */
   const [draft, setDraft] = useState("");
 
-  /* إغلاق اللوح باليد (×، Escape، السحب، «اسأل»): السلايد المحدَّد يُزال، فلا يُرسل وهو لا يُرى مع سؤال بالصوت لاحق، وسؤال منطوق
-     مفتوح يُلغى لأن مسجّله يزول معه. والتركيز إلى من فتحه، وإلا (فُتح وحده بنقرة على المسرح) إلى «اسأل»، وإلا «وقّف» */
+  /* Closing the panel by hand (×, Escape, drag, «اسأل» (Ask)): the selected slide is cleared, so it is not sent while unseen with a later voice question, and an open spoken
+     question is cancelled because its recorder disappears with the panel. Focus goes to whoever opened it, otherwise (it opened on its own from a tap on the stage) to «اسأل», otherwise «وقّف» (Pause) */
   const close = () => {
     if (snapshot?.chip) flow?.removeChip();
     if (voiceBusy) flow?.cancelVoice();
@@ -86,14 +86,14 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
 
   return {
     shown,
-    /** سؤال منطوق جارٍ */
+    /** A spoken question is in progress */
     voiceBusy,
-    /** `wide`: الطالب طلب السلايدات فوق المحادثة. سؤال منطوق جارٍ يُبقي المحادثة مفتوحة فوقها */
+    /** `wide`: the student asked for the slides above the chat. A spoken question in progress keeps the chat open above them */
     slidesFirst: slidesFirst && !voiceBusy,
     draft,
     setDraft,
     close,
-    /** «اسأل»: يفتح اللوح والتركيز إلى صندوق الكتابة، أو يغلقه */
+    /** «اسأل» (Ask): opens the panel with focus on the typing box, or closes it */
     toggle: (from: HTMLElement) => {
       if (shown) {
         close();
@@ -104,7 +104,7 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
       setSlidesFirst(false);
       setOpen(true);
     },
-    /** «كمّل» في اللوح: النقاش ينتهي واللوح ينطوي معه، فالتركيز إلى «اسأل» لا إلى `body`. يبقى اللوح (سؤال منطوق، أو لا نقاش) فلا شيء */
+    /** «كمّل» (Continue) in the panel: the discussion ends and the panel folds with it, so focus goes to «اسأل» (Ask), not `body`. The panel stays (a spoken question, or no discussion), so nothing happens */
     continued: () => {
       if (discussing && !voiceBusy) refocus.current = "steady";
     },
@@ -114,11 +114,11 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
 }
 
 /**
- * آخر عنصر داخل اللوح أخذ التركيز وما زال عليه (أو زال من الصفحة وهو عليه)؛ null إن ذهب التركيز بعده إلى غير اللوح. به يُعرف بعد
- * أن يُطوى اللوح وحده هل كان التركيز فيه: حين يُزال عنصر وهو على التركيز يسقط التركيز إلى `body` بلا `focusin`، وهل يُطلق
- * `focusout` حينها يختلف بين المتصفحات. فـ`focusout` هنا لا يمسح إلا إن بقي العنصر في الصفحة قابلًا للتركيز والتركيز ليس عليه
- * (الطالب نقر خارجه)، ويُفحص ذلك في مهمة صغرى: بعد أن ينتهي الإيداع الذي أزال العنصر إن كان هو السبب. عنصرٌ عُطّل وهو على
- * التركيز («أرسل» بعد الإرسال، والصندوق عند سقف الإجابات) يُطلق `focusout` كذلك وهو باقٍ في الصفحة: التركيز ضاع ولم يغادر الطالب.
+ * The last element inside the panel that took focus and still has it (or that left the page while having it); null if focus later went somewhere other than the panel. It is how, after
+ * the panel folds on its own, we know whether focus was in it: when an element is removed while focused, focus falls to `body` with no `focusin`, and whether
+ * `focusout` fires then differs between browsers. So `focusout` here clears it only if the element stays in the page and is focusable and focus is not on it
+ * (the student clicked outside it), and that is checked in a microtask: after the commit that removed the element, if that was the cause. An element disabled while it had
+ * focus («أرسل» (Send) after sending, and the box at the answer cap) fires `focusout` too while remaining in the page: focus was lost but the student did not leave.
  */
 function useHeldInside(panel: RefObject<HTMLElement | null>) {
   const held = useRef<HTMLElement | null>(null);
@@ -144,15 +144,15 @@ function useHeldInside(panel: RefObject<HTMLElement | null>) {
   return held;
 }
 
-/** التركيز سقط مع زوال `element` (إلى `body`)، أو ما زال عليه وهو يزول */
+/** Focus fell because `element` went away (to `body`), or is still on it while it goes away */
 function lostWith(element: HTMLElement): boolean {
   const active = document.activeElement;
   return active === null || active === document.body || active === element;
 }
 
 /**
- * السلايدات مفتوحة أول الحصة: صفحة المصدر من النواة، والسابقة تبقى أثناء جلبٍ فلا تومض «لا سلايدات». `hidden` حين لا مكان لها
- * في الترتيب (على `compact` سؤال الفهم يأخذ مكانها، ولا مكان لها بجانب السبورة بملء الشاشة).
+ * The slides are open at the start of the lesson: the source page from the core, and the previous one stays during a fetch so «لا سلايدات» (No slides) does not flash. `hidden` when there is no room for them
+ * in the arrangement (on `compact` the comprehension question takes their place, and there is no room for them beside the full-screen board).
  */
 export function useSlidesState(snapshot: SessionSnapshot | null, source: { jsonOrigin: string; courseSlug: string; chapterNo: number }, hidden: boolean) {
   const [open, setOpen] = useState(true);
@@ -165,7 +165,7 @@ export function useSlidesState(snapshot: SessionSnapshot | null, source: { jsonO
     slide,
     url: slide ? slideFileUrl(source.jsonOrigin, source.courseSlug, source.chapterNo, slide.file) : null,
     toggle: () => setOpen((value) => !value),
-    /** زرّ الإخفاء في رأس اللوح يزول بالضغط عليه: التركيز إلى زرّ «السلايدات» في الشريط */
+    /** The hide button in the board header disappears when pressed: focus goes to the «السلايدات» (Slides) button in the bar */
     hide: () => {
       setOpen(false);
       document.querySelector<HTMLElement>('[data-tool="slides"]:not(:disabled)')?.focus();
@@ -174,9 +174,9 @@ export function useSlidesState(snapshot: SessionSnapshot | null, source: { jsonO
 }
 
 /**
- * الفهرس: تبدّل الترتيب يُغلقه (شكله ورقة أو عمود ولوح طافٍ بحسب الترتيب، فلا يُفتح بالشكل الآخر وحده؛ وكل تبدّل يُغلقه، ولو بين
- * ترتيبين بالشكل نفسه)، ولا يبقى مفتوحًا فوق شريط الانقطاع ولا بعد نهاية الحصة
- * (`navigable`). قفزة رفضتها النواة (مثلًا موضوع حُذف بعد إعادة النشر) تُقال في الشريط ما دام الموضع لم يتغيّر (`jumpFailed`).
+ * The index: changing the arrangement closes it (its shape is a sheet, or a column and a floating panel, depending on the arrangement, so it does not open in the other shape on its own; every change closes it, even between
+ * two arrangements with the same shape), and it does not stay open over the disconnection bar or after the lesson ends
+ * (`navigable`). A jump the core rejected (for example a topic deleted after a republish) is told in the bar as long as the position has not changed (`jumpFailed`).
  */
 export function useOutlineState(
   arrangement: Arrangement,
@@ -216,7 +216,7 @@ export function useOutlineState(
     open,
     setOpen,
     openFrom,
-    /** زرّ الفهرس: يفتحه ويحفظ من فتحه (يعود إليه التركيز حين يُغلق)، أو يغلقه */
+    /** The index button: opens it and remembers who opened it (focus returns to it when it closes), or closes it */
     toggle: (from: HTMLElement) => {
       if (open) setOpen(false);
       else openFrom(from);
@@ -228,9 +228,9 @@ export function useOutlineState(
 }
 
 /**
- * النقر على المسرح ومؤشّر اليد فوق أجزائه القابلة للنقر: المؤشّر بالفأرة وحدها (لا مؤشّر على اللمس)، بإطار واحد في كل رسم، والنمط
- * على العنصر مباشرةً فلا يُعاد رسم الشاشة مع كل حركة. `tappable` قاعدة النقر: بلا إجابات حيّة (W8) لا يفعل النقر شيئًا إلا اختيار
- * جواب سؤال الفهم (النواة تعدّه نقرًا على المسرح).
+ * Tapping the stage and the hand pointer over its tappable parts: the pointer is for the mouse alone (no pointer on touch), once per frame, and the style
+ * is set on the element directly so the screen is not re-rendered on every movement. `tappable` is the tap rule: without live answers (W8) a tap does nothing except choose an
+ * answer to the comprehension question (the core counts it as a tap on the stage).
  */
 export function useStageHandlers(
   svg: SVGSVGElement,
@@ -268,7 +268,7 @@ export function useStageHandlers(
   };
 }
 
-/** مؤشّر اليد على المسرح: على العنصر مباشرةً لا بحالة React */
+/** The hand pointer on the stage: on the element directly, not through React state */
 function paintCursor(svg: SVGSVGElement, pointer: boolean) {
   svg.style.cursor = pointer ? "pointer" : "";
 }

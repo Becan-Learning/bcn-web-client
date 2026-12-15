@@ -19,7 +19,7 @@ import { normalizeTotpCode, TOTP_LENGTH } from "@/lib/auth/two-factor";
 
 type Mode = "totp" | "backup";
 
-/* يُكمل دخولًا حجزه الخادم لخطوة ثانية. لا «ثق بهذا الجهاز»: كل دخول يسأل من جديد. */
+/* Completes a sign-in that the server held for a second step. No «ثق بهذا الجهاز» ("trust this device"): every sign-in asks again. */
 export function TwoFactorForm({ next }: { next: string }) {
   const t = useTranslations("TwoFactor");
   const errors = useTranslations("Auth.Errors");
@@ -83,7 +83,7 @@ export function TwoFactorForm({ next }: { next: string }) {
     setIssue(null);
   };
 
-  /* لا طريق للمتابعة بلا خطوة دخول قائمة: نرسله ليبدأ من جديد. */
+  /* There is no way to continue without a pending sign-in step: we send them to start over. */
   if (issue?.key === "twoFactorExpired") {
     return (
       <>

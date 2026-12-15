@@ -12,25 +12,25 @@ import { SlidesPane, slidesShape } from "./slides-pane";
 import { Caption, StageFrame, StageHeading } from "./stage-frame";
 import { TopBar } from "./top-bar";
 
-/* شاشة الحصة الجارية: شجرة واحدة تضع كل جزء مرة واحدة، وشبكة CSS ترتّبها بحسب الترتيب (`src/styles/session-layout.css`: أصناف
-   `session-*` بمتغيّرات `compact` و`wide` و`board`، والسبورة بملء الشاشة أفقيًا أو رأسيًا). الأجزاء في المكان نفسه من الشجرة في كل
-   ترتيب، فلا يُعاد تركيب إطار المسرح ولا عارض السلايدات حين يتبدّل الترتيب (قلب الجهاز، تكبير النافذة، ملء الشاشة). هنا ما يُرسم
-   في كل ترتيب ومن يأخذ ماذا؛ والمواضع والمقاسات في ملف الأنماط.
+/* The running session's screen: one tree that places each part once, and a CSS grid arranges it by arrangement (`src/styles/session-layout.css`: `session-*`
+   classes with the `compact`, `wide` and `board` variants, and the full-screen board horizontal or vertical). The parts are in the same place in the tree in every
+   arrangement, so the stage frame and the slides viewer are not remounted when the arrangement changes (device flip, window enlarge, full screen). Here is what is drawn
+   in each arrangement and who takes what; the positions and sizes are in the styles file.
 
-   - `compact`: الشريط العلوي للتوجّه (الخروج، وموضع الطالب وعنوان الموضوع، والباقي من الحصة)، والسبورة بعرض العمود بنسبة المحرّك
-     وزرّ ملء الشاشة في زاويتها، والنصّ المنطوق تحتها بمكان محجوز، ثم بطاقة السلايدات بشريطها، والشريط السفلي. المحادثة ورقة تقف
-     تحت السبورة مباشرة فتغطّي ما تحتها وتبقى الإجابة الحيّة المرسومة ظاهرة، والفهرس ورقة من الأسفل. على التابلت الرأسي العمود
-     نفسه في وسط الشاشة لا يتجاوز عرضه (`--container-session-column`)، والسبورة لا تأخذ من الارتفاع ما يحتاجه ما تحتها.
-   - `wide`: الشريط العلوي بمعلوماته، وعمود الفهرس الثابت (72px) ولوحه الطافي، وعمود المسرح (العنوان فوقه، والنصّ المنطوق والسطح
-     تحته) بعرض المسرح نفسه، وعمود السلايدات أو المحادثة؛ بلا عمود جانبي يتوسّط المسرح ما بقي.
-   - `board` السبورة بملء الشاشة: أفقيًا عمود البداية (الخروج لمن دخلها بالزرّ، وعنوان الموضوع، والنصّ المنطوق) والسبورة بكل
-     الارتفاع وعمود الأزرار؛ والمحادثة تأخذ مكان العمودين. رأسيًا (لم يُقلب الجهاز ولم يقبل المتصفح قفل الاتجاه) السبورة بعرض
-     الشاشة في وسطها والأزرار تحتها. */
+   - `compact`: the top bar for orientation (exit, the student's position and the topic title, and the rest of the session), the board at the column's width at the engine's ratio
+     with the full-screen button in its corner, the spoken text under it in a reserved space, then the slides card with its bar, and the bottom bar. The chat is a sheet that stands
+     directly under the board, covering what is below it while the drawn live answer stays visible, and the outline is a sheet from the bottom. On a portrait tablet the same column
+     is in the middle of the screen and its width does not exceed `--container-session-column`, and the board does not take from the height what the parts below it need.
+   - `wide`: the top bar with its information, the fixed outline column (72px) with its floating panel, the stage column (the title above it, and the spoken text and the surface
+     under it) at the stage's own width, and the slides or chat column; no side column centers the stage with what remains.
+   - `board` the full-screen board: horizontally the start column (exit for whoever entered with the button, the topic title, and the spoken text), the board at the full
+     height, and the buttons column; the chat takes the place of the two columns. Vertically (the device was not flipped and the browser did not accept the orientation lock) the board is at the screen's width
+     in its middle and the buttons are under it. */
 
 export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
   const t = useTranslations("Session");
   const { arrangement, snapshot, chat, slides, outline, controls, board } = screen;
-  /* الزرّان اللذان يتبادلان التركيز (`useFullBoard`) */
+  /* The two buttons that swap focus (`useFullBoard`) */
   const enterButton = useRef<HTMLButtonElement>(null);
   const exitButton = useRef<HTMLButtonElement>(null);
   const fullBoard = useFullBoard(board, enterButton, exitButton);
@@ -38,9 +38,9 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
   const wide = arrangement === "wide";
   const boardChat = arrangement === "board" && chat.shown;
   const heading = <StageHeading kicker={screen.heading.kicker} title={screen.heading.title} lang={screen.lang} />;
-  /* حالة «اسأل» في مكان واحد: فوق المسرح على `wide`، وفي لوح المحادثة حين يغطّي الشريط، وإلا في الشريط */
+  /* The «اسأل» (Ask) status in one place: above the stage on `wide`, in the chat panel when it covers the bar, otherwise in the bar */
   const statusInChat = !wide && chat.shown;
-  /* على `compact` ورقة المحادثة تغطّي ما تحت السبورة: خارج التركيز وشجرة الوصول ما دامت مفتوحة */
+  /* On `compact` the chat sheet covers what is under the board: out of focus and out of the accessibility tree while it is open */
   const covered = compact && chat.shown;
 
   return (
@@ -65,7 +65,7 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
         ref={view}
         className="session-main min-h-0 flex-1 [container-type:size]"
       >
-        {/* حال الألواح للشبكة: عمود جانبي على `wide`، والمحادثة مكان العمودين في السبورة بملء الشاشة */}
+        {/* The panels' state for the grid: a side column on `wide`, and the chat takes the place of the two columns in the full-screen board */}
         <div
           className="session-grid grid h-full"
           data-aside={slides.shown || chat.shown ? "" : undefined}
@@ -83,8 +83,8 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
           ) : null}
 
           {compact ? null : (
-            /* `wide`: موضع الطالب وعنوان الموضوع فوق المسرح، وفي نهاية السطر حالة السؤال أو تلميح النقر على السبورة. `board`: الخروج
-               من ملء الشاشة (لمن دخلها بالزرّ) والعنوان؛ والمحادثة تأخذ مكان العمود أفقيًا فيبقى العنوان (`h1` الشاشة) لقارئ الشاشة */
+            /* `wide`: the student's position and the topic title above the stage, and at the end of the line the question state or the hint to tap the board. `board`: exit
+               from full screen (for whoever entered with the button) and the title; the chat takes the column's place horizontally, so the title (the screen's `h1`) stays for the screen reader */
             <div className="session-head flex gap-2.5 [grid-area:head]">
               {board.expanded && arrangement === "board" ? (
                 <button
@@ -107,10 +107,10 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
             </div>
           )}
 
-          {/* المسرح ونصّه المنطوق. على `wide` خانة واحدة: الإطار أكبر ما تتّسع له بعد النصّ تحته (يُحتوى بمقاسها فلا يُقصّ لو زاد ما
-              فوقه أو تحته) والنصّ ملتصق به. في غيره يذوب الغلاف (`contents`) فلكلٍّ خانته: على `compact` الإطار بعرض العمود ولا يأخذ
-              من الارتفاع ما يحتاجه ما تحته، والمحادثة تغطّي النصّ؛ وبملء الشاشة أفقيًا الإطار بعرض عموده (من الارتفاع) في وسطه والنصّ في
-              عمود البداية */}
+          {/* The stage and its spoken text. On `wide` one cell: the frame is the largest that fits after the text under it (it is contained by its size so it is not cropped if what is
+              above or below it grows) and the text is attached to it. Otherwise the wrapper dissolves (`contents`) so each has its own cell: on `compact` the frame is at the column's width and does not take
+              from the height what is under it, and the chat covers the text; and in horizontal full screen the frame is at its column's width (from the height) in its middle and the text is in
+              the start column */}
           <div className="session-stage-column contents">
             <StageFrame stage={screen.stage} className="session-stage shrink-0 [aspect-ratio:var(--stage-ratio,4/3)]">
               {arrangement === "board" ? null : (
@@ -128,7 +128,7 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
                 </button>
               )}
             </StageFrame>
-            {/* سطران محجوزان تحت المسرح؛ وبملء الشاشة أفقيًا يأخذ ما بقي من عمود البداية بطوله ويُمرَّر إن زاد عليه */}
+            {/* Two reserved lines under the stage; and in horizontal full screen it takes what remains of the start column at its full length and scrolls if it grows beyond it */}
             <Caption
               text={screen.caption}
               lang={screen.lang}
@@ -156,7 +156,7 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
             </div>
           )}
 
-          {/* الألواح: عمود جانبي على `wide`؛ وفي غيره يذوب الغلاف (`contents`) فيأخذ كلٌّ خانته */}
+          {/* The panels: a side column on `wide`; otherwise the wrapper dissolves (`contents`) so each takes its cell */}
           <aside className="session-aside contents">
             {chat.shown ? (
               <ChatPanel
@@ -187,31 +187,31 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
   );
 }
 
-/** الدخول إلى السبورة بملء الشاشة والخروج منها. الدخول في ضغطة الطالب نفسها (شرط المتصفح لملء الشاشة)، ثم محاولة قفل الاتجاه
-    أفقيًا (يرفضها أكثر المتصفحات خارج ملء الشاشة أو على الحاسوب: يُتجاهل الرفض). بلا Fullscreen API تملأ السبورة الصفحة نفسها
-    ويخرج منها Escape. الخروج من ملء الشاشة بغير زرّنا (زرّ النظام أو Escape) يخرج من السبورة أيضًا.
+/** Entering the full-screen board and leaving it. Entering is in the student's own press (the browser's condition for full screen), then an attempt to lock the orientation
+    to horizontal (most browsers reject it outside full screen or on desktop: the rejection is ignored). Without the Fullscreen API the board fills the page itself
+    and Escape leaves it. Leaving full screen by something other than our button (the system button or Escape) leaves the board too.
 
-    التركيز: كلٌّ من الزرّين يزول بالضغط عليه (زرّ الدخول يزول والسبورة تملأ، وزرّ الخروج يزول والترتيب يعود)، فيذهب التركيز إلى
-    الآخر إن كان قد سقط إلى `body`. ولا يُنقل إلا بضغطة الطالب نفسه (الزرّ أو Escape): قلب الجهاز إلى السبورة وخروج المتصفح من
-    ملء الشاشة لا يأخذان تركيزًا. */
+    Focus: each of the two buttons disappears when pressed (the enter button disappears as the board fills, and the exit button disappears as the arrangement returns), so focus goes to
+    the other if it fell to `body`. And it is moved only by the student's own press (the button or Escape): flipping the device to the board and the browser leaving
+    full screen do not take focus. */
 function useFullBoard(
   { expanded, setExpanded }: BoardModel,
   enterRef: RefObject<HTMLButtonElement | null>,
   exitRef: RefObject<HTMLButtonElement | null>,
 ) {
-  /* ملء الشاشة الذي طلبناه نحن، لا ما كان قبلنا */
+  /* The full screen we asked for, not one that was there before us */
   const ours = useRef(false);
-  /* أيّ الزرّين يأخذ التركيز بعد أن يبدّل الترتيب شكله */
+  /* Which of the two buttons takes focus after the arrangement changes its shape */
   const focusNext = useRef<RefObject<HTMLButtonElement | null> | null>(null);
 
   const leave = useCallback(() => {
     if (!ours.current) return;
     ours.current = false;
-    /* الموصفة تتيح لـ`unlock` أن يرمي: لا يمنع ذلك الخروج من ملء الشاشة */
+    /* The spec lets `unlock` throw: that does not prevent leaving full screen */
     try {
       orientation()?.unlock?.();
     } catch {
-      /* لا شيء مقفول يُفتح */
+      /* Nothing locked to unlock */
     }
     if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
   }, []);
@@ -224,7 +224,7 @@ function useFullBoard(
     ours.current = true;
     root.requestFullscreen({ navigationUI: "hide" }).then(
       () => {
-        /* خرج الطالب قبل أن يقبل المتصفح الطلب: لا يبقى ملء الشاشة ولا يُقفل الاتجاه */
+        /* The student left before the browser accepted the request: neither full screen nor the orientation lock stays */
         if (!ours.current) {
           document.exitFullscreen().catch(() => undefined);
           return;
@@ -270,13 +270,13 @@ function useFullBoard(
     return () => window.removeEventListener("keydown", onKey);
   }, [expanded, setExpanded, enterRef]);
 
-  /* مغادرة الحصة: لا يبقى ملء الشاشة ولا قفل الاتجاه */
+  /* Leaving the session: neither full screen nor the orientation lock stays */
   useEffect(() => leave, [leave]);
 
   return { enter, exit };
 }
 
-/** `lock`/`unlock` ليسا في أنواع TypeScript لـ`ScreenOrientation` في كل الإصدارات، وغائبان في Safari */
+/** `lock`/`unlock` are not in TypeScript's types for `ScreenOrientation` in every version, and are absent in Safari */
 function orientation() {
   return (window.screen as Screen & { orientation?: ScreenOrientation & { lock?: (to: "landscape") => Promise<void>; unlock?: () => void } })
     .orientation;

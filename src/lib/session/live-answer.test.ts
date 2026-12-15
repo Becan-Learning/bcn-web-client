@@ -8,9 +8,9 @@ import { loadRoomContract, type RoomContract } from "./room-contract";
 import { createTutorLink, type TutorLink } from "./tutor-link";
 import type { RoomEvents, TutorRoom } from "./tutor-room";
 
-/* الإجابة الحيّة تُرسم (W5): ما سجّله العامل من غرفة إجابة حقيقية (`fixtures/live_stream_ar.json`، من bcn-tutor) يُعاد
-   عبر المسار كله في الويب: غرفة مزيّفة ← رابط المدرّس الحقيقي ← إطار «اسأل» الحقيقي (يتحقّق من العقد) ← نواة bcn-stage
-   الحقيقية على مسرح حقيقي. الغرفة هي المزيّف الوحيد؛ ما تنشره النواة يُقرأ من ما وصل إلى الغرفة. */
+/* The live answer is drawn (W5): what the worker recorded from a real answer room (`fixtures/live_stream_ar.json`, from bcn-tutor) is replayed
+   through the whole path in the web: a fake room -> the real tutor link -> the real «اسأل» (Ask) frame (checks the contract) -> the real bcn-stage core
+   on a real stage. The room is the only fake; what the core publishes is read from what reached the room. */
 
 type Entry = { student?: "send"; text?: string; at_ms?: number; topic?: "tutor" | "stage"; message?: Record<string, unknown> };
 const entries = stream.entries as Entry[];
@@ -28,7 +28,7 @@ describe("a recorded Live answer, through the web client's room path", () => {
   let sent: { topic: string; message: Record<string, unknown> }[];
   let link: TutorLink;
   let flow: AskFlow;
-  /** رسائل الوكيل على الموضوعين كما تصل الغرفة (JSON مفكوك) */
+  /** The agent's messages on the two topics as the room delivers them (decoded JSON) */
   const deliver = (entry: Entry, over: Record<string, unknown> = {}) => {
     const message = { ...entry.message, ...over };
     (entry.topic === "tutor" ? events.onTutor : events.onStage)(message);
@@ -36,15 +36,15 @@ describe("a recorded Live answer, through the web client's room path", () => {
   const reports = () => sent.filter((m) => m.topic === "stage");
   const ids = () => rig.stage.digest().elements.map((e) => e.id);
   const answerIds = () => ids().filter((id) => id.startsWith("a1-"));
-  /** ما يرسمه المسرح الآن من أجزاء الإجابة، بترتيب الرسم */
+  /** The answer parts the stage is drawing now, in drawing order */
   const drawnTimes = (id: string) => rig.applied.filter((op) => op.includes(`"id":"${id}"`)).length;
 
-  /** الطالب في `alpha` وقد مضت منه جملتان، والنواة تفتح نقاشًا بسؤال الفيلم المسجّل؛ يعيد رقم السؤال في النواة */
+  /** The student is in `alpha` with two sentences gone, and the core opens a discussion with the recorded film's question; returns the question number in the core */
   async function askTheRecordedQuestion() {
     await rig.session.greet();
     await rig.session.start();
-    await rig.finish();           // المقدّمة
-    rig.clock.advance(1200);      // الجملة الثانية
+    await rig.finish();           // the introduction
+    rig.clock.advance(1200);      // the second sentence
     flow.focus();
     expect(flow.send(question.text!)).toBe(true);
     await vi.waitFor(() => expect(link.state().state).toBe("ready"));
@@ -93,10 +93,10 @@ describe("a recorded Live answer, through the web client's room path", () => {
     for (const entry of timeline) {
       deliver(entry, "turn" in entry.message! ? { turn } : {});
       seen.push(answerIds());
-      /* لا تقرير قبل نهاية الإجابة */
+      /* No report before the end of the answer */
       if (entry.message!.type !== "answer_ended") expect(reports()).toHaveLength(0);
     }
-    /* answer_started ثم عمليتان معًا ثم كل عملية عند وصولها (30.5 ث و60.3 ث ثم answer_ended) */
+    /* answer_started, then two operations together, then each operation on arrival (30.5 s and 60.3 s, then answer_ended) */
     expect(seen).toEqual([
       [],
       ["a1-promise"],
@@ -106,7 +106,7 @@ describe("a recorded Live answer, through the web client's room path", () => {
       ANSWER_IDS,
     ]);
     expect(rig.applied.map((op) => (JSON.parse(op) as { id: string }).id).filter((id) => id.startsWith("a1-"))).toEqual(ANSWER_IDS);
-    /* ما رسمته الإجابة لا يمحو الشرح تحتها */
+    /* What the answer drew does not erase the explanation beneath it */
     expect(ids()).toEqual(expect.arrayContaining(baseIds));
 
     expect(reports()).toHaveLength(1);

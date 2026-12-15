@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { getRedirectUrl, getRewrittenUrl, unstable_getResponseFromNextConfig } from "next/experimental/testing/server";
 import nextConfig from "./next.config";
 
-/* صفحات الأسعار والدفع التجريبي والفواتير والاسترجاع حيّة، فلا تحويل
-   من الإعدادات يسبق الوسيط. */
+/* The pricing, demo checkout, invoices and refund pages are live, so no redirect
+   from the config runs ahead of the proxy. */
 describe("payment routes", () => {
   it.each(["", "/en"].flatMap((prefix) => [
     "/plans",
@@ -26,7 +26,7 @@ describe("payment routes", () => {
   });
 });
 
-/* ملفات محتوى القاعدة: المنطقة لا ترسل CORS لملفات `.json`، فتُجلب من أصل الصفحة عبر `/cdn/*`. */
+/* Base content files: the zone does not send CORS for `.json` files, so they are fetched from the page origin through `/cdn/*`. */
 describe("content CDN rewrite", () => {
   it("serves /cdn/* from the content CDN under the same path", async () => {
     const response = await unstable_getResponseFromNextConfig({
@@ -38,9 +38,9 @@ describe("content CDN rewrite", () => {
   });
 });
 
-/* ملفات `public/`: ذاكرة محدودة لا `immutable` لما أسماؤه بلا بصمة، وللملفات الموجودة فعلًا باسمها لا للمجلد: Next لا يشترط حالة الاستجابة،
-   فمسار مجلد أو اسم غير موجود يردّ صفحة 404 HTML ويحمل الرأس نفسه فيحفظ وسيط 404 أسبوعًا. وخطوط المسرح في مجلد باسم إصدار المحرّك فلا تبقى منها
-   نسخة قديمة بجانب محرّك جديد: `immutable`. */
+/* `public/` files: bounded cache, not `immutable`, for names without a content hash, and set per existing file by name, not per folder: Next does not condition the header on the response status,
+   so a folder path or a missing name would return an HTML 404 page carrying the same header, and an intermediary would cache that 404 for a week. Stage fonts live in a folder named after the engine version, so no stale
+   copy stays next to a new engine: `immutable`. */
 describe("cache headers for public files", () => {
   const cacheOf = async (path: string) => {
     const response = await unstable_getResponseFromNextConfig({ url: `https://becan.test${path}`, nextConfig });

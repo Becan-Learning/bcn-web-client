@@ -13,19 +13,19 @@ import { useGoogleRedirect } from "@/components/auth/use-google-redirect";
 import { runSettingsAuthMutation } from "../_auth-mutations";
 import { deleteFailure, planDelete } from "./delete-flow";
 
-/* S4 — تأكيد حذف الحساب.
+/* S4 — confirm account deletion.
 
-   **بتأكيد نصّي**: الطالب يكتب الجملة بيده، فلا يقع الحذف بضغطة
-   عابرة. ومع كلمة المرور لا نحتاج نوافذ متتالية ولا عروض إبقاء.
+   **With a typed confirmation**: the student types the sentence by hand, so deletion does not happen with a
+   stray press. And with the password we need no successive dialogs and no retention offers.
 
-   **الزرّ ليس أحمر**: `--error` للخطأ وحده في هذي الهوية، والحذف قرار
-   الطالب لا خطؤه. الحارس هو الجملة المكتوبة لا لون الزرّ.
+   **The button is not red**: `--error` is for errors only in this identity, and deletion is the
+   student's decision, not their mistake. The guard is the typed sentence, not the button's color.
 
-   **حساب بلا كلمة مرور** (دخل بـGoogle): لا نسأل عنها، ويطلب الخادم جلسة طازجة؛
-   إن كانت الجلسة قديمة دعوناه إلى الدخول بـGoogle من جديد ثم يعود إلى هذه الصفحة.
+   **An account without a password** (signed in with Google): we do not ask for it, and the server requires a fresh session;
+   if the session is old we invite them to sign in with Google again and then they return to this page.
 
-   **تحذير الاشتراك المدفوع** يظهر حين تكون باقة الطالب الحالية بسعر أكبر من صفر
-   وحدها (`activeUntil` تاريخ نهاية دورته)؛ اليوم لا أحد على باقة مدفوعة فلا يظهر. */
+   **The paid-subscription warning** appears when the student's current plan has a price greater than zero
+   (`activeUntil` is the end date of their cycle); today nobody is on a paid plan, so it does not appear. */
 
 export function DeleteForm({ googleError = "", activeUntil = null }: { googleError?: string; activeUntil?: string | null }) {
   const t = useTranslations("Settings.Delete");

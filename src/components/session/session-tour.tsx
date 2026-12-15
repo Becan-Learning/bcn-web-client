@@ -7,15 +7,17 @@ import { CloseIcon } from "@/components/becan/icons";
 import { hasSeenTour, markTourSeen } from "@/lib/session/tour";
 import { directionOf } from "@/i18n/direction";
 
-/* جولة أول حصة: ثلاث خطوات (اسأل · النقر على المسرح · الإيقاف) تشير كلٌّ إلى عنصرها في الشاشة، وتُعرض مرة واحدة لكل حساب.
+/* First-lesson tour: three steps (Ask · tapping the stage · Pause), each pointing at its element on the screen, shown once per account.
 
-   اللحظة: حين يظهر شريط التحكّم أول مرة (`ready`)، أي بعد أن بدأت التحية وجهزت اللقطة الأولى، وهي ساكنة تنتظر الطالب
-   بلا حدّ، فلا تنافس زرّ «ابدأ». الجولة لا تحجب شيئًا (Radix Popover غير مشروط: لا حبس تركيز ولا طبقة فوق الصفحة)، ولا تلمس
-   الصوت ولا المدرّس: لا تضغط ولا تركّز صندوق «اسأل» (التركيز نيّة تفتح نقاشًا، ADR 0003)، ولا تتطلب الضغط على «وقّف».
-   تُحسب «شُوهدت» لحظة ظهورها، فمن أغلقها أو غادر في منتصفها لا تعود له.
+   The moment: when the control bar first appears (`ready`), that is, after the greeting has started and the first shot is ready, and it
+   sits still waiting for the student with no time limit, so it does not compete with the "ابدأ" (Start) button. The tour blocks nothing
+   (an unconditioned Radix Popover: no focus trap and no layer over the page) and does not touch the audio or the tutor: it does not press
+   or focus the "اسأل" (Ask) box (focus is an intent that opens a discussion, ADR 0003), and it does not require pressing "وقّف" (Pause).
+   It counts as "seen" the moment it appears, so someone who closes it or leaves midway never gets it again.
 
-   المراسي بسمات `data-tour` داخل جذر الشاشة (`ask` · `stage` · `pause`)؛ وزرّ الإيقاف لا يُرسم إلا حين يكون هناك صوت يُوقَف، فإن غاب
-   أُشير إلى شريط التحكّم (`controls`). الموضع يُحسب كل إطار من العنصر الحيّ، فيتبع تغيّر الشريط بعد «ابدأ». */
+   The anchors are `data-tour` attributes inside the screen root (`ask` · `stage` · `pause`). The pause button is only drawn when there is
+   audio to pause; if it is absent, the tour points at the control bar (`controls`). The position is computed every frame from the live
+   element, so it follows the bar when it changes after "ابدأ" (Start). */
 
 const STEPS = ["ask", "stage", "pause"] as const;
 type TourStep = (typeof STEPS)[number];
@@ -32,9 +34,9 @@ export function SessionTour({
   root,
 }: {
   accountId: string;
-  /** الشريط ظاهر وبلا خطأ ولا نهاية: ما تشير إليه الجولة موجود */
+  /** The bar is visible, with no error and no ending: what the tour points at exists */
   ready: boolean;
-  /** جذر الشاشة الذي تُبحث فيه المراسي */
+  /** The screen root in which the anchors are searched for */
   root: RefObject<HTMLElement | null>;
 }) {
   const [seen] = useState(() => hasSeenTour(accountId));
@@ -62,7 +64,7 @@ function Tour({ root, onClose }: { root: RefObject<HTMLElement | null>; onClose:
   const next = useRef<HTMLButtonElement>(null);
   const before = useRef<Element | null>(null);
 
-  /* مرساة افتراضية تقرأ العنصر الحيّ عند كل قياس (الزرّ قد يظهر أو يزول والمسرح يتحرّك مع الشاشة) */
+  /* Default anchor that reads the live element on every measurement (the button may appear or disappear and the stage moves with the screen) */
   const anchor = useMemo(() => ({
     current: {
       getBoundingClientRect: () => {
@@ -73,7 +75,7 @@ function Tour({ root, onClose }: { root: RefObject<HTMLElement | null>; onClose:
           scope;
         if (!element) return new DOMRect();
         const rect = element.getBoundingClientRect();
-        /* المسرح كبير: البطاقة تحت وسطه (داخله) لا تحت حدّه فتتدلّى على الشريط */
+        /* The stage is large: the card sits below its middle (inside it), not below its edge, so it does not hang over the bar */
         return step === "stage" ? new DOMRect(rect.x, rect.y + rect.height / 2, rect.width, 0) : rect;
       },
     },
@@ -96,7 +98,7 @@ function Tour({ root, onClose }: { root: RefObject<HTMLElement | null>; onClose:
           updatePositionStrategy="always"
           aria-labelledby={titleId}
           aria-describedby={bodyId}
-          /* الضغط خارجها لا يغلقها: الطالب يضغط «ابدأ» أو المسرح والجولة قائمة */
+          /* Pressing outside does not close it: the student presses "ابدأ" (Start) or the stage while the tour is open */
           onInteractOutside={(event) => event.preventDefault()}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
@@ -105,7 +107,7 @@ function Tour({ root, onClose }: { root: RefObject<HTMLElement | null>; onClose:
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            /* يعود التركيز لزرّ كان عليه؛ لا لحقل (تركيز صندوق «اسأل» نيّة تنادي المدرّس) */
+            /* Focus returns to a button that had it, never to a field (focusing the "اسأل" (Ask) box is an intent that calls the tutor) */
             const previous = before.current;
             if (previous instanceof HTMLButtonElement && previous.isConnected) previous.focus();
           }}
@@ -128,7 +130,7 @@ function Tour({ root, onClose }: { root: RefObject<HTMLElement | null>; onClose:
           </div>
           <div className="mt-3 flex items-center justify-between gap-3">
             <p className="text-sm text-ink-2">{t("progress", { number: number(index + 1), total: number(STEPS.length) })}</p>
-            {/* مقلوب لا كهرماني: الكهرماني الوحيد في الشاشة زرّ البدء (كما في تنبيه قلب الشاشة) */}
+            {/* Inverted, not amber: the only amber on the screen is the start button (as in the screen-flip notice) */}
             <button
               ref={next}
               type="button"

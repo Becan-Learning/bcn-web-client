@@ -8,25 +8,25 @@ import { elMessiri, ibmPlexSansArabic } from "./fonts";
 import LocaleNotFound from "./[locale]/not-found";
 import "@/styles/globals.css";
 
-/* الطلبات المستثناة من proxy قد تصل بلا لغة؛ تُعرض شاشة 404 بالعربية.
+/* Requests excluded from the proxy may arrive without a locale; the 404 screen is shown in Arabic.
 
-   ⚠️ **الخصائص الأربع على المزوّد (`messages` · `timeZone` · `now` ·
-   `formats`) ليست زينة.** Next يرسم عنصر الـ404 داخل شجرة كل صفحة،
-   والمزوّد مكوّن خادم يقرأ ما لم يُمرَّر له من إعداد الطلب
-   (`i18n/request.ts`)، وهذا يقرأ ترويسات الطلب — فتصير كل صفحة في
-   التطبيق ديناميكية (ƒ) ولو لم تقرأ هي شيئًا. تمريرها كلها يُبقي
-   الصفحات الثابتة ثابتة؛ ويحرسه `not-found.test.tsx`.
+   ⚠️ **The four properties on the provider (`messages` · `timeZone` · `now` ·
+   `formats`) are not decoration.** Next renders the 404 element inside every page's tree,
+   and the provider is a server component that reads whatever is not passed to it from the request config
+   (`i18n/request.ts`), which reads the request headers — so every page in the
+   app becomes dynamic (ƒ) even if it reads nothing itself. Passing them all keeps
+   the static pages static; and `not-found.test.tsx` guards it.
 
-   والقيم ثابتة لأن شاشة الـ404 لا تنسّق تاريخًا ولا زمنًا نسبيًّا:
-   `timeZone` هي منطقة الخادم التي يرثها مزوّد `[locale]/layout.tsx`
-   (UTC على Vercel)، و`now` قيمة جامدة لا لحظة البناء: لحظة مخبوزة في
-   صفحة ثابتة تبلى، وإن احتاجت الشاشة يومًا زمنًا نسبيًّا فمكانه
-   مكوّن عميل لا هذا المزوّد. */
+   The values are fixed because the 404 screen formats no date and no relative time:
+   `timeZone` is the server's zone that the `[locale]/layout.tsx` provider inherits
+   (UTC on Vercel), and `now` is a frozen value, not the build moment: a moment baked into
+   a static page goes stale, and if the screen ever needs a relative time its place is
+   a client component, not this provider. */
 const NOT_FOUND_TIME_ZONE = "UTC";
 const NOT_FOUND_NOW = new Date(0);
 const NOT_FOUND_FORMATS = {};
-/* ما تقرؤه مكوّنات العميل في عنصر الـ404 وحده (`ROOT_NOT_FOUND_NAMESPACES` في `i18n/segments.ts`، ويحسبه الاختبار من
-   الاستيرادات). وهو يُرسَل في حمولة كل صفحة، فكلّ بايت هنا يُدفع في كل مكان. */
+/* What the client components read in the 404 element alone (`ROOT_NOT_FOUND_NAMESPACES` in `i18n/segments.ts`, computed by the test from
+   the imports). It is shipped in every page's payload, so every byte here is paid everywhere. */
 const NOT_FOUND_MESSAGES = pickNamespaces(allMessages, ROOT_NOT_FOUND_NAMESPACES);
 
 export default function NotFound() {

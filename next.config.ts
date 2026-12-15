@@ -12,39 +12,39 @@ if (process.env.NODE_ENV === "production" && !backendUrl) {
   throw new Error("BACKEND_URL is required in production");
 }
 
-/* محتوى القاعدة (Bunny): المنطقة لا ترسل رأس CORS لملفات `.json`، فيجلبها المتصفح من أصل الصفحة
-   عبر `/cdn/*` (ملفات الجلسة وحدها؛ الصوت والصور مباشرةً). تحويل الجلب إلى الشبكة مباشرةً ضبطٌ فقط:
-   `CONTENT_CDN_DIRECT=1` حين ترسل CORS. الأصل من `CONTENT_CDN_URL` (مطلوب في الإنتاج). */
+/* Base content (Bunny): the zone does not send the CORS header for `.json` files, so the browser fetches them from the page origin
+   through `/cdn/*` (session files only; audio and images go directly). Switching the fetch to go straight to the network is a setting only:
+   `CONTENT_CDN_DIRECT=1` once the zone sends CORS. The origin comes from `CONTENT_CDN_URL` (required in production). */
 const contentCdn = contentCdnUrl();
 
-/* إصدار bcn-stage المضمَّن (من `package.json`): يسمّي مجلد خطوط المسرح، ويبلغه العميل (`NEXT_PUBLIC_STAGE_VERSION`) فيبني منه `STAGE_FONTS_URL` */
+/* The bundled bcn-stage version (from `package.json`): it names the stage fonts folder, and the client receives it (`NEXT_PUBLIC_STAGE_VERSION`) and builds `STAGE_FONTS_URL` from it */
 const stageVersion = stageVersionFrom(
   (JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as { dependencies: Record<string, string> }).dependencies["@becan/stage"],
 );
 
-/* ذاكرة المتصفح لملفات `public/`: Next يخدمها بـ`max-age=0` فيُسأل الخادم عن كلٍّ منها في كل زيارة.
-   - `/stage-fonts/<إصدار bcn-stage>/*`: **`immutable` لسنة**. الخطوط مقترنة بالمحرّك الذي يقيس نصّه بها، والمحرّك يُبنى باسم جديد مع كل نشر، فلو
-     بقيت أسماء الخطوط واحدة عبر الإصدارات لقرأ طالب عائد محرّكًا جديدًا مع خطوط قديمة من ذاكرته. المجلد باسم الإصدار (`scripts/update-stage.sh`
-     ينسخ إليه ويحذف مجلد ما قبله)، فالاسم يتغيّر مع المحتوى.
-   - `/brand/*` و`/board/*` و`/slides/*` شعار وسبّورة وصورة اللاندينج: أسماؤها بلا بصمة (يُستبدل الملف بالاسم نفسه) فلا `immutable`؛ لم تتغيّر منذ
-     أضيفت (الشعار والسبّورة منذ أول إيداع) وتغيّرها مظهر لا سلوك: أسبوع، ثم شهر يُجدَّد فيه في الخلفية.
-   **لكل ملف موجود قاعدته باسمه، لا للمجلد ولا للامتداد.** Next لا يشترط الرأس بحالة الاستجابة: قاعدة على مجلد كاملًا تُلصق رأس أسبوع على صفحة
-   404 HTML لـ`/brand` أو `/board/nope` أو `/en/board/x` فيحفظها وسيط أسبوعًا. بالأسماء الموجودة لا يحمل الرأسَ مسارٌ غير موجود ولا مجلد ولا مسار بادئة لغة.
-   تُقرأ الأسماء من القرص عند تقييم الإعدادات (البناء، وبدء `next start`)؛ ملف يُضاف بلا بناء جديد لا يرث رأسًا (لا يُخدم أصلًا قبل بناء).
-   لا شيء هنا للصفحات ولا لـ`/api` ولا لـ`/cdn` ولا لـ`/_next/static` (Next يجعله `immutable` بنفسه). */
+/* Browser cache for `public/` files: Next serves them with `max-age=0`, so the server is asked about each one on every visit.
+   - `/stage-fonts/<bcn-stage version>/*`: **`immutable` for a year**. The fonts are tied to the engine that measures its text with them, and the engine is built under a new name with every release, so if
+     the font names stayed the same across versions, a returning student would read a new engine with old fonts from their cache. The folder is named after the version (`scripts/update-stage.sh`
+     copies into it and deletes the previous version's folder), so the name changes with the content.
+   - `/brand/*`, `/board/*` and `/slides/*` (logo, board and landing image): their names carry no content hash (a file is replaced under the same name), so not `immutable`; they have not changed since
+     they were added (the logo and board since the first commit) and a change would be visual, not behavioural: one week, then a month during which they are refreshed in the background.
+   **Each existing file gets its own rule by name, not the folder and not the extension.** Next does not condition the header on the response status: a rule on a whole folder would attach a one-week header to the HTML
+   404 page for `/brand`, `/board/nope` or `/en/board/x`, and an intermediary would cache it for a week. With existing names only, no missing path, folder or language-prefixed path carries the header.
+   The names are read from disk when the config is evaluated (the build, and `next start` startup); a file added without a new build inherits no header (it is not served at all before a build).
+   Nothing here for pages, `/api`, `/cdn` or `/_next/static` (Next makes that `immutable` by itself). */
 const DAY = 86_400;
 const cacheControl = (maxAge: number, staleWhileRevalidate: number) => [
   { key: "Cache-Control", value: `public, max-age=${maxAge}, stale-while-revalidate=${staleWhileRevalidate}` },
 ];
 const immutableForAYear = [{ key: "Cache-Control", value: `public, max-age=${365 * DAY}, immutable` }];
-/** أسماء الملفات (لا المجلدات) في `public/<dir>`؛ تُرمى الأسماء التي فيها ما يعني شيئًا في صيغة المسارات (لن يُطابقها مسار حرفي) */
+/** Names of the files (not folders) in `public/<dir>`; names containing anything meaningful in path pattern syntax are dropped (a literal path would not match them) */
 const publicFiles = (dir: string) =>
   readdirSync(join(process.cwd(), "public", dir), { withFileTypes: true })
     .filter((entry) => entry.isFile() && /^[\w.-]+$/.test(entry.name))
     .map((entry) => entry.name);
 
 const nextConfig: NextConfig = {
-  /* يقرؤه العميل: `play-session.ts` يبني منه `STAGE_FONTS_URL` */
+  /* Read by the client: `play-session.ts` builds `STAGE_FONTS_URL` from it */
   env: { NEXT_PUBLIC_STAGE_VERSION: stageVersion },
   async headers() {
     return [

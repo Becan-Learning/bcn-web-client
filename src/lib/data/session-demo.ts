@@ -1,13 +1,13 @@
 import type { Localized } from "@/i18n/localized";
 
-/* محتوى الجلسة — منقول من docs/design-brief-session.md (الشاشة 7).
+/* Session content, ported from docs/design-brief-session.md (screen 7).
 
-   الأرقام لاتينية لا هندية: البريف يكتبها ١٢٣ لكن CLAUDE.md يمنع
-   الأرقام الهندية في الواجهة صراحةً، و design-reviewer يعدّها مخالفة.
-   الشكل محفوظ والمضمون واحد.
+   The numbers are Latin, not Eastern Arabic: the brief writes them as ١٢٣ but CLAUDE.md explicitly forbids
+   Eastern Arabic numerals in the UI, and design-reviewer counts them as a violation.
+   The form is preserved and the substance is the same.
 
-   هذا محتوى ACCT 101 · الفصل 3، وهو الفصل الوحيد الذي يسمّيه
-   البريف. يُستبدل هذا الملف بمصدر حقيقي حين يجهز خطّ المحتوى. */
+   This is the content of ACCT 101 · Chapter 3, the only Chapter the brief
+   names. This file is replaced by a real source when the content pipeline is ready. */
 
 export type Block =
   | { kind: "head"; text: Localized }
@@ -15,7 +15,7 @@ export type Block =
   | { kind: "example"; text: Localized }
   | { kind: "penalty"; text: Localized };
 
-/** السبورة — كل كتلة تظهر متزامنة مع نطقها. */
+/** The board: each block appears in sync with its narration. */
 export const BOARD: Block[] = [
   { kind: "head", text: { ar: "الأصل: مورد تسيطر عليه المنشأة", en: "An asset: a resource controlled by the entity" } },
   { kind: "item", n: 1, term: { ar: "مورد", en: "Resource" }, gloss: { ar: "شيء له قيمة", en: "Something of value" } },
@@ -34,8 +34,8 @@ export const BOARD: Block[] = [
   },
 ];
 
-/* كل موضوع يحمل عدد كتل السبورة المرتبطة به. الأصفار مواضيع لم
-   يجهز محتواها بعد، وتُعرض معطّلة بوسم صريح لا تُخفى ولا يُوعَد بها. */
+/* Each topic carries the number of board blocks linked to it. Zeros are topics whose content
+   is not ready yet; they are shown disabled with an explicit label, neither hidden nor promised. */
 export const TOPICS_META: { title: Localized; blocks: number }[] = [
   { title: { ar: "تعريف الأصل", en: "Defining an asset" }, blocks: 2 },
   { title: { ar: "الفرق بين السيطرة والملكية", en: "Control versus ownership" }, blocks: 4 },
@@ -51,5 +51,5 @@ export const TOPICS_META: { title: Localized; blocks: number }[] = [
   { title: { ar: "أخطاء الاختبار الشائعة", en: "Common exam mistakes" }, blocks: 0 },
 ];
 
-/** السلايد المطابق لكل موضوع — تزامن حقيقي لا رقم ثابت. */
+/** The slide matching each topic: real sync, not a fixed number. */
 export const SLIDE_OF_TOPIC = [7, 8, 6, 6, 6, 5, 5, 5, 5, 9, 9, 9];

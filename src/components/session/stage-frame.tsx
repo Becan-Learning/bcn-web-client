@@ -5,33 +5,33 @@ import type { Lang } from "@becan/player";
 import type { ProgressFeed } from "@/lib/session/screen-snapshot";
 import { directionOf } from "@/i18n/direction";
 
-/* المسرح وما حوله في كل ترتيبات الشاشة: الإطار، والنصّ المنطوق، وعنوان الموضوع، وخطّ التقدّم. مقاساتها ومواضعها من الترتيب
+/* The stage and what surrounds it in all the screen arrangements: the frame, the spoken text, the topic title, and the progress line. Their sizes and positions come from the arrangement
    (`session-layout.tsx`). */
 
-/** المسرح الحيّ: عنصر svg واحد للحصة كلها يرسم فيه المحرّك، ومعالجات النقر والمؤشّر عليه. */
+/** The live stage: one svg element for the whole lesson in which the engine draws, with the tap and pointer handlers on it. */
 export type StageHandle = {
   svg: SVGSVGElement;
   handlers: Pick<React.ComponentProps<"div">, "onPointerMove" | "onPointerLeave" | "onClick">;
 };
 
-/** ينشئ عنصر المسرح خارج React: المحرّك يرتبط به مرة واحدة، والترتيبات تنقله إلى إطارها (`StageFrame`) بلا إعادة إنشاء للجلسة. */
+/** Creates the stage element outside React: the engine binds to it once, and the arrangements move it into their frame (`StageFrame`) without recreating the session. */
 export function createStageSvg(): SVGSVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  /* للنقر بالمؤشر وحده؛ مكافئه لقارئ الشاشة ولوحة المفاتيح أزرار الاختيار في الشريط، والنصّ المنطوق تحته */
+  /* For pointer taps only; the screen-reader and keyboard equivalent is the choice buttons in the bar, and the spoken text below it */
   svg.setAttribute("aria-hidden", "true");
   svg.dataset.tour = "stage";
   return svg;
 }
 
 /**
- * إطار المسرح: يضمّ عنصر المسرح الحيّ (`StageHandle.svg`) ما دام مركَّبًا. الإطار نفسه في المكان نفسه من الشجرة في كل ترتيب
- * (`SessionLayout`)، فتبدّل الترتيب (قلب الجوال، السبورة بملء الشاشة، عبور 64rem) لا يركّب إطارًا جديدًا؛ وإن رُكّب (أول الحصة،
- * أو إطار آخر يومًا) انتقل إليه العنصر نفسه في الإيداع ذاته قبل الرسم، فلا تُعاد التحية ولا يُفقد ما رُسم.
+ * The stage frame: holds the live stage element (`StageHandle.svg`) while mounted. The frame is the same one in the same place in the tree in every arrangement
+ * (`SessionLayout`), so changing the arrangement (flipping the phone, the full-screen board, crossing 64rem) does not mount a new frame; and if one is mounted (the start of the lesson,
+ * or another frame some day) the same element moves into it in the same commit before painting, so the greeting is not replayed and what was drawn is not lost.
  *
- * الحجم على الإطار لا على الـsvg: المحرّك يكتب `class="bcn-stage"` عليه فيمحو أي صنف. الـsvg يُنسَّق بمحدّدات الأبناء وخلفيته لون
- * المسرح `--c-bg` الذي يضبطه المحرّك عليه، فيملأ الإطار كله خلف الرسم المتوسّط (`xMidYMid meet`). النقر يُحسب بإحداثيات الشاشة،
- * و`tapAt`/`handleTap` يعرفان أين يقع الرسم داخل الإطار. `children` فوق المسرح (زرّ ملء الشاشة) خارج منطقة النقر. الإطار مرساة خطوة
- * «اضغط على السبورة» في جولة أول حصة (`data-tour`).
+ * The size is on the frame, not on the svg: the engine writes `class="bcn-stage"` on it, which wipes any class. The svg is styled with child selectors and its background is the
+ * stage color `--c-bg`, which the engine sets on it, so it fills the whole frame behind the centered drawing (`xMidYMid meet`). The tap is computed in screen coordinates,
+ * and `tapAt`/`handleTap` know where the drawing sits inside the frame. `children` sit above the stage (the full-screen button) outside the tap area. The frame is the anchor of the
+ * «اضغط على السبورة» (Tap the board) step in the first-lesson tour (`data-tour`).
  */
 export function StageFrame({ stage, className, children }: { stage: StageHandle; className: string; children?: ReactNode }) {
   const host = useRef<HTMLDivElement>(null);
@@ -55,8 +55,8 @@ export function StageFrame({ stage, className, children }: { stage: StageHandle;
   );
 }
 
-/** النصّ المنطوق تحت المسرح: لا سطر قبل نطقه (النمط ٢). سطران محجوزان (ارتفاعه من الترتيب) وجملة أطول تُمرَّر داخل مكانها، فلا
-    يقفز شيء حين تأتي أو تزول. */
+/** The spoken text below the stage: no line before it is spoken (pattern 2). Two lines are reserved (its height comes from the arrangement) and a longer sentence scrolls inside its place, so
+    nothing jumps when it arrives or leaves. */
 export function Caption({ text, lang, className, inert }: { text: string; lang: Lang; className: string; inert: boolean }) {
   return (
     <p lang={lang} dir={directionOf(lang)} inert={inert} className={`shrink-0 overflow-y-auto text-center leading-[1.75] text-ink-2 ${className}`}>
@@ -65,8 +65,8 @@ export function Caption({ text, lang, className, inert }: { text: string; lang: 
   );
 }
 
-/** موضع الطالب وعنوان الموضوع: `h1` الشاشة الوحيد. العنوان محتوى بلغة الشرح، والسطر فوقه بلغة الواجهة. مقاسه من الترتيب: كبير فوق
-    المسرح (`wide`)، ومتوسّط في الشريط العلوي (`compact`)، وصغير بجانب السبورة بملء الشاشة (`board`). */
+/** The student's position and the topic title: the screen's only `h1`. The title is content in the explanation language, and the line above it is in the UI language. Its size comes from the arrangement: large above
+    the stage (`wide`), medium in the top bar (`compact`), and small beside the full-screen board (`board`). */
 export function StageHeading({ kicker, title, lang }: { kicker: string; title: string; lang: Lang }) {
   return (
     <div className="min-w-0 flex-1">
@@ -83,8 +83,8 @@ export function StageHeading({ kicker, title, lang }: { kicker: string; title: s
   );
 }
 
-/** أين بلغ المقطع الجاري: خطّ رفيع على حافة الشريط العليا (زينة؛ الحالة تُقال نصًّا بجانبه). يُكتب مع كل إطار على العنصر نفسه
-    (`scaleX`، بلا تخطيط) لا بحالة React، فلا تُعاد الشاشة كل إطار. */
+/** Where the current clip has reached: a thin line on the bar's top edge (decoration; the state is also said in text beside it). It is written on the element itself every frame
+    (`scaleX`, no layout) rather than through React state, so the screen is not re-rendered every frame. */
 export function ProgressLine({ feed }: { feed: ProgressFeed }) {
   const line = useRef<HTMLSpanElement>(null);
   useEffect(() => {

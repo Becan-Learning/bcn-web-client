@@ -6,8 +6,8 @@ import { loadRoomContract, type RoomContract } from "./room-contract";
 import { createTutorLink, type TutorLink } from "./tutor-link";
 import type { RoomEvents, TutorRoom } from "./tutor-room";
 
-/* سقف الإجابات الحيّة (W8) على النواة الحقيقية: العدّ من افتتاح الحصة ومن كل `answer_started`، والسقف بالعدّ وبالرفض،
-   وما بعد السقف: لا نقاش جديد ولا سؤال، و«كمّل» تعمل. الغرفة وحدها مزيّفة. */
+/* The live-answer cap (W8) on the real core: the count from the session's opening and from every `answer_started`, the cap by count and by rejection,
+   and what follows the cap: no new discussion and no question, and «كمّل» (Continue) works. The room alone is fake. */
 
 describe("the Live answer cap, on the real core", () => {
   let contract: RoomContract;
@@ -47,7 +47,7 @@ describe("the Live answer cap, on the real core", () => {
   }
 
   const left = () => rig.session.snapshot().liveAnswersLeft;
-  /** يسأل ويصل الردّ؛ يعيد رقم السؤال */
+  /** Asks and the reply arrives; returns the question number */
   async function ask(text = "سؤال") {
     expect(flow!.send(text)).toBe(true);
     await vi.waitFor(() => expect(link.state().state).toBe("ready"));

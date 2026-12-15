@@ -15,17 +15,17 @@ import {
 import { ContactForm } from "./contact-form";
 import { HOURS, WHATSAPP_SHOWN, whatsappHref } from "@/lib/data/support";
 
-/* H2 — تواصل معنا.
+/* H2 — contact us.
 
-   **واتساب أولًا كزرّ أساسي**، والنموذج بديل احتياطي — لا العكس:
-   الطالب السعودي يراسل على واتساب، وإجباره على نموذج بريد يعني
-   ألّا يراسل.
+   **WhatsApp first as the primary button**, with the form as a fallback —
+   not the other way around: the Saudi student messages on WhatsApp, and
+   forcing them into an email form means they will not message at all.
 
-   **أوقات الرد مذكورة صراحة** ولا وعد بـ«24/7»: الوعد الذي لا نفي
-   به يكلّف ثقةً أكثر مما يكسبه الوعد نفسه.
+   **Reply hours are stated explicitly** and there is no «24/7» promise: a
+   promise that is not kept costs more trust than the promise itself gains.
 
-   الرقم وأوقات الرد في `./support` — مصدر واحد يشاركه زرّ واتساب
-   الطافي في كل صفحة. */
+   The number and the reply hours live in `./support` — one source shared
+   with the floating WhatsApp button on every page. */
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/contact">): Promise<Metadata> {
   const { locale } = await params;
@@ -51,7 +51,7 @@ export default async function ContactPage(props: PageProps<"/[locale]/contact">)
           <p className="mt-3 leading-base text-ink-2">
             {t("intro")}</p>
 
-          {/* الفعل الأول — الكهرماني الوحيد في الشاشة */}
+          {/* The first action — the only amber on the screen */}
           <PrimaryButton
             href={whatsappHref(t("whatsappContext"))}
             className="mt-7 w-full sm:w-fit"
@@ -62,7 +62,7 @@ export default async function ContactPage(props: PageProps<"/[locale]/contact">)
             <span dir="ltr">{WHATSAPP_SHOWN}</span>
           </p>
 
-          {/* أوقات الرد — صريحة لا وعدًا عامًّا */}
+          {/* Reply hours — explicit, not a general promise */}
           <dl className="mt-8 flex flex-col gap-3">
             {HOURS.map((h) => (
               <div

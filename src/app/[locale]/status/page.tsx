@@ -13,21 +13,23 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/status">
   return { title: t("metadataTitle") };
 }
 
-/* H3 — حالة النظام.
+/* H3 — system status.
 
-   منتج صوتي حيّ يعطب، وصفحة الحالة تمنع فيضان الدعم وقت العطل — وهي
-   أرخص ما في القائمة بناءً.
+   A live voice product breaks, and the status page prevents a flood of
+   support requests during an outage — and it is the cheapest item on the
+   list to build.
 
-   **ثلاث حالات لا أكثر**: يعمل · متأثر جزئيًا · متوقف. والتدرّج
-   الأدقّ يوهم بدقّة لا نملكها.
+   **Three states, no more**: working · partially affected · down. A finer
+   gradation would imply a precision we do not have.
 
-   **الأخضر هنا في دوره**: `--live` معناه «يحدث الآن»، وهذا بالضبط ما
-   تقوله الحالة الخضراء. والمتأثر جزئيًا كهرماني — إلحاح هادئ. أما
-   المتوقّف فـ`--error`: عطل، وهي الحالة الوحيدة التي تستحقّ الأحمر
-   في المنتج كله.
+   **Green is in its role here**: `--live` means «يحدث الآن» ("happening
+   now"), and that is exactly what the green state says. Partially
+   affected is amber — a calm urgency. Down is `--error`: an outage, and it
+   is the only state in the whole product that deserves red.
 
-   الحالة واللقطات ثابتة هنا؛ في الإنتاج تأتي من المراقبة. والتواريخ
-   مخزَّنة لا محسوبة من `new Date()` — الحساب وقت الرسم يكسر الترطيب. */
+   The state and the snapshots are fixed here; in production they come from
+   monitoring. And the dates are stored, not computed from `new Date()` —
+   computing them at render time breaks hydration. */
 
 type Level = "ok" | "partial" | "down";
 
@@ -37,7 +39,7 @@ const LEVELS: Record<Level, { dot: string }> = {
   down: { dot: "bg-error" },
 };
 
-/* أجزاء الخدمة — المعرّف ثابت والاسم من رسائل الواجهة. */
+/* The service parts — the identifier is fixed and the name comes from the interface messages. */
 const PARTS = [
   { id: "voice", level: "ok" },
   { id: "board", level: "ok" },
@@ -47,7 +49,7 @@ const PARTS = [
 
 const OVERALL: Level = "ok";
 
-/* سجل الأعطال — تفاصيله من الرسائل، ومدته رقم لا نصّ. */
+/* The outage log — its details come from the messages, and its duration is a number, not text. */
 const HISTORY = [
   { id: "voice", minutes: 47 },
   { id: "slides", minutes: 26 },
@@ -73,7 +75,7 @@ export default async function StatusPage(props: PageProps<"/[locale]/status">) {
             {t("title")}
           </h1>
 
-          {/* الحالة العامة — رقم واحد بارز بلغة هذه الشاشة */}
+          {/* The overall state — one prominent number, in this screen's language */}
           <div className="mt-6 rounded-xl border border-line bg-surface p-5 md:p-6">
             <p className="flex items-center gap-3">
               <span
@@ -90,7 +92,7 @@ export default async function StatusPage(props: PageProps<"/[locale]/status">) {
             </p>
           </div>
 
-          {/* أجزاء الخدمة */}
+          {/* The service parts */}
           <h2 className="mt-10 text-xl font-bold text-ink md:text-2xl">
             {t("partsTitle")}
           </h2>
@@ -105,7 +107,7 @@ export default async function StatusPage(props: PageProps<"/[locale]/status">) {
                 >
                   <span className="font-semibold text-ink">{t(`parts.${p.id}`)}</span>
 
-                  {/* الحالة نصّ ولون لا لونًا وحده */}
+                  {/* The state is text and color, not color alone */}
                   <span className="flex items-center gap-2 text-sm text-ink-2">
                     <span
                       aria-hidden="true"
@@ -118,7 +120,7 @@ export default async function StatusPage(props: PageProps<"/[locale]/status">) {
             })}
           </ul>
 
-          {/* سجل الأعطال */}
+          {/* The outage log */}
           <h2 className="mt-10 text-xl font-bold text-ink md:text-2xl">
             {t("historyTitle")}
           </h2>

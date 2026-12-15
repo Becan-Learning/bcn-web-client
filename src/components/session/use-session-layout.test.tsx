@@ -6,11 +6,11 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useArrangement } from "./use-session-layout";
 
-/* ترتيب الشاشة (`compact` · `wide` · `board`) من مقاسها وحده، واستعلاماه نفساهما متغيّرا CSS `wide:` و`compact:`. */
+/* The screen arrangement (`compact` · `wide` · `board`) from its size alone, and its two queries are the same two CSS variables `wide:` and `compact:`. */
 
 type Query = { text: string; matches: boolean; listeners: Set<() => void> };
 
-/** `matchMedia` يسجّل ما سُئل عنه وما اشتُرك فيه، ويُحكم الاختبار بجوابه */
+/** `matchMedia` records what it was asked and what was subscribed to, and the test controls its answer */
 function stubMatchMedia(answer: (query: string) => boolean) {
   const queries = new Map<string, Query>();
   const added: [string, () => void][] = [];
@@ -30,7 +30,7 @@ function stubMatchMedia(answer: (query: string) => boolean) {
     queries,
     added,
     removed,
-    /** الجواب الجديد، ثم يُخبَر كل مشترك كما يفعل المتصفح */
+    /** The new answer, then every subscriber is notified as the browser does */
     change: (next: (query: string) => boolean) => {
       current = next;
       act(() => { for (const query of queries.values()) for (const listener of [...query.listeners]) listener(); });
@@ -109,13 +109,13 @@ describe("useArrangement", () => {
   });
 });
 
-/* ———— المطابقة مع CSS ————
-   الشاشة تُرسم على الخادم قبل «افتح الحصة» بمتغيّرَي CSS `wide:` و`compact:`، وبعدها `useArrangement` يقرّر في JS؛ فلو اختلف حدّاهما
-   لرأى الطالب شكلًا ثم تبدّل بوميض. يُقرأ الملف نصًّا ويُقارَن الشرطان بتقييمهما على مقاسات حول الحدّ. */
+/* ———— Matching the CSS ————
+   The screen is drawn on the server before «افتح الحصة» (Open the lesson) with the two CSS variables `wide:` and `compact:`, and afterwards `useArrangement` decides in JS; if their two limits differed
+   the student would see one shape and then it would switch with a flash. The file is read as text and the two conditions are compared by evaluating them at sizes around the limit. */
 
 const css = readFileSync(join(process.cwd(), "src/styles/globals.css"), "utf8");
 
-/** شرط الوسائط داخل `@custom-variant <name> { @media <condition> { … */
+/** The media condition inside `@custom-variant <name> { @media <condition> { … */
 function variantCondition(name: string): string {
   const match = css.match(new RegExp(`@custom-variant\\s+${name}\\s*\\{\\s*@media\\s+([^{]+)\\{`));
   if (!match) throw new Error(`No @custom-variant ${name} with an @media condition in globals.css`);
@@ -124,7 +124,7 @@ function variantCondition(name: string): string {
 
 type Viewport = { widthRem: number; heightRem: number; orientation: "landscape" | "portrait" };
 
-/** يقيّم ما يكفي من صيغة الوسائط: قائمة بفواصل (أو)، و`and`، ومعالم `width` بالمدى و`height` و`orientation` */
+/** Evaluates enough of the media syntax: a comma-separated list (or), `and`, and the `width` features by range and `height` and `orientation` */
 function evaluate(condition: string, viewport: Viewport): boolean {
   return condition.split(",").some((list) =>
     list.split(/\band\b/).every((part) => {
@@ -147,7 +147,7 @@ describe("the arrangement's breakpoints agree with the CSS variants", () => {
     heights.flatMap((heightRem) => (["landscape", "portrait"] as const).map((orientation) => ({ widthRem, heightRem, orientation }))),
   );
 
-  /** ما يسأل عنه الخطّاف بالفعل، مفصولًا: استعلام العريض (يخصّه CSS) واستعلام الجوال المقلوب (لا يخصّه: `board` سمة) */
+  /** What the hook actually asks, separated: the wide query (CSS cares about it) and the flipped-phone query (it does not: `board` is an attribute) */
   function hookQueries() {
     const media = stubMatchMedia(() => false);
     renderHook(() => useArrangement()).unmount();
@@ -183,7 +183,7 @@ describe("the arrangement's breakpoints agree with the CSS variants", () => {
   });
 
   it("limits the phone query to short landscape screens, so a laptop is never taken for a phone", () => {
-    /* الجوال المقلوب قصير (دون 30rem) ودون 70rem؛ والعريض من 64rem: يتقاطعان بين 64 و70 عند ارتفاع قصير، وهناك ترجّح السبورة */
+    /* A flipped phone is short (under 30rem) and under 70rem; and wide is from 64rem: they intersect between 64 and 70 at a short height, and there the board wins */
     const { phone } = hookQueries();
     const laptop: Viewport = { widthRem: 80, heightRem: 50, orientation: "landscape" };
     expect(evaluate(phone, laptop)).toBe(false);

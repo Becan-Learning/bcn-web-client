@@ -17,15 +17,17 @@ export async function generateMetadata(
   return { title: t("metadataTitle"), description: t("metadataDescription") };
 }
 
-/* L2 — سياسة الخصوصية.
+/* L2 — privacy policy.
 
-   **تغطية الصوت شرط لا تفصيل**: بيكان منتج صوتي، وسياسة خصوصية لا
-   تقول ماذا يحصل لصوت الطالب — هل يُحفظ، وكم، ومن يسمعه — سياسة
-   ناقصة. لهذا الصوت قسم مستقلّ قبل بقية البيانات لا بندًا داخلها.
+   **Voice coverage is a condition, not a detail**: Becan is a voice
+   product, and a privacy policy that does not say what happens to the
+   student's voice — whether it is stored, for how long, and who hears it —
+   is an incomplete policy. That is why the voice has its own section
+   before the rest of the data, not an item inside it.
 
-   ⚠️ نظام حماية البيانات الشخصية السعودي (PDPL) يمنح المستخدم حقوقًا
-   محدّدة — الصياغة النهائية تحتاج المستشار القانوني، ومدد الحفظ
-   المذكورة هنا تحتاج تثبيتها مع الفريق التقني. */
+   ⚠️ The Saudi Personal Data Protection Law (PDPL) gives the user specific
+   rights — the final wording needs the legal advisor, and the retention
+   periods stated here need to be fixed with the technical team. */
 
 export default async function PrivacyPage(props: PageProps<"/[locale]/privacy">) {
   const { locale } = await props.params;

@@ -7,15 +7,15 @@ import type { ExplainTarget, SlideMark, SlideStrip } from "@/lib/session/slides"
 import { Thumb } from "./slide-thumb";
 import { useSize, type ObserveItem } from "./slides-observers";
 
-/* ما حول مصغّرات `strip` في ارتفاع البطاقة: حشوها (8 + 10)، وسطر رأسها (44) وفجوته (6)، وسطر تحت المصغّر (44) وفجوته (4) */
+/* What surrounds the `strip` thumbnails in the card's height: its padding (8 + 10), its header line (44) and gap (6), and the line below the thumbnail (44) and its gap (4) */
 const STRIP_CHROME = 116;
-/* مصغّر أصغر من هذا لا يُقرأ منه شيء: البطاقة رأسها وحده (والتكبير فيه) */
+/* Nothing can be read from a thumbnail smaller than this: the card is its header alone (with enlarging in it) */
 const STRIP_MIN_THUMB = 72;
 
-/** `strip` (`compact`): بطاقة برأسها («الآن · السلايد 12»، وموضعه بين سلايدات الموضوع، والتكبير)، وتحته شريط أفقي يلتقط كل مصغّر:
-    السلايد المعروض أولًا بإطار أخضر حين يشرحه المعلّم، ثم سلايدات الموضوع (أو التالية) وكلٌّ منها بـ«اشرح السلايد». المصغّر بأكبر
-    ما يتّسع له الارتفاع المتاح (يُقاس) ولا يزيد على نحو نصف العرض، فيطلّ ما بعده. النقر على مصغّر يكبّره (لا يُقرأ صغيرًا على
-    الهاتف)، وإغلاق التكبير يتركه المعروض. */
+/** `strip` (`compact`): a card with its header («الآن · السلايد 12» (Now · Slide 12), its position among the topic's slides, and enlarging), and below it a horizontal strip that captures each thumbnail:
+    the displayed slide first with a green frame when the tutor is explaining it, then the topic's slides (or the following ones), each with "اشرح السلايد" (Explain the slide). The thumbnail is as large
+    as the available height allows (measured) and no more than about half the width, so the next one peeks out. Tapping a thumbnail enlarges it (it cannot be read small on
+    a phone), and closing the enlarged view leaves it as the displayed one. */
 export function StripSlides({
   page,
   mark,
@@ -45,7 +45,7 @@ export function StripSlides({
   const format = useFormatter();
   const number = (value: number) => format.number(value, { numberingSystem: "latn" });
   const [boxRef, box] = useSize();
-  /* عرض البطاقة ناقص حشوها (2 × 14) */
+  /* The card's width minus its padding (2 × 14) */
   const fit = Math.floor(Math.min((box.width - 28) * 0.56, (box.height - STRIP_CHROME) * ratio));
   const thumb = fit >= STRIP_MIN_THUMB ? fit : 0;
   const pages = [page, ...strip];
@@ -81,7 +81,7 @@ export function StripSlides({
         >
           {pages.map((p, i) => {
             const first = i === 0;
-            /* «اشرح السلايد» على كل مصغّر غير المعروض، وعلى المعروض حين اختاره الطالب (ليس ما يشرحه المعلّم) */
+            /* "اشرح السلايد" (Explain the slide) on every thumbnail other than the displayed one, and on the displayed one when the student chose it (not what the tutor is explaining) */
             const explainTo = first && mark !== "picked" ? null : targetFor(p);
             const frame = first ? (now ? "border-2 border-live" : "border-2 border-ink-2") : "border border-line";
             return (

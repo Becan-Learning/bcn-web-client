@@ -2,9 +2,9 @@ export const TOTP_LENGTH = 6;
 
 export type SignInOutcome = "twoFactor" | "signedIn" | "unknown";
 
-/* ماذا أعاد `signIn.email` بلا خطأ؟ الخادم يرد 200 في حالتين مختلفتين:
-   حساب بتحقق بخطوتين (`twoFactorRedirect` وكوكي مؤقت بلا جلسة)، أو دخول كامل (مستخدم/رمز).
-   أي شكل آخر لا نعامله نجاحًا كي لا نرتدّ إلى الصفحة بصمت. */
+/* What did `signIn.email` return without an error? The server answers 200 in two different cases:
+   an account with two-step verification (`twoFactorRedirect` and a temporary cookie with no session), or a full sign-in (user/token).
+   We do not treat any other shape as success, so we do not silently bounce back to the page. */
 export function signInOutcome(data: unknown): SignInOutcome {
   if (typeof data !== "object" || data === null) return "unknown";
   const body = data as Record<string, unknown>;
@@ -16,7 +16,7 @@ export function signInOutcome(data: unknown): SignInOutcome {
   return hasUser || hasToken ? "signedIn" : "unknown";
 }
 
-/* الأرقام الهندية (٠-٩) والفارسية (۰-۹) تتحوّل إلى ASCII؛ وما عداها غير الأرقام يُحذف. */
+/* Eastern Arabic (٠-٩) and Persian (۰-۹) digits are converted to ASCII; anything else that is not a digit is dropped. */
 export function normalizeTotpCode(raw: string): string {
   return raw
     .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))

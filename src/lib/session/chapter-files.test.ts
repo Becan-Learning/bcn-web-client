@@ -7,7 +7,7 @@ import { StepTimeoutError, TIMEOUTS_MS } from "./timeouts";
 const origins = { json: "/cdn", media: "https://cdn.example.com" };
 const FONTS = "/stage-fonts/";
 
-/** مصدر يتحكّم فيه الاختبار: كل وعد يُحَلّ أو يُرفض يدويًا */
+/** A source the test controls: each promise is resolved or rejected by hand */
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: unknown) => void;
@@ -330,7 +330,7 @@ describe("needsPageReload", () => {
   });
 });
 
-/* `loadChapter` الحقيقية ومحمِّل التطبيق وجلب يحترم إشارة الإلغاء: المهلة تأتي من إشارة كل جلب لا من محاكاة التحميل */
+/* The real `loadChapter`, the app loader and a fetch that honours the abort signal: the timeout comes from each fetch's signal, not from mocking the load */
 describe("a chapter.json that stalls in the warm", () => {
   const chapterJson = { format: 3, course_id: "calc", chapter_id: "ch_3", lessons: [] };
   type Call = { signal: AbortSignal; respond: () => void };

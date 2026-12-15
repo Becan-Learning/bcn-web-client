@@ -1,33 +1,33 @@
-/* غرفة المدرّس: الدرزة بين رابط المدرّس (`tutor-link.ts`) وLiveKit. الرابط لا يعرف `livekit-client`؛ يأخذ
-   `RoomConnector` ويتعامل مع `TutorRoom` فقط، فتُختبر دورة الحياة كلها بغرفة مزيّفة. المحوّل الحقيقي هنا،
-   و`livekit-client` يُحمَّل عند أول نداء (لا مع الصفحة).
+/* The tutor room: the seam between the tutor link (`tutor-link.ts`) and LiveKit. The link does not know `livekit-client`; it takes a
+   `RoomConnector` and deals only with `TutorRoom`, so the whole lifecycle is tested with a fake room. The real adapter is here,
+   and `livekit-client` is loaded on the first call (not with the page).
 
-   العقد (architecture §6.3): غرفة واحدة `ss_<sessionId>`؛ رسائل نصية JSON على ثلاثة مواضيع: `ask` (من الجهاز)،
-   `tutor` (من الوكيل)، و`stage` في الاتجاهين (عمليات الإجابة الحيّة من الوكيل، وتقرير التخطيط من الجهاز).
-   صوت الوكيل مسار صوت واحد. ومايك الطالب مسار صوت واحد ينشره الجهاز مكتومًا ويفتحه بين `open` و`send` أو `cancel` فقط
-   (W6، web ADR 0003). */
+   The contract (architecture §6.3): one room `ss_<sessionId>`; JSON text messages on three topics: `ask` (from the device),
+   `tutor` (from the agent), and `stage` in both directions (live-answer operations from the agent, and the layout report from the device).
+   The agent's voice is one audio track. The student's mic is one audio track that the device publishes muted and opens only between `open` and `send` or `cancel`
+   (W6, web ADR 0003). */
 
 import { SILENT_WAV } from "@/components/session/silent-wav";
 import { createOrderedDelivery } from "./ordered-delivery";
 
-/** المواضيع التي ينشر عليها الجهاز. */
+/** The topics the device publishes on. */
 export type PublishTopic = "ask" | "stage";
 
-/** ما تُبلغ به الغرفةُ الرابطَ. `raw` ما فُكّ من JSON وقبل التحقق من العقد. */
+/** What the room reports to the link. `raw` is what was decoded from JSON, before the contract check. */
 export type RoomEvents = {
   onTutor(raw: unknown): void;
   onStage(raw: unknown): void;
   onAgentJoined(): void;
   onAgentLeft(): void;
-  /** انقطاع الاتصال بالغرفة (لا يُستدعى بعد `disconnect()` من الجهاز نفسه). */
+  /** The connection to the room dropped (not called after the device's own `disconnect()`). */
   onDisconnected(): void;
-  /** سياسة التشغيل التلقائي تحجب (أو لم تعد تحجب) صوت الوكيل */
+  /** The autoplay policy blocks (or no longer blocks) the agent's voice */
   onAudioBlocked(blocked: boolean): void;
 };
 
 /**
- * عنصر صوت الوكيل، يُنشأ ويُفتح **داخل ضغطة الطالب** قبل أي انتظار (سفاري يشترط ذلك): مقطع صامت قصير يُبقيه
- * مفتوحًا، ثم يُلحَق به مسار الوكيل حين يصل. يعيش ما دام الرابط ولا يتبع غرفة بعينها.
+ * The agent's audio element, created and opened **inside the student's press** before any waiting (Safari requires this): a short silent clip keeps it
+ * open, then the agent's track is attached to it when it arrives. It lives as long as the link and does not follow a particular room.
  */
 export function createAgentAudio(): HTMLAudioElement {
   const element = new Audio();
@@ -38,7 +38,7 @@ export function createAgentAudio(): HTMLAudioElement {
   return element;
 }
 
-/** لماذا لم يُفتح المايك: الإذن مرفوض، لا جهاز (أو لا `getUserMedia` في سياق غير آمن)، أو المايك مشغول أو تعذّر فتحه. */
+/** Why the mic was not opened: permission denied, no device (or no `getUserMedia` in an insecure context), or the mic is busy or could not be opened. */
 export type MicFailure = "denied" | "no-device" | "busy";
 
 export class MicError extends Error {
@@ -47,33 +47,33 @@ export class MicError extends Error {
   }
 }
 
-/** مسار المايك كما يراه الرابط. `setLive(false)` يكتمه (لا صوت يخرج)، و`stop()` ينهي الالتقاط فيطفأ مؤشّر المتصفح. */
+/** The mic track as the link sees it. `setLive(false)` mutes it (no sound goes out), and `stop()` ends the capture so the browser's indicator goes off. */
 export interface MicTrack {
   setLive(live: boolean): Promise<void>;
   stop(): void;
 }
 
-/** يلتقط المايك؛ يُنادى **متزامنًا داخل ضغطة الطالب** (سفاري) ويرفض بـ`MicError`. */
+/** Captures the mic; called **synchronously inside the student's press** (Safari) and rejects with `MicError`. */
 export type MicSource = () => Promise<MicTrack>;
 
 export interface TutorRoom {
-  /** هل الوكيل في الغرفة الآن؟ */
+  /** Is the agent in the room now? */
   readonly agentPresent: boolean;
-  /** يرسل رسالة نصية (JSON) على الموضوع. */
+  /** Sends a text message (JSON) on the topic. */
   publish(topic: PublishTopic, json: string): Promise<void>;
-  /** يفتح الصوت إن حجبته سياسة التشغيل التلقائي: يُنادى من ضغطة الطالب مباشرةً (تركيز الصندوق، الإرسال، زرّ «اضغط لتسمع»). */
+  /** Opens the audio if the autoplay policy blocked it: called directly from a student's press (focusing the box, sending, the «اضغط لتسمع» (Press to listen) button). */
   unlockAudio(): void;
-  /** ينشر مسار المايك (مكتومًا) في الغرفة، ويعود حين يصير العامل مشتركًا فيه أو بعد مهلة قصيرة. */
+  /** Publishes the mic track (muted) in the room, and returns when the worker has subscribed to it or after a short timeout. */
   publishMic(mic: MicTrack): Promise<void>;
-  /** يسحب المسار من الغرفة؛ آمن إن لم يُنشر أو سُحب قبلًا. */
+  /** Withdraws the track from the room; safe if it was not published or was withdrawn before. */
   unpublishMic(mic: MicTrack): Promise<void>;
-  /** يكتم صوت الوكيل أو يعيده (بعد «كمّل» يُكتم ما بقي من إجابة قيد النطق). */
+  /** Mutes the agent's voice or restores it (after «كمّل» (Continue) what remains of an answer being spoken is muted). */
   setSilenced(silenced: boolean): void;
   disconnect(): void;
 }
 
 export type RoomConnector = (
-  join: { serverUrl: string; token: string; /** عنصر صوت الوكيل المفتوح في الضغطة، إن أُعدّ */ audio?: HTMLMediaElement },
+  join: { serverUrl: string; token: string; /** The agent's audio element opened in the press, if one was prepared */ audio?: HTMLMediaElement },
   events: RoomEvents,
 ) => Promise<TutorRoom>;
 
@@ -86,10 +86,10 @@ const parse = (text: string): unknown => {
 };
 
 const MIC_CONSTRAINTS: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
-/** أطول انتظار لاشتراك العامل في المسار المنشور: لو بدأ الكلام قبله ضاع أوله */
+/** The longest wait for the worker to subscribe to the published track: if it starts speaking before then, its beginning is lost */
 const MIC_SUBSCRIBE_GRACE_MS = 1500;
 
-/** خطأ `getUserMedia` إلى سبب يفهمه الطالب */
+/** A `getUserMedia` error to a reason the student understands */
 export function micFailureOf(error: unknown): MicFailure {
   const name = error instanceof Error ? error.name : "";
   if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") return "denied";
@@ -100,8 +100,8 @@ export function micFailureOf(error: unknown): MicFailure {
 type LivekitMic = MicTrack & { native: import("livekit-client").LocalAudioTrack };
 
 /**
- * يلتقط المايك بـ`getUserMedia` مباشرةً (نداؤه متزامن داخل الضغطة، قبل تحميل `livekit-client`) ثم يلفّه بمسار LiveKit.
- * مكتوم عند التسليم؛ و`stop()` ينهي الالتقاط فلا يبقى مؤشّر المتصفح.
+ * Captures the mic with `getUserMedia` directly (its call is synchronous inside the press, before `livekit-client` loads) then wraps it in a LiveKit track.
+ * Muted when handed over; and `stop()` ends the capture so the browser's indicator does not stay on.
  */
 export const acquireLivekitMic: MicSource = () => {
   const devices = typeof navigator === "undefined" ? undefined : navigator.mediaDevices;
@@ -139,19 +139,19 @@ export const acquireLivekitMic: MicSource = () => {
   );
 };
 
-/** المحوّل الحقيقي على `livekit-client`. */
+/** The real adapter over `livekit-client`. */
 export const connectLivekitRoom: RoomConnector = async ({ serverUrl, token, audio }, events) => {
   const { Room, RoomEvent, ParticipantEvent, ParticipantKind, Track } = await import("livekit-client");
   const room = new Room({ adaptiveStream: false, dynacast: false });
-  /** عناصر أنشأها المحوّل بنفسه (تُزال معه)؛ والعنصر المُعدّ في الضغطة يملكه الرابط */
+  /** Elements the adapter created itself (removed with it); the element prepared in the press is owned by the link */
   const own = new Set<HTMLMediaElement>();
   const elements = () => (audio ? [audio, ...own] : [...own]);
   let silenced = false;
   let leaving = false;
   const isAgent = (participant: { kind: unknown }) => participant.kind === ParticipantKind.AGENT;
 
-  /* رسائل الموضوعين تُسلَّم بترتيب فتح أدفاقها (ترتيب إرسال العامل) لا بترتيب انتهاء قراءتها: عملية الإجابة تُطبَّق
-     عند وصولها ولا يعيد ترتيبَها أحد بعد ذلك */
+  /* Messages on the two topics are delivered in the order their streams opened (the worker's send order), not in the order their reads finish: a live-answer operation is applied
+     on arrival and nobody reorders it afterwards */
   const inOrder = createOrderedDelivery();
   const listen = (topic: "tutor" | "stage", deliver: (raw: unknown) => void) =>
     room.registerTextStreamHandler(topic, (reader) => {
@@ -200,8 +200,8 @@ export const connectLivekitRoom: RoomConnector = async ({ serverUrl, token, audi
   try {
     await room.connect(serverUrl, token);
   } catch (error) {
-    /* الاتصال فشل: المكتبة تغلق محرّكها لكن الغرفة تبقى بمستمعها على `devicechange` (يُزال بـ`dispose`) ولا يُنادى `disconnect` عليها. تُفكّ هنا
-       فلا تتراكم غرفة لكل محاولة، ثم يصل الخطأ إلى الرابط كما كان */
+    /* The connection failed: the library shuts its engine down but the room stays alive with its `devicechange` listener (removed by `dispose`) and `disconnect` is not called on it. They are released here
+       so a room does not pile up per attempt, and then the error reaches the link as it was */
     await room.disconnect().catch(() => undefined);
     await room.dispose().catch(() => undefined);
     throw error;

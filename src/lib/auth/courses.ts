@@ -14,7 +14,7 @@ export function getCourse(id: string) {
 }
 
 export async function getEnrollments() {
-  /* قراءة الطلب خارج التقاط أخطاء الشبكة كي تبقى إشارات الرسم الديناميكي سليمة. */
+  /* Read the request outside the network-error catch so the dynamic-rendering signals stay intact. */
   const forwarded = studentHeaders(await headers());
   return readBackend("/me/enrollments", enrollmentsSchema, { headers: forwarded, cache: "no-store" });
 }

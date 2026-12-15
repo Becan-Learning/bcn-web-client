@@ -1,22 +1,22 @@
 import { createFetchLoader, type Loader } from "@becan/player";
 import { timeoutSignal } from "./timeouts";
 
-/* محتوى القاعدة على الشبكة — العقد: مواصفة حزمة المحتوى في مستودع العمل (§1).
-   `courses/{course}/ch_{n}/base/chapter.json` يُشير إلى مجلد إصدار لكل درس.
-   الفصل المنشور بلا `chapter.json` «قريبًا» ولا تُفتح له حصة (architecture §11). */
+/* Base content on the network — the contract: the content bundle spec in the working repo (§1).
+   `courses/{course}/ch_{n}/base/chapter.json` points to a version folder for each lesson.
+   A published Chapter with no `chapter.json` shows «قريبًا» (Coming soon) and no session is opened for it (architecture §11). */
 
-/** معرّف الفصل في الشبكة — `ch_{n}` (ADR 0005). */
+/** The Chapter id on the network — `ch_{n}` (ADR 0005). */
 export const chapterId = (chapterNumber: number) => `ch_${chapterNumber}`;
 
-/** مجلد القاعدة للفصل، نسبةً إلى جذر التخزين. */
+/** The Chapter's base folder, relative to the storage root. */
 export const chapterBasePath = (courseId: string, chapterNumber: number) =>
   `courses/${courseId}/${chapterId(chapterNumber)}/base/`;
 
-/** Bunny يردّ على ملف غير موجود بـ404، وبـ403 تحت بعض قواعد المنطقة: كلاهما «لم يُنشر بعد». */
+/** Bunny answers a missing file with 404, and with 403 under some zone rules: both mean "not published yet". */
 const isMissing = (status: number) => status === 404 || status === 403;
 
-/** هل نُشر محتوى القاعدة؟ يُقرأ على الخادم فيظهر «قريبًا» من أول رسم بلا تنزيل المسرح: 404 أو 403 يعني «لا».
-    غير ذلك (شبكة، مهلة 3 ثوانٍ، 5xx) نفتح الصفحة وتعالج الجلسة التعذّر بإعادة المحاولة. */
+/** Is the Base content published? It is read on the server so «قريبًا» (Coming soon) shows from the first paint without downloading the stage: 404 or 403 means "no".
+    Anything else (network, a 3-second timeout, 5xx) we open the page and the session handles the failure by retrying. */
 export async function hasBaseContent(
   cdnUrl: string,
   courseId: string,
@@ -35,19 +35,19 @@ export async function hasBaseContent(
   }
 }
 
-/** ملف غير موجود على الشبكة (404 أو 403، انظر `isMissing`). */
+/** A file missing on the network (404 or 403, see `isMissing`). */
 export class ContentNotFoundError extends Error {}
 
 export type ContentOrigins = {
-  /** منه ملفات JSON: `/cdn` (إعادة كتابة بنفس الأصل) أو الشبكة مباشرةً. */
+  /** Used for the JSON files: `/cdn` (a same-origin rewrite) or the network directly. */
   json: string;
-  /** منه الصوت والصور: الشبكة مباشرةً. */
+  /** Used for audio and images: the network directly. */
   media: string;
 };
 
 /**
- * محمِّل الجلسة: JSON من `origins.json` (لأن المنطقة لا ترسل CORS لملفات `.json`)، والصوت من
- * `origins.media`. الجذران هما الجذران نفسهما في القراءتين، فالتحويل إلى الشبكة المباشرة ضبطٌ فقط.
+ * The session loader: JSON from `origins.json` (because the zone does not send CORS for `.json` files), and audio from
+ * `origins.media`. The two roots are the same in both reads, so switching to the direct network is a configuration change only.
  */
 export function createContentLoader(
   origins: ContentOrigins,
@@ -57,11 +57,11 @@ export function createContentLoader(
 ): Loader {
   const roots = (origin: string) => ({ chapter: `${origin}/${chapterBasePath(courseId, chapterNumber)}`, storage: `${origin}/` });
   const notFound: typeof fetch = async (input, init) => {
-    /* `chapter.json` هو الملف الوحيد الذي يُعاد كتابته (كل نشر يوجّه درسًا إلى إصدار جديد)، والشبكة ترسله بـ`max-age` ثلاثين
-       يومًا: بلا `no-cache` يعيد المتصفح نسخته القديمة فتُرفض بصيغة قديمة أو تُفتح إصدارات قديمة. يُسأل الخادم عنه كل مرة،
-       وملفات الإصدارات لا تتغيّر أبدًا فتبقى في ذاكرة المتصفح */
-    /* لكل ملف JSON مهلة (`timeouts.ts`) تشمل قراءة الجسم: المشغّل يقرأه بعد عودة هذه الدالة فتبقى الإشارة حيّة. بدونها يعلق «جارٍ التحضير»
-       أو تحميل الدرس والموضوع على اتصال معلّق بلا خطأ؛ والفشل يصير «تعذّر الاتصال» بمحاولة جديدة */
+    /* `chapter.json` is the only file that gets rewritten (every publish points a lesson at a new version), and the network sends it with a thirty-day `max-age`:
+       without `no-cache` the browser returns its old copy, so it is rejected for an old format or old versions are opened. The server is asked for it every time,
+       and the version files never change, so they stay in the browser cache */
+    /* Each JSON file has a timeout (`timeouts.ts`) that covers reading the body: the player reads it after this function returns, so the signal stays alive. Without it «جارٍ التحضير» (Preparing)
+       or loading the lesson and the topic hangs on a stalled connection with no error; the failure becomes «تعذّر الاتصال» (Connection failed) with a fresh attempt */
     const options = { ...init, signal: timeoutSignal("json") };
     const response = await fetchImpl(input, String(input).endsWith("/chapter.json") ? { ...options, cache: "no-cache" } : options);
     if (isMissing(response.status)) throw new ContentNotFoundError(String(input));
@@ -72,6 +72,6 @@ export function createContentLoader(
   return { json: json.json, audioUrl: media.audioUrl };
 }
 
-/** رابط صورة الدرس — `courses/{course}/images/{id}.webp` (ADR 0012). */
+/** The lesson image URL — `courses/{course}/images/{id}.webp` (ADR 0012). */
 export const contentImageUrl = (mediaOrigin: string, courseId: string, imageId: string) =>
   `${mediaOrigin}/courses/${courseId}/images/${imageId}.webp`;

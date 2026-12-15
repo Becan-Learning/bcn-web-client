@@ -5,7 +5,7 @@ export const routing = defineRouting({
   defaultLocale: "ar",
   localePrefix: "as-needed",
   alternateLinks: true,
-  /* الاختيار الصريح وحده يُحفظ — المبدّل يكتب الكوكي وفق ADR 0002. */
+  /* Only an explicit choice is saved: the switcher writes the cookie, per ADR 0002. */
   localeCookie: false,
   localeDetection: false,
 });

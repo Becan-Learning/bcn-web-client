@@ -1,7 +1,7 @@
 import type { AuthErrorKey } from "@/lib/auth/errors";
 
-/* `hasPassword`: `null` أثناء قراءة طرق الدخول. حساب Google وحده لا كلمة مرور له،
-   فيُحذف بلا كلمة مرور ويشترط الخادم جلسة طازجة. */
+/* `hasPassword`: `null` while the sign-in methods are being read. Only a Google account has no password,
+   so it is deleted without a password and the server requires a fresh session. */
 export type DeletePlan =
   | { kind: "wait" }
   | { kind: "needPassword" }

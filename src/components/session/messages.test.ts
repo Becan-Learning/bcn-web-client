@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
 
-/* الرسائل تُختبر بلا رسم: فروع العدد والوسوم الغنية حدود ترجمة فعلية. */
+/* Messages are tested without rendering: the count branches and the rich tags are real translation boundaries. */
 describe("session messages", () => {
   it.each(["ar", "en"] as const)("formats the duration plural and content isolation tag in %s", (locale) => {
     const messages = locale === "ar" ? ar : en;
@@ -25,7 +25,7 @@ describe("session messages", () => {
     const [arKeys, enKeys] = [keys(ar.Session), keys(en.Session)];
     expect(arKeys.filter((k) => !enKeys.includes(k))).toEqual([]);
     expect(enKeys.filter((k) => !arKeys.includes(k))).toEqual([]);
-    /* ما أزاله تصميم الجلسة الجديد: الشريط ذو الجانبين، وتنبيه قلب الشاشة، وعناوين الفهرس القديمة */
+    /* What the new session design removed: the two-sided bar, the screen-heart alert, and the old outline headings */
     const gone = [
       "typeQuestion", "chatShort", "ask.voice.short",
       "rotate", "rotateHint", "okay", "close", "topicOf", "openOutline", "lessonsShort", "sessionTimeLeft",

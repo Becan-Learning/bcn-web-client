@@ -9,7 +9,7 @@ import en from "../../../messages/en.json";
 import { SlidesPdf } from "./slides-pdf";
 import { SlidesPane, slidesShape, type SlidesExplain, type SlidesShape } from "./slides-pane";
 
-/* لوح السلايدات الحقيقي، وreact-pdf مستبدل عند حدّ الوحدة: الملف «يُحمَّل» حين يقرّر الاختبار، والصفحة عنصر يقول رقمها. */
+/* The real slides board, with react-pdf replaced at the module boundary: the file "loads" when the test decides, and a page is an element that says its number. */
 
 const pdf = vi.hoisted(() => ({ pages: 6, ready: true, listeners: new Set<() => void>() }));
 vi.mock("react-pdf", () => ({
@@ -25,7 +25,7 @@ vi.mock("react-pdf", () => ({
 
 beforeEach(() => {
   pdf.ready = true;
-  /* كل عنصر 600×800، إلا مقاس شريط المصغّرات في `wide` (يقاس بـ100px ارتفاعًا) كي يتّسع السلايد الكبير فوقه في العمود */
+  /* Every element is 600×800, except the thumbnail strip's size in `wide` (measured as 100px tall) so the large slide fits above it in the column */
   vi.stubGlobal("ResizeObserver", class {
     constructor(private readonly cb: (entries: { contentRect: { width: number; height: number } }[]) => void) {}
     observe(el: Element) {
@@ -47,7 +47,7 @@ type Options = {
   shape?: SlidesShape;
   locale?: "ar" | "en";
   explain?: SlidesExplain;
-  /** صفحات الموضوع الجاري */
+  /** The current topic's pages */
   pages?: readonly number[];
   onShowAll?: () => void;
 };
@@ -62,13 +62,13 @@ function mount(tutorPage: number | null, { shape = "panel", locale = "en", expla
   return { rerender: (page: number | null) => view.rerender(tree(page)) };
 }
 
-/* `wide`: السلايد الكبير في `figure`، ومصغّراته في قائمة باسم عنوانها */
+/* `wide`: the large slide in a `figure`, and its thumbnails in a list named by its heading */
 const big = () => screen.getByRole("figure");
 const bigPage = () => within(big()).getByTestId(/^page-/).getAttribute("data-testid");
 const thumbs = (name: string) => within(screen.getByRole("list", { name }));
-/* مصغّر في شريط `wide`: النقر يختاره */
+/* A thumbnail in the `wide` strip: clicking selects it */
 const pick = (n: number) => thumbs(en.Session.Slides.inTopic).getByRole("button", { name: `Slide ${n}` });
-/* مصغّر في `strip`: النقر يكبّره */
+/* A thumbnail in `strip`: clicking enlarges it */
 const stripThumb = (n: number) => thumbs(en.Session.slides).getByRole("button", { name: `Enlarge slide ${n}` });
 const explainButtons = (root: HTMLElement | Document = document) =>
   within(root as HTMLElement).queryAllByRole("button", { name: new RegExp(`^${en.Session.Slides.explain}`) });
@@ -113,7 +113,7 @@ describe("the wide slides pane", () => {
     expect(bigPage()).toBe("page-5");
     expect(within(big()).queryByText(en.Session.Slides.now)).toBeNull();
     expect(within(big()).getByText("Slide 5")).toBeTruthy();
-    /* الشريط يعرض غير الكبير: صفحة المعلّم (3) تعود إليه ليرجع إليها الطالب */
+    /* The strip shows what is not the large one: the tutor's page (3) returns to it so the student can go back to it */
     expect(pick(3)).toBeTruthy();
     await userEvent.click(pick(3));
     expect(bigPage()).toBe("page-3");
@@ -181,7 +181,7 @@ describe("the strip slides pane", () => {
     expect(within(dialog).getByTestId("page-5")).toBeTruthy();
     await userEvent.click(within(dialog).getByRole("button", { name: en.Session.Slides.closeZoom }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    /* اختيار الطالب يصير المعروض أولًا، بلا «الآن» */
+    /* The student's selection becomes the one shown first, with no "الآن" (Now) */
     const heading = screen.getAllByText("Slide 5").filter((el) => el.getAttribute("aria-hidden") !== "true");
     expect(heading).toHaveLength(1);
     expect(screen.queryByText(`${en.Session.Slides.now} · Slide 3`)).toBeNull();
@@ -324,7 +324,7 @@ describe("Explain slide", () => {
     const inRow = explainButtons(big());
     expect(inRow.map((b) => b.getAttribute("aria-label"))).toEqual(["Explain slide — starts at: Beta"]);
     expect(inRow[0]!.closest("figcaption")).not.toBeNull();
-    /* وما بقي في الشريط لا يكرّر الكبير */
+    /* And what remains in the strip does not repeat the large one */
     expect(screen.queryAllByRole("button", { name: "Explain slide — starts at: Beta" })).toHaveLength(1);
   });
 
@@ -347,7 +347,7 @@ describe("Explain slide", () => {
 
   it("has none in the zoomed view of the tutor's own slide, and follows the page while browsing", async () => {
     setup({ shape: "strip" });
-    /* في `strip` رأس البطاقة ومصغّرها الأول كلاهما يكبّر السلايد الجاري */
+    /* In `strip` the card's header and its first thumbnail both enlarge the current slide */
     await userEvent.click(screen.getAllByRole("button", { name: "Enlarge slide 3" })[0]!);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).queryByRole("button", { name: /Explain slide/ })).toBeNull();

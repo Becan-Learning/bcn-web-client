@@ -1,7 +1,7 @@
-/* التسليم بترتيب الفتح: كل رسالة نصية في الغرفة دفق يُقرأ بوعد، ووعود القراءة قد تُحَلّ بغير ترتيب فتح الأدفاق
-   (دفق متعدّد القطع يتخلّل غيره، وقراءة تتأخّر). عمليات الإجابة الحيّة تُطبَّق عند الوصول بترتيب إرسال العامل
-   (`seq` متتابعة، وعملية متأخّرة يرسمها المسرح فوق ما بعدها)، فكل رسالة تنتظر سابقتها (بترتيب وصول رأس الدفق).
-   رسالة فشلت قراءتها تُتخطّى؛ وسابقة لم تكتمل خلال `maxWaitMs` لا تحجب من بعدها (فتصل متأخرة إن اكتملت). */
+/* Delivery in opening order: each text message in the room is a stream read through a promise, and the read promises may resolve out of the order the streams opened
+   (a multi-chunk stream interleaved with another, a read that is delayed). Live-answer operations are applied on arrival in the worker's send order
+   (consecutive `seq`, and a late operation is drawn by the stage over what follows it), so each message waits for its predecessor (in stream-header arrival order).
+   A message whose read failed is skipped; a predecessor that has not completed within `maxWaitMs` does not block those after it (it arrives late if it completes). */
 
 export type OrderedDelivery = <T>(read: Promise<T>, deliver: (value: T) => void, onError?: (error: unknown) => void) => void;
 

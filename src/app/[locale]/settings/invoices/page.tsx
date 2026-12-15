@@ -14,15 +14,15 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/settings
   return { title: t("metadataTitle") };
 }
 
-/* P5 — الفواتير.
+/* P5 — invoices.
 
-   لا فواتير بعد: الدفع تجريبي حتى تتوفّر بوابة، ولا يُحصَّل شيء. فالصفحة
-   حالة فارغة صادقة، ولا بيانات عرض تُوهم بمدفوعات لم تحدث. وحين
-   تتوفّر البوابة تُبنى القائمة والفاتورة الواحدة من الخادم
-   (الصافي والضريبة من `breakdown` في `src/lib/plans/view.ts`).
+   There are no invoices yet: payment is a stand-in until a gateway is available, and nothing is charged. So the page is
+   an honest empty state, with no display data that suggests payments that did not happen. When the
+   gateway is available, the list and the single invoice are built from the server
+   (the net and the tax from `breakdown` in `src/lib/plans/view.ts`).
 
-   ⚠️ متطلبات الفوترة الإلكترونية (ZATCA) — الرقم الضريبي، رمز QR،
-   صيغة الفاتورة المعتمدة — تحتاج تأكيد المحاسب لا اجتهاد التصميم. */
+   ⚠️ The e-invoicing requirements (ZATCA) — the tax number, the QR code, the
+   approved invoice format — need the accountant's confirmation, not the design's guesswork. */
 
 export default async function InvoicesPage(props: PageProps<"/[locale]/settings/invoices">) {
   const { locale } = await props.params;

@@ -1,18 +1,18 @@
 import type { Localized } from "@/i18n/localized";
 
-/* بيانات الدعم — مصدر واحد لصفحة التواصل ولزرّ واتساب الطافي
-   ولزرّ الدعم في شريط الجلسة. */
+/* Support data: a single source for the contact page, the floating WhatsApp button
+   and the support button in the session bar. */
 
 export const WHATSAPP = "966501473370";
 export const WHATSAPP_SHOWN = "+966 50 147 3370";
 
-/** رابط المحادثة — ورسالة أولى تختصر على الدعم سؤال «من أين تكتب؟» */
+/** The chat link, with a first message that spares support the question "where are you writing from?" */
 export const whatsappHref = (context?: string) =>
   `https://wa.me/${WHATSAPP}` +
   (context ? `?text=${encodeURIComponent(context)}` : "");
 
-/* أوقات الرد — صريحة ولا وعد بـ«24/7»: الوعد الذي لا نفي به يكلّف
-   ثقةً أكثر مما يكسبه. */
+/* Reply times: explicit, with no "24/7" promise: a promise we do not keep costs
+   more trust than it earns. */
 export const HOURS: {
   id: string;
   channel: Localized;

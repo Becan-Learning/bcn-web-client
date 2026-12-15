@@ -4,12 +4,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { AlertDialog } from "radix-ui";
 import { directionOf } from "@/i18n/direction";
 
-/* «أنهِ الحصة؟» (W7): المدرّس سمع أو قرأ طلب الإنهاء (`end_session` من الباب الأمامي) والنواة لا تنهي نفسها، فنسأل الطالب
-   على الشاشة قبل أي شيء. نعم: المسار نفسه لخروج الطالب بزرّه (آخر نبضة ثم `end` بسبب `student`) وتغلق غرفة المدرّس؛ لا (أو Escape):
-   لا شيء، والحصة تمضي كما كانت (لا نوقف الصوت ولا نغيّر الشاشة وراءه).
+/* «أنهِ الحصة؟» (End the session?) (W7): the tutor heard or read a request to end (`end_session` from the front door) and the core does not end by itself, so we ask the student
+   on screen before anything else. Yes: the same path as the student leaving with their button (a last heartbeat, then `end` with reason `student`), and the tutor's room is closed; no (or Escape):
+   nothing happens, and the session goes on as it was (we neither stop the audio nor change the screen behind it).
 
-   `AlertDialog` من Radix للآليات وحدها (حبس التركيز · Escape · البوابة · التركيز على «كمّل» أولًا، فالضغط العارض لا ينهي الحصة).
-   على الجوال لوح من الأسفل (الثلث السفلي، النمط ١٠) وعلى الأعرض صندوق وسط الشاشة. داخل البوابة فيعيد سطح الجلسة الداكن بنفسه. */
+   Radix `AlertDialog` for the mechanics only (focus trap · Escape · the portal · focus on «كمّل» (Continue) first, so an accidental press does not end the session).
+   On mobile it is a sheet from the bottom (the bottom third, pattern 10), and on wider screens a box in the middle of the screen. It is inside the portal, so it restores the dark session surface itself. */
 
 const PRIMARY =
   "inline-flex min-h-12 items-center justify-center rounded-pill bg-pressable px-6 font-semibold text-on-pressable";
@@ -24,7 +24,7 @@ export function EndSessionDialog({
 }: {
   open: boolean;
   onCancel: () => void;
-  /** من يستعيد التركيز عند الإغلاق (لا زرّ يفتح النافذة، فالقرار لمن فتحها) */
+  /** Who gets focus back on close (no button opens the dialog, so the decision belongs to whoever opened it) */
   onCloseAutoFocus: (event: Event) => void;
   onConfirm: () => void;
 }) {

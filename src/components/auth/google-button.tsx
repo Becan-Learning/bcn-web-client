@@ -1,8 +1,8 @@
 import Image from "next/image";
 import { GhostButton } from "@/components/becan/kit";
 
-/* زر محدّد الإطار لا كهرماني: الكهرماني الوحيد في الشاشة لزرّ الإرسال.
-   علامة «G» بألوان Google الرسمية أصلٌ ثابت في `public/brand` لا ألوان في المكوّن. */
+/* An outlined button, not amber: the only amber on the screen is the submit button.
+   The "G" mark in Google's official colors is a static asset in `public/brand`; the component carries no colors. */
 export function GoogleButton({
   children,
   onClick,

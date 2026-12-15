@@ -5,8 +5,8 @@ import { routing } from "@/i18n/routing";
 import { requireAccount } from "@/lib/auth/session";
 import { accountReturnPath } from "@/lib/auth/next-path";
 
-/* لا فاتورة بعد — الدفع تجريبي حتى تتوفّر بوابة، فكل رقم فاتورة غير موجود.
-   تبقى الحماية بالحساب كي لا يعرف الزائر الفرق بين الصفحتين. */
+/* No invoice yet — payment is a stand-in until a gateway is available, so every invoice number does not exist.
+   It stays protected by the account so a visitor cannot tell the difference between the two pages. */
 
 export default async function InvoicePage(
   props: PageProps<"/[locale]/settings/invoices/[id]">,

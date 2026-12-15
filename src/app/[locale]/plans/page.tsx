@@ -12,28 +12,28 @@ import { type PlanView } from "@/lib/plans/view";
 import { PlanCard } from "./plan-card";
 import { RetryPlans } from "./retry-plans";
 
-/* P1 — الخطط.
+/* P1 — plans.
 
-   **الفارق بين الخطط كمّيّ لا وظيفيّ.** بيكان واحد في الثلاث: نفس
-   الشرح ونفس السبورة ونفس الأسئلة ونفس الملخّص. وهذه أصدق ورقة في
-   الصفحة وأقواها — فتُقال صراحةً في أعلاها، ولا تُبنى قائمةُ «مزايا»
-   بعلامات صحّ تُوحي بفوارق لا وجود لها.
+   **The difference between the plans is quantitative, not functional.** Becan is the same in all three: the same
+   explanation, the same board, the same questions and the same summary. This is the most honest card in
+   the page and the strongest — so it is said explicitly at the top, and no "features" list is built
+   with check marks that suggest differences that do not exist.
 
-   ولهذا الجدول أسفلها **جدول حجمٍ لا جدول مزايا**: أربعة صفوف كلّها
-   كمّيّة، وصفٌّ خامس يقول إن كل ما عداها مشترك.
+   For that reason the table below it is a **volume table, not a features table**: four rows, all
+   quantitative, and a fifth row saying that everything else is shared.
 
-   والبطاقة مشتركة مع قسم الأسعار في اللاندينج (`./plan-card`) فلا
-   يفترق شكل التسعير بين موضعين. **زرّ كهرماني واحد** في الصفحة
-   كلّها، على الخطة المميّزة. والخطة الحالية موسومة ومعطّلة الزرّ.
+   The card is shared with the pricing section on the landing page (`./plan-card`) so the
+   pricing's look does not drift between two places. **One amber button** on the whole
+   page, on the featured plan. The current plan is labeled and its button is disabled.
 
-   والضريبة لا تُفصَّل هنا: السعر المعروض شامل لها (والبطاقة تقول
-   ذلك)، والتفصيل في الدفع وفي الفاتورة.
+   Tax is not itemized here: the displayed price includes it (and the card says
+   so), and the breakdown is in checkout and on the invoice.
 
-   **الباقات من الخادم** (`getPlans`)، وباقة الطالب الحالية من
-   `/me/allowance`. لا تقدير لعدد الفصول: الدقائق لا تُترجَم إلى فصول.
-   الدفع تجريبي حتى تتوفّر بوابة: لا يُحصَّل شيء ولا تتغيّر باقة أحد. */
+   **The plans come from the server** (`getPlans`), and the student's current plan from
+   `/me/allowance`. No estimate of the number of chapters: minutes do not translate into chapters.
+   Payment is a stand-in until a gateway is available: nothing is charged and nobody's plan changes. */
 
-/* صفوف المقارنة — كلّها كمّيّة، فالجدول يقول الحجم لا الوظيفة. */
+/* The comparison rows — all quantitative, so the table states volume, not function. */
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/plans">): Promise<Metadata> {
   const { locale } = await params;
@@ -87,7 +87,7 @@ export default async function PlansPage(props: PageProps<"/[locale]/plans">) {
         <h1 className="font-display text-4xl leading-tight font-bold text-ink md:text-5xl">
           {t("title")}</h1>
 
-        {/* الورقة الأصدق في الصفحة، في أعلاها */}
+        {/* The most honest card in the page, at the top */}
         <p className="mt-4 max-w-measure text-lg leading-base text-ink-2">
           {t.rich("intro", { strong: (chunks) => <span className="font-semibold text-ink">{chunks}</span> })}
         </p>
@@ -104,7 +104,7 @@ export default async function PlansPage(props: PageProps<"/[locale]/plans">) {
           ))}
         </ul>
 
-        {/* ————— جدول الحجم — الديسكتوب ————— */}
+        {/* ————— Volume table — desktop ————— */}
         <div className="mt-12 hidden overflow-hidden rounded-xl border border-line bg-surface md:block">
           <table className="w-full text-start">
             <caption className="sr-only">{t("comparisonCaption")}</caption>
@@ -142,7 +142,7 @@ export default async function PlansPage(props: PageProps<"/[locale]/plans">) {
                 </tr>
               ))}
 
-              {/* الصفّ الذي يقول إن ما عدا ما فوق مشترك */}
+              {/* The row that says everything other than the above is shared */}
               <tr>
                 <th
                   scope="row"
@@ -161,7 +161,7 @@ export default async function PlansPage(props: PageProps<"/[locale]/plans">) {
           </table>
         </div>
 
-        {/* ————— الطمأنة ————— */}
+        {/* ————— Reassurance ————— */}
         <div className="mt-10 rounded-xl bg-tint-walnut p-5 md:p-6">
           <h2 className="font-bold text-ink">{t("beforePaying")}</h2>
           <ul className="mt-3 flex flex-col gap-2 leading-base text-ink-2">

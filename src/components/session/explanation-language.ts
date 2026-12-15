@@ -2,24 +2,24 @@ import type { Availability } from "@/lib/courses/schema";
 
 export type ExplanationLanguage = "Arabic" | "English";
 
-/** لغة الشرح كما يعرفها المشغّل: تحدّد لغة المسرح واتجاهه، لا لغة الواجهة. */
+/** The Explanation language as the player knows it: it decides the stage's language and direction, not the interface language. */
 export const sessionLang = (language: ExplanationLanguage) => (language === "Arabic" ? "ar" : "en");
 
 export const EXPLANATION_LANGUAGE_KEY = "becan:explanation-language";
 const CHANGE_EVENT = "becan:explanation-language-change";
 
-/** لغات الفصل المتاحة (ADR 0019)، بترتيب ثابت (العربية أولًا) مهما كان ترتيب مفاتيح الخادم. */
+/** The languages the Chapter has available (ADR 0019), in a fixed order (Arabic first) whatever the order of the server's keys. */
 export type AvailableLanguages = readonly [ExplanationLanguage, ...ExplanationLanguage[]];
 
-/** لغات إتاحة الفصل (مفتاح بوتيرة واحدة على الأقل)، أو null حين لا شيء متاحًا: يُعرض «قريبًا» ولا تُفتح حصة. */
+/** The languages of the Chapter's Availability (a key with at least one Pace), or null when nothing is available: «قريبًا» (Coming soon) is shown and no session is opened. */
 export function availableLanguages(availability: Availability): AvailableLanguages | null {
   const languages = (["Arabic", "English"] as const).filter((language) => (availability[language]?.length ?? 0) > 0);
   const [first, ...rest] = languages;
   return first ? [first, ...rest] : null;
 }
 
-/** لغة شرح هذا الفصل: وحيدة المتاحة إن كانت واحدة (مهما كانت لغة الواجهة والمحفوظ)، وإلا المحفوظ إن كان متاحًا هنا، وإلا لغة
-    الواجهة إن كانت متاحة، وإلا أولى المتاحة. المحفوظ غير المتاح هنا يُتجاهل لهذا الفصل ولا يُمحى. */
+/** The Explanation language of this Chapter: the only available one if there is exactly one (whatever the interface language and the stored choice), otherwise the stored
+    one if it is available here, otherwise the interface language if it is available, otherwise the first available. A stored choice that is not available here is ignored for this Chapter and not erased. */
 export function resolveExplanationLanguage(
   stored: unknown,
   locale: string,
@@ -47,12 +47,12 @@ export function setExplanationLanguage(value: ExplanationLanguage) {
   try {
     localStorage.setItem(EXPLANATION_LANGUAGE_KEY, value);
   } catch {
-    /* التخزين محجوب — يبقى الاختيار في الجلسة الحالية. */
+    /* Storage is blocked: the choice lasts for the current session only. */
   }
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
-/** لقطة الخادم بلا اختيار محفوظ؛ لغة الواجهة تمنع اختلاف الترطيب. */
+/** The server snapshot has no stored choice; the interface language prevents a hydration mismatch. */
 export const getServerExplanationLanguage = () => null;
 
 export function subscribeExplanationLanguage(notify: () => void) {

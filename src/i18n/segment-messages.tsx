@@ -4,13 +4,13 @@ import { MessagesScope } from "./messages-scope";
 import { routing } from "./routing";
 import { pickMessages, type Scope } from "./segments";
 
-/* يلفّ أبناء `layout.tsx` بمزوّد رسائل مقطعه (`segments.ts`).
+/* Wraps the children of `layout.tsx` with the messages provider of their segment (`segments.ts`).
 
-   ⚠️ **اللغة من `params` لا من الطلب.** الصفحة والتخطيط قد يُرسمان مستقلّين، و`getMessages` بلا لغة تقرأ لغة الطلب
-   من الترويسات فتجعل الصفحة الثابتة ديناميكية؛ بلغة صريحة لا تُقرأ ترويسة. وما يُقرأ من الخادم عبر
-   `getTranslations` يبقى على الرسائل كلّها: التقطيع هنا لما يُشحن للمتصفّح وحده. */
+   ⚠️ **The locale comes from `params`, not from the request.** The page and the layout may render independently, and `getMessages` without a locale reads the request locale
+   from the headers, which makes a static page dynamic; with an explicit locale no header is read. What is read on the server through
+   `getTranslations` still uses all the messages: the splitting here applies only to what is shipped to the browser. */
 export async function SegmentMessages({ scope, locale, children }: { scope: Scope; locale: string; children: React.ReactNode }) {
-  /* لغة مجهولة (`/foo.bar`) يرميها التخطيط الجذري 404؛ هنا تأخذ الافتراضية كي لا يرمي هذا قبله. */
+  /* An unknown locale (`/foo.bar`) is thrown as a 404 by the root layout; here it takes the default so this component does not throw before it. */
   const messages = pickMessages(await getMessages({ locale: hasLocale(routing.locales, locale) ? locale : routing.defaultLocale }), scope);
   return <MessagesScope messages={messages}>{children}</MessagesScope>;
 }

@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChapterLesson, ChapterManifest, LessonManifest, LessonTopic } from "@becan/player";
 
-/* مصدر الفهرس: `chapter.json` يعطي الدروس وعناوينها، أما مواضيع كل درس فمن `lesson.json` الخاص به
-   (النواة لا تجلبه إلا حين تدخل الدرس). الجلب بالمحمِّل نفسه الذي تقرأ به النواة. */
+/* The index source: `chapter.json` gives the lessons and their titles, while each lesson's topics come from its own `lesson.json`
+   (the core fetches it only when it enters the lesson). It fetches with the same loader the core reads with. */
 export type OutlineSource = {
   chapter: ChapterManifest;
   loadLesson: (lesson: ChapterLesson) => Promise<LessonManifest>;
@@ -13,9 +13,9 @@ export type OutlineSource = {
 type TopicsEntry = { status: "ready"; topics: LessonTopic[] } | { status: "error" };
 
 /**
- * مواضيع دروس الفصل لفهرس الحصة. الدرس الجاري يأخذ مواضيعه من لقطة الجلسة (`current`)، والبقية تُجلب
- * مرة واحدة حين يُفتح الفهرس أو تُعرض السلايدات أول مرة (`enabled`) وتُحفظ؛ أثناء الجلب لا مدخل (تحميل)، وبعد الفشل مدخل `error`
- * يعيد `retry` جلبه.
+ * The chapter lessons' topics for the lesson index. The current lesson takes its topics from the session snapshot (`current`), and the rest are fetched
+ * once when the index opens or the slides are shown for the first time (`enabled`) and are kept; while fetching there is no entry (loading), and after a failure an `error` entry
+ * lets `retry` fetch it again.
  */
 export function useLessonTopics(outline: OutlineSource | undefined, enabled: boolean, current: LessonManifest | null) {
   const [entries, setEntries] = useState<Record<string, TopicsEntry>>({});
@@ -46,8 +46,8 @@ export function useLessonTopics(outline: OutlineSource | undefined, enabled: boo
     load(lesson);
   }, [load]);
 
-  /** مواضيع درس: الجاري من اللقطة، وغيره مما جُلب؛ `undefined` ما دام يُجلب. هويته تثبت ما لم يتغيّر ما يقرؤه، فما يُشتقّ منه
-      في الفهرس والسلايدات يُحفظ ولا يُعاد حسابه مع كل لقطة. */
+  /** A lesson's topics: the current one's from the snapshot, others' from what was fetched; `undefined` while it is being fetched. Its identity is stable unless what it reads changes, so what is derived from it
+      in the index and the slides is kept and not recomputed on every snapshot. */
   const topicsOf = useCallback(
     (slug: string): TopicsEntry | undefined =>
       current?.lesson === slug ? { status: "ready", topics: current.topics } : entries[slug],
@@ -57,5 +57,5 @@ export function useLessonTopics(outline: OutlineSource | undefined, enabled: boo
   return useMemo(() => ({ topicsOf, retry }), [topicsOf, retry]);
 }
 
-/** ما يعيده `useLessonTopics`: يُنشأ مرة واحدة في الشاشة ويُمرَّر إلى الفهرس (العمود والورقة) وإلى السلايدات. */
+/** What `useLessonTopics` returns: created once in the screen and passed to the index (the column and the sheet) and to the slides. */
 export type LessonTopicsState = ReturnType<typeof useLessonTopics>;

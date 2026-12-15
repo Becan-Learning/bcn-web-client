@@ -8,9 +8,9 @@ import type { ExplainTarget, SlideMark } from "@/lib/session/slides";
 import { ExplainButton, Thumb } from "./slide-thumb";
 import type { ObserveItem, Size, SizeRef } from "./slides-observers";
 
-/** `panel` (لوح العمود الجانبي على `wide`): السلايد الجاري كبيرًا بنسبة الملف (يتّسع في المكان كله بلا قصّ) بسطر فوقه لا فوق
-    محتواه (وسم «الآن» أو رقم السلايد المختار و«اشرح السلايد»، و«تكبير»)، وتحته شريط مصغّرات أفقي: اختيار مصغّر يجعله الكبير حتى
-    ينتقل المعلّم. مقاس العمود والشريط يقيسهما `SlidesPdf` ويبقيان معه، فلا يومض السلايد الكبير فارغًا حين يعود هذا الشكل. */
+/** `panel` (the side-column board on `wide`): the current slide large at the file's aspect ratio (it fits the whole space without cropping) with a line above it, not above
+    its content (the "الآن" (Now) tag or the selected slide's number, "اشرح السلايد", and "تكبير" (Enlarge)), and below it a horizontal thumbnail strip: choosing a thumbnail makes it the large one until
+    the tutor moves on. `SlidesPdf` measures the column and strip sizes and they stay with it, so the large slide does not flash empty when this shape returns. */
 export function PanelSlides({
   page,
   mark,
@@ -51,11 +51,11 @@ export function PanelSlides({
   const t = useTranslations("Session");
   const format = useFormatter();
   const number = (value: number) => format.number(value, { numberingSystem: "latn" });
-  /* السلايد الكبير أكبر ما يتّسع له العمود بعد سطره (44px وفجوة 8px) والشريط (وفجوة 12px)، فيلتصق الشريط تحته ويبقى ما زاد
-     أسفل العمود. الإطار 2px من كل جهة */
+  /* The large slide is the biggest the column can hold after its line (44px and an 8px gap) and the strip (and a 12px gap), so the strip sticks below it and any surplus stays
+     at the bottom of the column. The frame is 2px on each side */
   const below = 44 + 8 + (strip.length > 0 ? stripBox.height + 12 : 0);
   const bigWidth = Math.max(0, Math.floor(Math.min(bigBox.width, (bigBox.height - below) * ratio)) - 4);
-  /* ثلاث مصغّرات في عرض الشريط، والفجوة بينها 10px */
+  /* Three thumbnails across the strip's width, with a 10px gap between them */
   const thumb = Math.max(0, Math.floor((bigBox.width - 20) / 3));
   const frame = mark === "now" ? "border-live" : mark === "picked" ? "border-ink-2" : "border-line";
   return (

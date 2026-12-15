@@ -7,10 +7,10 @@ import { loadRoomContract, type RoomContract } from "./room-contract";
 import { createTutorLink, type TutorLink } from "./tutor-link";
 import type { RoomEvents, TutorRoom } from "./tutor-room";
 
-/* الأوامر من الباب الأمامي (W7) في كل لحظة: رسالة `control` تصل من غرفة مزيّفة ← رابط المدرّس الحقيقي ← إطار «اسأل»
-   الحقيقي (يتحقّق من العقد) ← نواة bcn-stage الحقيقية على مسرح حقيقي. الغرفة هي المزيّف الوحيد. الجدول في
-   `bcn-stage/CLAUDE.md` «Controls»؛ الصوت والكتابة لا فرق بينهما عند الويب: كلاهما `control` يصل على موضوع `tutor`
-   (الجهاز يصل إلى الغرفة بالنيّة، وهنا تُوصَل بـ`ensure()` كما يفعل التركيز أو الإرسال). */
+/* Commands from the front door (W7) at every moment: a `control` message arrives from a fake room -> the real tutor link -> the real «اسأل» (Ask) frame
+   (checks the contract) -> the real bcn-stage core on a real stage. The room is the only fake. The table is in
+   `bcn-stage/CLAUDE.md` "Controls"; voice and typing make no difference to the web: both are a `control` arriving on the `tutor` topic
+   (the device reaches the room by intent, and here it is connected with `ensure()` as focusing or sending does). */
 
 type Moment = "greeting" | "topic" | "checkpoint" | "discussion" | "lessonEnd" | "chapterEnd";
 const MOMENTS: Moment[] = ["greeting", "topic", "checkpoint", "discussion", "lessonEnd", "chapterEnd"];
@@ -57,8 +57,8 @@ describe("the front door's controls, through the web client's room path", () => 
     await s.greet();
     if (moment !== "greeting") {
       await s.start();
-      await rig.finish();                  // المقدّمة
-      rig.clock.advance(1200);             // في `alpha` عند جملته الثانية
+      await rig.finish();                  // the introduction
+      rig.clock.advance(1200);             // in `alpha` at its second sentence
     }
     if (moment === "checkpoint") { await rig.finish(); await rig.finish(); }
     if (moment === "lessonEnd" || moment === "chapterEnd") {
@@ -104,7 +104,7 @@ describe("the front door's controls, through the web client's room path", () => 
       await send({ action: "jump", target: { lesson: "lesson-one", topic: "beta" } });
       expect([snap().phase, snap().lesson, snap().topic]).toEqual(["topic", "lesson-one", "beta"]);
       expect(snap().discussion).toBeNull();
-      /* الاستثناءات: التحية ونهايتا الدرس والفصل لا شيء فيها يُقاطَع، ومن سؤال الفهم الجاري الموضوع التالي تخطٍّ (زرّ «تخطَّ») */
+      /* The exceptions: the greeting and the ends of the lesson and the Chapter have nothing that is interrupted, and from the current comprehension question the next topic is a skip (the «تخطَّ» (Skip) button) */
       const interrupted = moment === "topic" || moment === "discussion";
       expect(snap().back, moment).toEqual(interrupted ? { lesson: "lesson-one", topic: "alpha" } : null);
     });
@@ -117,7 +117,7 @@ describe("the front door's controls, through the web client's room path", () => 
         expect(snap().back).toBeNull();
         return;
       }
-      /* نهاية الدرس أو الفصل: آخر موضوع فيه (`beta`) بلا «ارجع» */
+      /* The end of the lesson or the Chapter: its last topic (`beta`) has no «ارجع» (Go back) */
       const last = moment === "lessonEnd" || moment === "chapterEnd";
       expect([snap().phase, snap().topic]).toEqual(["topic", last ? "beta" : "alpha"]);
       expect(snap().playback?.positionMs).toBe(0);
@@ -150,7 +150,7 @@ describe("the front door's controls, through the web client's room path", () => 
       expect(snap().pace).toBe("revision");
       expect(lastClip()).toContain("pace-revision");
       expect(rig.events).toContainEqual({ type: "pace", pace: "revision" });
-      /* الموضوع الجاري باقٍ بوتيرته: هذا ما يعرض «أعد هذا الموضوع بالوتيرة الجديدة» */
+      /* The current topic stays at its Pace: this is what shows «أعد هذا الموضوع بالوتيرة الجديدة» (Repeat this topic at the new Pace) */
       if (snap().topic) expect(snap().topicPace).toBe("standard");
       expect(snap().discussion !== null).toBe(moment === "discussion");
     });

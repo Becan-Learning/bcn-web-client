@@ -1,16 +1,16 @@
-/* إرسال نموذج «اطلب مقررًا» من المتصفح إلى مسار الويب نفسه، لا إلى Google. */
+/* Sends the "Request a course" form from the browser to the web's own route, not to Google. */
 
 export type RequestPayload = {
-  /** معرّف المؤسسة، أو `other` مع `universityOther`. */
+  /** The institution ID, or `other` with `universityOther`. */
   university: string;
   universityOther: string;
   course: string;
   contact: string;
   byEmail: boolean;
   locale: "ar" | "en";
-  /** فخ الروبوتات: يبقى فارغًا عند الأشخاص. */
+  /** Bot trap: stays empty for people. */
   website: string;
-  /** لحظة عرض النموذج (ms). */
+  /** The moment the form was shown (ms). */
   startedAt: number;
 };
 

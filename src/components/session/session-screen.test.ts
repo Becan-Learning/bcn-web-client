@@ -3,7 +3,7 @@ import type { ChapterLesson } from "@becan/player";
 import { inLesson, snapshot } from "@/lib/session/fixtures/snapshot-fixture";
 import { chatPlacement, offersStageHint, screenPlace, topicPagesIn } from "./session-screen";
 
-/* ما يشتقّه نموذج الشاشة بلا React: موضع الطالب، وصفحات الموضوع، ومكان المحادثة و«كمّل»، وتلميح السبورة. */
+/* What the screen model derives without React: the student's position, the topic's pages, where the chat and «كمّل» (Continue) are, and the board hint. */
 
 const lessons = [
   { slug: "l0", release: "R0", title: { ar: "صفر", en: "Zero" } },

@@ -1,6 +1,6 @@
 import type { Locale } from "next-intl";
 
-/** نصّ سجلّ بيانات بحسب لغة الواجهة، دون تغيير المعرّف أو الرمز. */
+/** Text of a data record in the interface language, without changing the identifier or the code. */
 export type Localized = Record<Locale, string>;
 
 export function localize(value: Localized, locale: Locale): string {

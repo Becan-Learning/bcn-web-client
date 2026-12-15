@@ -43,23 +43,23 @@ import { useArrangement } from "./use-session-layout";
 import { useSessionScreen } from "./use-session-screen";
 import { useSupportHint } from "./use-support-hint";
 
-/* شاشة الجلسة على نواة الجلسة (bcn-stage): تُفتح الحصة بـ`POST /sessions` ثم تُشغَّل الفصل
-   من التحية إلى نهايته. الصوت من الشبكة على ساعة الصوت، والمسرح يرسمه المحرّك، وسؤال الفهم يُدار على الجهاز.
-   لا غرفة في الشرح نفسه: غرفة LiveKit تُفتح فقط حين يُظهر الطالب نيّة السؤال (تركيز صندوق الكتابة أو الإرسال، ADR 0003)
-   ويأتي المدرّس إليها ويغادرها خاملًا (`tutor-link.ts`، `ask-flow.ts`). التطبيق يقدّم الأزرار فقط ويحفظ ما تُصدره النواة
-   (نقطة الاستئناف والإيقاع) عبر `progress.ts`. */
+/* The session screen on the session core (bcn-stage): the lesson is opened with `POST /sessions` and then the chapter is played
+   from the greeting to its end. The audio comes from the network on the audio clock, the stage is drawn by the engine, and the comprehension question runs on the device.
+   There is no room during the explanation itself: a LiveKit room opens only when the student shows the intent to ask (focusing the typing box or sending, ADR 0003)
+   and the tutor comes to it and leaves it idle (`tutor-link.ts`, `ask-flow.ts`). The app provides only the buttons and saves what the core emits
+   (the resume point and the pace) through `progress.ts`. */
 
 type SessionViewProps = {
-  /** حساب الطالب: مفتاح «رأى جولة أول حصة» على هذا الجهاز */
+  /** The student's account: the key for "saw the first-lesson tour" on this device */
   accountId: string;
   courseName: string;
   courseSlug: string;
   chapterNo: number;
   chapterTitle: string;
   minutes: number;
-  /** لغات شرح الفصل المتاحة (إتاحته، ADR 0019): لغة واحدة فلا اختيار ولا يُقرأ المحفوظ، ولغتان فالاختيار والمحفوظ كما كانا */
+  /** The explanation languages available for the chapter (its availability, ADR 0019): one language means no choice and the saved one is not read; two languages mean the choice and the saved one work as before */
   languages: AvailableLanguages;
-  /** من أين تُجلب ملفات JSON وأين الصوت والصور — يقرّرها الخادم من `CONTENT_CDN_URL` */
+  /** Where the JSON files are fetched from and where the audio and images are — the server decides it from `CONTENT_CDN_URL` */
   origins: ContentOrigins;
   minutesRemaining: number | null;
 };
@@ -80,8 +80,8 @@ export function SessionView(props: SessionViewProps) {
     getExplanationLanguage,
     getServerExplanationLanguage,
   );
-  /* الاختيار يبقى حتى إن حُجب التخزين؛ وبعد فتح الحصة لا يتغيّر (اتجاه المسرح يثبت معها). المحفوظ لا يُكتب هنا إلا باختيار الطالب
-     نفسه: لغة وحيدة تُفرض على هذا الفصل ولا تمسّ المحفوظ. */
+  /* The choice stays even if storage is blocked; and after the lesson opens it does not change (the stage direction stays fixed with it). The saved one is only written here by the student's own choice:
+     a single language is imposed on this chapter and does not touch the saved one. */
   const [picked, setPicked] = useState<ExplanationLanguage | null>(null);
   const [locked, setLocked] = useState<ExplanationLanguage | null>(null);
   const language = locked ?? (picked && languages.includes(picked) ? picked : resolveExplanationLanguage(stored, locale, languages));
@@ -95,8 +95,8 @@ export function SessionView(props: SessionViewProps) {
   const [failed, setFailed] = useState(false);
   const [quota, setQuota] = useState<UsedUpQuota | null>(null);
   const [playing, setPlaying] = useState<{ loaded: LoadedChapter; opened: OpenedSession; playback: Playback } | null>(null);
-  /* عنصر الصوت وساعته يُنشآن مرة واحدة في ضغطة الطالب (سياسة التشغيل التلقائي) ويبقيان للحصة كلها، فلا تتراكم
-     ساعات ميتة مهما أُعيد إنشاء الجلسة فوقهما */
+  /* The audio element and its clock are created once on the student's tap (the autoplay policy) and stay for the whole lesson, so dead clocks
+     do not pile up however many times the session is recreated on top of them */
   const media = useRef<Playback | null>(null);
   useEffect(() => () => {
     if (media.current) releasePlayback(media.current);
@@ -105,9 +105,9 @@ export function SessionView(props: SessionViewProps) {
   const courseHref = `/c/${courseSlug}`;
   const exit = useCallback(() => router.push(courseHref), [router, courseHref]);
 
-  /* الشاشة تُركَّب هنا والفتح ممكن (البوابات في الصفحة؛ «قريبًا» والاستنفاد وتسجيل الدخول لا تُركّبها): تُسخَّن وحدة المسرح وخطوطها و`chapter.json`
-     وقت الفراغ فيجدها الضغط جاهزة أو في الطريق. لا `POST /sessions` هنا (يفتح حصة ويبدأ عدّاد المنحة): مكانه بعد الضغط. لا تسخين بعد بدء
-     الفتح، ولا مع توفير البيانات. أصول الشبكة والفصل قيم أولية فلا يعيد `router.refresh()` الجدولة. */
+  /* The screen is mounted here while opening is possible (the gates are in the page; "coming soon", exhausted allowance and sign-in do not mount it): the stage module, its fonts and `chapter.json` are warmed up
+     in idle time so the tap finds them ready or on the way. No `POST /sessions` here (it opens a lesson and starts the allowance counter): its place is after the tap. No warm-up after opening
+     has started, nor with data saving. The network and chapter origins are primitive values so `router.refresh()` does not reschedule. */
   const openStarted = useRef(false);
   const { json: jsonOrigin, media: mediaOrigin } = origins;
   useEffect(() => {
@@ -117,11 +117,11 @@ export function SessionView(props: SessionViewProps) {
     });
   }, [jsonOrigin, mediaOrigin, courseSlug, chapterNo]);
 
-  /* فشلٌ لا يشفى بمحاولة في الصفحة نفسها (`needsPageReload`) ولم يُعَد تحميل الصفحة عنده لأن المتصفح بلا اتصال، أو علقت وحدة المسرح مرتين متتاليتين:
-     الضغطة التالية تعيد تحميل الصفحة، وهذا آمن لأنه قبل `POST /sessions`. بلا اتصال لا: الصفحة لن تعود، فتجرّب المحاولة هنا */
+  /* A failure that a retry on the same page does not heal (`needsPageReload`) and the page was not reloaded at it because the browser is offline, or the stage module got stuck twice in a row:
+     the next tap reloads the page, and this is safe because it is before `POST /sessions`. Offline it does not: the page would not come back, so the retry is tried here */
   const reloadOnRetry = useRef(false);
 
-  /* الجلب قبل `POST /sessions`: فصل بلا `chapter.json` «قريبًا» ولا تُفتح له حصة */
+  /* The fetch before `POST /sessions`: a chapter without `chapter.json` is "coming soon" and no lesson is opened for it */
   const open = async () => {
     if (stage !== "idle") return;
     if (reloadOnRetry.current && navigator.onLine !== false) {
@@ -145,8 +145,8 @@ export function SessionView(props: SessionViewProps) {
       if (outcome.kind === "failed") throw new Error("Opening the session failed");
       setLocked(null);
       if (outcome.kind === "language-not-available") {
-        /* إتاحة الصفحة قديمة (ADR 0019): لا حصة فُتحت، والمحاولة التالية تعيد تحميل الصفحة فتقرأ الإتاحة الجارية (لغة وحيدة أو «قريبًا»)
-           بدل أن تعيد الطلب نفسه فتُرفض ثانيةً */
+        /* The page's availability is stale (ADR 0019): no lesson was opened, and the next attempt reloads the page so it reads the current availability (a single language or "coming soon")
+           instead of repeating the same request and being rejected again */
         reloadOnRetry.current = true;
         setFailed(true);
         setStage("idle");
@@ -158,14 +158,14 @@ export function SessionView(props: SessionViewProps) {
         return;
       }
       if (outcome.kind === "used-up") {
-        /* الخادم قد يرفض (مثلًا بحدّ أدنى للبدء) والصفحة رأت البدء متاحًا: الحالة تُعرض من الناتج نفسه بأرقام الاستخدام الحالية */
+        /* The server may refuse (for example with a minimum to start) while the page saw starting as available: the state is shown from the result itself with the current usage numbers */
         const allowance = await readSessionAllowance(timeoutSignal("allowanceRead"));
         if (!allowance) throw new Error("Allowance unreadable after a used-up refusal");
         setQuota(reachedAllowanceQuota(allowance));
         setStage("used-up");
         return;
       }
-      /* غير مسجَّل أو لم يعد الفصل منشورًا: تُعاد قراءة الصفحة فتحوّل أو تردّ 404 */
+      /* Not signed in or the chapter is no longer published: the page is re-read so it redirects or returns 404 */
       setStage("idle");
       router.refresh();
     } catch (error) {
@@ -174,10 +174,10 @@ export function SessionView(props: SessionViewProps) {
         return;
       }
       console.error("Failed to open the session:", error);
-      /* قطعة رفضها وقت التشغيل لا تُفتح بغير تحميل الصفحة (فشل التسخين قبل الضغط أو فشل الآن): الضغطة نفسها تعيد التحميل بدل «جرّب مرة ثانية»
-         التي تنتظر ضغطة أخرى. لا حلقة: لا شيء بعد التحميل يفتح بلا ضغطة، فوراء كل إعادة تحميل ضغطة. وتبقى الشاشة «جارٍ التحضير» حتى يبدأ
-         التحميل. **لا يُكمَل الفتح وحده بعد التحميل** (عَلَم في `sessionStorage` مثلًا): ضغطة الطالب هي ما يفتح عنصر الصوت للتشغيل (سفاري يشترط
-         لمسة)، وفتحٌ بلا لمسة يبدأ عدّاد المنحة بصوت قد لا يُشغَّل. */
+      /* A chunk the runtime rejected is not opened without reloading the page (the warm-up failed before the tap or it fails now): the tap itself reloads instead of "جرّب مرة ثانية" (Try again),
+         which waits for another tap. No loop: nothing after the reload opens without a tap, so behind every reload there is a tap. And the screen stays "جارٍ التحضير" (Preparing) until
+         the reload starts. **The opening does not complete on its own after the reload** (a flag in `sessionStorage`, for example): the student's tap is what unlocks the audio element for playback (Safari requires
+         a touch), and an opening with no touch starts the allowance counter with audio that may not play. */
       if (isPoisonedChunk(error) && navigator.onLine !== false) {
         reloadPage();
         return;
@@ -224,7 +224,7 @@ export function SessionView(props: SessionViewProps) {
       <main className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto px-5 py-8 md:justify-center md:py-10">
         <p className="text-sm text-ink-2">{t("chapter", { number: number(chapterNo) })}</p>
         <h1 className="mt-2 text-3xl font-bold text-ink md:text-4xl">{props.chapterTitle}</h1>
-        {/* التلدة رمز لاتيني ملاصق لرقم — تُلَفّ بـdir="ltr" */}
+        {/* The tilde is a Latin symbol adjacent to a number — wrapped in dir="ltr" */}
         <p className="mt-4 text-ink-2">
           {t.rich("duration", {
             count: props.minutes,
@@ -252,8 +252,8 @@ export function SessionView(props: SessionViewProps) {
 }
 
 
-/** الحصة المفتوحة: النواة (`useSessionCore`) والمسرح وحالة الشاشة كلها في نموذج واحد (`useSessionScreen`)، ثم `SessionLayout`
-    يرتّبه بحسب الشاشة (`useArrangement`). تُنشأ النواة عند التركيب وتُتلف عند الخروج، ولا يُعيد إنشاءها تبدّل الترتيب. */
+/** The open lesson: the core (`useSessionCore`), the stage and the whole screen state in one model (`useSessionScreen`), then `SessionLayout`
+    arranges it according to the screen (`useArrangement`). The core is created at mount and destroyed at exit, and changing the arrangement does not recreate it. */
 function Playing({
   accountId,
   courseName,
@@ -277,47 +277,47 @@ function Playing({
 }) {
   const t = useTranslations("Session");
   const reduce = useReducedMotion();
-  /* السبورة بملء الشاشة: الجوال مقلوبًا أفقيًا، أو بزرّها في أي ترتيب (`useFullBoard` في `session-layout.tsx`) */
+  /* The full-screen board: a phone flipped to landscape, or with its button in any arrangement (`useFullBoard` in `session-layout.tsx`) */
   const [boardExpanded, setBoardExpanded] = useState(false);
   const media = useArrangement();
   const arrangement = boardExpanded ? "board" : media;
-  /* عنصر المسرح ينشأ مرة واحدة للحصة ويُوضع في إطاره (`StageFrame`) */
+  /* The stage element is created once per lesson and placed in its frame (`StageFrame`) */
   const [svg] = useState(createStageSvg);
-  /* موضع المقطع لخطّ التقدّم: يتبع كل إطار خارج React */
+  /* The clip's position for the progress line: it follows every frame outside React */
   const [progress] = useState(createProgressFeed);
   const view = useRef<HTMLElement>(null);
   const chatPanel = useRef<HTMLElement>(null);
-  /* «أنهِ الحصة؟» (W7): المدرّس سمع أمر الإنهاء والنواة تسأل الشاشة (`confirm-end`)؛ لا شيء يتغيّر حتى يؤكّد الطالب */
+  /* "أنهِ الحصة؟" (End the lesson?) (W7): the tutor heard the end command and the core asks the screen (`confirm-end`); nothing changes until the student confirms */
   const [confirmingEnd, setConfirmingEnd] = useState(false);
   const confirmOpener = useRef<HTMLElement | null>(null);
   const [write] = useState(() => createProgressWriter(courseSlug, chapterNo));
-  /* زمن الحصة (W3): نبضة كل 30 ثانية ونهاية الحصة؛ خروج الطالب بأي زرّ يرسل نبضته الأخيرة ثم `end` */
+  /* The lesson time (W3): a heartbeat every 30 seconds and the lesson's end; when the student exits by any button it sends its last heartbeat and then `end` */
   const router = useRouter();
   const signIn = useCallback(
     () => router.push(`/sign-in?${new URLSearchParams({ next: `/session/${courseSlug}/${chapterNo}` })}`),
     [router, courseSlug, chapterNo],
   );
   const time = useSessionTime(opened.sessionId, { onSignedOut: signIn });
-  /* سؤال السلايد بلا كلمات بلغة الحصة لا بلغة الواجهة: النصّان من الرسائل، والاختيار بلغة الحصة */
+  /* The slide question with no words is in the lesson's language, not the interface language: the two texts are from the messages, and the choice is in the lesson's language */
   const explain = useRef({ ar: t("ask.explainThis.ar"), en: t("ask.explainThis.en") });
-  /* `signIn` والنصّان يتبعان الموجّه واللغة: في مراجع لا في تبعيات الأثر، فلا تُبنى النواة من جديد لتغيّر هوية الدالة */
+  /* `signIn` and the two texts follow the router and the language: in refs, not in the effect's dependencies, so the core is not rebuilt because a function's identity changed */
   const signInRef = useRef(signIn);
   useEffect(() => {
     explain.current = { ar: t("ask.explainThis.ar"), en: t("ask.explainThis.en") };
     signInRef.current = signIn;
   });
 
-  /* نسبة المسرح من المحرّك نفسه (لا رقم ثابت هنا): الإطار يأخذها، وعرض المسرح في كل ترتيب يُحسب بها */
+  /* The stage's aspect ratio from the engine itself (no fixed number here): the frame takes it, and the stage's width in every arrangement is computed from it */
   const { STAGE_W, STAGE_H } = loaded.stage;
   const stageRatio = useMemo(
     () => ({ "--stage-ratio": `${STAGE_W} / ${STAGE_H}`, "--stage-aspect": String(STAGE_W / STAGE_H) }) as CSSProperties,
     [STAGE_W, STAGE_H],
   );
 
-  /* ما تُصدره النواة: إلى الخادم (`write`) وإلى زمن الحصة، و`confirm-end` يفتح نافذة التأكيد. ثابتة الهوية للحصة كلها */
+  /* What the core emits: to the server (`write`) and to the lesson time, and `confirm-end` opens the confirmation dialog. Stable identity for the whole lesson */
   const onCoreEvent = useCallback((event: SessionEvent) => {
     if (event.type === "confirm-end") {
-      /* من كان عليه التركيز حين فُتحت النافذة يعود إليه التركيز حين تُغلق */
+      /* Whoever had focus when the dialog opened gets focus back when it closes */
       if (!confirmOpener.current) confirmOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setConfirmingEnd(true);
     }
@@ -332,7 +332,7 @@ function Playing({
   const { snapshot, session, resumeIfEnding } = core;
 
   const onExit = useCallback(() => {
-    /* خروج والنواة تنهي الحصة بـ`time-up`: حدث `end` يضيع مع الفكّ، فتُحفظ نقطة الاستئناف الحالية هنا */
+    /* Exit while the core is ending the lesson with `time-up`: the `end` event is lost with the teardown, so the current resume point is saved here */
     const resume = resumeIfEnding();
     if (resume) write({ type: "resume-point", resume });
     time.leave();
@@ -373,8 +373,8 @@ function Playing({
     };
   }, [onExit, retry, session]);
 
-  /* شريط الانقطاع يضغط «حاول مرة ثانية» وحده حين تعود الشبكة (`online`) أو يعود التبويب ظاهرًا، مرة لكل عودة، إلا والطالب في نقاش (`discussion`، وفيه
-     الإجابة الحيّة): لا يُقطع الجواب بإعادة بناء النواة */
+  /* The disconnection bar presses «حاول مرة ثانية» (Try again) on its own when the network returns (`online`) or the tab becomes visible again, once per return, except while the student is in a discussion (`discussion`, with
+     the live answer in it): the answer is not cut by rebuilding the core */
   useRecoverOnReturn(snapshot?.error != null, actions.retry, snapshot?.discussion != null);
 
   const lang = sessionLang(language);
@@ -401,7 +401,7 @@ function Playing({
   return (
     <Shell reduce={reduce} style={stageRatio} board={arrangement === "board"}>
       <SessionLayout screen={screen} view={view} chatPanel={chatPanel} />
-      {/* منطقة الإعلان الدائمة: مرسومة طوال الحصة خارج اللوح، فيُعلَن كل سطر جديد ولو انفتح اللوح معه أو كان مطويًّا */}
+      {/* The permanent announcement region: drawn throughout the lesson outside the panel, so every new line is announced even if the panel opened with it or was folded */}
       <AskTranscript turns={core.askState.turns} lang={lang} announce />
       <SessionTour accountId={accountId} root={view} ready={tourReady} />
       <EndSessionDialog
@@ -409,14 +409,14 @@ function Playing({
         onCancel={() => setConfirmingEnd(false)}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          /* العنصر الذي كان عليه التركيز إن بقي، وإلا زرّ «وقّف» (زال مع تغيّر الشاشة) */
+          /* The element that had focus if it remains, otherwise the «وقّف» (Pause) button (it went away when the screen changed) */
           const opener = confirmOpener.current;
           confirmOpener.current = null;
           const target = opener?.isConnected && opener !== document.body ? opener : document.querySelector<HTMLElement>("[data-session-pause]");
           target?.focus();
         }}
         onConfirm={() => {
-          /* خروج الطالب نفسه: آخر نبضة ثم `end` بسبب `student` (`onExit`)؛ غرفة المدرّس تُغلق بتفكيك الشاشة */
+          /* The student's own exit: the last heartbeat then `end` with reason `student` (`onExit`); the tutor's room is closed when the screen is torn down */
           setConfirmingEnd(false);
           onExit();
         }}

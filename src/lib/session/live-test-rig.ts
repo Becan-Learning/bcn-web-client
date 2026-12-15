@@ -2,10 +2,10 @@ import { createStage, type Stage } from "@becan/stage";
 import { createSession, loadChapter, type Loader, type Pace, type Session, type SessionEvent } from "@becan/player";
 import { createFakeClock, createMemoryLoader, type FakeClock } from "@becan/player/testing";
 
-/* عدّة اختبارات الإجابة الحيّة (W5): فصل صغير بدرس واحد على النواة الحقيقية ومسرح حقيقي في jsdom
-   (قياس النصوص والمعادلات يُستبدلان عند حدّهما). الموضوع `alpha` له سؤال فهم باختيار. للاختبارات فقط. */
+/* Live-answer test rig (W5): a small Chapter with one lesson on the real core and a real stage in jsdom
+   (text and equation measurement are replaced at their boundary). The topic `alpha` has a choice comprehension question. For tests only. */
 
-/** ما يحمله الإصدار من نسخ: لغاته ووتائره. الكامل ست نسخ؛ وإصدار الإطلاق عربي بوتيرتين (ADR 0019). */
+/** The versions a release carries: its languages and Paces. The full release has six versions; the launch release is Arabic in two Paces (ADR 0019). */
 export type RigVersions = { langs: readonly string[]; paces: readonly Pace[] };
 export const ALL_VERSIONS: RigVersions = { langs: ["ar", "en"], paces: ["detailed", "standard", "revision"] };
 export const LAUNCH_VERSIONS: RigVersions = { langs: ["ar"], paces: ["standard", "revision"] };
@@ -35,11 +35,11 @@ const choiceCheckpoint = {
   ]),
 };
 
-/** عنوان بلغات الإصدار وحدها (الإصدار لا عنوان فيه بلغة لا يحملها) */
+/** A title in the release's languages only (the release has no title in a language it does not carry) */
 const titles = (versions: RigVersions, ar: string, en: string) =>
   Object.fromEntries(versions.langs.map((lang) => [lang, lang === "ar" ? ar : en]));
 
-/** درس `alpha` (سؤال فهم باختيار) ثم `beta`؛ ودروس أخرى بالمحتوى نفسه إن طُلبت (W7: نهاية درس غير نهاية الفصل) */
+/** The lesson `alpha` (a choice comprehension question) then `beta`; and other lessons with the same content if asked (W7: the end of a lesson is not the end of the Chapter) */
 export function chapterFiles(lessons: string[] = ["lesson-one"], versions: RigVersions = ALL_VERSIONS) {
   const chapter: Record<string, unknown> = {
     "chapter.json": {
@@ -85,15 +85,15 @@ export type LiveRig = {
   stage: Stage;
   svg: SVGSVGElement;
   events: SessionEvent[];
-  /** كل عملية أُعطيها المسرح، نصًّا: عملية إجابة طُبّقت مرتين تظهر مرتين */
+  /** Every operation given to the stage, as text: a live-answer operation applied twice shows twice */
   applied: string[];
-  /** كل ملف طلبه المشغّل من المحمِّل (JSON ثم الصوت)، بترتيب الطلب: يُثبت أنه لم يطلب ما لا يحمله الإصدار */
+  /** Every file the player asked the loader for (JSON then audio), in request order: proves it did not ask for what the release does not carry */
   requested: string[];
-  /** يشغّل ما بقي من المقطع الجاري حتى نهايته */
+  /** Plays the rest of the current clip to its end */
   finish(): Promise<void>;
 };
 
-/** مسرح حقيقي على `svg` (jsdom: القياس والمعادلات مستبدلان عند حدّهما، والنقر بإحداثيات المسرح) */
+/** A real stage on `svg` (jsdom: measurement and equations are replaced at their boundary, and clicking uses the stage's coordinates) */
 export function createTestStage(svg: SVGSVGElement): { stage: Stage; real: Stage; applied: string[] } {
   const real = createStage(svg, { dir: "rtl", measure: stubMeasure, typeset: stubTypeset });
   const applied: string[] = [];
@@ -110,7 +110,7 @@ export function createTestStage(svg: SVGSVGElement): { stage: Stage; real: Stage
 
 export const liveClock = () => createFakeClock({ "alpha/ar-standard.mp3": 5000, "alpha/checkpoint/ar-ask.mp3": 3000, "intro/ar.mp3": 3000 }, 1000);
 
-/** نواة حقيقية بمسرح حقيقي، بالعربية (اتجاه المسرح من لغة الشرح). */
+/** A real core with a real stage, in Arabic (the stage's direction comes from the explanation language). */
 export async function createLiveRig(
   liveAnswers?: { cap: number | null; used: number },
   lessons?: string[],

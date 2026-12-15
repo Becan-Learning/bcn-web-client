@@ -28,33 +28,33 @@ import { ProgressLine } from "./stage-frame";
 import type { Arrangement } from "./use-session-layout";
 import { useReducedMotion } from "./use-reduced-motion";
 
-/* شريط التحكّم في كل ترتيب، من النموذج نفسه (`useSituation`) وبالأزرار نفسها (`session-controls.tsx`):
+/* The control bar in every arrangement, from the same model (`useSituation`) and with the same buttons (`session-controls.tsx`):
 
-   - `compact` **الشريط السفلي**: خطّ التقدّم على حافته، وسطر الحالة (نبضة الشرح أو حالة السؤال، وتلميح النقر على السبورة)، وأزرار
-     الموقف في سطر فوق الخانات الخمس حين يطلبها («ابدأ»، «كمّل»، «الدرس التالي»…)، ثم الخانات: الفهرس، والوتيرة، و«وقّف/شغّل»
-     دائرة 64px في المنتصف، والسلايدات، و«اسأل». كل تحكّم في الثلث السفلي (النمط ١٠). **لوح الإجابة** يحلّ محلّه ما دام سؤال الفهم
-     ينتظر: الاختيارات أزرارًا كبيرة بعرض السطر (أو حقل الرقم)، ثم «تخطَّ السؤال» و«اسأل» محدّدَي الإطار.
-   - `wide` **السطح** بعرض المسرح: خطّ التقدّم على حافته، وحالة الشرح في البداية وأزرار الموقف بجانبها نحو المنتصف، و«وقّف/شغّل»
-     دائرة 56px في المنتصف، وفي النهاية الوتيرة (قائمة) و«السلايدات» و«اسأل». حين لا يتّسع جانب البداية لأزرار الموقف (زوج طويل مثل
-     «الدرس التالي» و«المقرر») تنزل إلى سطر ثانٍ في الوسط، ويبقى السطر الأول في مكانه. يُقاس عرض الأزرار الطبيعي مقابل ما يبقى
-     (`useStacked`) فلا تعتمد النقطة على عرض الشاشة بل على ما يُعرض فعلًا. أزرار الموقف تأتي وتذهب بحركة (`layout` من Motion).
-   - `board` **عمود السبورة بملء الشاشة** بجانبها (أفقيًا) أو صفّها تحتها (رأسيًا حين لا يُقلب الجهاز): الحالة، وأزرار الموقف،
-     و«وقّف/شغّل»، و«اسأل» بعرض العمود. في سؤال الفهم الإجابة نقرٌ على السبورة نفسها، فـ«اسأل» محدّد الإطار. */
+   - `compact` **the bottom bar**: the progress line on its edge, the status line (the explanation pulse or the question state, and the hint to tap the board), and the situation
+     buttons in a line above the five slots when it asks for them («ابدأ» (Start), «كمّل» (Continue), «الدرس التالي» (Next lesson)…), then the slots: the outline, the pace, and «وقّف/شغّل» (Pause/Play)
+     a 64px circle in the middle, the slides, and «اسأل» (Ask). Every control is in the bottom third (pattern 10). The **answer panel** replaces it while a comprehension question
+     is waiting: the choices as large buttons the width of the line (or the number field), then «تخطَّ السؤال» (Skip the question) and «اسأل» (Ask) outlined.
+   - `wide` **the surface** at the stage's width: the progress line on its edge, the explanation status at the start and the situation buttons beside it toward the middle, and «وقّف/شغّل» (Pause/Play)
+     a 56px circle in the middle, and at the end the pace (a menu), «السلايدات» (Slides) and «اسأل» (Ask). When the start side cannot fit the situation buttons (a long pair such as
+     «الدرس التالي» (Next lesson) and «المقرر» (Course)) they drop to a second line in the middle, and the first line stays in place. The buttons' natural width is measured against what remains
+     (`useStacked`), so the breakpoint does not depend on the screen width but on what is actually shown. The situation buttons come and go with motion (`layout` from Motion).
+   - `board` **the full-screen board column** beside it (horizontally) or its row under it (vertically when the device is not flipped): the status, the situation buttons,
+     «وقّف/شغّل» (Pause/Play), and «اسأل» (Ask) at the column's width. In a comprehension question the answer is a tap on the board itself, so «اسأل» is outlined. */
 
 type ControlsBarProps = ControlsProps & {
   arrangement: Arrangement;
   progress: ProgressFeed;
-  /** `compact`: «اضغط على السبورة لتسأل» حين يُفهم النقر ولا شيء آخر يُقال */
+  /** `compact`: «اضغط على السبورة لتسأل» (Tap the board to ask) when a tap is understood and nothing else is being said */
   stageHint: boolean;
-  /** حالة «اسأل» (`role="status"`) حين تُقال في الشريط: على `compact` و`board` ما دام لوح المحادثة مغلقًا */
+  /** The «اسأل» (Ask) status (`role="status"`) when it is said in the bar: on `compact` and `board` while the chat panel is closed */
   askStatus: ReactNode;
 };
 
-/** سطح الشريط السفلي ولوح الإجابة على `compact` */
+/** The surface of the bottom bar and the answer panel on `compact` */
 const PANEL = "relative flex shrink-0 flex-col overflow-hidden rounded-t-[1.375rem] bg-surface-2 pb-[max(1rem,env(safe-area-inset-bottom))]";
-/** سطح `wide` */
+/** The `wide` surface */
 const DOCK = "relative flex shrink-0 flex-col items-stretch gap-3 overflow-hidden rounded-xl border border-line bg-panel py-3 pe-3 ps-5";
-/** خانة من خانات الشريط السفلي */
+/** One slot of the bottom bar */
 const SLOT =
   "flex h-14 w-16 max-w-full flex-col items-center justify-center gap-0.5 rounded-[0.75rem] text-[0.6875rem] font-medium leading-tight text-ink transition-colors hover:bg-surface disabled:opacity-45 aria-pressed:bg-surface data-[state=open]:bg-surface";
 
@@ -63,10 +63,10 @@ export function ControlsBar(props: ControlsBarProps) {
   const t = useTranslations("Session");
   const reduce = useReducedMotion();
   const situation = useSituation(props);
-  /* وتيرة واحدة في الحصة: لا قائمة وتيرة في أي ترتيب (ADR 0019) */
+  /* One pace per session: no pace menu in any arrangement (ADR 0019) */
   const paces = offersPaces(snapshot);
-  /* `wide`: هل تنزل أزرار الموقف إلى سطر ثانٍ. العناصر في حالة لا في `ref`: الكبسولة تُركَّب من جديد في أبٍ آخر مع كل نزول، والشريط
-     يخرج من `wide` ويعود، فيتبدّل ما يُقاس ويُعاد رصده */
+  /* `wide`: do the situation buttons drop to a second line. The elements are in state, not in a `ref`: the capsule mounts anew under a different parent on every drop, and the bar
+     leaves `wide` and returns, so what is measured changes and is re-observed */
   const [grid, setGrid] = useState<HTMLDivElement | null>(null);
   const [capsule, setCapsule] = useState<HTMLDivElement | null>(null);
   const [status, setStatus] = useState<HTMLParagraphElement | null>(null);
@@ -83,7 +83,7 @@ export function ControlsBar(props: ControlsBarProps) {
   }
 
   const { buttons, checkpoint, askable } = situation;
-  /* «وقّف/شغّل» في المنتصف، أو وجه بيكان حين لا شيء يُوقَف */
+  /* «وقّف/شغّل» (Pause/Play) in the middle, or the Becan face when nothing can be paused */
   const pause = situation.showPause ? (
     <PlayPause speaking={situation.speaking} onToggle={actions.togglePause} />
   ) : (
@@ -91,7 +91,7 @@ export function ControlsBar(props: ControlsBarProps) {
   );
 
   if (arrangement === "compact" && checkpoint) {
-    /* لوح الإجابة مكان الشريط ما دام سؤال الفهم ينتظر */
+    /* The answer panel replaces the bar while a comprehension question is waiting */
     const number = asksNumber(checkpoint);
     return (
       <ControlsGroup className={`${PANEL} gap-2 px-3 pt-3.5`}>
@@ -105,7 +105,7 @@ export function ControlsBar(props: ControlsBarProps) {
           <ChoiceButtons lang={props.lang} checkpoint={checkpoint} onChoose={actions.answerChoice} badges />
         )}
         {askable ? <div className="text-center text-xs leading-snug text-ink-2">{askStatus}</div> : null}
-        {/* المكان يتّسع للاسم الكامل («تخطَّ السؤال») لا للقصير */}
+        {/* There is room for the full name («تخطَّ السؤال» (Skip the question)), not the short one */}
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
           {buttons.map((button) => (
             <SituationPill key={button.key} button={{ ...button, text: button.label }} />
@@ -127,7 +127,7 @@ export function ControlsBar(props: ControlsBarProps) {
     return (
       <ControlsGroup className={`${PANEL} gap-2 px-2.5 pt-2.5`}>
         <ProgressLine feed={props.progress} />
-        {/* سطر الحالة: حالة السؤال حين تُقال تحلّ محلّ التلميح */}
+        {/* The status line: the question state, when it is said, replaces the hint */}
         <div className="group/hint flex min-h-6 items-center gap-3 px-2">
           <PhaseStatus phase={phase} />
           <div className="ms-auto flex min-w-0 flex-col items-end gap-1 text-end text-xs leading-snug text-ink-2">
@@ -144,13 +144,13 @@ export function ControlsBar(props: ControlsBarProps) {
           </div>
         ) : null}
 
-        {/* الخانات لا تتباعد على التابلت الرأسي: بعرض جوال كبير في وسط الشريط */}
+        {/* The slots do not spread apart on a portrait tablet: they sit at a large phone's width in the middle of the bar */}
         <div className={`mx-auto grid w-full items-center justify-items-center ${paces ? "max-w-[28rem] grid-cols-5" : "max-w-[22.4rem] grid-cols-4"}`}>
           <button type="button" aria-haspopup="dialog" onClick={(event) => tools.onOutline?.(event.currentTarget)} disabled={!tools.onOutline} className={SLOT}>
             <ListIcon className="h-[22px] w-[22px]" />
             {t("outline")}
           </button>
-          {/* بوتيرة واحدة لا خانة لها: أربع خانات بالعرض نفسه لكلٍّ فلا فراغ ولا تضيق الأخريات */}
+          {/* With one pace there is no slot for it: four slots of the same width each, so there is no gap and the others do not get narrower */}
           {paces ? (
             situation.live ? (
               <PaceMenu pace={snapshot.pace} paces={snapshot.paces} onPace={actions.setPace} className={SLOT}>
@@ -185,7 +185,7 @@ export function ControlsBar(props: ControlsBarProps) {
   }
 
   if (arrangement === "board") {
-    /* العمود بجانب السبورة أفقيًا، والصفّ تحتها رأسيًا: الفرق مواضع لا عناصر، فيُقال بمتغيّرَي الاتجاه */
+    /* The column beside the board when horizontal, and the row under it when vertical: the difference is positions, not elements, so it is expressed with the two orientation variants */
     return (
       <ControlsGroup className="flex flex-col gap-3 landscape:h-full landscape:min-h-0 landscape:items-stretch">
         <div className="flex flex-col items-center gap-1 text-center text-xs leading-snug text-ink-2 landscape:items-end landscape:text-end">
@@ -235,7 +235,7 @@ export function ControlsBar(props: ControlsBarProps) {
       <ProgressLine feed={props.progress} />
       <CheckpointRow situation={situation} props={props} hint={null} />
       <div ref={setGrid} data-stacked={stacked} className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(auto,1fr)] items-center gap-x-3 gap-y-3">
-        {/* البداية: الحالة، ثم أزرار الموقف ملتصقة بالمنتصف */}
+        {/* The start: the status, then the situation buttons stuck to the middle */}
         <div className="col-start-1 row-start-1 flex min-w-0 items-center justify-between gap-3">
           <PhaseStatus ref={setStatus} phase={phase} sub={checkpoint && !asksNumber(checkpoint) ? t("tapAnswer") : null} />
           {buttons.length > 0 && !stacked ? situationButtons : null}
@@ -245,7 +245,7 @@ export function ControlsBar(props: ControlsBarProps) {
           {pause}
         </div>
 
-        {/* النهاية: الدائم — الوتيرة ثم السلايدات ثم «اسأل» الأبعد عن المنتصف */}
+        {/* The end: the permanent ones — the pace, then the slides, then «اسأل» (Ask) farthest from the middle */}
         <div className="col-start-3 row-start-1 flex items-center justify-end gap-1.5">
           {situation.live && paces ? (
             <PaceMenu
@@ -296,8 +296,8 @@ export function ControlsBar(props: ControlsBarProps) {
   );
 }
 
-/** ما فوق صفّ الأزرار في سؤال الفهم (`wide` و`board`): حقل الرقم، أو أزرار الاختيار لمن لا يملك مؤشرًا (مخفية بصريًا وتظهر حين
-    يأخذ أحدها التركيز، فلا تكرّر للجميع ما يرونه على المسرح) */
+/** What sits above the buttons row in a comprehension question (`wide` and `board`): the number field, or the choice buttons for someone without a pointer (visually hidden, and shown when
+    one of them takes focus, so we do not repeat for everyone what they see on the stage) */
 function CheckpointRow({ situation, props, hint }: { situation: Situation; props: ControlsProps; hint: ReactNode }) {
   const { checkpoint } = situation;
   if (!checkpoint) return null;
@@ -317,12 +317,12 @@ function CheckpointRow({ situation, props, hint }: { situation: Situation; props
   );
 }
 
-/** `wide`: هل تنزل أزرار الموقف إلى سطر ثانٍ؟ حين يزيد عرضها الطبيعي (مجموع عروضها وفجواتها) عمّا يبقى في جانب البداية بعد
-    الحالة. كل ما يدخل القياس لا يتأثر بالنزول نفسه (عروض الأزرار الطبيعية، وعرض جانب البداية، وعرض الحالة) فالقرار دالّة في
-    المقاسات وحدها: يُبلَّغ المراقب ثانيةً بالمقاسات نفسها فيخرج بالجواب نفسه ولا تذبذب. مراقب واحد يقيس كلما تغيّر مقاس الشريط أو
-    الكبسولة أو زرّ فيها، ويُعاد رصد العناصر كلما تبدّل أيٌّ منها (وهي حالة لا `ref`: الكبسولة تُنقل إلى أب آخر بالنزول فتُركَّب
-    من جديد، ويدخل الشريط `wide` بعد `compact` أو بعد شريط الانقطاع) أو تبدّلت الأزرار (`buttons`، مفاتيحها). عنصر مفصول يُقرأ
-    عرضه صفرًا فلا يُرصَد. في غير `wide` لا شريط يُقاس فلا شيء. */
+/** `wide`: do the situation buttons drop to a second line? When their natural width (the sum of their widths and gaps) exceeds what remains on the start side after
+    the status. Everything that enters the measurement is unaffected by the drop itself (the buttons' natural widths, the start side's width, and the status width), so the decision is a function of
+    the measurements alone: the observer is told the same measurements again, so it comes out with the same answer and there is no flicker. One observer measures whenever the bar's size, the
+    capsule's, or a button's in it changes, and the elements are re-observed whenever any of them changes (they are state, not a `ref`: the capsule is moved to another parent by the drop, so it mounts
+    anew, and the bar enters `wide` after `compact` or after the disconnection bar) or the buttons change (`buttons`, their keys). A detached element reads
+    as zero width, so it is not observed. Outside `wide` no bar is measured, so nothing happens. */
 function useStacked(
   grid: HTMLDivElement | null,
   capsule: HTMLDivElement | null,
@@ -348,7 +348,7 @@ function useStacked(
   return stacked;
 }
 
-/** عنصر في أزرار الموقف بحركة موضعه (أو مقاسه للكبسولة نفسها) حين يتغيّر ما حوله؛ بلا حركة حين يطلب النظام تقليلها */
+/** An item in the situation buttons, with motion for its position (or its size, for the capsule itself) when its surroundings change; no motion when the system asks to reduce it */
 function Lay({
   reduce,
   ref,

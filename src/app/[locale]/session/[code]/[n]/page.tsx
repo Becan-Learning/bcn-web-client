@@ -18,9 +18,9 @@ import { usedUpQuota } from "@/lib/allowance/presentation";
 import { SessionComingSoon, SessionUsedUp } from "@/components/session/session-start";
 import { availableLanguages } from "@/components/session/explanation-language";
 
-/* `viewport-fit=cover`: شاشة الحصة تمتدّ تحت الحافة المحزّزة وشريط الإيماءات، فتصير `env(safe-area-inset-*)` التي تحشو بها (الشريط
-   العلوي والسفلي والسبورة بملء الشاشة) أرقامًا حقيقية بدل الصفر. على هذا المسار وحده: بقية الصفحات لا تحشو بها، فتبقى داخل
-   المنطقة الآمنة كما يضعها المتصفح. */
+/* `viewport-fit=cover`: the session screen extends under the notch and the gesture bar, so the `env(safe-area-inset-*)` values it pads with (the top
+   and bottom bars and the full-screen board) become real numbers instead of zero. On this route only: the other pages do not pad with them, so they stay inside
+   the safe area as the browser lays it out. */
 export const viewport: Viewport = {
   viewportFit: "cover",
 };
@@ -38,7 +38,7 @@ export async function generateMetadata(
   return { title: t("metadata", { chapter: localize(chapter.title, locale), course: localize(course.name, locale) }) };
 }
 
-/* معرّف مقرر بصيغة الخادم (`catalog.controller`): لا يُبنى منه مسار على الشبكة قبل أن يُثبته الخادم إلا إن وافقها. */
+/* A course id in the server's format (`catalog.controller`): no network path is built from it before the server confirms it unless it matches that format. */
 const COURSE_ID = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 
 async function startBaseContentCheck(code: string, n: string): Promise<boolean | null> {
@@ -54,26 +54,26 @@ export default async function SessionPage(
   setRequestLocale(locale);
 
   const { code, n } = await props.params;
-  /* كل قراءة لا تتوقّف على جواب سابق تبدأ الآن معًا ثم تُنتظر بالترتيب الذي يحتاجه القرار (تحت): الدخول والمقرر
-     والتسجيلات والحدود لا يعتمد بعضها على بعض، وفحص ملف القاعدة على الشبكة (HEAD، حتى 3 ثوانٍ) لا يحتاج إلا
-     معرّف المقرر ورقم الفصل وهما في الرابط. `markHandled`: قراءة بدأت ولم يصل إليها `await` (لأن فرع سابق حوّل أو رمى)
-     لا يظهر رفضها «unhandled rejection». */
+  /* Every read that does not depend on an earlier answer starts now, together, and is then awaited in the order the decision needs (below): the sign-in, the course,
+     the enrollments and the limits do not depend on each other, and the check of the Base file on the network (HEAD, up to 3 seconds) needs only
+     the course id and the chapter number, which are in the URL. `markHandled`: a read that started and never reached its `await` (because an earlier branch redirected or threw)
+     does not surface its rejection as an "unhandled rejection". */
   const accountRead = markHandled(requireAccount(locale, accountReturnPath(`/session/${code}/${n}`, await props.searchParams)));
   const courseRead = markHandled(getCourse(code));
   const enrollmentsRead = markHandled(getEnrollments());
   const allowanceRead = markHandled(getAllowance());
   const baseRead = markHandled(startBaseContentCheck(code, n));
 
-  /* أولًا غير المسجَّل: يُحوَّل إلى الدخول مهما كان ما سواه. وانقطاع الخادم هنا يرمي لا يحوّل. */
+  /* First the non-signed-in visitor: redirected to sign-in whatever else is true. And a server outage here throws, it does not redirect. */
   const { user } = await accountRead;
 
-  /* ثم المقرر: غير موجود ← 404، وانقطاع الخادم ← شاشة الخطأ لا 404. */
+  /* Then the course: not found -> 404, and a server outage -> the error screen, not 404. */
   const course = readOrNull(await courseRead) ?? notFound();
   const chapter = course.chapters.find((c) => String(c.number) === n);
   if (!chapter) notFound();
 
-  /* الحدود تعذّرها يُبقي سلوك البدء (الخادم يفرض الحدّ). أما التسجيلات فانقطاعها يرمي: لا يُقرأ «غير مسجَّل»
-     فيُخرَج الطالب من حصته إلى صفحة المقرر. */
+  /* A failure to read the limits keeps the start behavior (the server enforces the limit). A failure to read the enrollments throws: it must not be read as "not enrolled"
+     and so throw the student out of their session to the course page. */
   const allowanceResult = await allowanceRead;
   const enrolledIn = readOrNull(await enrollmentsRead) ?? [];
   const allowance = allowanceResult.ok ? allowanceResult.data : null;
@@ -97,11 +97,11 @@ export default async function SessionPage(
     }
   }
 
-  /* فصل منشور لا يتيح قاعدة بأي لغة (إتاحته `{}`، ADR 0019) أو بلا محتوى قاعدة على الشبكة: «قريبًا»، ولا تُفتح له حصة (architecture §11).
-     الخادم هو من يقرّر ما يُتاح؛ الصفحة لا تسأل الشبكة عن لغة ولا وتيرة */
+  /* A published chapter that offers no Base content in any language (its availability is `{}`, ADR 0019) or has no Base content on the network: "coming soon", and no session is opened for it (architecture §11).
+     The server decides what is available; the page does not ask the network about a language or a pace */
   const languages = availableLanguages(chapter.availability);
   const cdn = contentCdnUrl();
-  /* الفحص بدأ مع غيره بمعرّف الرابط؛ إن لم يبدأ (معرّف غريب) أو اختلف عنه معرّف المقرر الراجع يُجرى بالمعرّف الصحيح. */
+  /* The check started with the others using the URL's id; if it did not start (an odd id) or the returned course id differs from it, it runs with the correct id. */
   const speculated = languages && course.id === code ? await baseRead : null;
   if (!languages || !(speculated ?? await hasBaseContent(cdn, course.id, chapter.number))) {
     return <SessionComingSoon

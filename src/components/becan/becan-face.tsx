@@ -4,13 +4,13 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { motion, useReducedMotion, useSpring } from "motion/react";
 
-/* وجه بيكان.
+/* The Becan face.
 
-   القبّعة مرفوعة حاليًا — مكوّن Cap ما زال مصدَّرًا من هذا الملف
-   فتعود بسطر واحد. أصلها من ملف الهوية (SVG/Asset 1.svg).
+   The cap is currently removed — the Cap component is still exported from this file,
+   so it comes back with one line. Its source is the identity file (SVG/Asset 1.svg).
 
-   العينان والابتسامة مرسومتان هنا لأنهما يتحرّكان: يرمش بالعينين
-   معًا ثم يغمز بواحدة، ويميل رأسه ميلة خفيفة. */
+   The eyes and the smile are drawn here because they move: it blinks both eyes
+   together, then winks with one, and tilts its head slightly. */
 
 const EYE = {
   transformBox: "fill-box" as const,
@@ -25,19 +25,19 @@ export function Cap() {
       stroke="currentColor"
       strokeMiterlimit={10}
     >
-      {/* طرف الشرّابة */}
+      {/* Tassel tip */}
       <polygon
         points="39.27 12.28 39.58 12.83 39.89 13.38 39.27 13.38 38.66 13.38 38.97 12.83 39.27 12.28"
         strokeLinecap="round"
         strokeWidth={2}
       />
-      {/* جسم القبّعة */}
+      {/* Cap body */}
       <path
         d="m21.48,10.44L1.74,6.46c-.33-.07-.32-.29.02-.37L21.13,1.52c.11-.03.24-.03.35-.01l21.59,3.42c.36.06.37.29.01.37l-21.23,5.13c-.12.03-.27.03-.39,0Z"
         fill="currentColor"
         strokeWidth={3}
       />
-      {/* حبل الشرّابة — fill=none صراحةً: الأصل يتركه فيمتلئ أسود */}
+      {/* Tassel cord — fill=none set explicitly: the source leaves it unset, so it fills black */}
       <path
         d="m39.27,5.43s1.18,4.3,0,6.84"
         strokeLinecap="round"
@@ -47,17 +47,17 @@ export function Cap() {
   );
 }
 
-/* وجه بيكان مصغَّرًا — للأحجام الصغيرة كزرّ التشغيل.
+/* The Becan face, miniaturized — for small sizes such as the play button.
 
-   ليس BecanFace بمقاس أصغر: ذاك يشغّل زنبركين ودورتَي رمش وميلًا،
-   وكلها تضيع تحت 24px وتبقى تكلفتها. هنا عينان وفم فقط.
+   It is not BecanFace at a smaller size: that one runs two springs, two blink cycles and a tilt,
+   all of which are lost below 24px while their cost remains. Here there are just two eyes and a mouth.
 
-   يرث اللون بـcurrentColor فيصلح فوق الكهرماني وفوق غيره، والفم
-   يتحرّك بـCSS لا بـMotion لأن حركته دورية ثابتة لا مقودة بحدث. */
+   It inherits its color through currentColor, so it works on amber and on anything else, and the mouth
+   moves with CSS rather than Motion because its movement is a fixed cycle, not driven by an event. */
 export function BecanGlyph({
-  /* بنسبة الـviewBox المقصوص (68×52 ≈ 1.31:1). الصندوق المربّع
-     يحشر الوجه في وسطه فيصغر — والنسبة الخاطئة كانت أول سبب
-     لاختلافه عن الوجه الكبير. */
+  /* Matches the cropped viewBox ratio (68×52 ≈ 1.31:1). A square box
+     squeezes the face into its middle so it shrinks — and the wrong ratio was the first reason
+     it looked different from the large face. */
   className = "h-5 w-[26px]",
   speaking = false,
 }: {
@@ -68,21 +68,21 @@ export function BecanGlyph({
     <svg
       aria-hidden="true"
       focusable="false"
-      /* الأشكال منسوخة حرفيًا من BecanFace أدناه — نفس إحداثيات
-         العينين ونفس قوس الابتسامة وسُمكه. أي تعديل على الوجه
-         الكبير يُنقل إلى هنا وإلا افترق الوجهان.
+      /* The shapes are copied verbatim from BecanFace below — the same eye
+         coordinates and the same smile arc and thickness. Any change to the
+         large face must be carried over here, or the two faces drift apart.
 
-         الـviewBox وحده مقصوص على حدود الوجه (16 6 68 52) بدل
-         100×58: الأصل يترك هامشًا واسعًا حول الملامح، وعند 28px
-         تصير العين 3.4×5.2 بكسل فتُقرأ نقطةً ويصير الوجه سمايلي
-         عامًّا. القصّ يكبّر الملامح بلا أن يغيّر شكلها. */
+         Only the viewBox is cropped to the face's bounds (16 6 68 52) instead of
+         100×58: the original leaves a wide margin around the features, and at 28px
+         the eye becomes 3.4×5.2 pixels, reads as a dot, and the face turns into a
+         generic smiley. Cropping enlarges the features without changing their shape. */
       viewBox="16 6 68 52"
       className={`${speaking ? "" : "animate-face-tilt"} ${className}`}
       style={{ transformBox: "fill-box", transformOrigin: "center bottom" }}
       fill="currentColor"
     >
-      {/* العينان ترمشان دائمًا، والغمزة قبل البدء وحدها: أثناء الشرح
-          يكفي الفم، وغمزةٌ مع الكلام تشتّت عمّا يُقال. */}
+      {/* The eyes always blink, and the wink happens only before the start: during the explanation
+          the mouth is enough, and a wink while speaking distracts from what is being said. */}
       <rect
         x="30"
         y="10"
@@ -102,9 +102,9 @@ export function BecanGlyph({
         style={EYE}
       />
 
-      {/* الفم هو قوس الابتسامة نفسه — أثناء الكلام يتمدّد ويرتدّ
-          بإيقاع غير منتظم فيُقرأ نطقًا، ولا يُستبدل بشكل آخر كي لا
-          يتغيّر الوجه بين حالتيه. */}
+      {/* The mouth is the smile arc itself — while speaking it stretches and recoils
+          at an irregular rhythm so it reads as speech, and it is not swapped for another shape so that
+          the face does not change between its two states. */}
       <path
         d="M24 42c16 11 36 11 52 0"
         stroke="currentColor"
@@ -122,7 +122,7 @@ export function BecanGlyph({
   );
 }
 
-/** نقطة ينظر إليها الوجه، بإحداثيات الشاشة. null = ينظر أمامه. */
+/** A point the face looks at, in screen coordinates. null = looks straight ahead. */
 export type LookPoint = { x: number; y: number } | null;
 
 export function BecanFace({
@@ -136,7 +136,7 @@ export function BecanFace({
   const reduce = useReducedMotion();
   const svgRef = useRef<SVGSVGElement>(null);
 
-  /* إزاحة العينين نحو النقطة، بزنبرك كي تتبع بسلاسة لا بقفزات */
+  /* Offset of the eyes toward the point, via a spring so they follow smoothly rather than in jumps */
   const dx = useSpring(0, { stiffness: 220, damping: 20, mass: 0.4 });
   const dy = useSpring(0, { stiffness: 220, damping: 20, mass: 0.4 });
 
@@ -148,7 +148,7 @@ export function BecanFace({
     }
     const box = svgRef.current?.getBoundingClientRect();
     if (!box) return;
-    // مركز خطّ العينين لا مركز الإطار
+    // The center of the eye line, not the center of the frame
     const cx = box.left + box.width / 2;
     const cy = box.top + box.height * 0.34;
     const vx = lookAt.x - cx;
@@ -158,7 +158,7 @@ export function BecanFace({
     dy.set((vy / len) * 3.5);
   }, [lookAt, reduce, dx, dy]);
 
-  /* دورة 5.2 ث: رمشة بالعينين عند البداية، ثم غمزة باليمنى في المنتصف. */
+  /* 5.2 s cycle: a blink with both eyes at the start, then a wink with the right eye in the middle. */
   const blink = reduce
     ? undefined
     : {

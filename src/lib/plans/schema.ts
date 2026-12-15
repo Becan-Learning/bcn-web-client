@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-/* عقد `GET /api/v1/plans` — docs/backend-courses-handoff.md.
-   كل حدّ قد يكون null ومعناه بلا حد. */
+/* The `GET /api/v1/plans` contract: docs/backend-courses-handoff.md.
+   Every limit may be null, which means no limit. */
 
 const limitSchema = z.number().int().nonnegative().nullable();
 const localizedSchema = z.object({ ar: z.string().min(1), en: z.string().min(1) });
@@ -9,7 +9,7 @@ const localizedSchema = z.object({ ar: z.string().min(1), en: z.string().min(1) 
 export const planSchema = z.object({
   id: z.string().min(1),
   name: localizedSchema,
-  /** سعر دورة واحدة شاملًا الضريبة، بالهللات */
+  /** The price of one cycle including tax, in halalas */
   priceHalalas: z.number().int().nonnegative(),
   featured: z.boolean(),
   badge: localizedSchema.nullable(),
@@ -22,7 +22,7 @@ export const planSchema = z.object({
   }),
 });
 
-/* قائمة فارغة لا تعرض شيئًا، فتُعامَل كاستجابة غير صالحة. */
+/* An empty list shows nothing, so it is treated as an invalid response. */
 export const plansResponseSchema = z.object({ plans: z.array(planSchema).min(1) });
 
 export type ApiPlan = z.infer<typeof planSchema>;

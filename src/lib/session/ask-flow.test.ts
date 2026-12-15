@@ -23,11 +23,11 @@ const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   loading: false, playback: null, error: null, discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, slide: null, ...over,
 });
 
-/** نواة مزيّفة بما يحتاجه الإطار: تحفظ المستمعين وترقّم الأسئلة وتفتح النقاش عند السؤال */
+/** A fake core with what the frame needs: it keeps the listeners, numbers the questions and opens the discussion at the question */
 function fakeSession() {
   let current = snapshot();
   let turn = 0;
-  /** الدور المنطوق بين `open` و`send` أو `cancel`، كما تحفظه النواة */
+  /** The spoken turn between `open` and `send` or `cancel`, as the core keeps it */
   let listening: number | null = null;
   const subscribers = new Set<(s: SessionSnapshot) => void>();
   const eventListeners = new Set<(e: SessionEvent) => void>();
@@ -353,7 +353,7 @@ describe("the ask flow", () => {
   });
 
   describe("asking by voice", () => {
-    /** يترك الوعود (التجهيز، النشر، فتح المايك) تجري */
+    /** Lets the promises (preparation, publishing, opening the mic) run */
     const listening = async () => {
       flow.listen();
       await flush();
@@ -431,7 +431,7 @@ describe("the ask flow", () => {
       flow.sendVoice();
       await flush();
       room.tutor({ type: "heard", turn: 1, text: "خلّ الشرح أبسط" });
-      /* النواة هي التي تغيّر الوتيرة؛ الإطار يقرأ ما فعلته */
+      /* The core is what changes the Pace; the frame reads what it did */
       core.session.tutor.mockImplementationOnce(() => core.set({ ...core.session.snapshot(), pace: "revision" }));
       room.tutor({ type: "control", turn: 1, via: "front_door", action: "set_pace", pace: "revision" });
       expect(core.session.tutor).toHaveBeenCalledWith({ type: "control", turn: 1, via: "front_door", action: "set_pace", pace: "revision" });

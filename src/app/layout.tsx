@@ -1,4 +1,4 @@
-/* الغلاف الفعلي داخل [locale]؛ هذا يتيح شاشة 404 قبل تعيين لغة الواجهة. */
+/* The actual shell is inside [locale]; this allows a 404 screen before the interface language is set. */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return children;
 }

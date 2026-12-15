@@ -1,4 +1,4 @@
-/* قواعد نموذج التواصل — يشترك فيها العميل والمسار فلا تتباعد. */
+/* Contact form rules: shared by the client and the route so they do not drift apart. */
 
 export const CONTACT_TOPICS = ["course", "session", "account", "other"] as const;
 export type ContactTopic = (typeof CONTACT_TOPICS)[number];
@@ -12,12 +12,12 @@ export function isValidEmail(value: string): boolean {
   return EMAIL.test(value.trim());
 }
 
-/** جوال سعودي بصيغة 05xxxxxxxx (تُزال المسافات والشرطات). */
+/** A Saudi mobile number in the form 05xxxxxxxx (spaces and dashes are removed). */
 export function isValidSaudiMobile(value: string): boolean {
   return SAUDI_MOBILE.test(value.trim().replace(/[\s-]/g, ""));
 }
 
-/** بريد أو جوال سعودي. */
+/** An email or a Saudi mobile number. */
 export function isValidContact(value: string): boolean {
   return isValidEmail(value) || isValidSaudiMobile(value);
 }

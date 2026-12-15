@@ -1,15 +1,15 @@
 import type { ContactTopic } from "./contact-validation";
 
-/* إرسال نموذج التواصل من المتصفح إلى مسار الويب نفسه، لا إلى Google. */
+/* Sends the contact form from the browser to the web's own route, not to Google. */
 
 export type ContactPayload = {
   topic: ContactTopic;
   contact: string;
   message: string;
   locale: "ar" | "en";
-  /** فخ الروبوتات: يبقى فارغًا عند الأشخاص. */
+  /** Bot trap: stays empty for people. */
   website: string;
-  /** لحظة عرض النموذج (ms). */
+  /** The moment the form was shown (ms). */
   startedAt: number;
 };
 

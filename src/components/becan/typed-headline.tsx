@@ -11,19 +11,19 @@ import {
 } from "motion/react";
 import { HighlightSvg, highlightBox } from "./kit";
 
-/* العنوان يُكتب كأنه رسالة، ثم تُرسم مسحة الفرشاة تحت الكلمة.
+/* The headline is typed as if it were a message, then the brush highlight is drawn under the word.
 
-   الكشف بالقصّ لا بإظهار الحروف واحدًا واحدًا: الخط العربي متّصل،
-   وإخفاء حرف يكسر وصلته بجاره. القصّ يبدأ من بداية السطر بحسب
-   لغة الواجهة ويُبقي الوصلات سليمة.
+   It is revealed by clipping, not by showing the letters one at a time: Arabic script is connected,
+   and hiding a letter breaks its join with its neighbor. The clip starts from the start of the line according to
+   the interface language and keeps the joins intact.
 
-   كل شيء مقود بقيمتَي حركة لا بحالة React — فلا إعادة رسم أثناء
-   التشغيل ولا تحديث حالة داخل التأثير. */
+   Everything is driven by two motion values, not React state — so there is no re-render while
+   playing and no state update inside the effect. */
 
-/* المقاس خيار لا صنف يُكدَّس فوق الأصناف الأساسية: تمرير
-   `text-4xl` في className لا يغلب `xl:text-7xl` المكتوب هنا —
-   الفائز ترتيب Tailwind لا ترتيب السلسلة، فيخرج العنوان بحجمه
-   الأكبر ويفيض عن حاويته. (مزلق 8 في STATE.) */
+/* The size is an option, not a class stacked on top of the base classes: passing
+   `text-4xl` in className does not beat the `xl:text-7xl` written here —
+   the winner is Tailwind's order, not the string's order, so the headline comes out at its
+   larger size and overflows its container. (Pitfall 8 in STATE.) */
 const HEADLINE_SIZE = {
   page: "text-5xl md:text-6xl xl:text-7xl",
   card: "text-3xl md:text-4xl",
@@ -48,7 +48,7 @@ export function TypedHeadline({
   const typing = useMotionValue(0);
   const drawing = useMotionValue(0);
 
-  /* عند 1 يُرفع القصّ تمامًا، وإلا قصّ المسحة المتجاوزة لحدّ الكلمة */
+  /* At 1 the clip is removed entirely; otherwise it would clip the part of the highlight that extends past the word's edge */
   const clipPath = useTransform(typing, (p) =>
     p >= 1
       ? "none"
@@ -97,7 +97,7 @@ export function TypedHeadline({
           <span className="relative z-10">{word}</span>
         </span>
         {suffix ? <span className="relative z-10">{suffix}</span> : null}
-        {/* مؤشّر الكتابة — يسير مع حدّ القصّ ثم يختفي */}
+        {/* The typing cursor — it moves with the clip edge, then disappears */}
         <motion.span
           aria-hidden="true"
           className="absolute top-[0.18em] bottom-[0.12em] z-20 w-[3px] rounded-pill bg-ink"

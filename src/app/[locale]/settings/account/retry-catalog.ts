@@ -7,6 +7,6 @@ import { requireAccount } from "@/lib/auth/session";
 export async function retryAccountInstitutions() {
   const locale = (await getLocale()) === "en" ? "en" : "ar";
   await requireAccount(locale, "/settings/account");
-  /* تحديث الموجّه وحده لا يلغي نسخة الكتالوج المحفوظة على الخادم. */
+  /* Refreshing the router alone does not invalidate the catalog copy cached on the server. */
   revalidatePath("/[locale]/settings/account", "page");
 }

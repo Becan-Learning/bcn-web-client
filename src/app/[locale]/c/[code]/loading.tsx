@@ -1,7 +1,7 @@
 import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
 import { LoadingStatus, Skeleton } from "@/components/becan/skeleton";
 
-/* هيكل صفحة المقرر: الترويسة والزرّ الرئيسي والتبويبات وبطاقات الفصول بأبعاد `CourseView`. */
+/* Skeleton of the course page: header, primary button, tabs and chapter cards, sized like `CourseView`. */
 export default function Loading() {
   return (
     <PageShell withFooter>
@@ -12,7 +12,7 @@ export default function Loading() {
         <div className="flex items-start gap-4">
           <Skeleton className="h-16 w-16 shrink-0 rounded-xl md:h-20 md:w-20" />
           <div className="min-w-0 flex-1">
-            {/* العنوان سطران على الجوال وسطر من md */}
+            {/* The title takes two lines on mobile and one line from md up */}
             <Skeleton className="h-[4.7rem] w-3/4 max-w-md md:h-15" />
             <Skeleton className="mt-2 h-6 w-1/2 max-w-xs" />
           </div>

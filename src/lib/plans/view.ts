@@ -1,30 +1,30 @@
 import type { Localized } from "@/i18n/localized";
 import type { ApiPlan } from "./schema";
 
-/* الباقات كما يعرضها الويب — مشتقّة من استجابة الخادم لا مكتوبة هنا.
+/* Plans as the web shows them: derived from the server response, not written here.
 
-   الأسعار **شاملة ضريبة القيمة المضافة 15٪**، فالصافي يُشتقّ منها لا العكس:
-   الطالب يرى 149 ويدفع 149، والتفصيل وحده يفصل. والعبارات الظاهرة
-   (ساعات، مقررات، حصص) تُبنى من هذه الأرقام في `messages/` لا هنا. */
+   Prices **include 15% VAT**, so the net amount is derived from them, not the reverse:
+   the student sees 149 and pays 149, and only the breakdown separates the parts. The visible phrases
+   (hours, courses, sessions) are built from these numbers in `messages/`, not here. */
 
 export const VAT = 0.15;
 
 export type PlanView = {
   id: string;
   name: Localized;
-  /** سعر دورة واحدة بالريال شاملًا الضريبة؛ المجانية 0 */
+  /** The price of one cycle in riyals including tax; free is 0 */
   price: number;
-  /** دقائق الدورة؛ null بلا حد */
+  /** Minutes in the cycle; null means no limit */
   minutes: number | null;
-  /** ترجمة الدقائق إلى ساعات تقريبية؛ null إن لم تُعرف أو قلّت عن نصف ساعة */
+  /** The minutes translated to approximate hours; null if unknown or under half an hour */
   hours: number | null;
-  /** عدد المقررات المفتوحة معًا؛ null كل مقرراتك */
+  /** The number of courses open at once; null means all your courses */
   courses: number | null;
-  /** حصص الدورة؛ null بلا حد */
+  /** Sessions in the cycle; null means no limit */
   sessions: number | null;
-  /** تبرير لا زخرفة — يقول متى تنفع لا أنها الأفضل */
+  /** A justification, not decoration: it says when the plan helps, not that it is the best */
   badge: Localized | null;
-  /** الباقة المميّزة بصريًّا */
+  /** The plan highlighted visually */
   featured: boolean;
 };
 
@@ -46,10 +46,10 @@ export function toPlanView(plan: ApiPlan): PlanView {
 
 export const planById = (plans: PlanView[], id: string) => plans.find((plan) => plan.id === id);
 
-/** السعر للعرض بأرقام لاتينية: 149 أو 99.90 */
+/** The price for display in Latin digits: 149 or 99.90 */
 export const formatPrice = (price: number) => (Number.isInteger(price) ? String(price) : price.toFixed(2));
 
-/** الصافي والضريبة مشتقّان من سعر شامل. */
+/** The net amount and tax are derived from a tax-inclusive price. */
 export function breakdown(gross: number) {
   const net = gross / (1 + VAT);
   return {
@@ -59,9 +59,9 @@ export function breakdown(gross: number) {
   };
 }
 
-/* الباقة الحالية إن كانت مدفوعة (سعرها أكبر من صفر) وإلا null.
-   السعر يُبحث عنه في قائمة الباقات بمعرّفها؛ وتعذّر القائمة (null) أو غياب
-   الباقة منها يعني «لا مدفوعة» فلا يظهر شيء من الدفع بلا سند. */
+/* The current plan if it is paid (its price is above zero), otherwise null.
+   The price is looked up in the plan list by its ID; if the list is unavailable (null) or the
+   plan is missing from it, that means "not paid", so no payment UI appears without grounds. */
 export function currentPaidPlan(planId: string | null | undefined, plans: PlanView[] | null): PlanView | null {
   if (!planId || !plans) return null;
   const plan = planById(plans, planId);

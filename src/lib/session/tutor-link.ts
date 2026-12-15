@@ -1,14 +1,14 @@
 import type { DispatchOutcome } from "./tutor-dispatch";
 import { MicError, type MicSource, type MicTrack, type PublishTopic, type RoomConnector, type TutorRoom } from "./tutor-room";
 
-/* رابط المدرّس: دورة حياة الغرفة من جهة الجهاز (ADR 0003: الوكيل يأتي بنيّة الطالب ويغادر بعد نحو 60 ثانية خاملًا).
+/* The tutor link: the room's lifecycle from the device's side (ADR 0003: the agent comes at the student's intent and leaves after about 60 seconds idle).
 
-   - `ensure()` عند تركيز صندوق الكتابة أو الإرسال: إن كان الوكيل في الغرفة فلا شيء؛ وإلا نادى المُرسِل (الخادم يضمن
-     وكيلًا واحدًا جاريًا) ثم انضمّ بالرمز وانتظر وصول الوكيل. الرسائل التي تُرسل قبل وصوله تضيع، فالإرسال ينتظره.
-   - غادر الوكيل (خمول) أو انقطع الاتصال: تُغلق الغرفة عندنا أيضًا فلا نبقى متصلين بلا وكيل، والنداء التالي يبدأ من جديد.
-   - المايك (W6): `prepareMic()` يلتقطه (الإذن) وينادي المدرّس معًا ثم ينشر المسار **مكتومًا**؛ `setMicLive()` يفتحه ويكتمه؛
-     `releaseMic()` يسحبه ويوقف الالتقاط. لا يبقى التقاط خارج السؤال المنطوق: سقوط الغرفة يوقفه ويُبلَّغ به `onMicLost`.
-   - لا يعرف `livekit-client`: الغرفة من `RoomConnector` المحقون والمايك من `MicSource` المحقون. */
+   - `ensure()` on focusing the text box or sending: if the agent is in the room, nothing; otherwise call the dispatcher (the server guarantees
+     a single running agent), then join with the token and wait for the agent to arrive. Messages sent before it arrives are lost, so sending waits for it.
+   - The agent left (idle) or the connection dropped: the room is closed on our side too so we are not left connected with no agent, and the next call starts afresh.
+   - The mic (W6): `prepareMic()` captures it (permission) and calls the tutor together, then publishes the track **muted**; `setMicLive()` opens and mutes it;
+     `releaseMic()` withdraws it and stops the capture. No capture lingers outside a spoken question: the room dropping stops it and `onMicLost` reports it.
+   - It does not know `livekit-client`: the room comes from the injected `RoomConnector` and the mic from the injected `MicSource`. */
 
 export type LinkFailure = "closed" | "unavailable" | "signed-out" | "timeout";
 
@@ -20,56 +20,56 @@ export class TutorLinkError extends Error {
 
 export type LinkState = { state: "idle" | "getting-ready" | "ready" } | { state: "failed"; failure: LinkFailure };
 
-/** المايك المنشور الآن، يُعرَّف به عند السحب: سحب مايك سؤال قديم لا يمسّ مايك سؤال أحدث */
+/** The mic published now, identified at withdrawal: withdrawing an old question's mic does not touch a newer question's mic */
 export type MicHandle = object;
 
 export type TutorLink = {
   state(): LinkState;
   subscribe(listener: () => void): () => void;
-  /** سياسة التشغيل التلقائي تحجب صوت الوكيل الآن: تُعرض «اضغط لتسمع» وزرّها يستدعي `unlockAudio()` */
+  /** The autoplay policy is blocking the agent's voice now: «اضغط لتسمع» (Press to listen) is shown and its button calls `unlockAudio()` */
   audioBlocked(): boolean;
-  /** يفتح صوت الوكيل؛ يُنادى داخل ضغطة الطالب مباشرةً */
+  /** Opens the agent's voice; called directly inside the student's press */
   unlockAudio(): void;
-  /** يعود حين يكون الوكيل في الغرفة، أو يُرفض بـ`TutorLinkError`. النداءات المتزامنة تشترك في محاولة واحدة. */
+  /** Returns when the agent is in the room, or rejects with `TutorLinkError`. Concurrent calls share one attempt. */
   ensure(): Promise<void>;
-  /** رسالة للوكيل؛ يُرفض إن لم تكن غرفة. */
+  /** A message to the agent; rejects if there is no room. */
   publish(topic: PublishTopic, message: unknown): Promise<void>;
   onTutor(listener: (raw: unknown) => void): () => void;
   onStage(listener: (raw: unknown) => void): () => void;
-  /** يكتم صوت الوكيل (انتهى النقاش) أو يعيده (نقاش جديد). */
+  /** Mutes the agent's voice (the discussion ended) or restores it (a new discussion). */
   setSilenced(silenced: boolean): void;
   /**
-   * يلتقط المايك وينادي المدرّس (`ensure()`) معًا، ثم ينشر المسار مكتومًا. يعود `true` حين يصير جاهزًا و`false` إن
-   * سُحب في الأثناء (`releaseMic()` أو سقطت الغرفة)؛ ويُرفض بـ`MicError` (الإذن، لا جهاز، مشغول) أو `TutorLinkError`.
-   * يُنادى داخل ضغطة الطالب: كل ما يخصّ الإذن والصوت يبدأ متزامنًا.
+   * Captures the mic and calls the tutor (`ensure()`) together, then publishes the track muted. Returns `true` when it becomes ready and `false` if
+   * it was withdrawn in the meantime (`releaseMic()` or the room dropped); rejects with `MicError` (permission, no device, busy) or `TutorLinkError`.
+   * Called inside the student's press: everything to do with permission and audio starts synchronously.
    */
   prepareMic(): Promise<boolean>;
-  /** يفتح المايك (يُسمع) أو يكتمه. لا أثر بلا مسار. */
+  /** Opens the mic (audible) or mutes it. No effect with no track. */
   setMicLive(live: boolean): Promise<void>;
-  /** المايك المنشور الآن (أو null)، ليُسحب هو بعينه لاحقًا. */
+  /** The mic published now (or null), so that exactly it can be withdrawn later. */
   micHandle(): MicHandle | null;
   /**
-   * يسحب المسار من الغرفة ويوقف الالتقاط (يُطفأ مؤشّر المتصفح)، وينهي أي `prepareMic()` جارٍ، وما التُقط ولم يُنشر بعد.
-   * آمن في أي وقت. مع `handle`: لا يسحب إلا ذلك المايك، فإن حلّ محلّه مايك آخر فلا أثر.
+   * Withdraws the track from the room and stops the capture (the browser's indicator goes off), and ends any running `prepareMic()`, and whatever was captured but not published yet.
+   * Safe at any time. With `handle`: it withdraws only that mic, and if another mic replaced it there is no effect.
    */
   releaseMic(handle?: MicHandle): void;
-  /** سقطت الغرفة والمسار منشور (غادر الوكيل أو انقطع الاتصال أو انتهت الحصة): أُوقف الالتقاط. */
+  /** The room dropped while the track was published (the agent left, the connection dropped or the session ended): the capture was stopped. */
   onMicLost(listener: () => void): () => void;
-  /** نهاية الحصة أو ترك الشاشة: يغلق الغرفة، وكل `ensure()` بعده يُرفض. */
+  /** End of the session or leaving the screen: closes the room, and every `ensure()` after it is rejected. */
   close(): void;
 };
 
 export type TutorLinkOptions = {
   dispatch: () => Promise<DispatchOutcome>;
   connect: RoomConnector;
-  /** أطول انتظار لوصول الوكيل بعد الانضمام (افتراضيًا 30 ثانية). */
+  /** The longest wait for the agent to arrive after joining (30 seconds by default). */
   agentWaitMs?: number;
   /**
-   * يُعدّ عنصر صوت الوكيل ويفتحه: يُنادى **متزامنًا داخل ضغطة الطالب** عند أول `ensure()` قبل أي انتظار (سفاري)،
-   * ويُمرَّر إلى المحوّل لإلحاق المسار به. يملكه الرابط ويفرغه عند `close()`.
+   * Prepares the agent's audio element and opens it: called **synchronously inside the student's press** at the first `ensure()` before any waiting (Safari),
+   * and passed to the adapter to attach the track to it. The link owns it and empties it at `close()`.
    */
   prepareAudio?: () => HTMLMediaElement;
-  /** يلتقط المايك للسؤال المنطوق؛ بدونه لا مايك (`prepareMic()` يرفض `no-device`). */
+  /** Captures the mic for the spoken question; without it there is no mic (`prepareMic()` rejects `no-device`). */
   acquireMic?: MicSource;
 };
 
@@ -81,7 +81,7 @@ const FAILURE: Record<Exclude<DispatchOutcome["kind"], "ok">, LinkFailure> = {
 
 export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepareAudio, acquireMic }: TutorLinkOptions): TutorLink {
   let room: TutorRoom | null = null;
-  /** غرفة كل محاولة لها رقم؛ أحداث غرفة قديمة بعد إغلاقها لا تُعدّ. */
+  /** Each attempt's room has a number; events of an old room after it was closed do not count. */
   let generation = 0;
   let pending: Promise<void> | null = null;
   let closed = false;
@@ -92,9 +92,9 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
   let arrival: { resolve(): void; reject(error: TutorLinkError): void } | null = null;
   const listeners = new Set<() => void>();
   const micListeners = new Set<() => void>();
-  /** المايك المنشور الآن، وغرفته. `micGen` يتغيّر مع كل سحب فيُبطل `prepareMic()` الجاري. */
+  /** The mic published now, and its room. `micGen` changes with every withdrawal and so invalidates a running `prepareMic()`. */
   let mic: { track: MicTrack; room: TutorRoom } | null = null;
-  /** ما التُقط ولم يُنشر بعد (ينتظر وصول المدرّس): يُسجَّل لحظة وصوله كي يوقفه السحب فورًا */
+  /** What was captured but not yet published (waiting for the tutor to arrive): recorded the moment it arrives so a withdrawal stops it at once */
   let capturing: MicTrack | null = null;
   let micGen = 0;
   const tutorListeners = new Set<(raw: unknown) => void>();
@@ -113,7 +113,7 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
     notify();
   };
 
-  /** يسحب المايك ويوقف الالتقاط؛ `lost`: الغرفة هي التي سقطت لا الطالب فيُبلَّغ المستمعون */
+  /** Withdraws the mic and stops the capture; `lost`: it was the room that dropped, not the student, so the listeners are told */
   const endMic = (lost: boolean) => {
     micGen += 1;
     capturing?.stop();
@@ -214,7 +214,7 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
 
   const ensure = () => {
     if (closed) return Promise.reject(new TutorLinkError("closed"));
-    /* كل ما يخصّ الصوت يجري هنا متزامنًا، قبل أي انتظار: نحن داخل ضغطة الطالب */
+    /* Everything to do with audio runs here synchronously, before any waiting: we are inside the student's press */
     audio ??= prepareAudio?.() ?? null;
     room?.unlockAudio();
     if (!pending && room?.agentPresent) {
@@ -230,9 +230,9 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
   const prepareMic = async (): Promise<boolean> => {
     endMic(false);
     const gen = micGen;
-    /* الالتقاط والنداء يبدآن معًا داخل الضغطة (نافذة الإذن تُخفي انتظار المدرّس وبالعكس) */
+    /* Capture and the call start together inside the press (the permission window hides the wait for the tutor and vice versa) */
     const acquiring = (acquireMic ? acquireMic() : Promise.reject(new MicError("no-device"))).then((got) => {
-      /* سُحب قبل أن يصل الالتقاط: يُوقف هنا؛ وإلا يُسجَّل فيوقفه السحب القادم فورًا لا بعد وصول المدرّس */
+      /* Withdrawn before the capture arrived: it is stopped here; otherwise it is recorded so the next withdrawal stops it at once, not after the tutor arrives */
       if (gen === micGen) capturing = got;
       else got.stop();
       return got;
@@ -242,7 +242,7 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
     try {
       [track] = await Promise.all([acquiring, joined]);
     } catch (error) {
-      /* أيّهما فشل أولًا يُقال فورًا (والآخر لا ينتظره الطالب)؛ ما التُقط بعد ذلك يُوقف */
+      /* Whichever fails first is reported at once (the student does not wait for the other); whatever is captured after that is stopped */
       acquiring.then((late) => {
         late.stop();
         if (capturing === late) capturing = null;
@@ -272,7 +272,7 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
       throw new TutorLinkError("unavailable");
     }
     if (gen !== micGen) {
-      /* سُحب أثناء النشر: ما نُشر يُسحب */
+      /* Withdrawn during publishing: what was published is withdrawn */
       void target.unpublishMic(track).catch(() => undefined);
       return false;
     }

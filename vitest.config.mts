@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import { stageVersionFrom } from "./src/lib/session/stage-version";
 
-/* ما يحقنه `next.config.ts` في العميل: من مصدره نفسه (`package.json`) لا من نسخة ثانية */
+/* What `next.config.ts` injects into the client: taken from the same source (`package.json`), not from a second copy */
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { dependencies: Record<string, string> };
 
 export default defineConfig({

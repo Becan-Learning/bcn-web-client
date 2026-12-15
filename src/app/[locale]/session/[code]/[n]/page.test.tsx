@@ -85,7 +85,7 @@ describe("Session page allowance gate", () => {
       expect(html).toContain(`href="https://wa.me/966501473370?text=${encodeURIComponent(msgs.whatsappMessage).replace(/'/g, "&#x27;")}"`);
       expect(html).toContain('target="_blank" rel="noopener noreferrer"');
       expect(html).toContain(msgs.whatsapp);
-      /* زرّ الكهرماني واحد في الحصة: «قارن الباقات»، و«ارجع للمقرر» وواتساب محدّدا الإطار */
+      /* One amber button in the session: "Compare plans", while "Back to the course" and WhatsApp are outlined */
       expect(html.match(/bg-pressable/g)).toHaveLength(1);
       expect(html).not.toMatch(/SAR|ريال/);
       expect(SessionView).not.toHaveBeenCalled();

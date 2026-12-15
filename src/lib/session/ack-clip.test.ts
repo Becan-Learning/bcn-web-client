@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createAckPlayer } from "./ack-clip";
 
-/** عنصر صوت مزيّف: `ack-N` بأرقام فوق `have` غير موجودة (يطلق `onerror` عند التشغيل) */
+/** Fake audio element: `ack-N` clips numbered above `have` do not exist (fires `onerror` on play) */
 function fakeAudio(have: number) {
   const played: string[] = [];
   const audio = {

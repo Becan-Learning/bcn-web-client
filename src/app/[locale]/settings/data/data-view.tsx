@@ -6,11 +6,11 @@ import { useState } from "react";
 import { GhostButton, QuietLink } from "@/components/becan/kit";
 import { SettingsCard } from "../_shell";
 
-/* S4 — تنزيل البيانات.
+/* S4 — download your data.
 
-   التصدير لا يقع فورًا: يُجهَّز ثم يوصل رابطه — والصدق في ذلك أفضل
-   من دوّامة تحميل تكذب. لهذا الزرّ يقول ما سيحدث، والحالة بعده تقول
-   أين يجده. */
+   The export does not happen immediately: it is prepared and then its link is delivered — and honesty about that is better
+   than a loading spinner that lies. For this reason the button says what will happen, and the state after it says
+   where to find it. */
 
 export function DataView() {
   const t = useTranslations("Settings.Data");

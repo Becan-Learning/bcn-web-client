@@ -1,7 +1,7 @@
 import { PageShell } from "@/components/becan/kit";
 import { LoadingStatus, Skeleton } from "@/components/becan/skeleton";
 
-/* هيكل `/home`: سطر التحية والإعدادات، ثم العنوان وبطاقات المقررات بأبعاد `HomeView`. */
+/* Skeleton of `/home`: the greeting and settings line, then the title and course cards, sized like `HomeView`. */
 export default function Loading() {
   return (
     <PageShell>

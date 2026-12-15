@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RoomEvents } from "./tutor-room";
 
-/* `livekit-client` مزيّف: غرفة تسجّل ما يُنادى عليها، والاتصال يُرفض أو ينجح بحسب الاختبار */
+/* A fake `livekit-client`: a room that records what is called on it, and the connection is rejected or succeeds depending on the test */
 const rooms = vi.hoisted(() => ({ made: [] as { connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }[], connect: vi.fn(async (): Promise<void> => {}), releaseFails: false }));
 vi.mock("livekit-client", () => {
   class Room {

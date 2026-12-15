@@ -19,10 +19,10 @@ import { PlanCard } from "@/app/[locale]/plans/plan-card";
 import { FAQ } from "@/lib/data/faq";
 import { FaqItem } from "@/app/[locale]/faq/faq-item";
 
-/* أقسام اللاندينج — الشاشة ٤ في docs/design-brief.md.
+/* Landing sections — screen 4 in docs/design-brief.md.
 
-   قاعدتان حاكمتان من البريف تسريان على كل ما دون:
-   لا ذكر لنطاق التغطية، ولا ادّعاء شمول. */
+   Two governing rules from the brief apply to everything below:
+   no mention of the coverage scope, and no claim of comprehensiveness. */
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
@@ -32,31 +32,39 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
-/* ————— ثلاث جُمل تحت الـHero —————
-   كل واحدة دعوى قصيرة وتحتها سببها. لا عناوين تسويقية بلا معنى
-   قابل للقياس: «ما يخرف» دعوى، و«مدرَّب على مقررك» سببها.
+/* ————— Three sentences under the Hero —————
+   Each one is a short claim with its reason underneath. No marketing
+   headlines without a measurable meaning: «ما يخرف» ("doesn't make things
+   up") is a claim, and «مدرَّب على مقررك» ("trained on your course") is
+   its reason.
 
-   أسطح معتمة كما طُلبت، والكلمة أكبر عنصر فيها وأعلاه تباينًا:
-   أبيض على الباذنجاني والزيتي الغامق. ووضوحها لم يكن يومًا من
-   السطح بل من الختم الباهت الذي كان خلفها — حُذف، والقرص الفاتح
-   يحمل الأيقونة فوقها لا تحتها. */
+   Opaque surfaces as requested, and the word is the largest element on
+   them and the one with the highest contrast: white on aubergine and dark
+   olive. Its legibility never came from the surface but from the faint
+   stamp that sat behind it — that was removed, and the light disc now
+   carries the icon above the word, not under it. */
 
-/* البطاقة تستجيب للمؤشّر: ترتفع بظلّ ويكبر قرص أيقونتها. حركة
-   واحدة مقودة بفعل المستخدم لا دورة تعمل من نفسها.
+/* The card responds to the pointer: it rises with a shadow and its icon
+   disc grows. One motion, driven by a user action, not a cycle that runs
+   by itself.
 
-   **مربّعان في الصفّ على الجوال** (2×2) لا عمودٌ واحد: العمود يجعل
-   الثلاث شريطًا طويلًا يُمرَّر، والشبكة تُريها دفعةً واحدة.
+   **Two squares per row on mobile** (2×2), not a single column: a column
+   turns the three into a long strip to scroll, while the grid shows them
+   all at once.
 
-   **والرابع فعل لا دعوى**: بطاقة كهرمانية تُكمل الشبكة وتقود إلى
-   اختيار المقرر. وبها يكتمل المربّع — ثلاثُ دعاوى ومخرجٌ منها.
+   **The fourth is an action, not a claim**: an amber card that completes
+   the grid and leads to course selection. With it the square is complete —
+   three claims and a way out of them.
 
-   ⚠️ وبها يعود الفعل الكهرماني إلى **أربعة مواضع** في اللاندينج
-   (هيرو · هذه البطاقة · كيف يعمل · شريط الالتقاط)، وهو انحراف عن
-   «زرّ كهرماني واحد لكل شاشة» مسجَّل في docs/STATE.md. أُضيف بطلب
-   صريح — والفعل واحد ونصّه واحد في كل مواضعه.
+   ⚠️ With it the amber action comes back in **four places** on the landing
+   page (hero · this card · how it works · the capture strip), a deviation
+   from «one amber button per screen» recorded in docs/STATE.md. It was
+   added on explicit request — and the action is one, with one text, in all
+   its places.
 
-   والمقاسات تصغر على الجوال: القرص 48px بدل 64، والكلمة 24px بدل 48 —
-   وإلا خرجت البطاقة عن نصف عرض 390px. */
+   Sizes shrink on mobile: the disc is 48px instead of 64, and the word is
+   24px instead of 48 — otherwise the card would overflow half of a 390px
+   width. */
 
 export async function ThreePoints({ cta }: { cta: string }) {
   const t = await getTranslations("Landing.Sections");
@@ -97,17 +105,17 @@ export async function ThreePoints({ cta }: { cta: string }) {
             key={claim}
             className={`group flex flex-col items-center rounded-xl border p-5 text-center transition-transform duration-300 ease-out hover:-translate-y-2 hover:shadow-lift md:p-8 ${fill} ${edge}`}
           >
-            {/* الأيقونة قرصًا فاتحًا على السطح المعتم لا ختمًا خلف
-                النص: الختم الباهت كان يقع تحت الكلمة فيقلّل وضوحها،
-                والكلمة هي المقصد. */}
+            {/* The icon is a light disc on the opaque surface, not a stamp
+                behind the text: the faint stamp sat under the word and
+                reduced its legibility, and the word is the point. */}
             <span
               className={`flex h-12 w-12 items-center justify-center rounded-pill transition-transform duration-300 ease-out group-hover:scale-110 md:h-16 md:w-16 ${mark}`}
             >
               <Icon className="h-6 w-6 md:h-8 md:w-8" />
             </span>
 
-            {/* الكلمة أكبر عنصر في البطاقة، أبيض على السطح المعتم
-                وخلفها خالٍ تمامًا. */}
+            {/* The word is the largest element on the card, white on the
+                opaque surface, with nothing at all behind it. */}
             <h2 className="mt-4 font-display text-2xl leading-tight font-bold tracking-tight text-on-dominant md:mt-6 md:text-4xl">
               {claim}
             </h2>
@@ -117,14 +125,14 @@ export async function ThreePoints({ cta }: { cta: string }) {
           </li>
         ))}
 
-        {/* الرابع — الفعل */}
+        {/* The fourth — the action */}
         <li>
           <Link
             href="/courses"
             className="group flex h-full flex-col items-center justify-center rounded-xl bg-pressable p-5 text-center text-on-pressable transition-transform duration-300 ease-out hover:-translate-y-2 hover:shadow-lift md:p-8"
           >
             <span className="flex h-12 w-12 items-center justify-center rounded-pill bg-on-pressable/15 transition-transform duration-300 ease-out group-hover:scale-110 md:h-16 md:w-16">
-              {/* السهم يشير إلى نهاية السطر — يسارًا في RTL */}
+              {/* The arrow points to the end of the line — left in RTL */}
               <ArrowForward className="h-6 w-6 md:h-8 md:w-8" />
             </span>
 
@@ -140,40 +148,45 @@ export async function ThreePoints({ cta }: { cta: string }) {
   );
 }
 
-/* ————— يسمع منك ويتكلم معك —————
+/* ————— Hears you and talks with you —————
 
-   **سطر لا قسم**: بلا عنوان ولا وصف ولا بطاقات. الجملة نفسها هي
-   المحتوى، والأيقونتان تقولان أي نصفٍ منها لمن — الميكروفون للطالب
-   والموجة لبيكان. عنوانٌ فوقها كان يجعلها قسمًا ثالثًا بين قسمين،
-   وهي ليست كذلك: هي فاصلةٌ تقول أهمّ ما يفرّق المنتج.
+   **A line, not a section**: no heading, no description, no cards. The
+   sentence itself is the content, and the two icons say which half of it
+   belongs to whom — the microphone for the student and the wave for Becan.
+   A heading above it would make it a third section between two sections,
+   and it is not that: it is a divider that states the most important
+   thing that sets the product apart.
 
-   **الحركة الوحيدة تناوبٌ في الإبراز**: النصف الفاعل بلونه كاملًا
-   والآخر يخفت — فتُقرأ المناوبة حديثًا ذا اتجاهين بلا رسمٍ يشرحها.
-   والنصّ نفسه لا يخفت أبدًا: الخفوت على الأيقونتين وحدهما فيبقى
-   تباين الكلام كاملًا.
+   **The only motion is an alternating emphasis**: the active half in its
+   full color while the other dims — so the alternation reads as a
+   two-way conversation without a drawing to explain it. The text itself
+   never dims: the dimming is on the two icons alone, so the text keeps its
+   full contrast.
 
-   الموجة خضراء `--live` كما هي في شريط الجلسة حرفيًا — «يحدث الآن».
+   The wave is green `--live`, exactly as in the session bar — «يحدث الآن»
+   ("happening now").
 
-   CSS لا Motion: حركة تعمل من نفسها بلا حدث (المزلق 12).
-   و`prefers-reduced-motion` يثبّتها على أوّل مفتاح: الاثنتان
-   ظاهرتان، فلا يضيع شيء. */
+   CSS, not Motion: a motion that runs by itself with no event (pitfall
+   12). And `prefers-reduced-motion` pins it to the first keyframe: both
+   icons are visible, so nothing is lost. */
 
 export async function TwoWayVoice() {
   const t = await getTranslations("Landing.Sections");
   return (
     <Section className="pb-16 md:pb-24">
       <div className="flex flex-col items-center justify-center gap-6 md:flex-row md:gap-12 xl:gap-16">
-        {/* الشعار يصير وجهًا ويعود — أوّلًا في السطر، أي يمينه في RTL */}
+        {/* The logo turns into a face and back — first in the line, i.e. on its right in RTL */}
         <BecanMorph className="shrink-0 text-ink" />
 
-        {/* سطران لا سطر واحد: الجملة فعلان متقابلان، وسطرٌ واحد
-            يجمعهما فيضيع تقابلهما. `block` على كل نصف يفرض القسمة
-            في كل عرض بدل تركها لالتفاف النصّ. */}
+        {/* Two lines, not one: the sentence is two opposing verbs, and a
+            single line joining them would lose the contrast. `block` on
+            each half forces the split at every width instead of leaving
+            it to text wrapping. */}
         <p className="text-center font-display text-3xl leading-tight font-bold text-ink md:text-start md:text-4xl xl:text-5xl">
           {t.rich("voice", {
             hears: (chunks) => (
               <span className="flex items-center justify-center gap-3 md:justify-start">
-                {/* الميكروفون لا ينعكس مع الاتجاه */}
+                {/* The microphone does not mirror with direction */}
                 <MicIcon
                   aria-hidden="true"
                   className="animate-voice-hear h-[0.9em] w-[0.9em] shrink-0 text-aubergine-mid"
@@ -197,9 +210,10 @@ export async function TwoWayVoice() {
   );
 }
 
-/* ————— كيف يعمل —————
-   الترقيم مستحقّ هنا لا زخرفة: التسلسل نفسه هو المعلومة — لا تبدأ
-   الشرح قبل اختيار الفصل. وسطر تحت كل خطوة يقول ماذا يحدث فيها. */
+/* ————— How it works —————
+   The numbering is earned here, not decoration: the sequence itself is the
+   information — you do not start the explanation before choosing the
+   chapter. And a line under each step says what happens in it. */
 
 export async function HowItWorks({ cta }: { cta: string }) {
   const t = await getTranslations("Landing.Sections");
@@ -222,8 +236,9 @@ export async function HowItWorks({ cta }: { cta: string }) {
   ];
   return (
     <section id="how" className="relative overflow-hidden bg-aubergine-deep">
-      {/* رسم خلفي — شبكة نقاط باهتة تعطي القسم عمقًا بلا أن تزاحم
-          النص. تدرّج شعاعي يخفّها عند الحواف فلا تنتهي بخطّ حادّ. */}
+      {/* Background drawing — a faint dot grid that gives the section depth
+          without competing with the text. A radial gradient fades it at the
+          edges so it does not end in a hard line. */}
       <span
         aria-hidden="true"
         className="dotgrid pointer-events-none absolute inset-0 opacity-[0.18]"
@@ -236,8 +251,8 @@ export async function HowItWorks({ cta }: { cta: string }) {
         <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-6">
           {STEPS.map(({ step, detail, Icon }, i) => (
             <li key={step} className="relative flex gap-4 md:block">
-              {/* الخيط الواصل بين الخطوات — يقول إنها سلسلة لا ثلاثة
-                  عناصر متجاورة. يختفي بعد الأخيرة. */}
+              {/* The thread connecting the steps — it says they are a chain,
+                  not three adjacent items. It disappears after the last one. */}
               {i < STEPS.length - 1 ? (
                 <span
                   aria-hidden="true"
@@ -274,48 +289,57 @@ export async function HowItWorks({ cta }: { cta: string }) {
   );
 }
 
-/* ————— الدليل الاجتماعي —————
+/* ————— Social proof —————
 
-   عمودان: **الدعوى في بداية السطر، والشهادات تنساب في نهايته**.
+   Two columns: **the claim at the start of the line, and the testimonials
+   flowing at its end**.
 
-   **الرقم هو العنوان وتتمّته**: لا سطر عنوانٍ ثالث فوقهما. `92%` ثم
-   «من الطلاب قالوا…» جملة واحدة، وهي `h2` القسم كاملةً — فيقرؤها
-   القارئ الصوتي جملةً لا رقمًا معلّقًا وعنوانًا منفصلًا. والرقم
-   يكبر إلى حجم العرض لأنه صار العنوان لا رقمًا داخل فقرة.
+   **The number is the heading and its continuation**: there is no third
+   heading line above them. `92%` followed by «من الطلاب قالوا…» ("of
+   students said…") is one sentence, and it is the whole `h2` of the
+   section — so a screen reader reads it as a sentence, not as a dangling
+   number and a separate heading. The number grows to display size because
+   it became the heading, not a number inside a paragraph.
 
-   ————— الحركة —————
+   ————— Motion —————
 
-   ملفّ الاقتباسات يمنع **الشريط الدوّار** صراحةً: «الطالب لن ينتظر
-   دورانه». وهذا اعتراضٌ على الاختفاء لا على الحركة — فالدوّار يُخفي
-   بطاقتين ليعرض واحدة.
+   The quotes file explicitly forbids a **rotating carousel**: «الطالب لن
+   ينتظر دورانه» ("the student will not wait for it to rotate"). That is an
+   objection to hiding, not to motion — a carousel hides two cards to show
+   one.
 
-   والمنفَّذ هنا **انسياب لا دوران**: القائمة كلّها ظاهرة وتنزلق ببطء
-   (32ث للدورة)، فلا بطاقة مخفيّة تنتظر دورها ولا شيء يُفوَّت. وتقف
-   عند التمرير بالفأرة كي يُقرأ ما يُختار.
+   What is implemented here is a **flow, not a rotation**: the whole list is
+   visible and slides slowly (32s per cycle), so no card is hidden waiting
+   for its turn and nothing is missed. It pauses on mouse hover so that
+   what is chosen can be read.
 
-   **القائمة مكرّرة مرّتين** والإزاحة نصفُ ارتفاعها: العودة إلى الصفر
-   تقع على صورة مطابقة فلا تُرى القفزة.
+   **The list is duplicated twice** and the offset is half its height:
+   going back to zero lands on an identical frame, so the jump is not seen.
 
-   **والفجوة داخل البطاقة (`mb`) لا بين القائمتين (`gap`)**: بالفجوة
-   بينهما يصير الارتفاع `2H + G` ووحدةُ التكرار `H + G`، فلا يساويها
-   النصف — وقيس الانزياح 8px في كل دورة. وبنقلها إلى البطاقة صارت كل
-   قائمة وحدةً مكتفية بفجوتها الخلفية، والمجموع `2H` بالضبط.
+   **The gap is inside the card (`mb`), not between the two lists
+   (`gap`)**: with the gap between them the height becomes `2H + G` while
+   the repeat unit is `H + G`, so half of it does not equal the unit — and
+   an 8px drift per cycle was measured. Moving it into the card made each
+   list a self-contained unit with its own trailing gap, and the total is
+   exactly `2H`.
 
-   والنسخة الثانية `aria-hidden` وإلا قرأ القارئ الصوتي كل شهادة
-   مرّتين.
+   The second copy is `aria-hidden`, otherwise the screen reader would read
+   each testimonial twice.
 
-   **التلاشي عند الحافّتين بقناع لا بتدرّج فوق البطاقات**: طبقةٌ فوقها
-   كانت ستحجب ما تحتها عن الضغط، والقناع يخفت البكسل نفسه.
+   **The fade at both edges is done with a mask, not a gradient over the
+   cards**: a layer over them would block clicks on what is underneath,
+   while the mask fades the pixels themselves.
 
-   وعلى الجوال يبقى الانسياب لكن بارتفاع أقصر — والعمودان يصيران
-   طبقتين.
+   On mobile the flow stays but at a shorter height — and the two columns
+   become two layers.
 
-   المحتوى والمواصفات في `becan_testimonials.md`. */
+   The content and specifications are in `becan_testimonials.md`. */
 
 const RATING = 4.12;
 
-/** خمس نجوم، والتعبئة بالنسبة لا بالتقريب.
-    والبطاقات بلا نجوم كما يشترط الملفّ: نجمةٌ فوق شهادةٍ تزاحم رقمها. */
+/** Five stars, filled proportionally rather than rounded.
+    The cards have no stars, as the file requires: a star above a testimonial
+    competes with its number. */
 async function Stars({ value }: { value: number }) {
   const t = await getTranslations("Landing.Sections");
   const pct = (value / 5) * 100;
@@ -331,7 +355,7 @@ async function Stars({ value }: { value: number }) {
         ))}
       </span>
 
-      {/* `start-0` لا `left-0`: القصّ يبدأ من بداية السطر في الاتجاهين */}
+      {/* `start-0`, not `left-0`: the clipping starts at the start of the line in both directions */}
       <span
         aria-hidden="true"
         className="absolute inset-y-0 start-0 overflow-hidden text-warmth"
@@ -350,7 +374,7 @@ async function Stars({ value }: { value: number }) {
 function VoiceCard({ voice }: { voice: { quote: string; fill: string; stats?: { value: string; label: string }[]; note?: string } }) {
   return (
     <li className={`mb-4 rounded-xl p-6 ${voice.fill}`}>
-      {/* بلا علامة تنصيص زخرفية — الحاصرتان جزء من النصّ */}
+      {/* No decorative quotation mark — the guillemets are part of the text */}
       <blockquote className="text-lg leading-base font-medium text-ink">
         «{voice.quote}»
       </blockquote>
@@ -375,7 +399,7 @@ function VoiceCard({ voice }: { voice: { quote: string; fill: string; stats?: { 
   );
 }
 
-/** التلاشي عند الحافّتين — قناعٌ على البكسل لا طبقةٌ فوق البطاقات. */
+/** The fade at both edges — a mask on the pixels, not a layer over the cards. */
 const FADE = {
   maskImage:
     "linear-gradient(to bottom, transparent, var(--ink) 9%, var(--ink) 91%, transparent)",
@@ -406,7 +430,7 @@ export async function Proof() {
     },
     {
       quote: t("quoteThree"),
-      /* بلا بيانات سلوك: من استبيان مجهول، فمصدره هو دليله */
+      /* No behavior data: it comes from an anonymous survey, so its source is its evidence */
       note: t("surveySource"),
       fill: "bg-tint-walnut",
     },
@@ -414,7 +438,7 @@ export async function Proof() {
   return (
     <Section className="py-16 md:py-20">
       <div className="grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] md:gap-12 xl:gap-16">
-        {/* ————— الدعوى ————— */}
+        {/* ————— The claim ————— */}
         <div>
           <h2 className="font-display font-bold text-ink">
             <span className="block text-7xl leading-none text-warmth md:text-8xl xl:text-9xl">
@@ -437,7 +461,7 @@ export async function Proof() {
             {t("proofNote")}</p>
         </div>
 
-        {/* ————— الشهادات تنساب ————— */}
+        {/* ————— The testimonials flow ————— */}
         <div
           className="relative h-[26rem] overflow-hidden md:h-[32rem]"
           style={FADE}
@@ -449,7 +473,7 @@ export async function Proof() {
               ))}
             </ul>
 
-            {/* النسخة الثانية تُكمل الدورة ولا تُقرأ */}
+            {/* The second copy completes the cycle and is not read */}
             <ul aria-hidden="true" className="flex flex-col">
               {VOICES.map((v) => (
                 <VoiceCard key={v.quote} voice={v} />
@@ -462,38 +486,47 @@ export async function Proof() {
   );
 }
 
-/* ————— اشترك الآن —————
+/* ————— Subscribe now —————
 
-   **العنوان فعلٌ لا تسمية**: «الأسعار» عنوان فهرس، و«اشترك الآن» طلب.
-   وتحته المقارنة التي تبرّره.
+   **The heading is a verb, not a label**: «الأسعار» ("Prices") is an index
+   heading, and «اشترك الآن» ("Subscribe now") is a request. Under it sits
+   the comparison that justifies it.
 
-   ⚠️ **«بسعر حصة واحدة» مرساةٌ يحذّر منها ملفّ البحث** (النتيجة 8:
-   «مرساة سعر المدرس الخاص عندك مشكوك فيها»). كُتبت بطلب صريح، ويلزم
-   تثبيت سعر الحصة قبل النشر وإلا صارت الجملة ادّعاءً غير مسنود.
-   مسجَّلة في docs/STATE.md.
+   ⚠️ **«بسعر حصة واحدة» ("for the price of one session") is an anchor that
+   the research file warns against** (finding 8: «مرساة سعر المدرس الخاص
+   عندك مشكوك فيها», "your private-tutor price anchor is questionable").
+   It was written on explicit request, and the per-session price must be
+   pinned down before publishing, otherwise the sentence becomes an
+   unsupported claim. Recorded in docs/STATE.md.
 
-   **وجملة «بيكان نفسه في كل الخطط» حُذفت من هنا** بطلب صريح: العنوان
-   طلبٌ لا مقارنة، وشرحُ التساوي في موضع الطلب يبرّد الاندفاع. وهي
-   باقية في  حيث يقارن الطالب فعلًا.
+   **The sentence «بيكان نفسه في كل الخطط» ("Becan itself in every plan")
+   was removed from here** on explicit request: the heading is a request,
+   not a comparison, and explaining the equality at the point of request
+   cools the impulse. It remains in the page where the student actually
+   compares.
 
-   **المميّزة هي الوسطى** (لايت) لا الأخيرة: الوسط هو ما تقع عليه
-   العين أولًا في شبكة ثلاثية، والقفزة من المجاني إليه أقصر — فهو
-   أدعى للشراء من الأعلى سعرًا.
+   **The featured one is the middle** (Lite), not the last: the middle is
+   what the eye lands on first in a three-card grid, and the jump from the
+   free plan to it is shorter — so it is more likely to be bought than the
+   most expensive one.
 
-   وبطاقةُ الخطة مشتركة مع `/plans` (‏`./plans/plan-card`) فلا يفترق
-   شكل التسعير بين موضعين. والباقة المدفوعة تقود إلى الدفع مباشرةً،
-   والمقارنة الكاملة خلف رابط «قارن الباقات» تحت الشبكة. والمجانية
-   تقود الزائر إلى `/join` والطالب إلى مقرراته، كما في `/plans`.
+   The plan card is shared with `/plans` (`./plans/plan-card`) so the
+   pricing look does not diverge between two places. The paid plan leads
+   straight to payment, and the full comparison sits behind the «قارن
+   الباقات» ("Compare plans") link under the grid. The free plan leads the
+   visitor to `/join` and the student to their courses, as in `/plans`.
 
-   **القسم ثابت (لا قراءة للكوكي هنا)**: يُرسم زرّ الباقة المجانية
-   بنسخة الزائر، ويبدّله مكوّن عميل (`ViewerSwap`) بنسخة الطالب بعد
-   التركيب. هذا هو كل ما يغيّره الطالب في اللاندينج؛ لا وسم «الحالية»
-   هنا فلا حاجة إلى باقته. قراءة `getViewer()` هنا كانت تجعل الصفحة
-   كلّها ديناميكية.
+   **The section is static (no cookie reads here)**: the free plan's button
+   is rendered in the visitor version, and a client component
+   (`ViewerSwap`) swaps it for the student version after mounting. That is
+   all a student changes on the landing page; there is no «الحالية»
+   ("Current") badge here, so there is no need for their plan. Reading
+   `getViewer()` here would make the whole page dynamic.
 
-   **لا عدد فصول في البطاقة**، والدقائق وترجمتها إلى ساعات باقيتان —
-   البريف يشترط الترجمة. والباقات من الخادم (`getPlans`): إن تعذّرت
-   قراءتها يختفي القسم كلّه ولا تتأثر بقية الصفحة. */
+   **No chapter count in the card**, while minutes and their translation
+   into hours remain — the brief requires the translation. The plans come
+   from the server (`getPlans`): if reading them fails, the whole section
+   disappears and the rest of the page is unaffected. */
 
 export async function Pricing() {
   const [t, result] = await Promise.all([
@@ -509,7 +542,7 @@ export async function Pricing() {
         {t.rich("pricingBody", { strong: (chunks) => <span className="font-semibold text-ink">{chunks}</span> })}
       </p>
 
-      {/* `pt` يترك مجالًا لارتفاع البطاقة المميّزة فلا تُقصّ */}
+      {/* `pt` leaves room for the featured card's raised height so it is not clipped */}
       <ul className="mt-10 grid items-stretch gap-4 md:grid-cols-3 md:pt-3">
         {result.plans.map((plan) => (
           <li key={plan.id}>
@@ -533,19 +566,20 @@ export async function Pricing() {
   );
 }
 
-/* ————— الأسئلة الشائعة على اللاندينج —————
+/* ————— Frequently asked questions on the landing page —————
 
-   خمسة أسئلة من `src/lib/data/faq.ts` نفسه — **لا نسخة ثانية من
-   النصّ**: تُنتقى بسؤالها فإن غُيّر في المصدر ظهر الخطأ في البناء لا
-   في الصفحة.
+   Five questions from `src/lib/data/faq.ts` itself — **no second copy of
+   the text**: they are picked by their question, so if it changes in the
+   source the error shows up in the build, not in the page.
 
-   **أوّلها «وش الفرق بينك وبين ChatGPT؟»** كما يشترط البريف. وبهذا
-   يعود أوّل اعتراضٍ على المنتج إلى اللاندينج بعد أن كان محذوفًا منها
-   (انحراف مسجَّل في docs/STATE.md) — لكن جوابًا في مكانه لا قسمًا
-   مستقلًّا يجادل.
+   **The first is «وش الفرق بينك وبين ChatGPT؟»** ("What is the difference
+   between you and ChatGPT?"), as the brief requires. With this, the first
+   objection to the product returns to the landing page after having been
+   removed from it (a deviation recorded in docs/STATE.md) — but as an
+   answer in its place, not a standalone section that argues.
 
-   وموضعه **قبل شريط الالتقاط مباشرة**: الاعتراض يُرفع من الطريق في
-   اللحظة التي تسبق الطلب، لا بعده. */
+   Its position is **right before the capture strip**: the objection is
+   cleared out of the way at the moment before the request, not after it. */
 
 const LANDING_FAQ = [FAQ[0].questions[0], FAQ[1].questions[0], FAQ[0].questions[1], FAQ[3].questions[1], FAQ[3].questions[0]];
 

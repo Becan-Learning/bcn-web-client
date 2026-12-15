@@ -3,19 +3,19 @@
 import { useTranslations } from "next-intl";
 import { useSyncExternalStore } from "react";
 
-/* E3 — انقطاع الاتصال خارج الجلسة.
+/* E3 — loss of connection outside the session.
 
-   **شريط علوي لا يحجب الصفحة**، ويختفي تلقائيًا عند العودة. الجلسة
-   لها حالة انقطاعها الخاصة داخلها، ولهذا يسكن هذا الشريط في
-   `PageShell` — والجلسة لا تستعملها، فلا يظهر لها شريطان.
+   **A top bar that does not block the page**, and disappears automatically when the connection returns. The session
+   has its own offline state inside it, which is why this bar lives in
+   `PageShell` — the session does not use it, so it never shows two bars.
 
-   `useSyncExternalStore` لا `useState` في تأثير: القاعدة مفعّلة في
-   eslint، ولقطة الخادم `true` فلا يظهر الشريط في HTML الأول ولا
-   ينكسر الترطيب.
+   `useSyncExternalStore`, not `useState` in an effect: the rule is enabled in
+   eslint, and the server snapshot is `true`, so the bar does not appear in the first HTML and
+   hydration does not break.
 
-   ثلاثة أجزاء في سطر واحد: ما حدث ولماذا معًا (ما في اتصال) · وماذا
-   الآن (تكمّل الصفحة اللي قدامك، ويرجع الباقي تلقائيًا). والسطر
-   قصير عمدًا: شريط يزيح المحتوى 80px على الجوال يعاقب القارئ مرّتين. */
+   Three parts in one line: what happened and why together («ما في اتصال», "no connection") · and what
+   now («تكمّل الصفحة اللي قدامك، ويرجع الباقي تلقائيًا», "carry on with the page in front of you, and the rest comes back automatically"). The line is
+   short on purpose: a bar that pushes the content down by 80px on mobile punishes the reader twice. */
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("online", onChange);
@@ -40,7 +40,7 @@ export function OfflineBar() {
   if (online) return null;
 
   return (
-    /* sticky لا fixed: يزيح المحتوى بدل أن يجلس فوقه، فلا يحجب شيئًا */
+    /* sticky, not fixed: it pushes the content down instead of sitting on top of it, so it blocks nothing */
     <div
       role="status"
       aria-live="polite"

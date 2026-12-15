@@ -8,14 +8,15 @@ import type { ChatModel } from "./session-screen";
 import { SheetGrab, useSheetDrag } from "./sheet-grab";
 import type { Arrangement } from "./use-session-layout";
 
-/* لوح المحادثة («اسأل المدرّس»): رأسه (العنوان، والباقي من الإجابات الحيّة، والإغلاق)، والمحادثة، وفي أسفله «كمّل» حين يعرضه النقاش
-   (الكهرماني الوحيد حينها) وصندوق الكتابة. يأخذ التركيز حين يُفتح وصندوق الكتابة معطّل (`panel`)، ويُغلق بـEscape. شكله من الترتيب:
-   الورقة (`compact`) شجرةٌ أخرى (مقبض السحب وحركة الصعود) فتُختار في JS، وما سواها أصناف بمتغيّرات الترتيب:
+/* The chat panel («اسأل المدرّس», "Ask the tutor"): its header (the title, the remaining live answers, and the close button), the conversation, and at
+   the bottom «كمّل» (Continue) when the discussion shows it (then the only amber button) and the input box. It takes focus when it opens while the input box
+   is disabled (`panel`), and closes on Escape. Its shape comes from the arrangement: the sheet (`compact`) is a different tree (the drag handle and the
+   slide-up motion), so it is chosen in JS; the others are classes driven by arrangement variants:
 
-   - `wide`: لوحٌ في العمود الجانبي فوق السلايدات، يُطوى إلى رأسه حين يطلب الطالب السلايدات فوقه (`collapsed`).
-   - `compact`: ورقة من الأسفل تقف تحت السبورة فتغطّي ما تحتها وتبقى الإجابة الحيّة المرسومة ظاهرة؛ تُسحب من رأسها إلى الأسفل
-     لتُغلق، وتبقى فوق لوحة المفاتيح. حالة «اسأل» في أسفلها لأنها تغطّي الشريط.
-   - `board`: عمود بجانب السبورة بملء الشاشة (أو تحتها رأسيًا) مكان أزرارها، وحالة «اسأل» في أسفله كذلك. */
+   - `wide`: a panel in the side column above the slides; it folds to its header when the student asks for the slides above it (`collapsed`).
+   - `compact`: a sheet from the bottom that stands under the board, covering what is below it while the drawn live answer stays visible; it is dragged
+     down from its header to close, and it stays above the keyboard. The «اسأل» (Ask) status sits at its bottom because it covers the bar.
+   - `board`: a column beside the board, full screen (or under it vertically), in place of its buttons; the «اسأل» status sits at its bottom as well. */
 
 export function ChatPanel({
   chat,
@@ -27,9 +28,9 @@ export function ChatPanel({
   chat: ChatModel;
   arrangement: Arrangement;
   panel: RefObject<HTMLElement | null>;
-  /** حالة «اسأل» حين لا تُقال في غير اللوح */
+  /** The «اسأل» (Ask) status, for when it is not announced anywhere other than the panel. */
   status: ReactNode;
-  /** موضعه في شبكة الشاشة */
+  /** Its position in the screen grid. */
   className: string;
 }) {
   const t = useTranslations("Session");
@@ -44,7 +45,7 @@ export function ChatPanel({
         <h2 className="text-base font-semibold text-ink">{t("ask.form")}</h2>
         {chat.leftText ? <p className="text-sm text-ink-2">{chat.leftText}</p> : null}
       </div>
-      {/* السلايدات فوق المحادثة المطويّة: زرّ يعيدها */}
+      {/* The slides above the folded conversation: a button that brings them back */}
       {collapsed ? (
         <button
           type="button"
@@ -74,7 +75,7 @@ export function ChatPanel({
       tabIndex={-1}
       aria-label={t("chat")}
       onKeyDown={(event) => {
-        /* Escape داخل اللوح يغلقه (ما لم يستهلكه عنصر فيه، كقائمة مفتوحة) */
+        /* Escape inside the panel closes it (unless an element inside consumed it, such as an open menu) */
         if (event.key === "Escape" && !event.defaultPrevented) {
           event.preventDefault();
           chat.close();
@@ -103,7 +104,7 @@ export function ChatPanel({
                 type="button"
                 onClick={chat.onContinue}
                 className={`inline-flex min-h-12 items-center justify-center rounded-pill px-6 text-[0.9375rem] font-semibold transition-colors ${
-                  /* سؤال منطوق جارٍ: «أرسل سؤالك» في المسجّل هو الكهرماني الوحيد، فـ«كمّل» محدّد الإطار */
+                  /* A spoken question is in progress: «أرسل سؤالك» (Send your question) in the recorder is the only amber button, so «كمّل» (Continue) is outlined */
                   chat.recording ? "border border-line text-ink hover:bg-surface" : "bg-pressable text-on-pressable hover:bg-pressable/90"
                 }`}
               >
@@ -118,8 +119,8 @@ export function ChatPanel({
   );
 }
 
-/* لوحة المفاتيح على الجوال تغطّي أسفل الصفحة ولا تصغّرها (المتصفح يصغّر منفذ الرؤية وحده): ارتفاعها متغيّر CSS على الورقة
-   (`--keyboard`) فترتفع فوقها وصندوق الكتابة ظاهر. يُكتب على العنصر مباشرة فلا يُعاد رسم الشاشة مع كل تغيّر. */
+/* The mobile keyboard covers the bottom of the page without shrinking it (the browser shrinks only the visual viewport): its height is a CSS variable on the sheet
+   (`--keyboard`), so the sheet rises above it and the input box stays visible. It is written on the element directly, so the screen is not redrawn on every change. */
 function useKeyboardInset(target: RefObject<HTMLElement | null>, enabled: boolean) {
   useEffect(() => {
     const viewport = window.visualViewport;

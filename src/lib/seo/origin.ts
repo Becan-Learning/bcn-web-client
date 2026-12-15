@@ -1,13 +1,13 @@
-/* أصل الموقع (`https://المضيف`) من الطلب نفسه: لا متغيّر بيئة له، وخريطة الموقع لا يجوز أن تعدّ إلا
-   روابط المضيف الذي تُخدَم منه، فاشتقاقه من الطلب صحيحٌ بالبناء. يستعمله `robots.ts` و`sitemap.ts`. */
+/* The site origin (`https://host`) from the request itself: it has no environment variable, and the sitemap must count only
+   links of the host it is served from, so deriving it from the request is correct by construction. Used by `robots.ts` and `sitemap.ts`. */
 
 type HeaderGetter = Pick<Headers, "get">;
 
-/* `مضيف[:منفذ]` عاديّ فقط: حروف وأرقام ونقاط وشرطات. أي قيمة أخرى (مسار · `?` · `<` · فراغ) لا تُكتب
-   في المخرَج أبدًا، لأن الترويسة من الزائر. */
+/* An ordinary `host[:port]` only: letters, digits, dots and hyphens. Any other value (a path · `?` · `<` · whitespace) is never written
+   to the output, because the header comes from the visitor. */
 const HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?$/i;
 
-/* الوسطاء يجمعون القيم بفاصلة؛ والأولى هي ما رآه أول وسيط (أقرب إلى المتصفح). */
+/* Proxies join values with a comma; the first is what the first proxy saw (closest to the browser). */
 function first(value: string | null): string {
   return (value ?? "").split(",")[0].trim();
 }
@@ -20,9 +20,9 @@ function hostOf(headers: HeaderGetter): string | null {
   return null;
 }
 
-/* `null` حين لا مضيف صالح: يُترك سطر `Sitemap:` وتُترك الخريطة فارغة بدل تخمين.
-   البروتوكول `https` دائمًا عدا المضيف المحلي: `x-forwarded-proto` لا يُعتمد عليه، لأن Next يملؤه بنفسه حين يغيب
-   (`http` خلف وسيط TLS لا يرسله)، وخريطة تُخدَم بـ`https` وتعدّ روابط `http` تُرفض. */
+/* `null` when there is no valid host: the `Sitemap:` line is left out and the sitemap is left empty rather than guessing.
+   The protocol is always `https` except for the local host: `x-forwarded-proto` cannot be relied on, because Next fills it in itself when it is absent
+   (`http` behind a TLS proxy that does not send it), and a sitemap served over `https` that lists `http` links is rejected. */
 export function originOf(headers: HeaderGetter): string | null {
   const host = hostOf(headers);
   if (host === null) return null;

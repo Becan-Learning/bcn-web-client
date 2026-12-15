@@ -8,34 +8,34 @@ import { whatsappHref } from "@/lib/data/support";
 import type { Phase } from "@/lib/session/screen-snapshot";
 import { PulseDot } from "./pulse-dot";
 
-/* الشريط العلوي لشاشة الجلسة في كل ترتيب: قبل أن تُفتح حصة (والشاشة تُرسم على الخادم، فترتيبه بمتغيّرات CSS لا بـJS)، وفي الحصة
-   الجارية. لا يتفاعل عدا الخروج والدعم. زرّ الخروج نوعان: يعود إلى المقرر فورًا (قبل أن تُفتح حصة، أو بعد أن انتهت)، و«إنهاء
-   الحصة» (`exit="end"`) الذي يمرّ بنافذة التأكيد في الحصة الجارية.
+/* The top bar of the session screen in every arrangement: before a lesson opens (the screen is rendered on the server, so its arrangement uses CSS variables, not JS), and during the running
+   lesson. It is not interactive except for exit and support. The exit button comes in two kinds: it returns to the course immediately (before a lesson opens, or after it has ended), and
+   "إنهاء الحصة" (End the lesson) (`exit="end"`), which goes through the confirmation dialog in a running lesson.
 
-   - `compact`: للتوجّه وحده. الخروج شيفرون الرجوع في البداية، ثم موضع الطالب وعنوان الموضوع (`heading`، في الحصة)، وفي النهاية
-     الباقي من الحصة؛ وحين تغطّي المحادثة الشريط السفلي حالة الشرح مكانه. قبل الحصة المقرر والفصل وحالة التجهيز والدعم؛ وفي الحصة
-     الدعم ولغة الشرح في ورقة الفهرس.
-   - `wide`: صفّ أعرض. الخروج كبسولة بنصّه، ثم المقرر بارزًا والفصل خافتًا؛ وفي النهاية الباقي من الحصة (حبر محايد، لا
-     `--error`)، ولغة الشرح تسميةً لا زرًّا (تُقفل عند فتح الحصة)، والدعم كبسولة «مساعدة». حالة الشرح في شريط التحكّم تحت المسرح. */
+   - `compact`: for orientation only. Exit is a back chevron at the start, then the student's position and the topic title (`heading`, in the lesson), and at the end
+     the time left in the lesson; when the chat covers the bottom bar, the explanation status takes its place. Before the lesson: the course, the chapter, the preparation status and support; in the lesson:
+     support and the explanation language are in the index sheet.
+   - `wide`: a wider row. Exit is a capsule with its text, then the course prominent and the chapter dimmed; at the end the time left in the lesson (neutral ink, not
+     `--error`), the explanation language as a label rather than a button (locked once the lesson opens), and support as a "مساعدة" (Help) capsule. The explanation status is in the control bar below the stage. */
 
-/** ما يفعله زرّ الخروج: `leave` يترك الشاشة فورًا، و`end` يطلب إنهاء حصة جارية */
+/** What the exit button does: `leave` leaves the screen immediately, and `end` asks to end a running lesson */
 type ExitKind = "leave" | "end";
 
-/** الحصة الجارية في الشريط */
+/** The running lesson in the bar */
 type InSession = {
-  /** موضع الطالب وعنوان الموضوع (`StageHeading`) على `compact`؛ على `wide` فوق المسرح لا هنا */
+  /** The student's position and the topic title (`StageHeading`) on `compact`; on `wide` it is above the stage, not here */
   heading: ReactNode;
-  /** الباقي من الحصة بالثواني (بالدقائق صعودًا)؛ null فلا سطر */
+  /** Time left in the lesson in seconds (rounded up to minutes); null means no line */
   secondsLeft: number | null;
-  /** لغة الشرح المقفلة للحصة */
+  /** The explanation language locked for the lesson */
   language: Lang;
-  /** المحادثة تغطّي الشريط السفلي على `compact`: حالة الشرح هنا بدل الوقت */
+  /** The chat covers the bottom bar on `compact`: the explanation status is here instead of the time */
   chatPhase: Phase | null;
 };
 
-/* فقاعة تشير إلى أيقونة الدعم — زخرفية (aria-hidden) تختفي بعد 3 ثوانٍ، والمدخل نفسه له اسم دائم
-   لقارئ الشاشة. أسفل الأيقونة ونهايتها على نهاية الأيقونة كي لا تخرج من الشاشة، والسهم وحده
-   يتوسّط الأيقونة. */
+/* A bubble pointing at the support icon — decorative (aria-hidden), it disappears after 3 seconds, and the entry itself has a permanent name
+   for the screen reader. It sits below the icon with its end on the icon's end so it does not leave the screen, and the arrow alone
+   is centered on the icon. */
 function SupportHint() {
   const t = useTranslations("Session");
   return (
@@ -64,15 +64,15 @@ export function TopBar({
   onExit,
   session,
 }: {
-  /** حالة التجهيز قبل الحصة؛ في الحصة تُقال في شريط التحكّم */
+  /** The preparation status before the lesson; during the lesson it is said in the control bar */
   phase: Phase;
   courseName: string;
   chapterNo: number;
-  /** فقاعة تشير إلى الدعم */
+  /** A bubble pointing at support */
   supportHint?: boolean;
-  /** أيّ الزرّين يُرسم؛ `end` للحصة الجارية فقط */
+  /** Which of the two buttons is drawn; `end` is for a running lesson only */
   exit?: ExitKind;
-  /** `opener` هو الزرّ نفسه: يعود إليه التركيز حين تُغلق نافذة التأكيد */
+  /** `opener` is the button itself: focus returns to it when the confirmation dialog closes */
   onExit: (opener: HTMLElement) => void;
   session?: InSession;
 }) {
@@ -97,12 +97,12 @@ export function TopBar({
       </button>
 
       {session?.heading}
-      {/* المقرر والفصل: قبل الحصة في كل ترتيب، وفي الحصة على `wide` وحده (عنوان الموضوع مكانه على `compact`) */}
+      {/* The course and chapter: before the lesson in every arrangement, and in the lesson on `wide` only (the topic title takes their place on `compact`) */}
       <p className={`min-w-0 flex-1 items-baseline gap-1.5 wide:flex-none wide:gap-2.5 ${session ? "hidden wide:flex" : "flex"}`}>
         <span className="truncate text-xs text-ink-2 wide:text-[0.9375rem] wide:font-semibold wide:text-ink">{courseName}</span>
         <span className="shrink-0 text-xs text-ink-2 wide:text-sm">· {t("chapter", { number: number(chapterNo) })}</span>
       </p>
-      {/* قبل الحصة: «يجهّز الشرح…» منطقة حيّة دائمة */}
+      {/* Before the lesson: "يجهّز الشرح…" (Preparing the explanation…) is a permanent live region */}
       {session ? null : (
         <p role="status" className="contents">
           {phase === "idle" ? null : (
@@ -118,7 +118,7 @@ export function TopBar({
       {session ? (
         <>
           {session.chatPhase !== null && session.chatPhase !== "idle" ? (
-            /* زينة على `compact`: الحالة تُعلَن في لوح المحادثة (`AskStatus`) وفي الشريط حين يعود */
+            /* Decoration on `compact`: the status is announced in the chat board (`AskStatus`) and in the bar when it returns */
             <p aria-hidden="true" className={`${CHIP} wide:hidden`}>
               <span className={`h-2 w-2 shrink-0 rounded-pill ${session.chatPhase === "live" ? "bg-live" : "bg-ink-2"}`} />
               {t(`phase.${session.chatPhase}`)}
@@ -141,8 +141,8 @@ export function TopBar({
         </>
       ) : null}
 
-      {/* الدعم رابط لا قرصٌ طافٍ (النمط ١٠: تحكّم الجلسة في الثلث السفلي)، ويُفتح في تبويب جديد فتستمر الحصة. في الحصة على
-          `compact` في ورقة الفهرس لا هنا */}
+      {/* Support is a link, not a floating disc (pattern 10: session controls in the bottom third), and it opens in a new tab so the lesson continues. In the lesson on
+          `compact` it is in the index sheet, not here */}
       <span className={`relative shrink-0 ${session ? "hidden wide:flex" : "flex"}`}>
         <a
           href={whatsappHref(t("supportContext", { course: courseName, number: number(chapterNo) }))}
@@ -152,7 +152,7 @@ export function TopBar({
           className="flex h-11 w-11 items-center justify-center rounded-pill text-ink-2 transition-colors hover:bg-panel wide:w-auto wide:gap-2 wide:border wide:border-line wide:px-4 wide:text-sm wide:font-medium wide:text-ink"
         >
           <WhatsappIcon className="h-[18px] w-[18px]" />
-          {/* الاسم الكامل لقارئ الشاشة على `compact`، و«مساعدة» ظاهرة على `wide` (الاسم يطابق ما يُرى) */}
+          {/* The full name for the screen reader on `compact`, and "مساعدة" (Help) visible on `wide` (the name matches what is seen) */}
           <span className="sr-only wide:hidden">{t("supportLabel")}</span>
           <span className="hidden wide:inline">{t("help")}</span>
         </a>

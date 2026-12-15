@@ -1,22 +1,22 @@
 import { useSyncExternalStore } from "react";
 
-/* أيّ ترتيب لشاشة الحصة يُرسم: قرار واحد للشاشة كلها، وكل جزء يأخذه ويرتّب نفسه به (`session-layout.tsx`).
-   - `compact`: دون 64rem عرضًا، أو أي شاشة رأسية (التابلت رأسيًا): المسرح في عمود واحد وكل تحكّم في الشريط السفلي، والفهرس
-     والمحادثة ورقتان من الأسفل. على التابلت الرأسي العمود نفسه أعرض في وسط الشاشة.
-   - `wide`: من 64rem وأفقيًا (التابلت أفقيًا فما فوقه): الشريط العلوي بمعلوماته، وعمود الفهرس الثابت، والمسرح بنسبة المحرّك،
-     وعمود السلايدات أو المحادثة. من 64rem يتّسع العرض لعمود المسرح (من الارتفاع) وعمود جانبي لا ينزل عن 20rem.
-   - `board`: السبورة بملء الشاشة: الجوال مقلوبًا أفقيًا (قصير ودون 70rem)، أو بزرّ ملء الشاشة على المسرح (`Playing`).
-   استعلاما `compact` و`wide` نفساهما متغيّرا CSS في `globals.css` (`compact:` و`wide:`)، فما يُقرَّر هنا يطابق ما يُرسم. الحصة لا
-   تُرسم إلا بعد ضغطة الطالب على الجهاز، فلقطة الخادم لا تُرى في الحصة؛ هي «compact» لأن التصميم يبدأ منه. */
+/* Which arrangement of the lesson screen is drawn: one decision for the whole screen, and each part takes it and arranges itself by it (`session-layout.tsx`).
+   - `compact`: under 64rem wide, or any portrait screen (a portrait tablet): the stage in one column and every control in the bottom bar, and the index
+     and chat are two sheets from the bottom. On a portrait tablet the same column is wider in the middle of the screen.
+   - `wide`: from 64rem and landscape (a landscape tablet and above): the top bar with its information, the fixed index column, the stage at the engine's ratio,
+     and the slides or chat column. From 64rem the width fits the stage column (from the height) and a side column no narrower than 20rem.
+   - `board`: the full-screen board: a phone flipped to landscape (short and under 70rem), or with the full-screen button on the stage (`Playing`).
+   The `compact` and `wide` queries are the same two CSS variables in `globals.css` (`compact:` and `wide:`), so what is decided here matches what is drawn. The lesson is
+   only drawn after the student's tap on the device, so the server snapshot is never seen in the lesson; it is "compact" because the design starts from it. */
 
 export type Arrangement = "compact" | "wide" | "board";
 
-/** نقاط التوقّف كلها في مكان واحد، بصيغة المدى التي يكتب بها Tailwind 4 متغيّراته: ما يقرّره JS يطابق ما ترسمه الأصناف عند أي
-    عرض، ولو كسريًّا بالتكبير. */
+/** All the breakpoints in one place, in the range syntax Tailwind 4 writes its variants in: what JS decides matches what the classes draw at any
+    width, even a fractional one from zooming. */
 const MEDIA = {
-  /** `wide:` في CSS؛ وما سواه `compact:` */
+  /** `wide:` in CSS; anything else is `compact:` */
   wide: "(width >= 64rem) and (orientation: landscape)",
-  /** جوال مقلوب أفقيًا: قصير ودون 70rem (لا تابلت ولا حاسوب) */
+  /** A phone flipped to landscape: short and under 70rem (not a tablet or a computer) */
   landscapePhone: "(orientation: landscape) and (height < 30rem) and (width < 70rem)",
 } as const;
 
@@ -33,7 +33,7 @@ function subscribe(notify: () => void) {
   };
 }
 
-/** ترتيب الشاشة من مقاسها وحده؛ السبورة بزرّها يضيفها `Playing` */
+/** The screen arrangement from its size alone; the board with its button is added by `Playing` */
 export function useArrangement(): Arrangement {
   return useSyncExternalStore(subscribe, current, () => "compact");
 }

@@ -7,17 +7,17 @@ import { directionOf } from "@/i18n/direction";
 import { sessionLang, type ExplanationLanguage } from "./explanation-language";
 import { SILENT_WAV } from "./silent-wav";
 
-/* توصيل الجلسة بالمتصفح: نواة الجلسة والمسرح من إصدار bcn-stage المضمَّن في `vendor/`
-   (ADR 0014). وحدة المسرح لا تُحمَّل مع الصفحة — تحمل MathJax وقطعتها نحو 700 كيلوبايت مضغوطة — بل تُسخَّن حين تُركَّب الشاشة والفتح ممكن
-   (`warmChapterFiles`) أو تُحمَّل عند الضغط (`loadChapterFiles`)؛ المنطق في `lib/session/chapter-files.ts`.
-   النواة لا تعرف الخادم: ما تُصدره من أحداث يمرّ إلى `createProgressWriter`. */
+/* Wiring the session to the browser: the session core and the stage come from the bcn-stage release bundled in `vendor/`
+   (ADR 0014). The stage module is not loaded with the page — it carries MathJax and its chunk is about 700 KB compressed — but is warmed up when the screen mounts and opening is possible
+   (`warmChapterFiles`) or is loaded on press (`loadChapterFiles`); the logic is in `lib/session/chapter-files.ts`.
+   The core does not know the server: the events it emits pass to `createProgressWriter`. */
 
 type Stage = import("@becan/stage").Stage;
 
 export type { LoadedChapter };
 
-/** خطوط المسرح يخدمها التطبيق من `public/stage-fonts/<إصدار bcn-stage>/` (يحدّثها `scripts/update-stage.sh`): مجلدها باسم إصدار المحرّك المضمَّن (من
-    `package.json`، يحقنه `next.config.ts`) فلا يقرأ محرّك جديد خطوطًا قديمة من ذاكرة المتصفح. فشل التحميل لا يُحفظ في الحزمة: المحاولة التالية تعيد الوجوه الفاشلة. */
+/** The stage fonts are served by the app from `public/stage-fonts/<bcn-stage version>/` (updated by `scripts/update-stage.sh`): the folder is named after the bundled engine's version (from
+    `package.json`, injected by `next.config.ts`) so a new engine does not read old fonts from the browser cache. A failed load is not kept in the bundle: the next attempt retries the failed faces. */
 export const STAGE_FONTS_URL = `/stage-fonts/${process.env.NEXT_PUBLIC_STAGE_VERSION}/`;
 
 const files = createChapterFiles({
@@ -26,13 +26,13 @@ const files = createChapterFiles({
   fontsUrl: STAGE_FONTS_URL,
 });
 
-/** يحمّل الوحدتين وخطوط المسرح و`chapter.json` عند الضغط (ما سُخِّن يُشارَك لا يُنزَّل ثانيةً). يُرفض بـ`ContentNotFoundError` إن لم يُنشر محتوى القاعدة. */
+/** Loads the two modules, the stage fonts and `chapter.json` on press (what was warmed is shared, not downloaded again). Rejects with `ContentNotFoundError` if the Base content is not published. */
 export const loadChapterFiles = files.load;
 
-/** يبدأ تحميل ما يلزم الضغط دون انتظاره ولا يرمي. لا يرسل `POST /sessions`. */
+/** Starts loading what the press needs without waiting for it and without throwing. It does not send `POST /sessions`. */
 export const warmChapterFiles = files.warm;
 
-/** المسرح الداكن: سطح الجلسة. اتجاهه من لغة الشرح لا من لغة الواجهة. */
+/** The dark stage: the session surface. Its direction comes from the Explanation language, not the interface language. */
 export function startPlayback(
   loaded: LoadedChapter,
   options: {
@@ -43,7 +43,7 @@ export function startPlayback(
     origins: ContentOrigins;
     courseId: string;
     onEvent: (event: SessionEvent) => void;
-    /** المسرح الذي رُسم في الصفحة، للشاشة تسأله `tapAt` (بلا أثر جانبي) فتُظهر المؤشّر اليدويّ فوق الأجزاء القابلة للنقر */
+    /** The stage that was drawn in the page, so the screen can ask it `tapAt` (no side effect) and show the hand pointer over the tappable parts */
     onStage?: (stage: Stage) => void;
   },
 ): Session {
@@ -74,27 +74,27 @@ export function startPlayback(
   return session;
 }
 
-/** عنصر الصوت وساعته: يُنشآن مرة واحدة لكل حصة مفتوحة ويُفتح العنصر في ضغطة الطالب. */
+/** The audio element and its clock: created once per open session, and the element is unlocked in the student's press. */
 export type Playback = {
   audio: HTMLAudioElement;
   clock: AudioClock;
-  /** يمسح مهلة الجاهزية الجارية (عند ترك الحصة) */
+  /** Clears the current readiness timeout (when the session is left) */
   stopLimits: () => void;
 };
 
 export function createPlayback(): Playback {
   const audio = new Audio();
-  /* مقطع صامت قصير في ضغطة «افتح الحصة» نفسها، فيبقى العنصر مفتوحًا للتشغيل بعد انتظار الشبكة (سفاري
-     يشترط ذلك). الفشل لا يضرّ: يحاول التشغيل الأول مرة أخرى بضغطة الطالب. */
+  /* A short silent clip in the very press of «افتح الحصة» (Open the session), so the element stays unlocked for playback after the network wait (Safari
+     requires this). A failure does no harm: the first playback tries again on the student's press. */
   audio.src = SILENT_WAV;
   audio.play().catch(() => undefined);
   const { clock, stopLimits } = boundedLoads(createWebAudioClock(audio));
   return { audio, clock, stopLimits };
 }
 
-/** يوقف الصوت ويفكّ المصدر عند ترك الحصة. */
+/** Stops the audio and detaches the source when the session is left. */
 export function releasePlayback({ audio, stopLimits }: Playback) {
-  /* بعد فكّ المصدر لا يُحلّ التحميل الجاري ولا يُرفض، فمهلته تبقى تعدّ وترفض بعد ثلاثين ثانية من خروج الطالب (سجلّ خطأ بلا صاحب) */
+  /* After the source is detached, a load in flight neither resolves nor rejects, so its timeout keeps counting and rejects thirty seconds after the student leaves (an error log with no owner) */
   stopLimits();
   audio.pause();
   audio.removeAttribute("src");
@@ -102,12 +102,12 @@ export function releasePlayback({ audio, stopLimits }: Playback) {
 }
 
 /**
- * ساعة الصوت بمهلة لجاهزية كل ملف: `load` يُحلّ عند `canplay` أو يُرفض عند `error` فقط، فاتصال معلّق بلا خطأ يبقي النواة في «تحميل» للأبد
- * (لا مؤقّت في المشغّل). عند المهلة يُرفض فتضع النواة خطأها ويظهر شريط الانقطاع و«حاول مرة ثانية». العنصر لا يُلغى (التحميل يبقى في
- * الخلفية)؛ يستبدله `load` التالي. الخصائص (`positionMs`…) تُمرَّر حيّةً لا تُنسخ.
+ * The audio clock with a readiness timeout for each file: `load` resolves on `canplay` or rejects on `error` only, so a hung connection with no error keeps the core in "loading" forever
+ * (the player has no timer). On timeout it rejects, so the core records its error and the disconnection bar and «حاول مرة ثانية» (Try again) appear. The element is not cancelled (the load continues in
+ * the background); the next `load` replaces it. The properties (`positionMs`…) are passed through live, not copied.
  *
- * مهلة واحدة جارية: `load` أحدث يمسح مؤقّت ما قبله (العنصر واحد، فما قبله يتبع نتيجة الأحدث أو يبقى معلّقًا ولا يُرفض بمؤقّته هو)، و`stopLimits`
- * يمسحها عند ترك الحصة. لا مؤقّت يبقى حيًّا بعد من يقرأ نتيجته.
+ * One timeout runs at a time: a newer `load` clears the previous one's timer (there is one element, so the earlier load follows the newer one's result or stays pending and is not rejected by its own timer), and `stopLimits`
+ * clears it when the session is left. No timer stays alive after whoever reads its result is gone.
  */
 function boundedLoads(clock: AudioClock): { clock: AudioClock; stopLimits: () => void } {
   let current: Deadline<void> | null = null;

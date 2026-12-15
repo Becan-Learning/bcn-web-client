@@ -1,5 +1,5 @@
-/* أول جملة من إجابة المدرّس لسطر اللوح: القطع عند أول نهاية جملة (`.` `!` `?` `؟` `؛`) يليها فراغ أو نهاية النصّ، أو عند أول سطر
-   جديد. «3.5» لا تُقطع لأن بعد النقطة رقمًا لا فراغًا. بلا نهاية يعود النصّ كله مشذَّبًا. */
+/* The first sentence of the tutor's answer, for the board line: cut at the first sentence end (`.` `!` `?` `؟` `؛`) followed by whitespace or the end of the text, or at the first
+   newline. "3.5" is not cut because the period is followed by a digit, not whitespace. With no end, the whole text comes back trimmed. */
 const END = /^[\s\S]*?(?:[.!?؟؛](?=\s|$)|(?=\n))/;
 
 export function firstSentence(text: string): string {

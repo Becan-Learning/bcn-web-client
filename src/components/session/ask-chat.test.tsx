@@ -42,7 +42,7 @@ describe("the tutor's reply in the panel", () => {
 });
 
 describe("the transcript stays on its newest line", () => {
-  /** راصد مقاس مزيّف: يحفظ ما يُرصد، و`fire` ينادي كما ينادي المتصفح بعد تخطيط الإطار */
+  /** A fake size observer: it records what is observed, and `fire` calls back the way the browser does after frame layout. */
   function observers() {
     const made: { targets: Element[]; fire: () => void; disconnected: boolean }[] = [];
     vi.stubGlobal("ResizeObserver", class {
@@ -60,7 +60,7 @@ describe("the transcript stays on its newest line", () => {
     });
     return made;
   }
-  /** ارتفاع المحتوى كما يقيسه المتصفح، مع عدّ القراءات */
+  /** The content height as the browser measures it, counting the reads. */
   function measured(box: HTMLElement, height: () => number) {
     const read = vi.fn(height);
     Object.defineProperty(box, "scrollHeight", { configurable: true, get: read });
@@ -80,7 +80,7 @@ describe("the transcript stays on its newest line", () => {
     made[0].fire();
     expect(box.scrollTop).toBe(300);
 
-    /* `answer_started` ثم `answer_ended`: لا قراءة لـ`scrollHeight` في الإيداع (كانت تفرض تخطيطًا متزامنًا) */
+    /* `answer_started` then `answer_ended`: no `scrollHeight` read on commit (it used to force a synchronous layout). */
     read.mockClear();
     view.rerender(<NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC"><AskTranscript turns={[turn({ state: "answering" })]} lang="ar" className="chat" /></NextIntlClientProvider>);
     view.rerender(<NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC"><AskTranscript turns={[turn({ answer })]} lang="ar" className="chat" /></NextIntlClientProvider>);

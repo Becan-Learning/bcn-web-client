@@ -24,7 +24,7 @@ const accountSessionSchema = z.object({
     phoneNumberVerified: z.boolean(),
     institutionId: z.string(),
     majorId: z.string(),
-    /* حقل ملحقة التحقق بخطوتين في نوع المستخدم؛ الخادم قد يغفله للحساب العادي. */
+    /* The two-step verification add-on field in the user type; the server may omit it for an ordinary account. */
     twoFactorEnabled: z.boolean().nullable().default(null),
   }),
   session: z.object({
@@ -39,14 +39,14 @@ const accountSessionSchema = z.object({
   }),
 });
 
-/* الجواب الصريح «لا جلسة» هو `200` بجسم `null` (أو `401`). أي شيء غيره (لا اتصال · 5xx · ردّ غير صالح)
-   ليس «غير مسجَّل»: يُرمى `BackendUnavailableError` فتظهر شاشة الخطأ، ولا يُحوَّل طالبٌ مسجَّل إلى
-   صفحة الدخول ولا يُعرض له وجه الزائر.
+/* The explicit answer "no session" is `200` with a `null` body (or `401`). Anything else (no connection · 5xx · an invalid response)
+   is not "signed out": `BackendUnavailableError` is thrown so the error screen appears, and a signed-in student is not redirected to
+   the sign-in page or shown the visitor view.
 
-   عنوان الطالب يعبر مع الكوكي كما في قراءات `/me/*`: Better Auth يحدّ `get-session` بمئة طلب كل عشر ثوانٍ لكل عنوان
-   ومسار، وبلا عنوان يقع كل طلب من خادم الويب في سلّة واحدة مشتركة فيردّ 429 عند نحو عشر صفحات مسجَّلة في الثانية.
-   الـ429 يبقى انقطاعًا مع هذا (شاشة الخطأ وفيها إعادة المحاولة): الطالب المسجَّل الذي حُدَّ مؤقتًا لو عُدّ «غير مسجَّل»
-   حُوِّل إلى الدخول من الصفحات المحمية أو رأى وجه الزائر في `/c/[code]` وهو مسجَّل، وهذا أضرّ من شاشة يعيد منها المحاولة. */
+   The student's address crosses with the cookie, as in the `/me/*` reads: Better Auth limits `get-session` to 100 requests per ten seconds per address
+   and path, and without an address every request from the web server falls into one shared bucket, so it answers 429 at roughly ten signed-in pages per second.
+   Even so, a 429 stays an outage (the error screen, with a retry): a signed-in student who was briefly rate-limited and counted as "signed out"
+   would be redirected to sign-in from protected pages, or see the visitor view on `/c/[code]` while signed in, and that is worse than a screen they can retry from. */
 export async function getAccountFromHeaders(incoming: Pick<Headers, "get">): Promise<AccountSession | null> {
   let response: Response;
   try {
@@ -79,14 +79,14 @@ export async function getAccountFromHeaders(incoming: Pick<Headers, "get">): Pro
   return parsed.data;
 }
 
-/* هل يحمل الطلب كوكي جلسة؟ يُسأل قبل بدء قراءات الطالب مبكرًا (انظر `hasSessionCookie`). */
+/* Does the request carry a session cookie? Asked before the student's reads start early (see `hasSessionCookie`). */
 export async function requestHasSessionCookie(): Promise<boolean> {
   return hasSessionCookie((await headers()).get("cookie"));
 }
 
-/* بلا كوكي لا رحلة إلى الخادم أصلًا: الزائر زائر. وبكوكي يرمي عند انقطاع الخادم. */
+/* With no cookie there is no trip to the server at all: a visitor is a visitor. With a cookie, it throws when the server is down. */
 export async function getAccount(): Promise<AccountSession | null> {
-  /* قراءة الطلب خارج التقاط أخطاء الشبكة كي لا نبتلع إشارات الرسم الديناميكي. */
+  /* Read the request outside the network-error catch so we do not swallow the dynamic-rendering signals. */
   const incoming = await headers();
   if (!hasSessionCookie(incoming.get("cookie"))) return null;
   return getAccountFromHeaders(incoming);

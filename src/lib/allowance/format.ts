@@ -7,7 +7,7 @@ export function formatRenewalDate(format: Pick<ReturnType<typeof createFormatter
     year: "numeric",
     calendar: "gregory",
     numberingSystem: "latn",
-    /* دورة الاستخدام لحظة زمنية؛ تُعرض بتوقيت الرياض كي لا يتغيّر اليوم. */
+    /* A usage cycle is a point in time; it is shown in Riyadh time so the day does not shift. */
     timeZone: "Asia/Riyadh",
   });
 }

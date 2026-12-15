@@ -18,27 +18,26 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/checkout
   return { title: t("metadataTitle") };
 }
 
-/* P2 — الدفع.
+/* P2 — payment.
 
-   عمود واحد ضيّق لا عمودان: البريف يشترط أن يسبق ملخص الطلب الزرَّ،
-   وعمود جانبي على الديسكتوب يضع الملخص خارج مسار القراءة إلى الزر.
+   One narrow column, not two: the brief requires the order summary to come before the button,
+   and a side column on desktop puts the summary outside the reading path to the button.
+   The net and the tax are derived from the all-inclusive price (`breakdown`) — the student
+   sees 149 and pays 149, and the breakdown explains what they paid rather than adding to it.
 
-   والصافي والضريبة يُشتقّان من السعر الشامل (`breakdown`) — الطالب
-   يرى 149 ويدفع 149، والتفصيل يشرح ما دفعه لا يضيف عليه.
-
-   **الصفحة مفتوحة للزائر**، والدفع تجريبي: لا يُحصَّل شيء ولا يُرسَل
-   شيء إلى الخادم. والباقة من الخادم (`getPlans`). */
+   **The page is open to a visitor**, and payment is a stand-in: nothing is charged and nothing
+   is sent to the server. The plan comes from the server (`getPlans`). */
 
 export default async function CheckoutPage(props: PageProps<"/[locale]/checkout">) {
   const { locale } = await props.params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  /* ⚠️ **تُقرأ `searchParams` أولًا، قبل أي `return`، عمدًا.** هذا ما
-     يجعل المسار ديناميكيًّا (ƒ) دائمًا. لو قُرئت بعد الخروج المبكّر
-     عند تعذّر `getPlans` لرأى Next أثناء البناء — والخادم متوقّف —
-     صفحة بلا قراءة طلب فبنى صفحة الخطأ ثابتةً، وخُدم كلُّ زائر
-     `/checkout?plan=…` بها (وإعادة المحاولة تعيد المخزَّنة نفسها) حتى
-     النشر التالي. فنمط الرسم لا يُترك لحال الخادم وقت البناء. */
+  /* ⚠️ **`searchParams` is read first, before any `return`, on purpose.** This is what
+     makes the route always dynamic (ƒ). Had it been read after the early exit
+     when `getPlans` fails, Next would have seen, during the build — with the server down —
+     a page with no request read and built the error page as static, and every visitor to
+     `/checkout?plan=…` would have been served it (and the retry would return the same cached copy) until
+     the next deploy. So the rendering mode is not left to the server's state at build time. */
   const sp = await props.searchParams;
   const [t, facts, result] = await Promise.all([
     getTranslations("Checkout"),
@@ -46,7 +45,7 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
     getPlans(),
   ]);
 
-  /* تعذّر قراءة الباقات ليس «باقة غير موجودة»: يُعرض خطأ مع إعادة المحاولة. */
+  /* Failing to read the plans is not "plan not found": show an error with a retry. */
   if (!result.ok) {
     return (
       <PageShell withFooter>
@@ -71,8 +70,8 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
   const raw = Array.isArray(sp.plan) ? sp.plan[0] : sp.plan;
   const plan = planById(result.plans, raw ?? "");
 
-  /* باقة غير معروفة أو غير معروضة أو مجانية لا تُستبدل بباقة افتراضية:
-     الدفع بمبلغ لم يختره الطالب أسوأ من صفحة غير موجودة. */
+  /* An unknown, unlisted or free plan is not replaced with a default plan:
+     paying an amount the student did not choose is worse than a page that does not exist. */
   if (!plan || plan.price === 0) notFound();
 
   return (

@@ -1,36 +1,36 @@
 import type { Session, SessionEvent } from "@becan/player";
 import { createSessionTimeClient, type EndReason, type SessionTimeClient } from "./session-time-client";
 
-/* زمن الحصة على الجهاز (ADR 0013): النواة تعدّ الثواني والتطبيق ينقلها. نبضة كل 30 ثانية ما دامت
-   شاشة الفصل مفتوحة، بجسم واحد هو `takeCountedSeconds()`، وردّ الخادم كلّه يُسلَّم إلى
-   `reportHeartbeat`: النواة هي التي تقرّر ما يحدث لـ`grant_spent` و`superseded` و`closed`.
-   وحين تنتهي الحصة — حدث `end` من النواة، أو خروج الطالب — تُرسَل نبضة أخيرة بما بقي ثم `POST …/end`.
+/* Session time on the device (ADR 0013): the core counts the seconds and the app carries them. A heartbeat every 30 seconds as long as the
+   Chapter screen is open, with a single body, `takeCountedSeconds()`, and the whole server reply is handed to
+   `reportHeartbeat`: the core decides what happens for `grant_spent`, `superseded` and `closed`.
+   When the session ends — an `end` event from the core, or the student leaving — a last heartbeat with whatever remains is sent, then `POST …/end`.
 
-   كل المكالمات في سلسلة واحدة بالترتيب: نبضة جارية لا تصل بعد `end` فتضيع ثوانيها. نبضة فاشلة لا توقف
-   الشرح: ثوانيها تُحمَل إلى النبضة التالية (الخادم يسقف كل نبضة بالزمن المنقضي فعلًا، فلا يضيع شيء ولا يُخترع). */
+   All calls go in one chain, in order: a heartbeat in flight does not arrive after `end` and lose its seconds. A failed heartbeat does not stop
+   the explanation: its seconds are carried to the next heartbeat (the server caps each heartbeat by the time actually elapsed, so nothing is lost and nothing is invented). */
 
 export const HEARTBEAT_MS = 30_000;
-/** أكبر جسم يقبله الخادم (`countedSeconds` من 0 إلى 86400): ما يُحمَل من نبضات فاشلة لا يتجاوزه فيُرفض كلّه */
+/** The largest body the server accepts (`countedSeconds` from 0 to 86400): the seconds carried over from failed heartbeats never exceed it, otherwise the whole body would be rejected */
 export const MAX_COUNTED_SECONDS = 86_400;
-/** أقصر فاصل بين نبضة وأخرى حين يُستعجَل الإرسال بإخفاء الصفحة (لا يتجاوز حدّ الخادم: 30 في الدقيقة) */
+/** The shortest gap between two heartbeats when sending is hurried by hiding the page (stays within the server's limit: 30 per minute) */
 const FLUSH_GAP_MS = 5_000;
 
 type Core = Pick<Session, "takeCountedSeconds" | "reportHeartbeat" | "snapshot">;
 
 export type SessionTime = {
-  /** يربط النواة الجارية؛ الدالة المعادة تفكّها وتحفظ ما عدّته من ثوانٍ لم تُرسل (إعادة إنشاء النواة أو الخروج) */
+  /** Binds the current core; the returned function unbinds it and keeps the seconds it counted that were not sent (core re-created, or leaving) */
   bind(core: Core): () => void;
-  /** أحداث النواة: `end` يُنهي الحصة؛ الباقي لا يعنيه */
+  /** Core events: `end` ends the session; the rest is not its concern */
   handleEvent(event: SessionEvent): void;
-  /** خروج الطالب: نبضة أخيرة ثم `end` بـ`student`. لا أثر له إن انتهت الحصة. */
+  /** The student leaves: a last heartbeat, then `end` with `student`. No effect if the session already ended. */
   leave(): void;
-  /** يبدّل ما يُنادى عند 401 (يتبع الشاشة الحيّة) */
+  /** Replaces what is called on 401 (follows the live screen) */
   setOnSignedOut(handler: () => void): void;
-  /** يبدأ النبض (ويلغي خروجًا مؤجَّلًا من إلغاء تركيب مؤقّت، كوضع StrictMode) */
+  /** Starts the heartbeat (and cancels a deferred leave from a temporary unmount, as in StrictMode) */
   start(): void;
-  /** يوقف النبض ويؤجّل الخروج لدورة مقبلة: ترك الشاشة بلا زرّ خروج (رجوع المتصفح) هو خروج الطالب */
+  /** Stops the heartbeat and defers the leave to a later cycle: leaving the screen without a leave button (browser back) is the student leaving */
   release(): void;
-  /** نبضة عاجلة بلا انتظار الموعد — لإخفاء الصفحة */
+  /** An urgent heartbeat without waiting for its time — for hiding the page */
   flush(): void;
 };
 
@@ -43,14 +43,14 @@ export function createSessionTime({
   sessionId: string;
   client?: SessionTimeClient;
   intervalMs?: number;
-  /** انتهت جلسة الدخول (401): لا يشفى بالتكرار، فيعود الطالب إلى الدخول */
+  /** The sign-in session has ended (401): does not heal by repeating, so the student goes back to sign-in */
   onSignedOut?: () => void;
 }): SessionTime {
   let signedOut = onSignedOut;
   let core: Core | null = null;
-  /** ثوانٍ عُدّت ولم تصل الخادم بعد (نبضة فشلت، أو نواة فُكّت) */
+  /** Seconds counted that have not reached the server yet (a heartbeat failed, or a core was unbound) */
   let carry = 0;
-  /** انتهت الحصة (أو غادرها الطالب): لا نبض بعد الآن */
+  /** The session has ended (or the student left it): no heartbeat from now on */
   let over = false;
   let queued = false;
   let lastBeatAt = 0;
@@ -81,7 +81,7 @@ export function createSessionTime({
     }
     if (over) return;
     if (result.kind === "signed-out") {
-      /* لا يشفى بالتكرار ولا ينفع `end` بلا جلسة دخول */
+      /* Does not heal by repeating, and `end` is no use without a sign-in session */
       over = true;
       stopTimer();
       signedOut?.();
@@ -89,11 +89,11 @@ export function createSessionTime({
     }
     const current = core;
     if (!current) return;
-    /* 404: الخادم لا يعرف الحصة، فهي مغلقة عنده؛ النواة تُوقَف كما لو قال `closed` */
+    /* 404: the server does not know the session, so it is closed on its side; the core is stopped as if it had said `closed` */
     const reply = result.kind === "gone" ? { state: "closed" as const, secondsLeft: 0 } : result.reply;
     current.reportHeartbeat(reply);
-    /* `superseded` و`closed` أوقفتا النواة: لا حصة بعد الآن ولا `end` يُرسل (الخادم أغلقها أصلًا). تُتبَّع هنا
-       لا من `snapshot().ended`: النواة تضع `ended` لـ`time_up` و`idle` أيضًا، قبل أن تُصدر حدث `end`. */
+    /* `superseded` and `closed` stopped the core: no session from now on and no `end` is sent (the server already closed it). It is tracked here,
+       not from `snapshot().ended`: the core sets `ended` for `time_up` and `idle` too, before it emits the `end` event. */
     if (reply.state === "superseded" || reply.state === "closed") {
       over = true;
       stopTimer();
@@ -118,7 +118,7 @@ export function createSessionTime({
     const from = core;
     chain = chain
       .then(async () => {
-        /* ما بقي من الثواني يُرسَل قبل `end`، وإلا ضاع آخر جزء من النبضة (توثيق النواة) */
+        /* What remains of the seconds is sent before `end`, otherwise the last part of the heartbeat is lost (the core's documentation) */
         await client.heartbeat(sessionId, take(from), { keepalive: true });
         await client.end(sessionId, reason);
       })

@@ -19,7 +19,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-/** الشاشة بمراسيها: زرّ «اسأل» الواحد ومسرح وزرّ إيقاف (تُحذف الأخيرة بـ`pause={false}`) */
+/** The screen with its anchors: the single «اسأل» (Ask) button, a stage, and a pause button (the last is dropped with `pause={false}`) */
 function Screen({ accountId = "acc1", ready = true, pause = true, locale = "ar" }: { accountId?: string; ready?: boolean; pause?: boolean; locale?: "ar" | "en" }) {
   const root = useRef<HTMLElement>(null);
   return (

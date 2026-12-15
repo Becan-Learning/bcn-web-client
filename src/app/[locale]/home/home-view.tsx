@@ -8,14 +8,14 @@ import type { Enrollment } from "@/lib/courses/schema";
 import { QuotaBlock } from "@/components/becan/quota";
 import type { UsedUpQuota } from "@/lib/allowance/presentation";
 
-/* الشاشة ٨ — الداشبورد `/home`، مقصور على المقررات المسجَّلة. */
+/* Screen 8 — the `/home` dashboard, limited to enrolled courses. */
 
 export async function HomeView({ name, enrollments, quota }: { name: string; enrollments: Enrollment[] | null; quota: UsedUpQuota | null }) {
   const t = await getTranslations("Home");
 
   return (
     <PageShell>
-      {/* التحية من الحساب والإعدادات فقط — لا إشعارات ولا بحث */}
+      {/* The greeting comes from the account and settings only — no notifications and no search */}
       <header className="mx-auto flex w-full max-w-page items-center justify-between gap-3 px-4 pt-5 pb-2 md:px-8 xl:px-10">
         <p className="min-w-0 break-words text-ink"><Copy>{t("greeting", { name })}</Copy></p>
         <Link
@@ -28,7 +28,7 @@ export async function HomeView({ name, enrollments, quota }: { name: string; enr
       </header>
 
       <main className="mx-auto w-full max-w-page px-4 pt-4 pb-16 md:px-8 xl:px-10">
-        {/* الزر الكهرماني الأساسي للشاشة واحد: «تصفّح المقررات» حين لا مقررات يحجز الكهرماني */}
+        {/* The screen has one primary amber button: "Browse courses" claims the amber when there are no courses */}
         {quota ? <div className="mb-6"><QuotaBlock {...quota} primary={enrollments === null || enrollments.length > 0} /></div> : null}
 
         <h1 className="font-display text-3xl leading-tight font-bold text-ink md:text-4xl">
@@ -57,7 +57,7 @@ export async function HomeView({ name, enrollments, quota }: { name: string; enr
   );
 }
 
-/* البطاقة هي بطاقة /courses نفسها، ويبقى المقرر غير المنشور رابطًا لإدارة التسجيل. */
+/* The card is the very same /courses card, and an unpublished course remains a link for managing enrollment. */
 async function EnrolledCard({ c }: { c: Enrollment }) {
   const t = await getTranslations("Home");
   const tone = TONES[c.course.tone];

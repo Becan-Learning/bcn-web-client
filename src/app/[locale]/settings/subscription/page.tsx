@@ -30,7 +30,7 @@ export default async function SubscriptionPage(
   const { locale } = await props.params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  /* القراءتان لا تنتظران الحساب (الوسيط ضمن وجود الكوكي) فتبدآن معه؛ والحساب يُنتظر أولًا ليسبق تحويلُ غير المسجَّل. */
+  /* The two reads do not wait for the account (the middleware guarantees the cookie exists), so they start with it; the account is awaited first so that the redirect of a non-enrolled student comes before them. */
   const accountRead = markHandled(requireAccount(locale, accountReturnPath("/settings/subscription", await props.searchParams)));
   const allowanceRead = markHandled(getAllowance());
   const plansRead = markHandled(getPlans());
@@ -67,8 +67,8 @@ export default async function SubscriptionPage(
     { label: t("courses"), value: usage(allowance.usage.enrollments, allowance.limits.enrollments) },
   ];
   const renewal = formatRenewalDate(format, new Date(allowance.period.end));
-  /* الدفع والتجديد والإلغاء لمن باقته الحالية بسعر أكبر من صفر وحدهم؛ السعر من
-     `GET /plans` بمعرّف الباقة، وتعذّر القراءة يعني أن لا شيء من ذلك يظهر. */
+  /* Payment, renewal and cancellation are for those whose current plan has a price greater than zero only; the price comes from
+     `GET /plans` by plan id, and a failure to read it means none of that appears. */
   const paid = currentPaidPlan(allowance.plan.id, plans.ok ? plans.plans : null);
 
   return (

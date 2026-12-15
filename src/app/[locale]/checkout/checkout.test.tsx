@@ -30,7 +30,7 @@ vi.mock("@/components/becan/kit", () => ({
 }));
 vi.mock("./checkout-form", () => ({ CheckoutForm: ({ plan }: { plan: PlanView }) => <form data-plan={plan.id} /> }));
 vi.mock("../plans/retry-plans", () => ({ RetryPlans: ({ label }: { label: string }) => <button>{label}</button> }));
-/* الصفحتان مفتوحتان للزائر: أي استدعاء لحارس الحساب يُسقط الاختبار. */
+/* Both pages are open to a visitor: any call to the account guard fails the test. */
 vi.mock("@/lib/auth/session", () => ({ requireAccount: () => { throw new Error("must stay public"); } }));
 
 const plans: PlanView[] = [
@@ -38,7 +38,7 @@ const plans: PlanView[] = [
   { id: "lite", name: { ar: "باقة لايت", en: "Lite plan" }, price: 90, minutes: 250, hours: 4, courses: null, sessions: 25, badge: null, featured: true },
 ];
 const props = (locale: "ar" | "en", search: Record<string, string> = {}) => ({ params: Promise.resolve({ locale }), searchParams: Promise.resolve(search) });
-/* صفحة النتيجة تُركّب مكوّنات خادم غير متزامنة، فتُرسم بالتدفّق لا بـ`renderToStaticMarkup`. */
+/* The result page composes async server components, so it is rendered by streaming, not with `renderToStaticMarkup`. */
 async function renderAsync(node: ReactNode): Promise<string> {
   const stream = await renderToReadableStream(node);
   await stream.allReady;

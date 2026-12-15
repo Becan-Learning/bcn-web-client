@@ -15,9 +15,9 @@ import { markTourSeen } from "@/lib/session/tour";
 import { SessionView } from "./session-view";
 import { createPlayback, loadChapterFiles, startPlayback } from "./play-session";
 
-/* الجلسة الحقيقية على الشاشة الحقيقية (W5): نواة bcn-stage ومسرحها حقيقيان، والمزيّف الوحيد الغرفة والشبكة والساعة.
-   ما يُتحقَّق منه من الشاشة: الإجابة المسجّلة تُرسم على مسرح الصفحة، و«كمّل» في نقاش فوق سؤال فهم ينتظر يعيد الشرح
-   وسؤال الفهم ما زال ينتظر بحاله. */
+/* The real session on the real screen (W5): the bcn-stage core and its stage are real, and the only fakes are the room, the network and the clock.
+   What is verified from the screen: the recorded answer is drawn on the page's stage, and «كمّل» (Continue) in a discussion over a waiting comprehension question resumes the explanation
+   while the comprehension question is still waiting as it was. */
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router, Link: (props: ComponentProps<"a">) => <a {...props} /> }));

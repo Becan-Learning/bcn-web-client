@@ -5,15 +5,15 @@ import { SubjectIcon } from "./subject-icon";
 import { TONES } from "@/lib/courses/presentation";
 import type { CourseSummary } from "@/lib/courses/schema";
 
-/* جسم بطاقة المقرر — مصدر واحد لـ/courses و/home.
+/* The course card body — a single source for /courses and /home.
 
-   نُزع من finder.tsx ليستعمله الداشبورد بلا نسخ: النسخ يجعل
-   البطاقتين تفترقان مع أول تعديل.
+   Extracted from finder.tsx so the dashboard can use it without a copy: a copy makes
+   the two cards drift apart with the first edit.
 
-   الغلاف يبقى لكل شاشة: الباحث يلفّه بـmotion لحركة الدخول
-   والتمرير، والداشبورد يلفّه برابط ساكن. أما حركة الختم عند
-   التمرير فصارت CSS لا Motion — حركة ثابتة لا مقودة بحدث وقت
-   تشغيل، وهي قاعدة CLAUDE.md. */
+   The wrapper stays per screen: the finder wraps it in motion for the entrance
+   and scroll animation, and the dashboard wraps it in a static link. The stamp's scroll
+   animation became CSS, not Motion — a fixed animation not driven by a runtime
+   event, which is a CLAUDE.md rule. */
 
 export async function CourseCardBody({
   course,
@@ -25,8 +25,8 @@ export async function CourseCardBody({
 
   return (
     <>
-      {/* الختم — نفس الأيقونة بحجم كبير، تنزف من الزاوية وتصنع نسيج
-          البطاقة. شفافية منخفضة فلا تنافس النص. */}
+      {/* The stamp — the same icon at a large size, bleeding from the corner and making the card's
+          texture. Low opacity so it does not compete with the text. */}
       <span
         aria-hidden="true"
         className={`pointer-events-none absolute -bottom-5 -end-5 block h-28 w-28 opacity-15 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 ${tone.icon}`}
@@ -48,7 +48,7 @@ export async function CourseCardBody({
         </span>
       </div>
 
-      {/* قفل الاسم — الرمز الصغير ملتصق بالاسم فيقرآن وحدةً واحدة */}
+      {/* Name lockup — the small symbol is attached to the name so they read as one unit */}
       <div className="relative mt-3">
         <div className="flex items-start gap-2">
           <SubjectIcon

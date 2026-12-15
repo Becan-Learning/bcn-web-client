@@ -5,14 +5,14 @@ import { ArrowBack } from "@/components/becan/icons";
 import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
 import { SignOut } from "./_sign-out";
 
-/* تخطيط الإعدادات الموحَّد — الاشتراك والفواتير معه في نفس القشرة.
+/* The unified settings layout — the subscription and invoices share its shell.
 
-   الطالب لا يفصل «إعدادات» عن «اشتراك»: كلاهما «حسابي». وفصلهما إلى
-   قشرتين يعني قائمتَي تنقّل متشابهتين في المنتج نفسه.
+   The student does not separate "Settings" from "Subscription": both are "my account". Splitting them into
+   two shells would mean two similar navigation lists in the same product.
 
-   **قائمة أقسام على الجوال، وعمودان على الديسكتوب** كما يطلب البريف:
-   `/settings` هي القائمة، وكل قسم صفحته. وعلى الديسكتوب تسكن القائمة
-   في عمود جانبي ملازم، وعلى الجوال يعود منها برابط رجوع واحد. */
+   **A list of sections on mobile, and two columns on desktop**, as the brief asks:
+   `/settings` is the list, and each section is its own page. On desktop the list lives
+   in a sticky side column, and on mobile a single back link returns to it. */
 
 export type SectionId =
   "account" | "subscription" | "invoices" | "data";
@@ -56,7 +56,7 @@ export async function SettingsShell({
       <SiteHeader />
 
       <Section className="pt-8 pb-16 md:pt-12">
-        {/* رجوع على الجوال حيث لا عمود جانبي — السهم مقلوب فيشير إلى البداية */}
+        {/* Back on mobile where there is no side column — the arrow is flipped so it points to the start */}
         <Link
           href="/settings"
           className="inline-flex min-h-11 items-center gap-2 font-semibold text-ink-2 md:hidden"
@@ -74,7 +74,7 @@ export async function SettingsShell({
             <ul className="mt-4 flex flex-col gap-1">
               {SETTINGS_SECTIONS.map((s) => {
                 const on = s.id === active;
-                /* الصنف يُبنى شرطيًا لا بتكديس صنفين متساويي الأولوية */
+                /* The class is built conditionally rather than stacking two classes of equal priority */
                 return (
                   <li key={s.id}>
                     <Link
@@ -111,7 +111,7 @@ export async function SettingsShell({
   );
 }
 
-/** بطاقة داخل قسم — حدّ خفيف وسطح أبيض، بلا ظلال ثقيلة. */
+/** A card inside a section — a light border and a white surface, with no heavy shadows. */
 export function SettingsCard({
   title,
   children,

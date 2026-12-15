@@ -8,7 +8,7 @@ export type BackendResult<T> =
   | { ok: true; data: T }
   | { ok: false; kind: "network" | "http" | "invalid"; status?: number; code?: string };
 
-export async function readBackend<T>(path: string, schema: z.ZodType<T, z.ZodTypeDef, unknown>, init: RequestInit): Promise<BackendResult<T>> {
+export async function readBackend<T>(path: string, schema: z.ZodType<T>, init: RequestInit): Promise<BackendResult<T>> {
   let response: Response;
   try {
     response = await fetch(`${backendUrl()}/api/v1${path}`, init);

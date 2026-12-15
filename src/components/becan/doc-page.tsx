@@ -1,16 +1,16 @@
 import { getTranslations } from "next-intl/server";
 import { PageShell, Section, SiteHeader } from "./kit";
 
-/* المجموعة ج — قشرة صفحات السياسات.
+/* Group C — the shell of the policy pages.
 
-   تخطيط واحد مشترك للأربع: عنوان · تاريخ آخر تحديث ظاهر في الأعلى ·
-   فهرس جانبي · نص بعرض ≤ 74 حرفًا.
+   One layout shared by all four: a title · the last-updated date visible at the top ·
+   a side table of contents · text at a width of ≤ 74 characters.
 
-   الفهرس على الجوال صندوق فوق النص، وعلى الديسكتوب عمود ملازم —
-   مَرْكَبٌ واحد بصنفين، لا نسختان من نفس القائمة.
+   On mobile the table of contents is a box above the text, and on desktop a sticky column —
+   one component with two classes, not two copies of the same list.
 
-   الروابط إلى هذه الصفحات في الفوتر فقط لا في التنقّل الرئيسي:
-   الطالب لا يبحث عنها إلا حين يحتاجها، وإظهارها فوق يزاحم ما يحتاجه. */
+   Links to these pages are in the footer only, not in the main navigation:
+   a student looks for them only when needed, and showing them at the top competes with what the student does need. */
 
 export type DocSection = {
   id: string;
@@ -26,7 +26,7 @@ export async function DocPage({
   sections,
 }: {
   title: string;
-  /** تاريخ آخر تحديث — ظاهر في الأعلى، شرط في البريف */
+  /** The last-updated date — visible at the top, a requirement of the brief */
   updated: string;
   lede?: string;
   notice?: React.ReactNode;
@@ -80,7 +80,7 @@ export async function DocPage({
           <div className="mt-8 max-w-measure md:mt-0">
             {sections.map((s) => (
               <section key={s.id} className="mt-10 first:mt-0">
-                {/* scroll-mt كي لا يختفي العنوان تحت شريط الانقطاع حين يظهر */}
+                {/* scroll-mt so the heading does not disappear under the offline bar when it appears */}
                 <h2
                   id={s.id}
                   className="scroll-mt-20 text-xl font-bold text-ink md:text-2xl"
@@ -97,12 +97,12 @@ export async function DocPage({
   );
 }
 
-/** فقرة داخل صفحة سياسة — بارتفاع سطر النص العربي. */
+/** A paragraph inside a policy page — with the line height of Arabic text. */
 export function P({ children }: { children: React.ReactNode }) {
   return <p className="leading-base text-ink-2">{children}</p>;
 }
 
-/** قائمة نقاط — للحقوق والبنود المعدودة. */
+/** A bullet list — for rights and enumerated clauses. */
 export function Points({ items }: { items: React.ReactNode[] }) {
   return (
     <ul className="flex list-disc flex-col gap-2 ps-5 leading-base text-ink-2">

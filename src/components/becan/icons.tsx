@@ -1,4 +1,4 @@
-/* أيقونات الواجهة المشتركة. كلها stroke بـ currentColor فترث لون الأب (عدا علامة واتساب: تعبئة). */
+/* Shared interface icons. All are stroked with currentColor so they inherit the parent's color (except the WhatsApp mark: filled). */
 
 type P = { className?: string };
 
@@ -29,7 +29,7 @@ export function Chevron({ className = "h-4 w-4" }: P) {
   );
 }
 
-/** سهم إلى نهاية السطر: يسارًا في RTL ويمينًا في LTR. */
+/** An arrow toward the end of the line: left in RTL and right in LTR. */
 export function ArrowForward({ className = "h-4 w-4" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={`ltr:-scale-x-100 ${className}`}>
@@ -38,7 +38,7 @@ export function ArrowForward({ className = "h-4 w-4" }: P) {
   );
 }
 
-/** سهم الرجوع إلى بداية السطر، بعكس سهم التقدّم. */
+/** A back arrow toward the start of the line, the opposite of the forward arrow. */
 export function ArrowBack({ className = "h-4 w-4" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={`ltr:-scale-x-100 ${className}`}>
@@ -55,12 +55,12 @@ export function CheckIcon({ className = "h-6 w-6" }: P) {
   );
 }
 
-/* ——— أيقونات أقسام اللاندينج ———
-   كلها بنفس سُمك الحدّ (2) ونفس الـviewBox ونفس نهايات الخط، فتُقرأ
-   عائلة واحدة لا رموزًا مجمّعة. */
+/* ——— Landing section icons ———
+   All share the same stroke width (2), the same viewBox and the same line caps, so they read as
+   one family rather than a collection of unrelated symbols. */
 
-/** فقاعة حوار مبتسمة — «يفهمك»: حوار يفهم لا إلقاء.
-    الابتسامة تحمل الشعور، والفقاعة تحمل المعنى. */
+/** A smiling chat bubble — «يفهمك» ("understands you"): a dialogue that understands, not a lecture.
+    The smile carries the feeling, and the bubble carries the meaning. */
 export function SmileChatIcon({ className = "h-6 w-6" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -71,7 +71,7 @@ export function SmileChatIcon({ className = "h-6 w-6" }: P) {
   );
 }
 
-/** وسام بعلامة صحّ — «ما يخرف»: مصدر موثوق لا تخمين. */
+/** A badge with a check mark — «ما يخرف» ("doesn't talk nonsense"): a trustworthy source, not guessing. */
 export function BadgeCheckIcon({ className = "h-6 w-6" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -81,7 +81,7 @@ export function BadgeCheckIcon({ className = "h-6 w-6" }: P) {
   );
 }
 
-/** شرارة — «سهل جدًا»: ضغطة واحدة يتبعها ضوء، لا مجهود. */
+/** A spark — «سهل جدًا» ("very easy"): one press followed by light, no effort. */
 export function SparkIcon({ className = "h-6 w-6" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -92,7 +92,7 @@ export function SparkIcon({ className = "h-6 w-6" }: P) {
   );
 }
 
-/** طبقات — «اختر الفصل»: الفصول مرتّبة فوق بعضها. */
+/** Layers — «اختر الفصل» ("pick the Chapter"): the Chapters stacked on top of each other. */
 export function LayersIcon({ className = "h-6 w-6" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -111,7 +111,7 @@ export function GearIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
-/** تقويم — لأحداث المقرر. لا ينعكس مع الاتجاه. */
+/** A calendar — for course events. It does not mirror with the direction. */
 export function CalendarIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -129,7 +129,7 @@ export function PlusIcon({ className = "h-4 w-4" }: P) {
   );
 }
 
-/* ——— أيقونات الجلسة ——— */
+/* ——— Session icons ——— */
 
 export function PlayIcon({ className = "h-6 w-6" }: P) {
   return (
@@ -194,7 +194,7 @@ export function ListIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
-/** ساعة — لا تنعكس مع الاتجاه. */
+/** A clock — it does not mirror with the direction. */
 export function ClockIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -204,7 +204,7 @@ export function ClockIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
-/** كرة أرضية — للغة الشرح. */
+/** A globe — for the Explanation language. */
 export function GlobeIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -214,7 +214,7 @@ export function GlobeIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
-/** لوح جانبي يُطوى نحو نهاية السطر — يتبع اتجاه القراءة. */
+/** A side panel that folds toward the end of the line — it follows the reading direction. */
 export function PanelHideIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={`rtl:-scale-x-100 ${className}`}>
@@ -248,7 +248,7 @@ export function SkipIcon({ className = "h-4 w-4" }: P) {
   );
 }
 
-/** موجة صوت — أعمدة تتنفّس بتأخير متدرّج أثناء الكلام. */
+/** A sound wave — bars that breathe with a staggered delay while speaking. */
 export function Waveform({
   className = "h-5",
   bars = 7,
@@ -276,7 +276,7 @@ export function Waveform({
   );
 }
 
-/** عدّاد السرعة — لوتيرة الشرح. لا ينعكس مع الاتجاه: المؤشّر يصعد من البطيء إلى السريع كما في كل عدّاد. */
+/** A speedometer — for the explanation pace. It does not mirror with the direction: the needle climbs from slow to fast as on any gauge. */
 export function GaugeIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -311,9 +311,9 @@ export function ShrinkIcon({ className = "h-4 w-4" }: P) {
   );
 }
 
-/** نجمة ممتلئة — للتقييم. رسم لا نصّ، فالجوزيّ في دوره.
-    ولا تنعكس مع الاتجاه: شكل متماثل.
-    `outline` يرسمها حدًّا بلا تعبئة — للنجوم غير المختارة في مُدخل التقييم. */
+/** A filled star — for ratings. A drawing, not text, so walnut is within its role.
+    It does not mirror with the direction: it is a symmetric shape.
+    `outline` draws it as an outline with no fill — for the unselected stars in the rating input. */
 export function StarIcon({
   className = "h-5 w-5",
   outline = false,
@@ -336,11 +336,11 @@ export function StarIcon({
   );
 }
 
-/* ————— أيقونات السبورة —————
-   واحدة لكل نوع نداء (callout) وواحدة لحالة التنبيه، فلا يعتمد
-   التمييز على اللون وحده. كلها 24×24 بنفس الحدّ. */
+/* ————— Board icons —————
+   One for each callout type and one for the alert state, so the
+   distinction does not rely on color alone. All are 24×24 with the same stroke. */
 
-/** «يضيّع درجات» — أعلى بند قيمةً على السبورة */
+/** «يضيّع درجات» ("costs marks") — the highest-value item on the board */
 export function LosesMarksIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -351,7 +351,7 @@ export function LosesMarksIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
-/** تنبيه — وزن استراتيجيّ في الاختبار، لا خطأ */
+/** Alert — a strategic weight in the exam, not an error */
 export function WarningIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -362,7 +362,7 @@ export function WarningIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
-/** غلط شائع */
+/** A common mistake */
 export function MistakeIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -372,7 +372,7 @@ export function MistakeIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
-/** حيلة للحفظ */
+/** A memorization trick */
 export function MnemonicIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -383,7 +383,7 @@ export function MnemonicIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
-/** تعريف */
+/** A definition */
 export function BookIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -393,7 +393,7 @@ export function BookIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
-/** مثال محلول — أسطرٌ متمركزة فلا تفترض اتجاه نصّ */
+/** A solved example — centered lines, so they assume no text direction */
 export function ExampleIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -403,19 +403,19 @@ export function ExampleIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
-/** يجي في الاختبار */
+/** «يجي في الاختبار» ("comes up in the exam") */
 export function ExamIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
       <path d="M9 3h6v2.5a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1Z" />
       <path d="M15 4.2h2.5a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2V6.2a2 2 0 0 1 2-2H9" />
-      {/* متمركزة فلا تفترض اتجاه نصّ */}
+      {/* Centered, so they assume no text direction */}
       <path d="M7.5 12h9M9 16h6" />
     </svg>
   );
 }
 
-/** علامة واتساب — سمّاعة داخل فقاعة. لا تنعكس مع الاتجاه: شعار. */
+/** The WhatsApp mark — a handset inside a bubble. It does not mirror with the direction: it is a logo. */
 export function WhatsappIcon({ className = "h-6 w-6" }: P) {
   return (
     <svg

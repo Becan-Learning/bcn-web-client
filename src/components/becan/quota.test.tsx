@@ -29,7 +29,7 @@ function expectQuiet(html: string, surface: "site" | "session" = "site") {
   expect(html).not.toMatch(/<button|\/checkout|SAR|ريال|للأسف|text-error|bg-error/);
   expect(html).not.toMatch(/[٠-٩]/);
 }
-/* السلوك الجديد لـ«استُهلكت الحدود»: بلا سعر، والزرّان رابطان — مقارنة الباقات وواتساب. */
+/* The new behavior of «استُهلكت الحدود» ("limits used up"): no price, and both buttons are links — plan comparison and WhatsApp. */
 function expectUpgradeActions(html: string, locale: "ar" | "en", surface: "site" | "session" = "site", primary = true) {
   const msgs = (locale === "ar" ? ar : en).Quota.usedUp;
   const anchors = html.match(/<a\b[^>]*>.*?<\/a>/g)!;

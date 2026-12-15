@@ -4,16 +4,16 @@ import { Link } from "@/i18n/navigation";
 import { whatsappHref } from "@/lib/data/support";
 import { ArrowForward, WhatsappIcon } from "./icons";
 
-/* حدود الاستخدام — كتلة لا نافذة، لا تقطع الحصة الجارية.
+/* Usage limits — a block, not a window; they never cut off a session in progress.
 
-   - كهرمانية في الموقع، وسطح هادئ في الحصة؛ الأحمر محجوز للخطأ.
-   - ما أنجزه قبل ما ينقصه: نذكر المذاكرة أو التسجيل قبل الخطوة التالية.
-   - روابط المقررات هادئة: يبقى زر كهرماني أساسي واحد للشاشة (النمط ٨).
-   - «استُهلكت الحدود» تشجّع على باقة أكبر بلا ضغط: «قارن الباقات» (الكهرماني الأساسي
-     إلا إن كان في الشاشة كهرماني آخر فيصير محدّد الإطار: `primary={false}`) وواتساب
-     بمحدّد الإطار. صياغة عامة «باقة أكبر» لأننا لا نعرف أهو على أعلى باقة.
+   - Amber on the site, and a quiet surface in the session; red is reserved for errors.
+   - What the student accomplished comes before what is lacking: we mention studying or enrollment before the next step.
+   - Course links are quiet: only one primary amber button remains per screen (Pattern 8).
+   - «استُهلكت الحدود» ("the limits are used up") encourages a larger plan without pressure: «قارن الباقات» ("Compare plans") (the primary amber
+     unless the screen already has another amber button, in which case it becomes outlined: `primary={false}`) and WhatsApp
+     as outlined. The wording «باقة أكبر» ("a larger plan") is generic because we do not know whether the student is already on the highest plan.
 
-   ممنوع فيها: «للأسف» · «انتهت صلاحيتك» · عدّاد تنازلي · أي سعر. */
+   Forbidden in them: «للأسف» ("unfortunately") · «انتهت صلاحيتك» ("your validity has expired") · a countdown · any price. */
 
 export type HeldCourse = { id: string; name: string };
 
@@ -26,8 +26,8 @@ type QuotaBlockProps = { id?: string; surface?: "site" | "session"; primary?: bo
 
 const ARROW = "h-5 w-5 transition-transform duration-200 rtl:group-hover:-translate-x-1 ltr:group-hover:translate-x-1";
 
-/* إجراءات الترقية — أنماط الزرّين تتبع السطح: الموقع بأزرار المجموعة،
-   والحصة بأزرار الحصة (h-12 · border-line). */
+/* Upgrade actions — the styles of the two buttons follow the surface: the site uses the group's buttons,
+   and the session uses the session's buttons (h-12 · border-line). */
 function UpgradeActions({ surface, primary }: { surface: "site" | "session"; primary: boolean }) {
   const t = useTranslations("Quota");
   const session = surface === "session";

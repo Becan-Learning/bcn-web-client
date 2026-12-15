@@ -137,6 +137,45 @@ describe("the tutor link", () => {
     await again;
   });
 
+  describe("the tutor gone", () => {
+    const joined = async () => {
+      const ready = link.ensure();
+      await settle();
+      const room = rooms.last();
+      room.agent = true;
+      room.events.onAgentJoined();
+      await ready;
+      return room;
+    };
+
+    it.each(["onAgentLeft", "onDisconnected"] as const)("is told once when the room says %s", async (event) => {
+      const room = await joined();
+      const gone = vi.fn();
+      link.onGone(gone);
+      room.events[event]();
+      expect(gone).toHaveBeenCalledOnce();
+      /* The old room's late events are not a second departure */
+      room.events.onAgentLeft();
+      room.events.onDisconnected();
+      expect(gone).toHaveBeenCalledOnce();
+    });
+
+    it("is not told when the Session closes the link itself, nor after the listener is removed", async () => {
+      await joined();
+      const gone = vi.fn();
+      const off = link.onGone(gone);
+      off();
+      rooms.last().events.onAgentLeft();
+      expect(gone).not.toHaveBeenCalled();
+
+      const again = vi.fn();
+      link.onGone(again);
+      await joined();
+      link.close();
+      expect(again).not.toHaveBeenCalled();
+    });
+  });
+
   it("ignores what an earlier room says after it was left", async () => {
     const first = link.ensure();
     await settle();

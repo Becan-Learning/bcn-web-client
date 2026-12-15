@@ -1,5 +1,4 @@
 import { createFetchLoader, type Loader } from "@becan/player";
-import { timeoutSignal } from "./timeouts";
 
 /* Base content on the network — the contract: the content bundle spec in the working repo (§1).
    `courses/{course}/ch_{n}/base/chapter.json` points to a version folder for each lesson.
@@ -60,10 +59,9 @@ export function createContentLoader(
     /* `chapter.json` is the only file that gets rewritten (every publish points a lesson at a new version), and the network sends it with a thirty-day `max-age`:
        without `no-cache` the browser returns its old copy, so it is rejected for an old format or old versions are opened. The server is asked for it every time,
        and the version files never change, so they stay in the browser cache */
-    /* Each JSON file has a timeout (`timeouts.ts`) that covers reading the body: the player reads it after this function returns, so the signal stays alive. Without it «جارٍ التحضير» (Preparing)
-       or loading the lesson and the topic hangs on a stalled connection with no error; the failure becomes «تعذّر الاتصال» (Connection failed) with a fresh attempt */
-    const options = { ...init, signal: timeoutSignal("json") };
-    const response = await fetchImpl(input, String(input).endsWith("/chapter.json") ? { ...options, cache: "no-cache" } : options);
+    /* The JSON deadline (15 s, request and body together) is the player's own: `createFetchLoader` passes its abort signal in `init` and rejects with a `LoadTimeoutError`,
+       which ends in the connection-lost state with «حاول مرة ثانية» (Try again) */
+    const response = await fetchImpl(input, String(input).endsWith("/chapter.json") ? { ...init, cache: "no-cache" } : init);
     if (isMissing(response.status)) throw new ContentNotFoundError(String(input));
     return response;
   };

@@ -26,13 +26,13 @@ const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   ...over,
 });
 const topic = (slug: string, title: string) => ({ slug, title: { ar: title, en: title }, checkpoint: false, duration_ms: {}, slide: null, slides: [] }) as never;
-const lessonOne = { format: 3, lesson: "l1", release: "R1", title: { ar: "الأول", en: "First" }, voice_key: "v", stage: "0.3.0", images: [], slide: null,
+const lessonOne = { format: 3, lesson: "l1", release: "20261201-1200", title: { ar: "الأول", en: "First" }, voice_key: "v", stage: "0.3.0", images: [], slide: null,
   topics: [topic("a", "Alpha"), topic("b", "Beta")] } as never;
-const lessonTwo = { ...(lessonOne as object), lesson: "l2", release: "R2", title: { ar: "الثاني", en: "Second" }, topics: [topic("c", "Gamma")] } as never;
+const lessonTwo = { ...(lessonOne as object), lesson: "l2", release: "20261201-1300", title: { ar: "الثاني", en: "Second" }, topics: [topic("c", "Gamma")] } as never;
 const outline = (loadLesson = vi.fn(async () => lessonTwo)): OutlineSource => ({
   chapter: { format: 3, course_id: "c", chapter_id: "ch_1", lessons: [
-    { slug: "l1", release: "R1", title: { ar: "الأول", en: "First" } },
-    { slug: "l2", release: "R2", title: { ar: "الثاني", en: "Second" } },
+    { slug: "l1", release: "20261201-1200", title: { ar: "الأول", en: "First" } },
+    { slug: "l2", release: "20261201-1300", title: { ar: "الثاني", en: "Second" } },
   ] },
   loadLesson,
 });

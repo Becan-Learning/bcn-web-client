@@ -216,6 +216,35 @@ describe("a recorded Live answer, through the web client's room path", () => {
     expect(rig.session.answerChoice("b")).toBe(true);
   });
 
+  describe("the tutor gone mid-answer", () => {
+    afterEach(() => vi.useRealTimers());
+    const minutes = (n: number) => vi.setSystemTime(Date.now() + n * 60_000);
+
+    it.each(["onAgentLeft", "onDisconnected"] as const)("%s: the turn ends as interrupted, and Session time stops counting the answer", async (event) => {
+      /* Only the wall clock is faked: Session time reads `Date.now()` */
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const turn = await askTheRecordedQuestion();
+      deliver(timeline[0]!, { turn });
+      deliver(timeline[1]!);
+      expect(flow.state().turns.at(-1)).toMatchObject({ turn, state: "answering" });
+      rig.session.takeCountedSeconds();
+      minutes(1);
+      /* The answer playing counts in full */
+      expect(rig.session.takeCountedSeconds()).toBeGreaterThanOrEqual(59);
+
+      events[event]();
+      expect(flow.state().turns.at(-1)).toMatchObject({ turn, state: "answered", interrupted: true });
+      /* What it drew stays; a late Op of it never draws, and no layout report goes out for it */
+      deliver(timeline[2]!);
+      expect(answerIds()).toEqual(["a1-promise"]);
+      expect(reports()).toHaveLength(0);
+
+      /* Twenty minutes later only the open Discussion's own five minutes from the last input have counted, not the twenty a playing answer would */
+      minutes(20);
+      expect(rig.session.takeCountedSeconds()).toBeLessThanOrEqual(4 * 60 + 1);
+    });
+  });
+
   it("does not draw an answer's late Ops once the Discussion has ended", async () => {
     const turn = await askTheRecordedQuestion();
     deliver(timeline[0]!, { turn });

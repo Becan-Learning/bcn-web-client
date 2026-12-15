@@ -4,7 +4,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import type { SessionSnapshot } from "@becan/player";
 import { CloseIcon, MicIcon } from "@/components/becan/icons";
-import type { AskFlow, AskState, VoiceFailure } from "@/lib/session/ask-flow";
+import { capQuestion, type AskFlow, type AskState, type VoiceFailure } from "@/lib/session/ask-flow";
 import type { LinkFailure, TutorLink } from "@/lib/session/tutor-link";
 import { LateLoadFailed } from "./late-load-failed";
 import { useAskState } from "./use-ask-state";
@@ -249,7 +249,7 @@ export function AskComposer({
               data-ask="input"
               value={text}
               onChange={(event) => {
-                setText(event.target.value);
+                setText(capQuestion(text, event.target.value));
                 flow.typing();
               }}
               onPointerDown={intent}

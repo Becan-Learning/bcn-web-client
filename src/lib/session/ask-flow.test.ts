@@ -11,7 +11,7 @@ const chip: Chip = { id: "cp/choice-b", chain: ["cp", "cp/choice-b"], meaning: "
 const sendMessage = (turn: number, text: string | undefined, withChip: Chip | null): AskSend => ({
   type: "send", turn, ...(text ? { text } : {}),
   moment: "base",
-  position: { lesson: "l1", release: "r1", topic: "t1", pace: "standard", sentence: 2 },
+  position: { lesson: "l1", release: "20261201-1200", topic: "t1", pace: "standard", sentence: 2 },
   base: { elements: [], free: [[34, 26, 932, 508]], said: [] },
   history: { earlier: [], current: [] },
   left: 4,
@@ -56,6 +56,7 @@ function fakeSession() {
     noteInput: vi.fn(),
     tutor: vi.fn(),
     liveOp: vi.fn(),
+    tutorGone: vi.fn(),
     snapshot: vi.fn(() => current),
     subscribe: vi.fn((l: (s: SessionSnapshot) => void) => { subscribers.add(l); return () => subscribers.delete(l); }),
     onEvent: vi.fn((l: (e: SessionEvent) => void) => { eventListeners.add(l); return () => eventListeners.delete(l); }),
@@ -72,6 +73,7 @@ function fakeLink() {
   let tutor: (raw: unknown) => void = () => {};
   let stage: (raw: unknown) => void = () => {};
   let lost: () => void = () => {};
+  let gone: () => void = () => {};
   const published: { topic: string; message: unknown }[] = [];
   const link = {
     state: vi.fn(() => ({ state: "idle" as const })),
@@ -86,9 +88,10 @@ function fakeLink() {
     micHandle: vi.fn((): object | null => ({})),
     releaseMic: vi.fn<(handle?: object) => void>(),
     onMicLost: vi.fn((l: () => void) => { lost = l; return () => {}; }),
+    onGone: vi.fn((l: () => void) => { gone = l; return () => {}; }),
     close: vi.fn(),
   };
-  return { link: link as unknown as TutorLink & typeof link, published, tutor: (raw: unknown) => tutor(raw), stage: (raw: unknown) => stage(raw), lose: () => lost() };
+  return { link: link as unknown as TutorLink & typeof link, published, tutor: (raw: unknown) => tutor(raw), stage: (raw: unknown) => stage(raw), lose: () => lost(), leave: () => gone() };
 }
 
 describe("the ask flow", () => {
@@ -242,6 +245,52 @@ describe("the ask flow", () => {
     });
   });
 
+  describe("the tutor gone (the agent left or the room dropped)", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("ends an answer still playing as interrupted, through the core, instead of leaving it on 'Explaining now…'", async () => {
+      flow.send("سؤال");
+      await vi.advanceTimersByTimeAsync(0);
+      room.tutor({ type: "answer_started", turn: 1, answer: "a1", left: 3 });
+      room.leave();
+      expect(core.session.tutorGone).toHaveBeenCalledOnce();
+      expect(flow.state().turns[0]).toMatchObject({ state: "answered", interrupted: true, answer: null, failure: null });
+      /* A second notice (the room drops after the agent left) finds nothing playing */
+      room.leave();
+      expect(flow.state().turns[0]).toMatchObject({ state: "answered", interrupted: true });
+    });
+
+    it("fails a question still waiting for its first reply at once, not after 20 s, and its retry calls the tutor again", async () => {
+      flow.send("سؤال");
+      await vi.advanceTimersByTimeAsync(1_000);
+      room.leave();
+      expect(core.session.tutorGone).toHaveBeenCalledOnce();
+      expect(flow.state().turns[0]).toMatchObject({ state: "failed", failure: "unavailable", retryable: true });
+      expect(vi.getTimerCount()).toBe(0);
+      expect(flow.retry(1)).toBe(true);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(room.link.ensure).toHaveBeenCalledTimes(2);
+      expect(room.published).toHaveLength(2);
+    });
+
+    it("leaves answered, refused and handled turns as they were", async () => {
+      flow.send("one");
+      await vi.advanceTimersByTimeAsync(0);
+      room.tutor({ type: "answer_started", turn: 1, answer: "a1", left: 3 });
+      room.tutor({ type: "answer_ended", answer: "a1", text: "done", interrupted: false });
+      flow.send("two");
+      await vi.advanceTimersByTimeAsync(0);
+      room.tutor({ type: "refused", turn: 2, reason: "unavailable" });
+      flow.send("three");
+      await vi.advanceTimersByTimeAsync(0);
+      room.tutor({ type: "control", turn: 3, via: "front_door", action: "pause" });
+      const before = flow.state().turns;
+      room.leave();
+      expect(flow.state().turns).toEqual(before);
+    });
+  });
+
   it("offers a retry for a turn refused as unavailable, and none for a closed Session", async () => {
     flow.send("سؤال");
     await flush();
@@ -305,12 +354,12 @@ describe("the ask flow", () => {
 
   it("publishes what the core sends by itself: a cut-off question's cancel and an answer's layout report", async () => {
     core.emit({ type: "ask", message: { type: "cancel", turn: 4 } });
-    core.emit({ type: "stage", message: { answer: "a1", layout: { moved: [], overlaps: [], crowded: 0 } } });
+    core.emit({ type: "stage", message: { answer: "a1", layout: { moved: [], overlaps: [], crowded: 0, skipped: [] } } });
     core.emit({ type: "pace", pace: "revision" });
     await flush();
     expect(room.published).toEqual([
       { topic: "ask", message: { type: "cancel", turn: 4 } },
-      { topic: "stage", message: { answer: "a1", layout: { moved: [], overlaps: [], crowded: 0 } } },
+      { topic: "stage", message: { answer: "a1", layout: { moved: [], overlaps: [], crowded: 0, skipped: [] } } },
     ]);
   });
 

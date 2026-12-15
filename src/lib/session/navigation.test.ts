@@ -35,11 +35,11 @@ function chapterFiles() {
   const files: Record<string, unknown> = {
     "chapter.json": {
       format: 3, course_id: "calc", chapter_id: "ch_3",
-      lessons: [{ slug: "one", title: { ar: "one", en: "one" }, release: "R1" }, { slug: "two", title: { ar: "two", en: "two" }, release: "R2" }],
+      lessons: [{ slug: "one", title: { ar: "one", en: "one" }, release: "20261201-1200" }, { slug: "two", title: { ar: "two", en: "two" }, release: "20261201-1300" }],
     },
   };
-  for (const [path, file] of Object.entries(lessonFiles("one", "R1", ["a", "b"]))) files[`one/R1/${path}`] = file;
-  for (const [path, file] of Object.entries(lessonFiles("two", "R2", ["c"]))) files[`two/R2/${path}`] = file;
+  for (const [path, file] of Object.entries(lessonFiles("one", "20261201-1200", ["a", "b"]))) files[`one/20261201-1200/${path}`] = file;
+  for (const [path, file] of Object.entries(lessonFiles("two", "20261201-1300", ["c"]))) files[`two/20261201-1300/${path}`] = file;
   return { chapter: files, storage: {} };
 }
 

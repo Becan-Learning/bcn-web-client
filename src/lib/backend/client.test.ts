@@ -94,8 +94,8 @@ describe("the backend client", () => {
       const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => new Response(new ReadableStream({
         start(controller) { init?.signal?.addEventListener("abort", () => controller.error(init.signal!.reason)); },
       })));
-      const outcome = createBackendClient({ baseUrl: "", fetchImpl }).request("/p", schema, { timeout: "json" });
-      await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.json);
+      const outcome = createBackendClient({ baseUrl: "", fetchImpl }).request("/p", schema, { timeout: "progressWrite" });
+      await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.progressWrite);
       expect(await outcome).toEqual({ ok: false, kind: "invalid", status: 200 });
     });
 

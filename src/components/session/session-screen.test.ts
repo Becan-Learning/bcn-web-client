@@ -7,7 +7,7 @@ import { chatPlacement, offersStageHint, screenPlace, topicPagesIn } from "./ses
 
 const lessons = [
   { slug: "l0", release: "R0", title: { ar: "صفر", en: "Zero" } },
-  { slug: "l1", release: "R1", title: { ar: "الأول", en: "First" } },
+  { slug: "l1", release: "20261201-1200", title: { ar: "الأول", en: "First" } },
 ] as ChapterLesson[];
 
 describe("screenPlace: where the student is in the Chapter", () => {

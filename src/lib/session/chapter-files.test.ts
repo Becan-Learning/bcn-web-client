@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_JSON_LOAD_TIMEOUT_MS } from "@becan/player";
 import { ContentNotFoundError } from "./content";
 import { CHAPTER_FRESH_MS, createChapterFiles, isPoisonedChunk, needsPageReload } from "./chapter-files";
 import { StepTimeoutError, TIMEOUTS_MS } from "./timeouts";
@@ -318,7 +319,7 @@ describe("needsPageReload", () => {
     expect(needsPageReload(new StepTimeoutError("fonts", 1, true))).toBe(true);
     expect(needsPageReload(new StepTimeoutError("engine", 1))).toBe(false);
     expect(needsPageReload(new StepTimeoutError("fonts", 1))).toBe(false);
-    expect(needsPageReload(new StepTimeoutError("json", 1))).toBe(false);
+    expect(needsPageReload(new StepTimeoutError("openSession", 1))).toBe(false);
     expect(needsPageReload(new TypeError("network"))).toBe(false);
     expect(needsPageReload(new ContentNotFoundError("x"))).toBe(false);
   });
@@ -330,7 +331,7 @@ describe("needsPageReload", () => {
   });
 });
 
-/* The real `loadChapter`, the app loader and a fetch that honours the abort signal: the timeout comes from each fetch's signal, not from mocking the load */
+/* The real `loadChapter`, the app loader and a fetch that honours the abort signal: the timeout is the player's own JSON deadline, which aborts the fetch, not a mocked load */
 describe("a chapter.json that stalls in the warm", () => {
   const chapterJson = { format: 3, course_id: "calc", chapter_id: "ch_3", lessons: [] };
   type Call = { signal: AbortSignal; respond: () => void };
@@ -354,7 +355,7 @@ describe("a chapter.json that stalls in the warm", () => {
   it("gives a click that came late its own full time with a fetch of its own, instead of failing a second after the warm's leftover", async () => {
     const r = realRig();
     r.files.warm(origins, "calc", 3);
-    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.json - 1_000);
+    await vi.advanceTimersByTimeAsync(DEFAULT_JSON_LOAD_TIMEOUT_MS - 1_000);
     expect(r.fetchImpl).toHaveBeenCalledOnce();
 
     const loading = r.files.load(origins, "calc", 3);
@@ -365,7 +366,7 @@ describe("a chapter.json that stalls in the warm", () => {
     expect(r.fetchImpl).toHaveBeenCalledTimes(2);
     expect(outcome).not.toHaveBeenCalled();
 
-    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.json - 1_000);
+    await vi.advanceTimersByTimeAsync(DEFAULT_JSON_LOAD_TIMEOUT_MS - 1_000);
     expect(outcome).not.toHaveBeenCalled();
     r.calls[1].respond();
     await expect(loading).resolves.toMatchObject({ chapter: chapterJson });
@@ -374,11 +375,11 @@ describe("a chapter.json that stalls in the warm", () => {
   it("shows the click's own failure when that second fetch stalls as well, and not a third try", async () => {
     const r = realRig();
     r.files.warm(origins, "calc", 3);
-    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.json - 1_000);
+    await vi.advanceTimersByTimeAsync(DEFAULT_JSON_LOAD_TIMEOUT_MS - 1_000);
     const loading = r.files.load(origins, "calc", 3).catch((error: unknown) => error);
-    await vi.advanceTimersByTimeAsync(1_000 + TIMEOUTS_MS.json);
+    await vi.advanceTimersByTimeAsync(1_000 + DEFAULT_JSON_LOAD_TIMEOUT_MS);
     const error = await loading;
-    expect(error).toMatchObject({ name: "StepTimeoutError", step: "json" });
+    expect(error).toMatchObject({ name: "LoadTimeoutError", kind: "json" });
     expect(needsPageReload(error)).toBe(false);
     expect(r.fetchImpl).toHaveBeenCalledTimes(2);
   });
@@ -386,8 +387,8 @@ describe("a chapter.json that stalls in the warm", () => {
   it("does not try twice for a fetch the click began itself", async () => {
     const r = realRig();
     const loading = r.files.load(origins, "calc", 3).catch((error: unknown) => error);
-    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.json);
-    expect(await loading).toMatchObject({ name: "StepTimeoutError", step: "json" });
+    await vi.advanceTimersByTimeAsync(DEFAULT_JSON_LOAD_TIMEOUT_MS);
+    expect(await loading).toMatchObject({ name: "LoadTimeoutError", kind: "json" });
     expect(r.fetchImpl).toHaveBeenCalledOnce();
   });
 

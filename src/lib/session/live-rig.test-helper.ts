@@ -44,13 +44,13 @@ export function chapterFiles(lessons: string[] = ["lesson-one"], versions: RigVe
   const chapter: Record<string, unknown> = {
     "chapter.json": {
       format: 3, course_id: "acc_101", chapter_id: "ch_3",
-      lessons: lessons.map((slug) => ({ slug, title: titles(versions, `درس ${slug}`, `Lesson ${slug}`), release: "R1" })),
+      lessons: lessons.map((slug) => ({ slug, title: titles(versions, `درس ${slug}`, `Lesson ${slug}`), release: "20261201-1200" })),
     },
   };
   for (const slug of lessons) {
     const release: Record<string, unknown> = {
       "lesson.json": {
-        format: 3, lesson: slug, release: "R1", voice_key: "v", stage: "0.5.0", images: [],
+        format: 3, lesson: slug, release: "20261201-1200", voice_key: "v", stage: "0.5.0", images: [],
         title: Object.fromEntries(versions.langs.map((lang) => [lang, lang === "ar" ? `درس ${slug}` : `Lesson ${slug}`])),
         versions: versions.langs.flatMap((lang) => versions.paces.map((pace) => `${lang}-${pace}`)),
         topics: [
@@ -72,7 +72,7 @@ export function chapterFiles(lessons: string[] = ["lesson-one"], versions: RigVe
       release[`intro/${lang}.json`] = { format: 3, lesson: slug, lang, audio: `${lang}.mp3`, duration_ms: 3000, sentences: [[0, 1400, "Intro one."], [1500, 2900, "Intro two."]] };
     }
     release["alpha/checkpoint/ar.json"] = { ...choiceCheckpoint };
-    for (const [path, file] of Object.entries(release)) chapter[`${slug}/R1/${path}`] = file;
+    for (const [path, file] of Object.entries(release)) chapter[`${slug}/20261201-1200/${path}`] = file;
   }
   return { chapter, storage: {} };
 }

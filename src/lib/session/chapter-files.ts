@@ -2,7 +2,7 @@ import type { ChapterManifest, Loader } from "@becan/player";
 import { createContentLoader, type ContentOrigins } from "./content";
 import { StepTimeoutError, withDeadline } from "./timeouts";
 
-/* What opening the session needs before `POST /sessions`: the stage module (one chunk of about 700 KB compressed, and nothing precedes loading it), its fonts, and `chapter.json`.
+/* What opening the session needs before `POST /sessions`: the stage module (one chunk of about 600 KB compressed, and nothing precedes loading it), its fonts, and `chapter.json`.
    The core (`@becan/player`) is already in the page bundle (`play-session.ts` imports it statically for the audio clock), so it has no chunk to warm.
 
    They are warmed when the screen is mounted and the student can open a session (`warm`), so the press finds what it needs ready or on the way. **`POST /sessions` is not here and is not sent

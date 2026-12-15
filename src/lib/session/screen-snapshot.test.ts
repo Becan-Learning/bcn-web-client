@@ -275,3 +275,12 @@ describe("placeKey", () => {
     expect(placeKey("l1", null)).not.toBe(placeKey("l1", "a"));
   });
 });
+
+/* bcn-stage 0.11.0: a pause the platform made, a stall and a stall past its deadline, as the top bar and the buttons read them */
+describe("phaseOf for audio the student did not stop", () => {
+  it("is paused after the platform's pause, loading during a stall, and cut once the stall fails", () => {
+    expect(phaseOf(inLesson({ playback: playback({ playing: false, positionMs: 4_000 }) }))).toBe("paused");
+    expect(phaseOf(inLesson({ loading: true, playback: playback({ playing: true, loading: true, positionMs: 4_000 }) }))).toBe("connecting");
+    expect(phaseOf(inLesson({ error: "audio load timed out after 30000 ms: …", playback: playback({ playing: false, positionMs: 4_000 }) }))).toBe("cut");
+  });
+});

@@ -4,6 +4,7 @@ import { createTranslator } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../messages/ar.json";
 import en from "../../../../messages/en.json";
+import { viewAll, viewFree, viewSingle } from "@/lib/plans/plan-fixtures.test-helper";
 import type { PlanView } from "@/lib/plans/view";
 import { Pricing } from "./sections";
 
@@ -21,34 +22,46 @@ vi.mock("@/components/becan/kit", () => ({
 }));
 vi.mock("@/i18n/navigation", () => ({ Link: ({ children }: { children: ReactNode }) => <a>{children}</a> }));
 
-const plan = (id: string, price: number): PlanView => ({ id, name: { ar: id, en: id }, price, minutes: 60, hours: 1, courses: 1, sessions: 6, badge: null, featured: false });
+const listed = [viewFree, viewSingle, viewAll];
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
 describe("landing Pricing section", () => {
-  it("renders one card per listed Plan under #pricing, priced per 30 days", async () => {
-    mocks.plans.mockResolvedValue({ ok: true, plans: [plan("free", 0), plan("lite", 90), plan("pro", 149)] });
+  it("renders one card per listed Plan under #pricing, with the finals note and no billing cycle", async () => {
+    mocks.plans.mockResolvedValue({ ok: true, plans: listed });
     const html = renderToStaticMarkup(await Pricing());
     expect(html).toContain('id="pricing"');
     expect(html.match(/data-plan=/g)).toHaveLength(3);
-    expect(ar.Landing.Sections.pricingNote).toContain("30 يومًا");
-    expect(ar.Landing.Sections.pricingNote).not.toContain("شهر");
-    expect(en.Landing.Sections.pricingNote).toContain("30 days");
+    expect(html).toContain(ar.Landing.Sections.pricingNote);
+    expect(ar.Landing.Sections.pricingNote).toContain("تحويل بنكي");
+    expect(ar.Landing.Sections.pricingNote).toContain("واتساب");
+    expect(en.Landing.Sections.pricingNote).toContain("bank transfer");
+    expect(html).not.toContain(ar.Landing.Sections.pricingNoPaid);
   });
 
   it("renders every card for the client-decided viewer, leaving destinations and the signed-in swap to the card", async () => {
-    mocks.plans.mockResolvedValue({ ok: true, plans: [plan("free", 0), plan("lite", 90), plan("pro", 149)] });
+    mocks.plans.mockResolvedValue({ ok: true, plans: listed });
     const html = renderToStaticMarkup(await Pricing());
-    for (const id of ["free", "lite", "pro"]) expect(html).toContain(`data-plan="${id}" data-viewer="client"`);
+    for (const id of ["free", "single-course", "all-courses"]) expect(html).toContain(`data-plan="${id}" data-viewer="client"`);
   });
 
   it("adds one compare link to /plans under the grid", async () => {
-    mocks.plans.mockResolvedValue({ ok: true, plans: [plan("free", 0), plan("lite", 90)] });
+    mocks.plans.mockResolvedValue({ ok: true, plans: listed });
     const html = renderToStaticMarkup(await Pricing());
     expect(html.match(/data-quiet="\/plans"/g)).toHaveLength(1);
     expect(html).toContain(ar.Landing.Sections.comparePlans);
+  });
+
+  it("shows the Free card and a line that the next term's offer opens soon when no paid Plan is listed", async () => {
+    mocks.plans.mockResolvedValue({ ok: true, plans: [viewFree] });
+    const html = renderToStaticMarkup(await Pricing());
+    expect(html.match(/data-plan=/g)).toHaveLength(1);
+    expect(html).toContain(ar.Landing.Sections.pricingNoPaid);
+    expect(html).not.toContain(ar.Landing.Sections.pricingNote);
+    expect(ar.Landing.Sections.pricingNoPaid).toContain("قريبًا");
+    expect(en.Landing.Sections.pricingNoPaid).toContain("soon");
   });
 
   it("renders nothing when the plans cannot be read, so the landing never breaks", async () => {

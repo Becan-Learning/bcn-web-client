@@ -57,7 +57,6 @@
     "login": "Sign in",
     "terms": "Terms and conditions",
     "privacy": "Privacy policy",
-    "refunds": "Refunds and cancellations",
     "cookies": "Cookies",
     "contactInfo": "Contact information",
     "emailLabel": "Email: ",
@@ -133,8 +132,6 @@
     "accountHint": "Your name, email and university",
     "subscription": "Plan",
     "subscriptionHint": "Your limits and usage",
-    "invoices": "Invoices",
-    "invoicesHint": "Your payment history with VAT shown separately",
     "data": "Your data",
     "dataHint": "Download your data or delete your account",
     "saved": "Saved",
@@ -181,13 +178,6 @@
       "phraseInvalid": "Type “{phrase}” exactly to confirm this is intentional",
       "phraseHint": "Type this exactly: {phrase}",
       "activeSubscription": "You have a paid subscription active until <strong>{date}</strong>. Deleting your account stops it now, and we don’t refund the remaining period. <cancel>Canceling without deleting</cancel> lets you use it until the end."
-    },
-    "Invoices": {
-      "metadataTitle": "Invoices — Becan",
-      "title": "Invoices",
-      "lede": "Your payment invoices, with VAT separate from the net amount.",
-      "emptyTitle": "No invoices yet",
-      "emptyBody": "Your first invoice appears here after your first paid subscription."
     },
     "Subscription": {
       "metadataTitle": "Plan — Becan",
@@ -437,7 +427,7 @@
     "contact": "Still need an answer? Contact us",
     "Search": {
       "label": "Search FAQs",
-      "placeholder": "Search — microphone, cancellation, mada",
+      "placeholder": "Search — microphone, payment, WhatsApp",
       "emptyTitle": "Can’t find your question?",
       "hits": "{count, plural, =0 {No questions match your search.} one {{countLabel} question matches your search.} other {{countLabel} questions match your search.}}",
       "emptyBody": "Ask us on WhatsApp from the <contact>contact page</contact>. If others ask too, we’ll add the answer here."
@@ -445,47 +435,45 @@
   },
   "Plans": {
     "metadataTitle": "Plans — Becan",
-    "metadataDescription": "Compare study plans. Prices cover each 30-day period and include VAT.",
-    "minutes": "Minutes",
-    "hours": "In hours",
-    "courses": "Courses",
+    "metadataDescription": "The finals offer: one course or every course. Prices include VAT.",
     "title": "Plans",
-    "comparisonCaption": "Compare plan allowances",
-    "comparison": "Comparison",
-    "sharedFeatures": "Explanations, board, questions and summaries",
-    "included": "Included",
+    "intro": "Becan is the same on every plan: the same explanations, board and questions. The difference is what the plan <strong>opens</strong>: the first chapter of every course, one whole course, or every course.",
     "beforePaying": "Before you pay",
-    "tryFree": "Try the free plan first. No card needed.",
-    "cancel": "Cancel renewal in one click. Your plan stays active until your paid period ends.",
-    "refunds": "Refunds and cancellations",
+    "tryFree": "Start with the free plan: the first chapter of every course, no payment.",
+    "howToPay": "You pay once, by bank transfer, arranged with customer service on WhatsApp.",
+    "validUntil": "Your paid plan is valid until the end of finals.",
     "pricingFaq": "Pricing questions",
-    "intro": "You get the same explanations, board, questions and summaries on each plan. Plans differ in <strong>study time</strong>, <strong>number of sessions</strong> and <strong>number of courses</strong>.",
-    "paymentMethods": "mada, <latin>Apple Pay</latin> and credit cards.",
-    "sessions": "Sessions",
+    "noPaidPlans": "The finals offer has ended. Next term’s offer opens soon.",
     "errorTitle": "We couldn’t load the plans",
     "errorBody": "We couldn’t get the plans and their prices right now. Try again.",
     "retry": "Try again"
   },
   "PlanCard": {
     "current": "Your current plan",
-    "freeNote": "No card or subscription",
     "vatIncluded": "VAT included",
+    "untilFinals": "until the end of finals",
     "startFree": "Start free",
+    "goHome": "Open your courses",
     "choose": "Choose {plan}",
-    "price": "<unit>SAR</unit> <price>{priceLabel}</price> <unit>every 30 days</unit>",
-    "minutes": "{count, plural, one {<amount>{countLabel}</amount> <unit>minute every 30 days</unit>} other {<amount>{countLabel}</amount> <unit>minutes every 30 days</unit>}}",
-    "minutesUnlimited": "<amount>Unlimited minutes</amount> <unit>every 30 days</unit>",
-    "sessionsPerPeriod": "{sessions} every 30 days",
-    "goHome": "Open your courses"
-  },
-  "PlanFacts": {
-    "minutes": "{count, plural, one {{countLabel} minute} other {{countLabel} minutes}}",
-    "minutesUnlimited": "Unlimited minutes",
-    "hours": "{count, plural, one {≈ 1 hour of guided study} other {≈ {countLabel} hours of guided study}}",
-    "courses": "{count, plural, one {One course} other {{countLabel} courses}}",
-    "coursesAll": "All your courses",
-    "sessions": "{count, plural, one {Up to 1 session} other {Up to {countLabel} sessions}}",
-    "sessionsUnlimited": "Unlimited sessions"
+    "price": "<unit>SAR</unit> <price>{priceLabel}</price>",
+    "comparePrice": "SAR {priceLabel}",
+    "comparePriceLabel": "Regular price",
+    "liveAnswersPerPeriod": "{count, plural, one {1 live answer every 30 days} other {{countLabel} live answers every 30 days}}",
+    "scope": {
+      "free-chapter": {
+        "main": "The first chapter of every course",
+        "detail": "Try Becan on any course before you pay."
+      },
+      "one-course": {
+        "main": "One whole course",
+        "detail": "Every chapter of it. You pick the course when you pay."
+      },
+      "all-courses": {
+        "title": "Every available course, plus any we add",
+        "main": "Every chapter of every course",
+        "detail": "Including the courses we add later."
+      }
+    }
   },
   "Landing": {
     "metadataTitle": "Becan — Your personal course tutor",
@@ -509,7 +497,7 @@
       "groundedWhy": "Because it’s trained on your course",
       "easyClaim": "Very easy",
       "easyWhy": "One click to start studying",
-      "freeNote": "No card or subscription",
+      "freeNote": "Start without paying",
       "chooseCourse": "Choose your course",
       "chooseCourseDetail": "Find it by name or code, with chapters ready to study",
       "chooseChapter": "Choose a chapter",
@@ -528,16 +516,17 @@
       "sessionAverage": "{count, plural, one {minute per session on average} other {minutes per session on average}}",
       "proofTitle": "of students said Becan became their main study resource",
       "proofNote": "Figures from the field test — actual sessions, not expressions of interest.",
-      "pricingTitle": "Subscribe now",
+      "pricingTitle": "Pick your plan for finals",
       "faqTitle": "Questions before you start",
       "faqLink": "See all questions",
       "stepNumber": "Step {step}",
       "ratingLabel": "{rating} out of 5",
       "rating": "<strong>{rating}</strong> out of 5 · Session rating",
-      "pricingBody": "Get the value of a private tutor — <strong>for the price of a single lesson with one</strong>.",
-      "pricingNote": "Prices are per 30 days and include VAT · <refunds>Cancel anytime</refunds>",
+      "pricingBody": "Pay once and study <strong>until the end of finals</strong>.",
+      "pricingNote": "Prices include VAT · You pay by bank transfer, arranged with customer service on WhatsApp.",
       "comparePlans": "Compare plans",
-      "voice": "<hears>You can ask by voice</hears> <speaks>and hear the answer</speaks>"
+      "voice": "<hears>You can ask by voice</hears> <speaks>and hear the answer</speaks>",
+      "pricingNoPaid": "The finals offer has ended. Next term’s offer opens soon."
     },
     "Demo": {
       "caption": "A preview of a Becan study session — topics, board and slides.",
@@ -652,7 +641,7 @@
       "browse": "Browse courses",
       "backToPlans": "Back to plans"
     },
-    "planSummary": "{plan} — {minutes} every 30 days, {courses}.",
+    "planSummary": "{plan} — {opens}.",
     "vatRate": "VAT {rate}%",
     "amount": "SAR {amount}",
     "pay": "Pay SAR {amount}",
@@ -939,7 +928,7 @@
           "points1": {
             "item1": "Account data: your name, email or mobile number, university, and major.",
             "item2": "Study data: the courses you chose, chapters you completed, your questions and answers, where you struggled, and how many minutes you used.",
-            "item3": "Payment data: your plan, renewal date, and the last four digits of your card. Your full card number never passes through us — it goes directly to the payment gateway.",
+            "item3": "Payment data: your plan and the date it ends. You send the bank transfer receipt to customer service on WhatsApp yourself, and we store no amount in your account.",
             "item4": "Technical data: your device and browser type, and error logs, so we can understand why your session stopped."
           }
         },
@@ -956,7 +945,7 @@
           "paragraph1": "We do not sell your data. We only share it with service providers we need to run Becan, and only as much as they need:",
           "points1": {
             "item1": "The provider of audio processing and explanation models.",
-            "item2": "The payment gateway, which receives your card details directly, rather than through us.",
+            "item2": "WhatsApp, when you send customer service your bank transfer receipt.",
             "item3": "The hosting and operational analytics provider.",
             "item4": "Authorities that request it under the law."
           },
@@ -1028,19 +1017,25 @@
         },
         "content": {
           "title": "Content and ownership",
-          "paragraph1": "The explanations, board, questions, and audio belong to Becan. You may use them for your studies while your subscription is active. Course names, codes, and university cover images belong to their owners and appear here only for identification.",
+          "paragraph1": "The explanations, board, questions, and audio belong to Becan. You may use them for your studies while your plan is active. Course names, codes, and university cover images belong to their owners and appear here only for identification.",
           "paragraph2": "Becan does not replace your instructor’s lectures or your course’s approved reference material. The content we prepare is based on your course sources and is reviewed, but remains supporting material. Your final grade is your responsibility and your instructor’s."
         },
         "money": {
-          "title": "Subscriptions and payment",
-          "paragraph1": "Prices shown on the <plans>Plans page</plans> include VAT. Your subscription renews automatically every 30 days until you cancel it.",
-          "paragraph2": "Full details of cancellation and refunds are in the <refunds>Refunds and cancellation policy</refunds>.",
-          "paragraph3": "We may change prices. If we do, we will give you at least 30 days’ notice. The new price applies from the renewal after that notice — not partway through your current paid period."
+          "title": "Prices and payment",
+          "paragraph1": "Prices shown on the <plans>Plans page</plans> include VAT. A paid plan opens what it describes until the end of finals and does not continue past it.",
+          "paragraph2": "You pay once, by bank transfer: you transfer the amount, send the receipt to customer service on WhatsApp, and our team activates your plan. There is no payment on the site at the moment.",
+          "paragraph3": "We may change prices when we open an offer for a new term. That does not change what you paid for your current plan."
+        },
+        "fairUse": {
+          "title": "Fair use",
+          "paragraph1": "Live answers are the tutor’s replies to your questions during a session, and they are the only thing we limit. The course explanation itself (the base content) has no limit.",
+          "paragraph2": "The Single course plan includes 100 live answers and the All courses plan includes 150 live answers, for the whole term, until the end of finals.",
+          "paragraph3": "At the limit, the base content stays fully available and live answers stop."
         },
         "availability": {
           "title": "Service availability",
           "paragraph1": "We work to keep Becan running, but the service needs maintenance and sometimes has outages. System status and past outages are published on the <status>Status page</status>.",
-          "paragraph2": "If a prolonged outage is caused by us, we will compensate you with minutes or a refund as explained in the refunds policy."
+          "paragraph2": "If a prolonged outage is caused by us, contact us and we will look at your case."
         },
         "end": {
           "title": "Account suspension",
@@ -1060,51 +1055,7 @@
         }
       },
       "metadataDescription": "Written in everyday language so you can actually read them. If anything is unclear, contact us and we will explain it.",
-      "updated": "2026-10-31",
-      "translationNotice": "This is a translation for convenience. The Arabic version is the governing text. <arabic>Read the Arabic version</arabic>"
-    },
-    "Refunds": {
-      "metadataTitle": "Refunds and cancellation — Becan",
-      "title": "Refunds and cancellation",
-      "lede": "Cancel whenever you want with one click, and know from the start when you can get your money back and when you cannot.",
-      "sections": {
-        "cancel": {
-          "title": "Cancellation",
-          "paragraph1": "You can cancel your subscription at any time on the <subscription>Subscription page</subscription>, with one click and one confirmation step. We do not ask for a reason or refer you to anyone.",
-          "paragraph2": "Cancellation stops your next renewal, not your current plan. It stays active with its full minute allowance until the end of the period you paid for. The date is clearly shown on the same page. You then return automatically to the free plan, and your data and progress stay as they are."
-        },
-        "refund": {
-          "title": "When you can get your money back",
-          "paragraph1": "<strong>A full refund within 7 days</strong> of your first payment to Becan, provided you have used no more than 20% of your plan’s minutes. Give the service a proper try. If it does not help you, we will refund the full amount.",
-          "paragraph2": "We also refund you in these cases:",
-          "points1": {
-            "item1": "A duplicate charge or an incorrect amount — we refund it in full, without conditions.",
-            "item2": "An outage caused by us that prevents you from studying for a prolonged period — we refund the value of the affected period or compensate you with minutes. You choose.",
-            "item3": "A course we promised would be ready by a certain date is delayed, and you subscribed for that course."
-          }
-        },
-        "noRefund": {
-          "title": "When a refund is not available",
-          "points1": {
-            "item1": "After 7 days from payment, or after you have used more than 20% of your plan’s minutes — whichever comes first. You can cancel renewal and keep using the period you paid for.",
-            "item2": "Renewals after the first 30 days — cancellation prevents the next renewal; it does not refund one that has already happened.",
-            "item3": "Account suspension for breaking the terms, such as sharing your account or republishing content."
-          }
-        },
-        "how": {
-          "title": "How to request a refund",
-          "paragraph1": "Contact us through the <contact>Contact page</contact> — WhatsApp is faster — and include your invoice number, which you can find in <invoices>Your invoices</invoices>. We do not ask for any card number.",
-          "paragraph2": "We reply to your request within one business day with an approval or a rejection with reasons — we do not leave you without an answer."
-        },
-        "when": {
-          "title": "When you receive the money",
-          "paragraph1": "The money goes back to the same payment method you used. We do not refund it to another method or as credit in Becan unless you ask us to.",
-          "paragraph2": "We issue the refund within 1 to 3 business days. Your bank then needs 5 to 10 business days for it to appear in your account. That second period depends on your bank, not us. We give you the transaction number so you can ask about it.",
-          "paragraph3": "Tax is refunded with the amount. We issue a refund invoice, which you can find in <invoices>Your invoices</invoices>."
-        }
-      },
-      "metadataDescription": "Cancel whenever you want with one click, and know from the start when you can get your money back and when you cannot.",
-      "updated": "2026-08-23",
+      "updated": "2026-12-15",
       "translationNotice": "This is a translation for convenience. The Arabic version is the governing text. <arabic>Read the Arabic version</arabic>"
     },
     "Cookies": {

@@ -186,7 +186,6 @@ const FOOTER_LINKS = [
 const LEGAL_LINKS = [
   { href: "/terms", label: "terms" },
   { href: "/privacy", label: "privacy" },
-  { href: "/refunds", label: "refunds" },
   { href: "/cookies", label: "cookies" },
 ] as const;
 

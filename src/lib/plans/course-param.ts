@@ -5,3 +5,18 @@ export const PLANS_COURSE_PARAM = "course";
 export function plansHref(courseId: string): string {
   return `/plans?${new URLSearchParams({ [PLANS_COURSE_PARAM]: courseId })}`;
 }
+
+/* The payment page's URL: `/checkout?plan=<plan id>` plus, when the student came from a locked Chapter, `&course=<course id>` (the same `course` parameter and id as the plans page,
+   so the payment page reads the Course with `PLANS_COURSE_PARAM` too). Web ticket 130 builds the page on these two names. */
+export const CHECKOUT_PLAN_PARAM = "plan";
+
+export function checkoutHref(planId: string, courseId?: string | null): string {
+  const query = new URLSearchParams({ [CHECKOUT_PLAN_PARAM]: planId });
+  if (courseId) query.set(PLANS_COURSE_PARAM, courseId);
+  return `/checkout?${query}`;
+}
+
+/* A guest signs up first and lands on the same payment page: the sign-up page's `next` carries it. */
+export function signUpThenCheckoutHref(planId: string, courseId?: string | null): string {
+  return `/join?${new URLSearchParams({ next: checkoutHref(planId, courseId) })}`;
+}

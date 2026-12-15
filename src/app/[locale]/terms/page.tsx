@@ -22,7 +22,8 @@ export async function generateMetadata(
    ⚠️ A provisional text in plain language, written to be reviewed, not
    published as it is: the final wording needs the legal advisor. The items
    that need a founder decision (age, usage limits) are listed in
-   docs/STATE.md (section 9). */
+   docs/STATE.md (section 9). The fair-use section (the paid Plans' Live answer caps)
+   is the owner's draft from ADR 0021; the caps are the only place a paid Plan's number is stated. */
 
 export default async function TermsPage(props: PageProps<"/[locale]/terms">) {
   const { locale } = await props.params;
@@ -44,14 +45,6 @@ export default async function TermsPage(props: PageProps<"/[locale]/terms">) {
     plans: (chunks: ReactNode) => (
       <Link
         href="/plans"
-        className="font-semibold text-pressable underline underline-offset-4"
-      >
-        {chunks}
-      </Link>
-    ),
-    refunds: (chunks: ReactNode) => (
-      <Link
-        href="/refunds"
         className="font-semibold text-pressable underline underline-offset-4"
       >
         {chunks}
@@ -136,6 +129,17 @@ export default async function TermsPage(props: PageProps<"/[locale]/terms">) {
           <P>{t.rich("sections.money.paragraph1", richValues)}</P>
           <P>{t.rich("sections.money.paragraph2", richValues)}</P>
           <P>{t.rich("sections.money.paragraph3", richValues)}</P>
+        </>
+      ),
+    },
+    {
+      key: "fairUse",
+      id: "fair-use",
+      body: (
+        <>
+          <P>{t.rich("sections.fairUse.paragraph1", richValues)}</P>
+          <P>{t.rich("sections.fairUse.paragraph2", richValues)}</P>
+          <P>{t.rich("sections.fairUse.paragraph3", richValues)}</P>
         </>
       ),
     },

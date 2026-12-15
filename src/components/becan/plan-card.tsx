@@ -1,10 +1,11 @@
+import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { localize } from "@/i18n/localized";
 import { Link } from "@/i18n/navigation";
 import { PrimaryButton } from "@/components/becan/kit";
 import { ViewerSwap } from "@/components/becan/viewer-swap";
-import { coursesLabel, hoursLabel, sessionsLabel } from "@/lib/plans/labels";
-import { formatPrice, type PlanView } from "@/lib/plans/view";
+import { checkoutHref, signUpThenCheckoutHref } from "@/lib/plans/course-param";
+import { formatPrice, isPaid, type PlanView } from "@/lib/plans/view";
 
 /* The plan card — shared between the pricing section on the landing page and the `/plans` page,
    so the pricing's look does not drift between two places.
@@ -21,14 +22,12 @@ import { formatPrice, type PlanView } from "@/lib/plans/view";
    **And `text-ink` is fixed on the wrapper**: text inside a theme attribute inherits the color of
    `body`, not of the surface — a pitfall recorded in docs/STATE.md (pitfall 14).
 
-   **The prominent number is the minutes count**, and below it its translation into hours — the student does not
-   measure their study in minutes, and the brief requires the translation. And there is no estimate of the number of chapters
-   anywhere: minutes do not translate into chapters.
+   **The prominent number is the price** (ADR 0021): a paid card shows it with the struck-through price beside it and
+   "until the end of finals" under it, every time. What a card says about what it opens comes from the Plan's `scope`
+   (`PlanCard.scope.*` in `messages/`); the prices, the struck-through price and the Free cap come from the backend.
+   **A paid Plan's Live answer cap is never shown here**, and there is no "per month": a Free Period is 30 days. */
 
-   **The price is per usage cycle (30 days), not "month"**, and the numbers come from the server. */
-
-/** The paid plan's destination and the free plan's two buttons — their only place is here, so no caller re-decides them */
-const CHECKOUT = (planId: string) => `/checkout?plan=${planId}`;
+/** The free plan's two buttons — their only place is here, so no caller re-decides them */
 const FREE_FOR_GUEST = "/join";
 const FREE_FOR_STUDENT = "/home";
 
@@ -38,8 +37,10 @@ export function PlanCard({
   showBadge = true,
   /** The student's current plan — it is labeled only when it is known to be theirs */
   current = false,
-  /** Whom the free plan's button is drawn for: a visitor starts (`/join`), a student returns
-      to their courses (`/home`), and the paid plan goes to checkout in both cases.
+  /** The Course the student came from (a locked Chapter), carried to the payment page */
+  courseId = null,
+  /** Whom the buttons are drawn for: a visitor starts (`/join`, or sign-up and then the payment page for a paid plan),
+      a student returns to their courses (`/home`) or goes to the payment page.
       `"guest"`/`"student"` for a page that knows its reader (`/plans`); and `"client"`
       for static pages: the visitor's button is drawn in the HTML and a client swaps it for the student's button
       after mount (`ViewerSwap`), so the page does not read request headers. */
@@ -48,15 +49,16 @@ export function PlanCard({
   plan: PlanView;
   showBadge?: boolean;
   current?: boolean;
+  courseId?: string | null;
   viewer?: "guest" | "student" | "client";
 }) {
   const t = useTranslations("PlanCard");
-  const facts = useTranslations("PlanFacts");
   const locale = useLocale();
-  const name = localize(plan.name, locale);
   const featured = plan.featured;
-  const free = plan.price === 0;
-  const hours = hoursLabel(facts, plan);
+  const paid = isPaid(plan);
+  /* The all-courses card is titled in full; the others carry the name the backend sends. */
+  const name = localize(plan.name, locale);
+  const title = plan.scope === "all-courses" ? t("scope.all-courses.title") : name;
   const actionButton = (to: string, label: string) =>
     featured ? (
       <PrimaryButton href={to} className="w-full">
@@ -70,8 +72,12 @@ export function PlanCard({
         {label}
       </Link>
     );
-  const guestButton = () => actionButton(FREE_FOR_GUEST, t("startFree"));
-  const studentButton = () => actionButton(FREE_FOR_STUDENT, t("goHome"));
+  const button = (guestTo: string, studentTo: string, guestLabel: string, studentLabel: string) => {
+    if (viewer === "student") return actionButton(studentTo, studentLabel);
+    if (viewer === "guest") return actionButton(guestTo, guestLabel);
+    return <ViewerSwap guest={actionButton(guestTo, guestLabel)} student={actionButton(studentTo, studentLabel)} />;
+  };
+  const priceNumber = (chunks: ReactNode) => <span className="font-display text-6xl leading-none font-bold text-ink">{chunks}</span>;
 
   return (
     <div
@@ -83,7 +89,7 @@ export function PlanCard({
     >
       {/* Name and badge — the badge always reserves its line so the cards do not differ in height */}
       <div className="flex min-h-8 items-start justify-between gap-2">
-        <h3 className="text-lg font-bold text-ink">{name}</h3>
+        <h3 className="text-lg font-bold text-ink">{title}</h3>
 
         {current ? (
           <span className="shrink-0 rounded-pill border border-line px-3 py-1 text-xs font-semibold text-ink-2">
@@ -100,39 +106,39 @@ export function PlanCard({
         ) : null}
       </div>
 
-      {/* Price */}
-      <p className="mt-5 flex items-baseline gap-2">
-        {free ? <span className="font-display text-6xl leading-none font-bold text-ink">{formatPrice(plan.price)}</span> : t.rich("price", {
+      {/* Price: the number, the struck-through price beside it, then "until the end of finals" and VAT — every time a price appears */}
+      <p className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        {t.rich("price", {
           priceLabel: formatPrice(plan.price),
-          price: (chunks) => <span className="font-display text-6xl leading-none font-bold text-ink">{chunks}</span>,
+          price: priceNumber,
           unit: (chunks) => <span className="text-ink-2">{chunks}</span>,
         })}
+        {plan.comparePrice !== null ? (
+          <del className="text-lg text-ink-2">
+            <span className="sr-only">{t("comparePriceLabel")} </span>
+            {t("comparePrice", { priceLabel: formatPrice(plan.comparePrice) })}
+          </del>
+        ) : null}
       </p>
-      <p className="mt-2 text-sm text-ink-2">
-        {free ? t("freeNote") : t("vatIncluded")}
-      </p>
+      {paid ? (
+        <>
+          <p className="mt-2 font-semibold text-ink">{t("untilFinals")}</p>
+          <p className="mt-1 text-sm text-ink-2">{t("vatIncluded")}</p>
+        </>
+      ) : null}
 
-      {/* The minutes, their translation, the courses and the sessions — no chapter count */}
+      {/* What the plan opens — from its scope, not from numbers the backend no longer sends */}
       <div
         className={`mt-7 border-t pt-6 ${featured ? "border-aubergine-mid" : "border-line"
           }`}
       >
-        <p className="font-display text-3xl leading-none font-bold text-ink">
-          {plan.minutes === null
-            ? t.rich("minutesUnlimited", {
-              amount: (chunks) => <>{chunks}</>,
-              unit: (chunks) => <span className="ms-2 text-base font-normal text-ink-2">{chunks}</span>,
-            })
-            : t.rich("minutes", {
-              count: plan.minutes, countLabel: String(plan.minutes),
-              amount: (chunks) => <>{chunks}</>,
-              unit: (chunks) => <span className="ms-2 text-base font-normal text-ink-2">{chunks}</span>,
-            })}
-        </p>
-        {/* Translating the minutes into hours — the student does not measure their study in minutes */}
-        {hours ? <p className="mt-2 text-sm text-ink-2">{hours}</p> : null}
-        <p className="mt-4 font-semibold text-ink">{coursesLabel(facts, plan)}</p>
-        <p className="mt-1 text-sm text-ink-2">{t("sessionsPerPeriod", { sessions: sessionsLabel(facts, plan) })}</p>
+        <p className="font-display text-2xl leading-snug font-bold text-ink">{t(`scope.${plan.scope}.main`)}</p>
+        <p className="mt-2 text-ink-2">{t(`scope.${plan.scope}.detail`)}</p>
+        {plan.liveAnswerCap !== null ? (
+          <p className="mt-4 font-semibold text-ink">
+            {t("liveAnswersPerPeriod", { count: plan.liveAnswerCap, countLabel: String(plan.liveAnswerCap) })}
+          </p>
+        ) : null}
       </div>
 
       {/* The action — amber on the featured plan alone */}
@@ -140,14 +146,15 @@ export function PlanCard({
         {current ? (
           <span className="inline-flex h-14 w-full cursor-default items-center justify-center rounded-pill border border-line px-6 font-semibold text-ink-2">
             {t("current")}</span>
-        ) : !free ? (
-          actionButton(CHECKOUT(plan.id), t("choose", { plan: name }))
-        ) : viewer === "client" ? (
-          <ViewerSwap guest={guestButton()} student={studentButton()} />
-        ) : viewer === "student" ? (
-          studentButton()
+        ) : paid ? (
+          button(
+            signUpThenCheckoutHref(plan.id, courseId),
+            checkoutHref(plan.id, courseId),
+            t("choose", { plan: name }),
+            t("choose", { plan: name }),
+          )
         ) : (
-          guestButton()
+          button(FREE_FOR_GUEST, FREE_FOR_STUDENT, t("startFree"), t("goHome"))
         )}
       </div>
     </div>

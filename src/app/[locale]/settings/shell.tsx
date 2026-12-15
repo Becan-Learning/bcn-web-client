@@ -5,7 +5,7 @@ import { ArrowBack } from "@/components/becan/icons";
 import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
 import { SignOut } from "./sign-out";
 
-/* The unified settings layout — the subscription and invoices share its shell.
+/* The unified settings layout — the account, subscription and data pages share its shell.
 
    The student does not separate "Settings" from "Subscription": both are "my account". Splitting them into
    two shells would mean two similar navigation lists in the same product.
@@ -15,7 +15,7 @@ import { SignOut } from "./sign-out";
    in a sticky side column, and on mobile a single back link returns to it. */
 
 export type SectionId =
-  "account" | "subscription" | "invoices" | "data";
+  "account" | "subscription" | "data";
 
 export const SETTINGS_SECTIONS: {
   id: SectionId;
@@ -28,10 +28,6 @@ export const SETTINGS_SECTIONS: {
   {
     id: "subscription",
     href: "/settings/subscription",
-  },
-  {
-    id: "invoices",
-    href: "/settings/invoices",
   },
   {
     id: "data",

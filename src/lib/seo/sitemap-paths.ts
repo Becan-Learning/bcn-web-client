@@ -9,7 +9,6 @@ export const SITEMAP_PATHS = [
   "/faq",
   "/plans",
   "/privacy",
-  "/refunds",
   "/request",
   "/terms",
 ] as const;

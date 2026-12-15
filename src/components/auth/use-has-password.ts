@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth/client";
 import { hasPasswordAccount } from "@/lib/auth/google";
 
-/* `null` أثناء الجلب. فشل القراءة يعامَل كحساب بكلمة مرور: هو السلوك المعتاد،
-   والخادم يرفض الطلب الخاطئ بخطئه المترجم. */
+/* `null` while loading. A failed read is treated as an account with a password: that is the usual behavior,
+   and the server rejects the wrong request with its own translated error. */
 export function useHasPassword(): boolean | null {
   const [hasPassword, setHasPassword] = useState<boolean | null>(null);
   useEffect(() => {

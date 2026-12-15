@@ -5,7 +5,7 @@ export const iconSchema = z.enum(["coins", "bars", "blocks", "torus", "flask", "
 export type Tone = z.infer<typeof toneSchema>;
 export type IconKey = z.infer<typeof iconSchema>;
 
-/* قيم العرض غير المعروفة تعود إلى لوحة وأيقونة آمنتين. */
+/* Unknown display values fall back to a safe palette and icon. */
 export const safeTone = (value: unknown): Tone => {
   const parsed = toneSchema.safeParse(value);
   return parsed.success ? parsed.data : "lilac";

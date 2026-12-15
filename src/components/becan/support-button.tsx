@@ -2,29 +2,29 @@ import { useTranslations } from "next-intl";
 import { WhatsappIcon } from "@/components/becan/icons";
 import { whatsappHref } from "@/lib/data/support";
 
-/* زرّ الدعم الطافي — واتساب، في كل صفحة.
+/* The floating support button — WhatsApp, on every page.
 
-   **قرص باذنجانيّ لا كهرمانيّ**: الكهرماني للعنصر القابل للضغط، وهذا
-   منه — لكنه مقيم في كل شاشة، وقاعدة «زرّ كهرماني واحد لكل شاشة»
-   كانت ستنكسر في كل صفحة دفعةً واحدة، ولزاحم فعلَها الأساسي. فأخذ
-   لون المسرح: حاضرٌ ولا يزاحم.
+   **An aubergine disc, not amber**: amber is for the pressable element, and this
+   is one — but it is resident on every screen, and the rule «one amber button per screen»
+   would have broken on every page at once, and it would compete with the screen's primary action. So it takes
+   the stage color: present without competing.
 
-   **ولا الأخضر**: `--live` معناه «يحدث الآن»، وأخضر واتساب لونُ علامة
-   تجارية لا لون في هذه اللوحة — و`tokens.css` يمنع أي قيمة لون صريحة.
-   والأيقونة وحدها تكفي للتعرّف عليه.
+   **Not green either**: `--live` means «happening now», and WhatsApp green is a brand
+   color that is not in this palette — and `tokens.css` forbids any explicit color value.
+   The icon alone is enough to recognize it.
 
-   **يسكن في `PageShell`** — أي في الشاشات الفاتحة كلّها دون الجلسة:
-   شاشة الجلسة كل تحكّمها في الثلث السفلي على الجوال (النمط ١٠)، وقرصٌ
-   طافٍ هناك يقع على شريط الأدوات نفسه.
+   **It lives in `PageShell`** — that is, in all the light screens but not the session:
+   the session screen has all its controls in the bottom third on mobile (Pattern 10), and a
+   floating disc there would land on the toolbar itself.
 
-   **في نهاية السطر** (يسار في RTL) فلا يقع تحت الإبهام حيث يبدأ
-   القارئ، وفوق حدّ 44px بمقاس 56.
+   **At the end of the line** (left in RTL) so it does not sit under the thumb where the
+   reader starts, and at size 56 it clears the 44px minimum.
 
-   **بطاقة تقييم الحصة** (`session-rating.tsx`) ترتفع فوق القرص بمقداره
-   (56px + فجوة 16px) كي لا يغطي زاويتها: إن غُيّر موضع القرص أو مقاسه
-   فغيّر إزاحتها معه.
+   **The session rating card** (`session-rating.tsx`) rises above the disc by its size
+   (56px + a 16px gap) so it does not cover its corner: if the disc's position or size changes,
+   change the card's offset with it.
 
-   `print:hidden` كي لا يُطبع مع الفاتورة. */
+   `print:hidden` so it does not print with the invoice. */
 
 export function SupportButton() {
   const t = useTranslations("SupportButton");
@@ -38,8 +38,8 @@ export function SupportButton() {
     >
       <WhatsappIcon className="h-7 w-7" />
 
-      {/* التسمية تظهر بالتمرير على الديسكتوب وحده: على الجوال لا
-          تمرير، وإظهارها دائمًا يجعل القرص شريطًا يزاحم المحتوى. */}
+      {/* The label appears on hover on desktop only: there is no hover on
+          mobile, and showing it always would turn the disc into a bar that competes with the content. */}
       <span className="pointer-events-none absolute end-full me-3 hidden whitespace-nowrap rounded-md bg-ink px-3 py-1.5 text-sm font-semibold text-ground opacity-0 transition-opacity duration-200 group-hover:opacity-100 md:block">
         {t("help")}
       </span>

@@ -1,0 +1,289 @@
+/* -------------------------------------------------------------
+   The running session screen: how its parts are arranged per layout (`session-layout.tsx`).
+
+   The tree is the same in every layout, and these rules arrange it: a grid with named areas (`rail` the outline, `head` the title, `stage` the Stage and its spoken
+   text on `wide`, `caption` the spoken text, `controls` the bar, `slides`, `aside` and `chat` the panels), and the position and size of each part in it.
+   The layouts use the same variables (`compact`, `wide` and `board` in `globals.css`), and the full-screen board runs horizontally or vertically depending on orientation. What
+   does not change with the layout stays as classes on the element.
+
+   The state of the panels is attributes on the grid that `SessionLayout` sets: `data-aside` (a side column on `wide`: slides or chat), and `data-chat`
+   (the chat is open: on the full-screen board it takes the place of the two columns).
+
+   Outside any layer (like `.bcn-sheet`): Tailwind utilities win on the same element, just as their variables used to win over its utilities without a variable. So no
+   utility with a layout variable for the same property stays on an element here.
+   ------------------------------------------------------------- */
+
+/* ————— Sizes ————— */
+
+.session-grid {
+  /* The Stage column on `wide` alone centres what is left: the largest the height allows at the engine's aspect ratio (minus the title, the spoken text, the surface
+     and their gaps, about 15rem), and no more than what remains after the outline column (4.5rem) and the three gaps (8.25rem with it) */
+  --stage-col: min(calc(100cqw - 8.25rem), calc((100cqh - 15rem) * var(--stage-aspect, 1.3333)));
+  /* The full-screen board horizontally: the whole height at the engine's aspect ratio, leaving the two columns beside it at least 20rem or a quarter of the width on
+     large screens (so the exit button does not wrap in a narrow column) */
+  --board-w: min(calc(100cqh * var(--stage-aspect, 1.3333)), calc(100cqw - max(20rem, 25cqw)));
+}
+.session-grid[data-aside] {
+  /* With the side column: what remains after the outline column, the two gaps and the minimum width of the side column (20rem): 27rem */
+  --stage-col: min(calc(100cqw - 27rem), calc((100cqh - 15rem) * var(--stage-aspect, 1.3333)));
+}
+.session-grid[data-chat] {
+  /* and 2rem extra for the chat column (the board column is wider with it by the margin at its start) */
+  --board-w: min(calc(100cqh * var(--stage-aspect, 1.3333)), calc(100cqw - max(22rem, 25cqw + 2rem)));
+}
+
+/* ————— The shell and the grid ————— */
+
+.session-main {
+  @variant wide {
+    padding: --spacing(6);
+  }
+  /* The safe-area insets are physical (docs/STATE.md, pitfall 19): the sides take the larger of the two insets so the board stays in the middle, and the bottom has a minimum */
+  @variant board {
+    @media (orientation: landscape) {
+      padding-top: --spacing(3);
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+      padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
+    }
+    @media (orientation: portrait) {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+  }
+}
+
+.session-grid {
+  /* A single column no wider than a large phone, centred on a portrait tablet */
+  @variant compact {
+    margin-inline: auto;
+    max-width: --theme(--container-session-column);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "stage" "caption" "slides" "controls";
+  }
+  /* Outline column | Stage column | side column; without a side column the Stage column centres what is left */
+  @variant wide {
+    grid-template-columns: 4.5rem minmax(0, 1fr) var(--stage-col) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "rail . head ." "rail . stage ." "rail . controls .";
+    column-gap: --spacing(5);
+    row-gap: --spacing(3);
+  }
+  /* Horizontally: the start column (exit, title and spoken text) | the board at full height | the bar column. Vertically: the board at screen width in
+     the middle with the bar below it */
+  @variant board {
+    @media (orientation: landscape) {
+      grid-template-columns: minmax(0, 1fr) var(--board-w) minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas: "head stage controls" "caption stage controls";
+    }
+    @media (orientation: portrait) {
+      grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, 1fr) auto;
+      grid-template-areas: "head" "." "stage" "caption" "." "controls";
+    }
+  }
+}
+.session-grid[data-aside] {
+  @variant wide {
+    grid-template-columns: 4.5rem var(--stage-col) minmax(0, 1fr);
+    grid-template-areas: "rail head aside" "rail stage aside" "rail controls aside";
+  }
+}
+/* The chat on the full-screen board: it takes the place of the two columns horizontally, and the place of the bar vertically */
+.session-grid[data-chat] {
+  @variant board {
+    @media (orientation: landscape) {
+      grid-template-columns: calc(var(--board-w) + 0.75rem) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-areas: "stage chat";
+    }
+    @media (orientation: portrait) {
+      grid-template-rows: auto auto auto minmax(0, 1fr);
+      grid-template-areas: "head" "stage" "caption" "chat";
+    }
+  }
+}
+
+/* ————— The parts ————— */
+
+/* The title: above the Stage on `wide`, with the question state or the tap hint at the end of its line; on the full-screen board, the exit and the title */
+.session-head {
+  @variant wide {
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: --spacing(4);
+  }
+  @variant board {
+    @media (orientation: landscape) {
+      flex-direction: column;
+      padding-inline-start: --spacing(4);
+      padding-inline-end: --spacing(3.5);
+    }
+    @media (orientation: portrait) {
+      align-items: center;
+      gap: --spacing(3);
+      margin-bottom: --spacing(3);
+      padding-inline: --spacing(3);
+    }
+  }
+}
+/* And the chat takes the place of the column horizontally, so the title (the screen's `h1`) stays for the screen reader */
+.session-grid[data-chat] .session-head {
+  @variant board {
+    @media (orientation: landscape) {
+      @apply sr-only;
+    }
+  }
+}
+
+/* The Stage and its spoken text: on `wide` a single area (a container with its own size, so the frame is contained by it and not clipped if what is above or below it grows); otherwise
+   the wrapper dissolves (`contents`) and each part has its own area */
+.session-stage-column {
+  @variant wide {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    gap: --spacing(3);
+    container-type: size;
+    grid-area: stage;
+  }
+}
+
+/* The Stage frame at the engine's aspect ratio. `compact`: the column's width, and it does not take from the height what is needed by what is below it (16rem). `wide`: the largest its area allows
+   after the text below it (4.25rem). The full-screen board: the width of its column (from the height) horizontally, and the screen width vertically */
+.session-stage {
+  @variant compact {
+    width: min(calc(100% - 1rem), calc((100cqh - 16rem) * var(--stage-aspect, 1.3333)));
+    justify-self: center;
+    grid-area: stage;
+  }
+  @variant wide {
+    width: min(100cqw, calc((100cqh - 4.25rem) * var(--stage-aspect, 1.3333)));
+    margin-inline: auto;
+  }
+  @variant board {
+    grid-area: stage;
+    @media (orientation: landscape) {
+      width: 100%;
+      align-self: center;
+    }
+    @media (orientation: portrait) {
+      width: calc(100% - 1rem);
+      justify-self: center;
+    }
+  }
+}
+.session-grid[data-chat] .session-stage {
+  @variant board {
+    @media (orientation: landscape) {
+      width: calc(100% - 0.75rem);
+      margin-inline-start: --spacing(3);
+    }
+  }
+}
+
+/* The spoken text: two lines reserved under the Stage (line height 1.75); on the full-screen board horizontally it takes what is left of the start column at its length and scrolls if
+   it grows beyond that */
+.session-caption {
+  @variant compact {
+    margin-inline: --spacing(5);
+    margin-block: --spacing(1.5);
+    grid-area: caption;
+  }
+  @variant wide {
+    height: calc(2 * 1rem * 1.75);
+    padding-inline: --spacing(2);
+    font-size: var(--text-base);
+    line-height: var(--tw-leading, var(--text-base--line-height));
+  }
+  @variant board {
+    grid-area: caption;
+    @media (orientation: landscape) {
+      height: auto;
+      max-height: 100%;
+      align-self: flex-end;
+      padding-top: --spacing(2.5);
+      padding-inline-start: --spacing(4);
+      padding-inline-end: --spacing(3.5);
+      font-size: 0.8125rem;
+      text-align: start;
+    }
+    @media (orientation: portrait) {
+      margin-inline: --spacing(5);
+      margin-top: --spacing(2);
+    }
+  }
+}
+/* The chat covers it on the full-screen board horizontally */
+.session-grid[data-chat] .session-caption {
+  @variant board {
+    @media (orientation: landscape) {
+      display: none;
+    }
+  }
+}
+
+/* The bar: a column beside the board on the full-screen board horizontally, and a row below it vertically */
+.session-controls {
+  @variant board {
+    @media (orientation: landscape) {
+      display: flex;
+      min-height: 0;
+      flex-direction: column;
+      padding-inline-start: --spacing(3.5);
+      padding-inline-end: --spacing(4);
+    }
+    @media (orientation: portrait) {
+      margin-top: --spacing(3);
+      padding-inline: --spacing(3);
+    }
+  }
+}
+
+/* The panels: a side column on `wide`; otherwise the wrapper dissolves (`contents`) and each takes its own area */
+.session-aside {
+  @variant wide {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex-direction: column;
+    gap: --spacing(3);
+    grid-area: aside;
+  }
+}
+
+/* The chat panel: on `compact` a sheet that stands below the board and covers what is under it (from the spoken text area to the bar), and on the full-screen board
+   its `chat` area */
+.session-chat {
+  @variant compact {
+    grid-column-start: 1;
+    grid-row-start: 2;
+    grid-row-end: 5;
+  }
+  @variant board {
+    grid-area: chat;
+    @media (orientation: landscape) {
+      margin-inline-start: --spacing(3.5);
+      margin-inline-end: --spacing(4);
+    }
+    @media (orientation: portrait) {
+      margin-inline: --spacing(3);
+    }
+  }
+}
+
+/* The slides: a card with its strip in its area on `compact`; on `wide` the wrapper dissolves into the side column */
+.session-slides {
+  @variant compact {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    padding-inline: --spacing(2);
+    padding-bottom: --spacing(2);
+    grid-area: slides;
+  }
+  @variant wide {
+    display: contents;
+  }
+}

@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { toPlanView } from "./view";
+import { apiFree, apiSingle } from "./plan-fixtures.test-helper";
 import { getPlans, getViewer } from "./server";
 
 vi.mock("server-only", () => ({}));
@@ -6,13 +8,9 @@ const incoming = vi.hoisted(() => vi.fn());
 const allowance = vi.hoisted(() => vi.fn());
 vi.mock("next/headers", () => ({ headers: incoming }));
 vi.mock("@/lib/allowance/server", () => ({ getAllowance: allowance }));
+vi.mock("@/i18n/navigation", () => ({ redirect: vi.fn() }));
 
-const body = {
-  plans: [
-    { id: "free", name: { ar: "باقة مجانية", en: "Free plan" }, priceHalalas: 0, featured: false, badge: null, limits: { sessions: 6, seconds: 3600, enrollments: 1, sessionSeconds: 1800, minStartSeconds: 180 } },
-    { id: "lite", name: { ar: "باقة لايت", en: "Lite plan" }, priceHalalas: 9000, featured: true, badge: { ar: "الأنسب للبداية", en: "Best for getting started" }, limits: { sessions: 25, seconds: 15000, enrollments: null, sessionSeconds: 1800, minStartSeconds: 180 } },
-  ],
-};
+const body = { plans: [apiFree, apiSingle] };
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); incoming.mockReset(); allowance.mockReset(); });
 
@@ -29,24 +27,18 @@ describe("getPlans", () => {
     const request = mockFetch(Response.json(body));
     const result = await getPlans();
     expect(request).toHaveBeenCalledWith("https://backend.example.com/api/v1/plans", { next: { revalidate: 300 } });
-    expect(result).toEqual({
-      ok: true,
-      plans: [
-        { id: "free", name: body.plans[0].name, price: 0, minutes: 60, hours: 1, courses: 1, sessions: 6, badge: null, featured: false },
-        { id: "lite", name: body.plans[1].name, price: 90, minutes: 250, hours: 4, courses: null, sessions: 25, badge: body.plans[1].badge, featured: true },
-      ],
-    });
+    expect(result).toEqual({ ok: true, plans: [toPlanView(apiFree), toPlanView(apiSingle)] });
     expect(console.error).not.toHaveBeenCalled();
   });
   it("logs and fails on an HTTP error", async () => {
     mockFetch(new Response("down", { status: 503 }));
     expect(await getPlans()).toEqual({ ok: false });
-    expect(console.error).toHaveBeenCalledWith("Plans request failed", { status: 503 });
+    expect(console.error).toHaveBeenCalledWith("Invalid backend JSON", { path: "/api/v1/plans", status: 503 });
   });
   it("logs and fails on an invalid body", async () => {
     mockFetch(Response.json({ plans: [{ id: "free" }] }));
     expect(await getPlans()).toEqual({ ok: false });
-    expect(console.error).toHaveBeenCalledWith("Invalid plans response");
+    expect(console.error).toHaveBeenCalledWith("Invalid backend response", { path: "/api/v1/plans", status: 200 });
   });
   it("logs and fails on an empty list", async () => {
     mockFetch(Response.json({ plans: [] }));
@@ -60,7 +52,7 @@ describe("getPlans", () => {
   it("logs and fails on a network error", async () => {
     mockFetch(new Error("ECONNREFUSED"));
     expect(await getPlans()).toEqual({ ok: false });
-    expect(console.error).toHaveBeenCalledWith("Plans request failed");
+    expect(console.error).toHaveBeenCalledWith("Backend request failed", { path: "/api/v1/plans" });
   });
 });
 

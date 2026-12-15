@@ -3,18 +3,16 @@ import { hasLocale } from "next-intl";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import type { Metadata } from "next";
-import { QuietLink, PrimaryButton } from "@/components/becan/kit";
-import { SettingsCard, SettingsShell } from "../_shell";
+import { PrimaryButton } from "@/components/becan/kit";
+import { SettingsCard, SettingsShell } from "../shell";
 import { localize } from "@/i18n/localized";
 import { getAllowance } from "@/lib/allowance/server";
-import { formatRenewalDate } from "@/lib/allowance/format";
-import { minutesLeft, usedUp } from "@/lib/allowance/rules";
+import { formatPlanDate, planEndsAt } from "@/lib/allowance/format";
 import { requireAccount } from "@/lib/auth/session";
+import { markHandled } from "@/lib/backend/backend-outage";
 import { accountReturnPath } from "@/lib/auth/next-path";
-import { getPlans } from "@/lib/plans/server";
-import { currentPaidPlan, formatPrice } from "@/lib/plans/view";
-import { PaidPlanPanel } from "./paid-plan-panel";
-import { RetryAllowance } from "./retry-allowance";
+import { getCourse } from "@/lib/courses/server";
+import { RetryButton } from "@/components/becan/retry-button";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/settings/subscription">): Promise<Metadata> {
   const { locale } = await params;
@@ -29,13 +27,11 @@ export default async function SubscriptionPage(
   const { locale } = await props.params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  await requireAccount(locale, accountReturnPath("/settings/subscription", await props.searchParams));
-  const [t, format, result, plans] = await Promise.all([
-    getTranslations("Settings.Subscription"),
-    getFormatter({ locale }),
-    getAllowance(),
-    getPlans(),
-  ]);
+  /* The two reads do not wait for the account (the middleware guarantees the cookie exists), so they start with it. */
+  const accountRead = markHandled(requireAccount(locale, accountReturnPath("/settings/subscription", await props.searchParams)));
+  const allowanceRead = markHandled(getAllowance());
+  await accountRead;
+  const [t, format, result] = await Promise.all([getTranslations("Settings.Subscription"), getFormatter({ locale }), allowanceRead]);
 
   if (!result.ok) {
     return (
@@ -44,62 +40,54 @@ export default async function SubscriptionPage(
           <p className="mt-2 max-w-measure leading-base text-ink-2">
             {t("errorBody")}
           </p>
-          <RetryAllowance label={t("retry")} />
+          <RetryButton label={t("retry")} />
         </SettingsCard>
       </SettingsShell>
     );
   }
 
-  const allowance = result.data;
-  const remaining = minutesLeft(allowance);
+  const { plan, liveAnswers } = result.data;
   const number = (value: number) => format.number(value, { numberingSystem: "latn" });
-  const usage = (used: number, limit: number | null) => limit === null
-    ? number(used)
-    : t("usage", { used: number(used), limit: number(limit) });
-  const rows = [
-    { label: t("sessions"), value: usage(allowance.usage.sessions, allowance.limits.sessions) },
-    { label: t("minutesUsed"), value: usage(Math.ceil(allowance.usage.seconds / 60), allowance.limits.seconds === null ? null : Math.floor(allowance.limits.seconds / 60)) },
-    { label: t("courses"), value: usage(allowance.usage.enrollments, allowance.limits.enrollments) },
-  ];
-  const renewal = formatRenewalDate(format, new Date(allowance.period.end));
-  /* الدفع والتجديد والإلغاء لمن باقته الحالية بسعر أكبر من صفر وحدهم؛ السعر من
-     `GET /plans` بمعرّف الباقة، وتعذّر القراءة يعني أن لا شيء من ذلك يظهر. */
-  const paid = currentPaidPlan(allowance.plan.id, plans.ok ? plans.plans : null);
+  /* A Single course Plan names its Course: the name comes from the catalog, and without it the line is left out (the Plan page works without the catalog) */
+  const courseRead = plan.scope === "one-course" && plan.courseId ? await getCourse(plan.courseId) : null;
+  const course = courseRead?.ok ? courseRead.data : null;
 
   return (
     <SettingsShell active="subscription" title={t("title")} lede={t("lede")}>
       <SettingsCard>
-        <p className="text-sm leading-base text-ink-2">{t("minutesLeft")}</p>
-        <p className="mt-3 text-4xl leading-none font-bold tracking-tight text-ink tabular-nums">
-          {remaining === null ? t("unlimited") : number(remaining)}
-        </p>
-        {usedUp(allowance) ? (
-          <p className="mt-3 text-sm leading-base text-ink-2">{t("usedUp", { date: renewal })}</p>
-        ) : null}
-
-        <dl className="mt-8 divide-y divide-line">
-          {rows.map((row) => (
-            <div key={row.label} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
-              <dt className="text-ink-2">{row.label}</dt>
-              <dd className="text-end font-semibold text-ink tabular-nums">{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-
-        <div className="mt-5 border-t border-line pt-5">
-          <p className="font-semibold text-ink">{localize(allowance.plan.name, locale)}</p>
-          <p className="mt-1 text-sm leading-base text-ink-2">{t("renewal", { date: renewal })}</p>
-        </div>
+        <p className="text-4xl leading-none font-bold tracking-tight text-ink">{localize(plan.name, locale)}</p>
+        {plan.scope === "free-chapter" ? (
+          <>
+            {/* Free: the count of the Period, shown only when the backend says the Plan shows it (an unlimited account has no cap) */}
+            {liveAnswers.countShown && liveAnswers.cap !== null && liveAnswers.left !== null ? (
+              <p className="mt-3 max-w-measure leading-base text-ink-2">
+                {t("liveLeft", { cap: liveAnswers.cap, capLabel: number(liveAnswers.cap), leftLabel: number(liveAnswers.left) })}
+              </p>
+            ) : null}
+            {liveAnswers.resetsAt ? (
+              <p className="mt-3 text-sm leading-base text-ink-2">{t("resetsOn", { date: formatPlanDate(format, new Date(liveAnswers.resetsAt)) })}</p>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {/* A paid Plan: no count and no cap, only what it covers and until when */}
+            {course ? (
+              <p className="mt-3 max-w-measure leading-base text-ink-2">
+                {t("course")}: <bdi className="font-semibold text-ink">{localize(course.name, locale)}</bdi>
+              </p>
+            ) : null}
+            {plan.termEndsOn ? (
+              <p className="mt-3 text-sm leading-base text-ink-2">{t("validUntil")}: {formatPlanDate(format, planEndsAt(result.data))}</p>
+            ) : null}
+          </>
+        )}
       </SettingsCard>
 
-      {paid ? (
-        <PaidPlanPanel plan={{ name: paid.name, priceLabel: formatPrice(paid.price) }} renewsOn={renewal} />
+      {plan.scope === "free-chapter" ? (
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <PrimaryButton href="/plans">{t("plans")}</PrimaryButton>
+        </div>
       ) : null}
-
-      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-        {paid ? null : <PrimaryButton href="/plans">{t("upgrade")}</PrimaryButton>}
-        <QuietLink href="/plans">{t("compare")}</QuietLink>
-      </div>
     </SettingsShell>
   );
 }

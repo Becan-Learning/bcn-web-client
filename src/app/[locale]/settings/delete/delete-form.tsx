@@ -10,22 +10,22 @@ import { googleReauthRequest } from "@/lib/auth/google";
 import { ErrorText, FieldLabel, GhostButton, TextField } from "@/components/becan/kit";
 import { useHasPassword } from "@/components/auth/use-has-password";
 import { useGoogleRedirect } from "@/components/auth/use-google-redirect";
-import { runSettingsAuthMutation } from "../_auth-mutations";
+import { runSettingsAuthMutation } from "../auth-mutations";
 import { deleteFailure, planDelete } from "./delete-flow";
 
-/* S4 — تأكيد حذف الحساب.
+/* S4 — confirm account deletion.
 
-   **بتأكيد نصّي**: الطالب يكتب الجملة بيده، فلا يقع الحذف بضغطة
-   عابرة. ومع كلمة المرور لا نحتاج نوافذ متتالية ولا عروض إبقاء.
+   **With a typed confirmation**: the student types the sentence by hand, so deletion does not happen with a
+   stray press. And with the password we need no successive dialogs and no retention offers.
 
-   **الزرّ ليس أحمر**: `--error` للخطأ وحده في هذي الهوية، والحذف قرار
-   الطالب لا خطؤه. الحارس هو الجملة المكتوبة لا لون الزرّ.
+   **The button is not red**: `--error` is for errors only in this identity, and deletion is the
+   student's decision, not their mistake. The guard is the typed sentence, not the button's color.
 
-   **حساب بلا كلمة مرور** (دخل بـGoogle): لا نسأل عنها، ويطلب الخادم جلسة طازجة؛
-   إن كانت الجلسة قديمة دعوناه إلى الدخول بـGoogle من جديد ثم يعود إلى هذه الصفحة.
+   **An account without a password** (signed in with Google): we do not ask for it, and the server requires a fresh session;
+   if the session is old we invite them to sign in with Google again and then they return to this page.
 
-   **تحذير الاشتراك المدفوع** يظهر حين تكون باقة الطالب الحالية بسعر أكبر من صفر
-   وحدها (`activeUntil` تاريخ نهاية دورته)؛ اليوم لا أحد على باقة مدفوعة فلا يظهر. */
+   **The paid-Plan warning** appears when the student's current Plan has a price greater than zero
+   (`activeUntil` is its Term end). */
 
 export function DeleteForm({ googleError = "", activeUntil = null }: { googleError?: string; activeUntil?: string | null }) {
   const t = useTranslations("Settings.Delete");
@@ -131,7 +131,7 @@ export function DeleteForm({ googleError = "", activeUntil = null }: { googleErr
     >
       {activeUntil ? (
         <p className="mb-5 max-w-measure leading-base text-ink-2">
-          {t.rich("activeSubscription", { date: activeUntil, strong: (chunks) => <span className="font-semibold text-ink">{chunks}</span>, cancel: (chunks) => <Link href="/settings/subscription" className="font-semibold text-pressable underline underline-offset-4">{chunks}</Link> })}
+          {t.rich("activeSubscription", { date: activeUntil, strong: (chunks) => <span className="font-semibold text-ink">{chunks}</span> })}
         </p>
       ) : null}
 

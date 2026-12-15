@@ -7,7 +7,7 @@ import { clearGoogleJoinDraft } from "./google";
 import type { Account } from "./types";
 
 export const authClient = createAuthClient({
-  /* بلا خيارات: ننتقل إلى `/two-factor` بأنفسنا كي يبقى المسار بلغة الواجهة. */
+  /* No options: we navigate to `/two-factor` ourselves so the path keeps the interface language. */
   plugins: [twoFactorClient(), inferAdditionalFields({
     user: {
       phoneNumber: { type: "string", required: true },
@@ -27,7 +27,7 @@ export const authClient = createAuthClient({
 export function useAccount(): { account: Account | null; isPending: boolean } {
   const { data, isPending } = authClient.useSession();
   const account = data?.user ?? null;
-  /* حساب مسجَّل = انتهت رحلة Google بنجاح؛ المسودة لا حاجة لها بعد الآن. */
+  /* A signed-in account means the Google journey finished successfully; the draft is no longer needed. */
   useEffect(() => {
     if (account) clearGoogleJoinDraft();
   }, [account]);

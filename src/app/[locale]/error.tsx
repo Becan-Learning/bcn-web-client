@@ -9,16 +9,22 @@ import {
   Section,
   SiteHeader,
 } from "@/components/becan/kit";
+import { useRetry } from "@/components/becan/use-retry";
 
-/* E2 — خطأ عام.
+/* E2 — a general error.
 
-   ثلاثة أجزاء: **ماذا حدث · لماذا · ماذا تفعل الآن**.
+   Three parts: **what happened · why · what to do now**.
 
-   **ممنوع رمز خطأ خام بلا شرح**: `digest` معروض لأنه يختصر على الدعم
-   نصف المحادثة، لكنه مسبوق بسطر يقول ما هو ولمن — فلا يقرأه الطالب
-   تعويذة. وإن لم يصل digest فلا يُعرض مكانه فراغ ولا «غير معروف».
+   **A raw error code with no explanation is forbidden**: the `digest` is
+   shown because it saves support half of the conversation, but it is
+   preceded by a line that says what it is and who it is for — so the
+   student does not read it as an incantation. And if no digest arrives,
+   neither a blank nor «غير معروف» ("unknown") is shown in its place.
 
-   بلا `<html>` و`<body>`: هذا خطأ داخل التخطيط لا `global-error`. */
+   No `<html>` or `<body>`: this is an error inside the layout, not
+   `global-error`.
+
+   **Retrying re-reads the server**: see `useRetry`. */
 
 export default function ErrorScreen({
   error,
@@ -28,25 +34,26 @@ export default function ErrorScreen({
   reset: () => void;
 }) {
   const t = useTranslations("Error");
+  const retry = useRetry(reset);
   return (
     <PageShell>
       <SiteHeader />
 
       <Section className="pt-12 pb-16 md:pt-16">
         <div className="max-w-measure">
-          {/* ماذا حدث */}
+          {/* What happened */}
           <h1 className="font-display text-4xl leading-tight font-bold text-ink md:text-5xl">
             {t("title")}
           </h1>
 
-          {/* لماذا */}
+          {/* Why */}
           <p className="mt-4 leading-base text-ink-2">
             {t("body")}
           </p>
 
-          {/* ماذا تفعل الآن */}
+          {/* What to do now */}
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <PrimaryButton onClick={reset} className="w-full sm:w-fit">
+            <PrimaryButton onClick={retry} className="w-full sm:w-fit">
               {t("retry")}
             </PrimaryButton>
 
@@ -74,7 +81,7 @@ export default function ErrorScreen({
             })}
           </p>
 
-          {/* الرمز بعد شرحه لا قبله — ولمن يفيده */}
+          {/* The code comes after its explanation, not before — and for whom it helps */}
           {error.digest ? (
             <p className="mt-4 text-sm text-ink-2">
               {t.rich("digest", {

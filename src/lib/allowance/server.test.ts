@@ -7,10 +7,9 @@ vi.mock("next/headers", () => ({ headers: incoming }));
 
 const allowance = {
   unlimited: false,
-  plan: { id: "free", name: { ar: "الباقة المجانية", en: "Free plan" } },
+  plan: { id: "free", name: { ar: "الباقة المجانية", en: "Free plan" }, scope: "free-chapter", courseId: null, termEndsOn: null },
   period: { start: "2026-10-01T00:00:00Z", end: "2026-10-31T00:00:00Z" },
-  limits: { sessions: 6, seconds: 3600, enrollments: 1, sessionSeconds: 1800, minStartSeconds: 180 },
-  usage: { sessions: 4, seconds: 2280, enrollments: 1 },
+  liveAnswers: { cap: 10, used: 3, granted: 0, left: 7, countShown: true, warnAt: 3, resetsAt: "2026-10-31T00:00:00Z" },
 };
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); incoming.mockReset(); });
@@ -35,9 +34,15 @@ it("reads the allowance without caching and forwards only student headers", asyn
 });
 
 it("preserves backend error status and code with a logged failure", async () => {
+  mockFetch(Response.json({ error: { message: "No", code: "FORBIDDEN" } }, { status: 403 }));
+  expect(await getAllowance()).toEqual({ ok: false, kind: "http", status: 403, code: "FORBIDDEN" });
+  expect(console.error).toHaveBeenCalled();
+});
+
+it("preserves a 401 without logging it as a failure: a stale cookie is an expected answer", async () => {
   mockFetch(Response.json({ error: { message: "Sign in", code: "UNAUTHORIZED" } }, { status: 401 }));
   expect(await getAllowance()).toEqual({ ok: false, kind: "http", status: 401, code: "UNAUTHORIZED" });
-  expect(console.error).toHaveBeenCalled();
+  expect(console.error).not.toHaveBeenCalled();
 });
 
 it.each([Response.json({ unexpected: true }), new Response("invalid JSON"), Response.json({ message: "Malformed error" }, { status: 500 })])("rejects malformed responses with a logged typed failure", async (response) => {

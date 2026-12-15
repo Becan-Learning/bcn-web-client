@@ -1,9 +1,9 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 
-/* يتبع رسالة «تم إيقاف حسابك»: الرسالة نفسها نصّ عادي في `Auth.Errors`
-   كي تصلح أينما عُرض خطأ مصادقة، والرابط هنا إلى صفحة التواصل القائمة
-   (واتساب أولًا ثم النموذج). */
+/* Follows the «تم إيقاف حسابك» ("Your account has been suspended") message: the message itself is plain text in
+   `Auth.Errors` so it works wherever an auth error is shown, and the link here goes to the existing contact page
+   (WhatsApp first, then the form). */
 export function BannedSupportLink() {
   const t = useTranslations("Auth.Banned");
   return (

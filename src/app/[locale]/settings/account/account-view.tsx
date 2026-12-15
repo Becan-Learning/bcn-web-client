@@ -6,20 +6,21 @@ import { localize } from "@/i18n/localized";
 import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth/client";
 import type { Account } from "@/lib/auth/types";
-import type { Institution } from "@/lib/auth/catalog";
+import type { Institution } from "@/lib/courses/catalog";
 import { authErrorKey } from "@/lib/auth/errors";
 import { toLocalSaudi } from "@/lib/auth/phone";
 import { ErrorText, FieldLabel, SelectField, TextField } from "@/components/becan/kit";
 import { LanguageSwitcher } from "@/components/becan/language-switcher";
-import { SaveNotice, useSaveNotice } from "../_controls";
-import { SettingsCard } from "../_shell";
+import { SaveNotice } from "../controls";
+import { useSaveNotice } from "../use-save-notice";
+import { SettingsCard } from "../shell";
 import { planAccountChange, type AccountChange, type SavedAccount } from "./account-changes";
 import { AddPasswordForm, EmailForm, PasswordForm } from "./security-forms";
-import { runSettingsAuthMutation } from "../_auth-mutations";
+import { runSettingsAuthMutation } from "../auth-mutations";
 import { retryAccountInstitutions } from "./retry-catalog";
 import { useHasPassword } from "@/components/auth/use-has-password";
 
-/* الحفظ التلقائي للبيانات العادية فقط؛ البريد وكلمة المرور يحتاجان قرارًا صريحًا. */
+/* Automatic saving is for ordinary data only; the email and the password need an explicit decision. */
 export function AccountView({ account, institutions }: { account: Account; institutions: Institution[] }) {
   const t = useTranslations("Settings.Account");
   const authErrors = useTranslations("Auth.Errors");

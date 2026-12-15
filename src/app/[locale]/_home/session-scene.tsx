@@ -5,34 +5,37 @@ import {
   BOARD,
   SLIDE_OF_TOPIC,
   TOPICS_META,
-} from "@/lib/data/session-demo";
+} from "./session-demo";
 
-/* لمحة من شاشة الجلسة الحقيقية — البريف يمنع صور الطلاب من بنوك
-   الصور ويطلب مشهدًا من المنتج نفسه.
+/* A glimpse of the real session screen — the brief forbids student photos
+   from stock-image banks and asks for a scene from the product itself.
 
-   وهي الجلسة **كاملة** لا السبورة وحدها: مسار المواضيع · السبورة ·
-   الشرائح — بنفس ترتيب الشاشة وبنفس أسطحها، فيرى الزائر ما سيدخل
-   إليه لا جزءًا منه.
+   It is the **whole** session, not just the board: topics rail · board ·
+   slides — in the screen's own order and with its own surfaces, so the
+   visitor sees what they will step into, not a part of it.
 
-   المحتوى مستورد من نصّ الجلسة لا منسوخ، فلا يمكن أن ينحرف عمّا
-   يراه الطالب فعلًا (نمط 4: بيانات حقيقية بدل ادّعاءات).
+   The content is imported from the session text, not copied, so it cannot
+   drift from what the student actually sees (pattern 4: real data instead
+   of claims).
 
-   خادميّ بالكامل: الظهور التدريجي CSS لا Motion — حركة ثابتة، ولو
-   رُسمت بـMotion لخرجت السطور من الخادم بـopacity:0 وبقي نصف الـHero
-   خفيًّا حتى يعمل الجافاسكربت. */
+   Fully server-rendered: the staggered reveal is CSS, not Motion — a fixed
+   motion. Had it been drawn with Motion, the lines would leave the server
+   with opacity:0 and half of the Hero would stay invisible until
+   JavaScript runs. */
 
 const HEAD = BOARD.find((b) => b.kind === "head");
 const ITEMS = BOARD.filter((b) => b.kind === "item").slice(0, 2);
 const PENALTY = BOARD.find((b) => b.kind === "penalty");
 
-/** أول شريحة يمرّ بها الفصل — من خريطة المواضيع نفسها.
-    الصورة `public/slides/hero-slide-<N>.webp` مولَّدة من هذه الصفحة؛ إن تغيّر
-    الرقم فأعد توليدها: `scripts/render-hero-slide.py`. */
+/** The first slide the chapter goes through — from the topic map itself.
+    The image `public/slides/hero-slide-<N>.webp` is generated from this
+    page; if the number changes, regenerate it: `scripts/render-hero-slide.py`. */
 const SLIDE = SLIDE_OF_TOPIC[0];
 const TOPICS = TOPICS_META.length;
 
-/** ترتيب ظهور الأسطر — السطر لا يسبق نطقه (نمط 2).
-    التأخير هنا إزاحة داخل دورة متكرّرة لا بداية لمرّة واحدة. */
+/** The order in which the lines appear — a line never comes before it is
+    spoken (pattern 2). The delay here is an offset inside a repeating
+    cycle, not the start of a one-time run. */
 const STEP_MS = 750;
 const at = (i: number) => ({ animationDelay: `${350 + i * STEP_MS}ms` });
 
@@ -43,13 +46,13 @@ export async function SessionScene() {
     <figure
       data-theme="dark"
       data-surface="session"
-      /* نصّ [data-surface] يرث لون body لا لون السطح — يُثبَّت هنا */
+      /* Text under [data-surface] inherits the body color, not the surface color — pinned here */
       className="overflow-hidden rounded-xl border border-line bg-ground text-ink shadow-lift"
     >
       <figcaption className="sr-only">
         {t("caption")}</figcaption>
 
-      {/* ترويسة الجلسة */}
+      {/* Session header */}
       <div className="flex items-center justify-between gap-3 border-b border-line px-3 py-2">
         <p className="flex shrink-0 items-center gap-2 text-xs font-semibold text-live">
           <span className="relative flex h-2 w-2 items-center justify-center">
@@ -67,7 +70,7 @@ export async function SessionScene() {
           {t("course")}</p>
       </div>
 
-      {/* الأعمدة الثلاثة بترتيب الجلسة: المواضيع · السبورة · الشرائح */}
+      {/* The three columns in the session's order: topics · board · slides */}
       <div className="flex gap-2 p-2">
         <TopicsRail />
 
@@ -93,8 +96,9 @@ export async function SessionScene() {
                 {item.n}
               </span>
               <span className="min-w-0">
-                {/* لون النص يُبنى شرطيًا لا بالتكديس: صنفا لون-نصّ
-                    متساويا الأولوية، والفائز ترتيب Tailwind */}
+                {/* The text color is built conditionally, not stacked: two
+                    text-color classes have equal priority, and the winner
+                    would be Tailwind's ordering */}
                 <span
                   className={
                     item.mark
@@ -129,7 +133,7 @@ export async function SessionScene() {
   );
 }
 
-/** عمود المواضيع الضيّق — دوائر مرقّمة موصولة، كما في الجلسة. */
+/** The narrow topics column — connected numbered circles, as in the session. */
 function TopicsRail() {
   return (
     <div className="hidden w-9 shrink-0 flex-col items-center rounded-lg border border-line bg-panel py-2 sm:flex">
@@ -155,10 +159,11 @@ function TopicsRail() {
   );
 }
 
-/** عمود الشرائح — الشريحة المفتوحة يؤطّرها الجوزيّ كما في الجلسة.
-    صورة ثابتة بنسبة الصفحة الحقيقية 4:3 (720×540) بلا قصّ — عارض الـPDF
-    المدمج لا يصلح لمربّع بهذا الصغر. الملف مضغوط أصلًا بثلاثة أضعاف العرض
-    المعروض، فيُخدَم كما هو (`unoptimized`) بلا إعادة ترميز. */
+/** The slides column — the open slide is framed in walnut, as in the session.
+    A static image at the real page ratio 4:3 (720×540) with no cropping —
+    the embedded PDF viewer does not work for a box this small. The file is
+    already compressed at three times the displayed width, so it is served
+    as is (`unoptimized`) with no re-encoding. */
 async function SlidesColumn() {
   const t = await getTranslations("Landing.Demo");
   return (
@@ -172,7 +177,7 @@ async function SlidesColumn() {
         className="block aspect-[4/3] w-full rounded-md border-2 border-warmth bg-panel"
       />
 
-      {/* شريحتان تاليتان مطويّتان — تقولان إن الكومة أطول */}
+      {/* Two folded slides after it — they say the stack is longer */}
       {[1, 2].map((n) => (
         <span
           key={n}

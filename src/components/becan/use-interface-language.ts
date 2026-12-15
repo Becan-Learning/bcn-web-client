@@ -8,7 +8,7 @@ export function useInterfaceLanguage() {
   const router = useRouter();
 
   return function switchLanguage(locale: Locale) {
-    /* نحفظ الاختيار الصريح قبل التنقّل كي لا يعيد الوسيط الطالب للغة السابقة. */
+    /* Save the explicit choice before navigating so the middleware does not send the student back to the previous language. */
     document.cookie = `NEXT_LOCALE=${locale}; Path=/; Max-Age=31536000; SameSite=Lax`;
     router.replace(`${pathname}${window.location.search}${window.location.hash}`, {
       locale,

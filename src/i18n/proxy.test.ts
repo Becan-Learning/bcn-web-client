@@ -16,7 +16,7 @@ const { handleI18nRouting, createMiddleware } = vi.hoisted(() => {
   };
 });
 
-/* وسيط Next يُحمَّل في بيئة Next؛ هنا نراقب تسليم الطلب إليه بلا تغيير. */
+/* The Next proxy is loaded in the Next environment; here we only observe that the request is handed to it unchanged. */
 vi.mock("next-intl/middleware", () => ({ default: createMiddleware }));
 
 const configuredRouting = createMiddleware.mock.calls[0]?.[0];
@@ -26,7 +26,7 @@ beforeEach(() => {
   handleI18nRouting.mockReturnValue(NextResponse.next());
 });
 
-/* نختبر حدود الاختيار من الطلب الحقيقي: اللغة المحفوظة والبادئة مستقلّتان. */
+/* We test the selection boundaries on the real request: the saved language and the prefix are independent. */
 function request(path: string, cookie?: string, language = "en-US,en;q=0.9") {
   const headers = new Headers({ "accept-language": language });
   if (cookie) headers.set("cookie", `NEXT_LOCALE=${cookie}`);
@@ -105,7 +105,7 @@ describe("Account route gating", () => {
     expect(destination.searchParams.get("next")).toBe("/session/acct101/1?room=test&n=2");
     expect(response.headers.get("set-cookie")).toBeNull();
   });
-  it.each(["/home", "/settings", "/settings/account", "/settings/invoices/inv-1", "/session/acct101/1/done?room=test"])(
+  it.each(["/home", "/settings", "/settings/account", "/settings/data", "/session/acct101/1/done?room=test"])(
     "gates Arabic and English visits to %s",
     (path) => {
       for (const prefix of ["", "/en"]) {
@@ -126,7 +126,7 @@ describe("Account route gating", () => {
     expect(destination.pathname).toBe("/sign-in");
     expect(destination.searchParams.get("next")).toBe("/settings/account");
   });
-  it.each(["/", "/join", "/en/sign-in", "/courses", "/plans", "/checkout?plan=lite", "/checkout/result?s=success", "/refunds", "/homework", "/settings-guide", "/session-info"])(
+  it.each(["/", "/join", "/en/sign-in", "/courses", "/plans", "/checkout?plan=lite", "/homework", "/settings-guide", "/session-info"])(
     "does not gate public path %s",
     (path) => expect(proxy(request(path)).headers.get("location")).toBeNull(),
   );
@@ -142,7 +142,7 @@ describe("Account route gating", () => {
 });
 
 describe("proxy matcher", () => {
-  it.each(["/api", "/api/feedback", "/_next/static/chunk.js", "/_vercel/insights", "/favicon.ico", "/brand/logo.png", "/en/missing.txt"])(
+  it.each(["/api", "/api/feedback", "/cdn/courses/demo-ifrs/ch_18/base/chapter.json", "/stage-fonts/0.9.0/ibm-plex-sans-arabic-latin-400-normal.woff2", "/_next/static/chunk.js", "/_vercel/insights", "/favicon.ico", "/brand/logo.png", "/en/missing.txt"])(
     "excludes %s",
     (url) => expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false),
   );

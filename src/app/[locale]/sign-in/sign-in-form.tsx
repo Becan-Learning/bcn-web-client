@@ -30,7 +30,7 @@ export function SignInForm({
 }: {
   next: string;
   resetSuccess: boolean;
-  /* خطأ عاد من Google في `?error=`؛ الصفحة تحوّل «بلا حساب» إلى التسجيل قبل بلوغه. */
+  /* An error that came back from Google in `?error=`; the page turns «no account» into registration before it reaches this point. */
   oauthErrorKey?: AuthErrorKey | null;
 }) {
   const t = useTranslations("SignIn");
@@ -62,7 +62,7 @@ export function SignInForm({
   const submitGoogle = async () => {
     if (pending) return;
     setIssue(null);
-    /* الوجهة تعود في رابط الخطأ (`next`)؛ نسخة التخزين لا حاجة لها بعد الآن. */
+    /* The destination comes back in the error link (`next`); the stored copy is no longer needed. */
     clearReturn();
     const error = await startGoogle(googleSignInRequest(locale, destination));
     if (error) {
@@ -74,7 +74,7 @@ export function SignInForm({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (pending) return;
-    if (!z.string().email().safeParse(email.trim()).success) {
+    if (!z.email().safeParse(email.trim()).success) {
       setIssue({ field: "email", message: errors("invalidEmail") });
       return;
     }
@@ -88,7 +88,7 @@ export function SignInForm({
       const { data, error } = await authClient.signIn.email(
         { email: email.trim(), password, callbackURL: verifyCallbackURL },
         {
-          /* موجّه اللغة يستبدل الصفحة؛ نمنع انتقال المكتبة الكامل الذي يسبقه. */
+          /* The locale router replaces the page; we prevent the library's full navigation that precedes it. */
           onSuccess(context) {
             context.data.redirect = false;
           },
@@ -113,7 +113,7 @@ export function SignInForm({
       } else {
         const outcome = signInOutcome(data);
         if (outcome === "twoFactor") {
-          /* الدخول لم يكتمل: الوجهة تبقى مخزّنة وصفحة التحقق هي التي تنهيها. */
+          /* Sign-in did not complete: the destination stays stored and the verification page is what finishes it. */
           router.replace(`/two-factor?${new URLSearchParams({ next: destination })}`);
         } else if (outcome === "signedIn") {
           clearReturn();

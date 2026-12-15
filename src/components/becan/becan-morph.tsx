@@ -1,38 +1,38 @@
-/* ————— الشعار يصير وجهًا —————
+/* ————— The logo becomes a face —————
 
-   القوسان الجوزيّان داخل البيكانة هما نفسهما ملامح الأفتار: كلاهما
-   `--warmth`، وكلاهما هلال بسُمك واحد. فالحركة لا تخترع علاقة، تُظهر
-   واحدةً قائمة في ملفّ الهوية.
+   The two walnut-colored arcs inside the pecan shape are the very same features as the avatar's:
+   both use `--warmth`, and both are crescents of one thickness. So the animation does not invent
+   a relationship; it reveals one that already exists in the identity file.
 
-   **القوس الأيسر يدور ربع دورة فيصير الفم.** هلالٌ رأسيّ يتقوّس
-   يسارًا، وربعُ دورةٍ عكس عقارب الساعة يجعل تقوّسه إلى أسفل — أي
-   ابتسامة.
+   **The left arc rotates a quarter turn and becomes the mouth.** A vertical crescent that curves
+   to the left; a quarter turn counterclockwise makes it curve downward — that is, a
+   smile.
 
-   **القوس الأيمن ينقسم نصفين يصيران العينين.** النصفان متماثلان حول
-   منتصف القوس، فيحطّان بميل ±10.66° عن العمودي — والعينان تنفرجان
-   انفراجًا متناظرًا بلا أن نضبطه يدويًّا.
+   **The right arc splits into two halves that become the eyes.** The halves are symmetric about
+   the middle of the arc, so they settle at a tilt of ±10.66° from vertical — and the eyes spread
+   apart symmetrically without our adjusting them by hand.
 
-   **والقبّعة لا تخفت — تُلبَس.** هي الشيء الوحيد من الشعار الذي يبقى:
-   يكبر ويهبط ويميل قليلًا فيستقرّ فوق العينين. وبها يُقرأ التحوّل
-   شخصًا يلبس قبّعة تخرّجه لا شكلين يتبادلان. أما القشرة والخطّ
-   الأوسط فيخفتان ويعودان.
+   **The cap does not fade — it is put on.** It is the only part of the logo that stays:
+   it grows, drops and tilts slightly until it rests above the eyes. Through it the transformation reads
+   as a person putting on a graduation cap, not as two shapes swapping. The shell and the middle
+   line fade out and come back.
 
-   **الإحداثيات محسوبة لا مقدَّرة.** الصندوق `0 0 120 120` يجمع
-   الاثنين: مسارات الشعار مستخرَجة من `Logo.ai` (انظر `logo.tsx`)
-   ومحوَّلة إلى هذا الصندوق بعامل 0.9438، وملامح الوجه بإحداثيات
-   `BecanFace` (‏`viewBox 0 0 100 58`) منقولة إليه بإزاحة (10، 31).
-   أي تعديل على `BecanFace` يُعاد حسابه هنا وإلا افترق الوجهان.
+   **The coordinates are computed, not estimated.** The `0 0 120 120` box holds
+   both: the logo paths are extracted from `Logo.ai` (see `logo.tsx`)
+   and transformed into this box by a factor of 0.9438, and the face features use the coordinates of
+   `BecanFace` (`viewBox 0 0 100 58`) moved into it with an offset of (10, 31).
+   Any change to `BecanFace` must be recomputed here, or the two faces drift apart.
 
-   **مسارات المتحرّكات مبيَّتة بإحداثيات الصندوق** لا داخل مجموعة
-   الشعار المحوَّلة: خاصية `transform` في CSS **تحلّ محلّ** سمة
-   `transform` في SVG لا تُضاف إليها، فوضعها على عنصر يحمل السمة
-   يمحو تحويله. والقشرة وحدها تبقى في المجموعة لأنها لا تُحرَّك،
-   إنما تخفت.
+   **The animated paths are baked in with box coordinates**, not inside the transformed
+   logo group: the CSS `transform` property **replaces** the SVG `transform`
+   attribute rather than adding to it, so putting it on an element that carries the attribute
+   erases its transform. Only the shell stays in the group, because it is not moved,
+   it only fades.
 
-   الحركة CSS لا Motion — دورة تعمل من نفسها بلا حدث (المزلق 12).
-   و`prefers-reduced-motion` يُثبّتها على آخر مفتاح: الشعار كاملًا. */
+   The animation is CSS, not Motion — a cycle that runs by itself with no event (docs/STATE.md, pitfall 14).
+   And `prefers-reduced-motion` pins it to the last keyframe: the complete logo. */
 
-/** أصل التحويل لكلّ متحرّك — وتر قوسه أو مركز صندوقه، بوحدات الصندوق. */
+/** The transform origin of each animated part — the chord of its arc or the center of its box, in box units. */
 const ORIGIN = {
   mouth: "49.974px 66.894px",
   eyeA: "70.883px 55.979px",
@@ -40,12 +40,12 @@ const ORIGIN = {
   cap: "59.992px 17.009px",
 } as const;
 
-/* `non-scaling-stroke` شرط لا زينة: قلبُ محور التقوّس عند التبادل يمرّ
-   بتحجيمٍ صفريّ، وعنده يتلاشى الحدّ إن كان يتبعه. ومعه يبقى الحدّ
-   دائريّ المقطع مهما كان التحجيم، ويُحرَّك سُمكه وحده.
+/* `non-scaling-stroke` is a requirement, not decoration: flipping the curvature axis during the swap passes
+   through a scale of zero, and at that point the stroke vanishes if it follows the scale. With it the stroke
+   stays round in cross-section whatever the scaling, and only its thickness is animated.
 
-   وثمنه أن السُّمك يُحسب **بالبكسل** لا بوحدات الصندوق — ولهذا المشهد
-   بمقاس ثابت. انظر جدول التحويل عند مفاتيح التحوّل في `globals.css`. */
+   The price is that the thickness is computed **in pixels**, not in box units — which is why the scene
+   has a fixed size. See the conversion table next to the morph keyframes in `globals.css`. */
 const STROKE = {
   fill: "none",
   stroke: "currentColor",
@@ -53,9 +53,9 @@ const STROKE = {
   vectorEffect: "non-scaling-stroke",
 } as const;
 
-/** المقاس ثابت 160px عمدًا ولا يقبل تغييرًا من الخارج: كل سُمك في
-    مفاتيح التحوّل مكتوب بالبكسل (لأن `non-scaling-stroke` يحسبه كذلك)،
-    ومقاسٌ آخر يكسر نسبته إلى وحدات الصندوق. */
+/** The size is deliberately fixed at 160px and accepts no change from outside: every thickness in
+    the morph keyframes is written in pixels (because `non-scaling-stroke` computes it that way),
+    and any other size breaks its ratio to the box units. */
 export function BecanMorph({ className = "" }: { className?: string }) {
   return (
     <svg
@@ -66,7 +66,7 @@ export function BecanMorph({ className = "" }: { className?: string }) {
       aria-hidden="true"
       focusable="false"
     >
-      {/* ————— القشرة والخطّ الأوسط: يخفتان ثم يعودان ————— */}
+      {/* ————— The shell and the middle line: they fade out and come back ————— */}
       <g
         className="animate-morph-shell"
         transform="translate(34.5 10) scale(0.943841) translate(-183.125 357.414) scale(1 -1)"
@@ -79,9 +79,9 @@ export function BecanMorph({ className = "" }: { className?: string }) {
         <path d="M210.138 315.827 L210.138 253.462" strokeLinecap="round" />
       </g>
 
-      {/* ————— الملامح: جوزيّة في الحالين ————— */}
+      {/* ————— The features: walnut-colored in both states ————— */}
       <g className="text-warmth">
-        {/* القوس الأيسر ← الفم */}
+        {/* The left arc → the mouth */}
         <path
           {...STROKE}
           className="animate-morph-mouth"
@@ -89,10 +89,10 @@ export function BecanMorph({ className = "" }: { className?: string }) {
           d="M49.974 45.063 C49.974 45.063,40.66 69.337,49.974 88.726"
         />
 
-        {/* القوس الأيمن — نصفان متلاصقان يُقرآن قوسًا واحدًا.
+        {/* The right arc — two adjoining halves that read as one arc.
 
-            والرمشة مطويّة داخل مفاتيح كلٍّ منهما لا على مجموعة تغلّفه:
-            حركتان على عنصر واحد مستحيلتان (كلتاهما `transform`). */}
+            The blink is folded into the keyframes of each half, not applied to a group wrapping them:
+            two animations on one element are impossible (both are `transform`). */}
         <path
           {...STROKE}
           className="animate-morph-eye-a"
@@ -107,7 +107,7 @@ export function BecanMorph({ className = "" }: { className?: string }) {
         />
       </g>
 
-      {/* ————— القبّعة: تُلبَس، وتُرسم فوق الكلّ ————— */}
+      {/* ————— The cap: it is put on, and drawn above everything ————— */}
       <g
         className="animate-morph-cap"
         style={{ transformBox: "view-box", transformOrigin: ORIGIN.cap }}

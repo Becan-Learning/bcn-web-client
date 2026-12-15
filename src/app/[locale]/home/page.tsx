@@ -3,12 +3,11 @@ import { hasLocale } from "next-intl";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import type { Metadata } from "next";
-import { getEnrollments } from "@/lib/auth/courses";
+import { getEnrollments } from "@/lib/courses/server";
 import { HomeView } from "./home-view";
 import { requireAccount } from "@/lib/auth/session";
 import { accountReturnPath } from "@/lib/auth/next-path";
-import { getAllowance } from "@/lib/allowance/server";
-import { usedUpQuota } from "@/lib/allowance/presentation";
+import { markHandled } from "@/lib/backend/backend-outage";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/home">): Promise<Metadata> {
   const { locale } = await params;
@@ -17,15 +16,17 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/home">):
   return { title: t("metadataTitle") };
 }
 
-/* الشاشة ٨ — الداشبورد `/home`.
-   مقصورة الآن على المقررات المسجَّلة. */
+/* Screen 8 — the `/home` dashboard: the courses the student holds (opening a Session in a Course adds it). */
 export default async function HomePage(props: PageProps<"/[locale]/home">) {
   const { locale } = await props.params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  const { user: account } = await requireAccount(locale, accountReturnPath("/home", await props.searchParams));
+  /* The read does not wait for the account (the middleware guarantees the cookie exists), so it starts with it. */
+  const accountRead = markHandled(requireAccount(locale, accountReturnPath("/home", await props.searchParams)));
+  const enrollmentsRead = markHandled(getEnrollments());
+  const { user: account } = await accountRead;
 
-  const [enrollments, allowance] = await Promise.all([getEnrollments(), getAllowance()]);
-  return <HomeView name={account.name} enrollments={enrollments.ok ? enrollments.data : null}
-    quota={usedUpQuota(allowance.ok ? allowance.data : null)} />;
+  /* Failing to read the courses is an intentional degradation (the `loadError` message); failing to read the account throws. */
+  const enrollments = await enrollmentsRead;
+  return <HomeView name={account.name} enrollments={enrollments.ok ? enrollments.data : null} />;
 }

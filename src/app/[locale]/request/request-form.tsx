@@ -6,7 +6,7 @@ import { localize } from "@/i18n/localized";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
-import type { Institution } from "@/lib/auth/catalog";
+import type { Institution } from "@/lib/courses/catalog";
 import type { CourseSummary } from "@/lib/courses/schema";
 import {
   ErrorText,
@@ -21,14 +21,16 @@ import {
   OTHER_UNIVERSITY,
 } from "@/lib/forms/request-validation";
 
-/* بريف الشاشة 2: الهدف إرسال الطلب في أقل من 30 ثانية.
-   ثلاثة حقول إلزامية، لا غير.
+/* Screen 2 brief: the goal is to send the request in under 30 seconds.
+   Three required fields, no more.
 
-   يُرسل النموذج إلى `/api/forms/request` لا إلى Google مباشرة. الفخّ
-   `website` مخفيّ عن الشخص ويملؤه الروبوت وحده، و`startedAt` لحظة العرض.
+   The form posts to `/api/forms/request`, not directly to Google. The trap
+   field `website` is hidden from people and only a bot fills it, and
+   `startedAt` is the moment of display.
 
-   `noValidate` على النموذج مقصود: يعطّل رسائل المتصفّح الافتراضية
-   لأنها بلغة النظام لا بالعربية، ونعرض رسائلنا بدلًا منها. */
+   `noValidate` on the form is deliberate: it disables the browser's
+   default messages because they are in the system language, not Arabic,
+   and we show our own messages instead. */
 
 type Errors = Partial<
   Record<"university" | "otherName" | "course" | "contact", string>
@@ -86,7 +88,7 @@ export function RequestForm({ institutions, courses }: { institutions: Instituti
     const found = validate();
     setErrors(found);
 
-    /* أول حقل ناقص يستقبل التركيز — فلا يبحث الطالب عن الخطأ بنفسه */
+    /* The first missing field receives focus — so the student does not hunt for the error */
     const firstKey = (
       ["university", "otherName", "course", "contact"] as const
     ).find((k) => found[k]);
@@ -110,7 +112,7 @@ export function RequestForm({ institutions, courses }: { institutions: Instituti
       startedAt: startedAt.current,
     });
 
-    /* عند الفشل يبقى كل ما كتبه الطالب كما هو ليعيد المحاولة */
+    /* On failure everything the student typed stays as it is so they can try again */
     if (result === "sent") {
       router.push("/request/sent");
       return;
@@ -123,7 +125,7 @@ export function RequestForm({ institutions, courses }: { institutions: Instituti
 
   return (
     <form className="mt-9 max-w-measure" onSubmit={submit} noValidate>
-      {/* 1 — الجامعة */}
+      {/* 1 — The university */}
       <div>
         <FieldLabel htmlFor="req-university">{t("university")}</FieldLabel>
         <SelectField
@@ -173,7 +175,7 @@ export function RequestForm({ institutions, courses }: { institutions: Instituti
         ) : null}
       </div>
 
-      {/* 2 — اسم المقرر أو رمزه */}
+      {/* 2 — The course name or code */}
       <div className="mt-6">
         <FieldLabel htmlFor="req-course">{t("course")}</FieldLabel>
         <TextField
@@ -191,7 +193,7 @@ export function RequestForm({ institutions, courses }: { institutions: Instituti
           }}
           placeholder={t("coursePlaceholder")}
         />
-        {/* اقتراح تلقائي من الكتالوج */}
+        {/* Automatic suggestion from the catalog */}
         <datalist id="req-course-suggestions">
           {courses.map((c) => (
             <option dir="auto" key={c.id} value={`${localize(c.name, locale)} — ${c.code}`} />
@@ -202,7 +204,7 @@ export function RequestForm({ institutions, courses }: { institutions: Instituti
         ) : null}
       </div>
 
-      {/* 3 — قناة التبليغ */}
+      {/* 3 — The notification channel */}
       <div className="mt-6">
         <FieldLabel htmlFor="req-contact">{t("contact")}</FieldLabel>
         <TextField
@@ -237,7 +239,7 @@ export function RequestForm({ institutions, courses }: { institutions: Instituti
         </button>
       </div>
 
-      {/* فخّ الروبوتات: لا يراه الشخص ولا يصل إليه التركيز */}
+      {/* Bot trap: a person cannot see it and focus cannot reach it */}
       <div aria-hidden="true" className="sr-only">
         <input
           type="text"

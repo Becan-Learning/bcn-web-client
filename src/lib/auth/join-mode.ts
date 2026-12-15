@@ -1,4 +1,4 @@
-import type { Institution } from "./catalog";
+import type { Institution } from "@/lib/courses/catalog";
 import type { AuthErrorKey } from "./errors";
 import { validateJoinStepOne, validateJoinStepTwo } from "./join-validation";
 
@@ -15,7 +15,7 @@ export type JoinIssue = {
 };
 export type JoinState = { method: "email" | "google"; step: 1 | 2 };
 
-/* وضع Google يتخطّى الاسم والبريد وكلمة المرور (يأتي بها Google)، فيبدأ من الخطوة 2. */
+/* Google mode skips name, email and password (Google supplies them), so it starts at step 2. */
 export const joinStart = (google: boolean): JoinState =>
   google ? { method: "google", step: 2 } : { method: "email", step: 1 };
 
@@ -49,8 +49,8 @@ export function planJoinSubmit(
   return { kind: state.method };
 }
 
-/* أين يُعرض خطأ عاد من الخادم أو من Google؟ بالبريد: خطأ البريد وكلمة المرور على الخطوة 1.
-   بوضع Google لا حقل لهما، فيصبحان خطأ نموذج على الخطوة 2. */
+/* Where is an error returned from the server or from Google shown? With email: the email and password error goes on step 1.
+   In Google mode neither field exists, so they become a form error on step 2. */
 export function joinIssueTarget(
   key: AuthErrorKey,
   method: JoinState["method"],

@@ -22,12 +22,14 @@ import {
   SiteHeader,
 } from "@/components/becan/kit";
 
-/* الشاشة ٤ — اللاندينج.
+/* Screen 4 — the landing page.
 
-   الفعل واحد في الصفحة كلها: «اختر مقررك مجانًا». يتكرّر كهرمانيًا في
-   **أربعة مواضع**: الهيرو · البطاقة الرابعة في شبكة الجُمل · «كيف
-   يعمل» · شريط الالتقاط. يخالف «زرّ كهرماني واحد لكل شاشة»، وهو
-   انحراف معتمد بطلب صريح — والفعل واحد ونصّه واحد في كل مواضعه. */
+   The action is one on the whole page: «اختر مقررك مجانًا» ("Choose your
+   course for free"). It repeats in amber in **four places**: the hero · the
+   fourth card in the sentences grid · «كيف يعمل» ("How it works") · the
+   capture strip. This deviates from «one amber button per screen», a
+   deviation approved on explicit request — and the action is one, with one
+   text, in all its places. */
 
 export async function generateMetadata({ params }: PageProps<"/[locale]">): Promise<Metadata> {
   const { locale } = await params;
@@ -41,29 +43,34 @@ export default async function Home(props: PageProps<"/[locale]">) {
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   const t = await getTranslations("Landing");
-  /** نصّ الفعل — مصدر واحد فلا يفترق بين موضعين. */
+  /** The action text — one source so it does not diverge between two places. */
   const CTA = t("cta");
 
-  /* «الأسعار» يقود إلى صفحة `/plans` لا إلى قسم في اللاندينج: هناك
-     المقارنة الكاملة، وهي تعالج تعذّر الباقات بحالة خطأ وإعادة محاولة
-     خاصة بها. لذا المدخل ثابت لا يغيب مع القسم، وإلا اختفى الطريق
-     إلى الأسعار حين يتعثّر الخادم ساعةً ثم يعود. */
+  /* «الأسعار» ("Prices") leads to the `/plans` page, not to a section on the
+     landing page: the full comparison is there, and it handles plans
+     failing to load with its own error state and retry. So the entry is
+     fixed and does not vanish with the section, otherwise the way to the
+     prices would disappear when the server stumbles for an hour and then
+     returns. */
   const NAV = [
     { href: "/plans", label: t("pricingNav") },
     { href: "#how", label: t("howNav") },
   ];
 
-  /* أربع طرق يذاكر بها الطالب اليوم ولا تنفعه — تتعاقب بعد
-     «كفاية مذاكرة».
+  /* Four ways the student studies today that do not help them — they
+     rotate after «كفاية مذاكرة».
 
-     ⚠️ الإيموجي **يخالف `CLAUDE.md`** («ممنوع: إيموجي») ومعيار القبول
-     «صفر إيموجي» في بريف هذه المجموعة. أُضيف بطلب صريح 2026-08-23،
-     ومسجَّل انحرافًا في docs/STATE.md.
+     ⚠️ The emoji **violates `CLAUDE.md`** («ممنوع: إيموجي», "forbidden:
+     emoji") and the acceptance criterion «صفر إيموجي» ("zero emoji") in
+     this group's brief. It was added on explicit request on 2026-08-23,
+     and is recorded as a deviation in docs/STATE.md (deviation 10).
 
-     والمختار رمزيّ لا وجوه: الوجوه على مقاس 60px تسحب العين عن الكلمة
-     وتُقرأ رسالةَ محادثة، والرمز يبقى علامةً بجانب الكلمة.
+     The chosen ones are symbols, not faces: faces at 60px pull the eye
+     away from the word and read as a chat message, while a symbol stays a
+     mark beside the word.
 
-     موضعه بعد الكلمة في المصدر، فيقع يسارها في RTL — أي بعدها قراءةً. */
+     Its position is after the word in the source, so it falls to its left
+     in RTL — i.e. after it in reading order. */
   const WRONG_WAYS = [
     { word: t("wrong"), emoji: "❌" },
     { word: t("unclear"), emoji: "❓" },
@@ -76,7 +83,7 @@ export default async function Home(props: PageProps<"/[locale]">) {
       <SiteHeader nav={NAV} loginAsButton />
 
       <main>
-        {/* Hero — النصّ في بداية السطر ولمحة الجلسة في نهايته */}
+        {/* Hero — the text at the start of the line and the session glimpse at its end */}
         <Section className="pt-10 pb-12 md:pt-14 xl:pb-16">
           <div className="grid items-center gap-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,34rem)] xl:gap-12">
             <div>
@@ -85,15 +92,18 @@ export default async function Home(props: PageProps<"/[locale]">) {
                 <RotatingWords words={WRONG_WAYS} />
               </h1>
 
-              {/* السطر التعريفي كان يذوب: 18px برماديّ ثانويّ تحت
-                  عنوان متحرّك يسحب النظر كلّه. الآن اسم المنتج بوزن
-                  العنوان ولونه، والوصف بعده مفصولًا بخطّ جوزيّ
-                  رفيع — فيُقرأ سطرًا واحدًا لا حاشية. */}
-              {/* المسحة هنا لا في العنوان: العنوان تكفيه ألوان
-                  الكلمات المتعاقبة، والمسحة واحدة لكل شاشة. */}
-              {/* المسحة تتجاوز كلمتها 12px من كل جانب، فتزحف على
-                  الجارَين إن لم يُترك لها هامش. `mx-3` يعطيها مجالها
-                  بلا تعديل المسحة نفسها — فهي مشتركة مع شاشات أخرى. */}
+              {/* The tagline used to dissolve: 18px in secondary gray under
+                  a moving headline that draws the whole gaze. Now the
+                  product name has the headline's weight and color, and the
+                  description follows, separated by a thin walnut line —
+                  so it reads as one line, not a footnote. */}
+              {/* The wash is here, not in the headline: the headline is
+                  served by the rotating words' colors, and there is one
+                  wash per screen. */}
+              {/* The wash extends 12px past its word on each side, so it
+                  would creep onto the neighbors if no margin were left for
+                  it. `mx-3` gives it room without changing the wash
+                  itself — it is shared with other screens. */}
               <p className="mt-7 flex flex-wrap items-center gap-x-3 gap-y-2 text-xl md:text-2xl">
                 <span className="font-display font-bold text-ink">{t("name")}</span>
                 <span
@@ -105,7 +115,7 @@ export default async function Home(props: PageProps<"/[locale]">) {
                 </span>
               </p>
 
-              {/* الفعل الوحيد في الـHero */}
+              {/* The only action in the Hero */}
               <div className="mt-9">
                 <PrimaryButton href="/courses" className="w-full sm:w-fit">
                   {CTA}

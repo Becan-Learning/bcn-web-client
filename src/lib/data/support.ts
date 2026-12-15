@@ -1,18 +1,38 @@
 import type { Localized } from "@/i18n/localized";
 
-/* بيانات الدعم — مصدر واحد لصفحة التواصل ولزرّ واتساب الطافي
-   ولزرّ الدعم في شريط الجلسة. */
+/* Support data: a single source for the contact page, the floating WhatsApp button
+   and the support button in the session bar. */
 
 export const WHATSAPP = "966501473370";
 export const WHATSAPP_SHOWN = "+966 50 147 3370";
 
-/** رابط المحادثة — ورسالة أولى تختصر على الدعم سؤال «من أين تكتب؟» */
+/** The chat link, with a first message that spares support the question "where are you writing from?" */
 export const whatsappHref = (context?: string) =>
   `https://wa.me/${WHATSAPP}` +
   (context ? `?text=${encodeURIComponent(context)}` : "");
 
-/* أوقات الرد — صريحة ولا وعد بـ«24/7»: الوعد الذي لا نفي به يكلّف
-   ثقةً أكثر مما يكسبه. */
+/* ⚠️ PLACEHOLDERS — NOT REAL BANK DETAILS. The payment page (`/checkout`) renders its four bank rows from this object and from nothing else.
+   The owner replaces every value here with Becan's real account before launch; no other change is needed. Until then each value says
+   "PLACEHOLDER" or is all zeros, so nobody can mistake it for an account that exists.
+   The IBAN is stored as the bank prints it, with no spaces (`SA` + 22 digits, 24 characters): the page shows it grouped in fours and copies this exact string.
+   `support.test.ts` checks the IBAN and account-number shapes, so a real value pasted in wrongly fails the tests. */
+export const BANK_DETAILS: {
+  bankName: Localized;
+  accountHolder: Localized;
+  iban: string;
+  accountNumber: string;
+} = {
+  bankName: { ar: "PLACEHOLDER — اسم البنك", en: "PLACEHOLDER — bank name" },
+  accountHolder: { ar: "PLACEHOLDER — اسم صاحب الحساب", en: "PLACEHOLDER — account holder" },
+  iban: "SA0000000000000000000000",
+  accountNumber: "000000000000",
+};
+
+/** An IBAN in groups of four for reading (`SA03 8000 …`); the copy button still copies the ungrouped string. */
+export const groupIban = (iban: string) => iban.replace(/\s+/g, "").replace(/(.{4})(?=.)/g, "$1 ");
+
+/* Reply times: explicit, with no "24/7" promise: a promise we do not keep costs
+   more trust than it earns. */
 export const HOURS: {
   id: string;
   channel: Localized;

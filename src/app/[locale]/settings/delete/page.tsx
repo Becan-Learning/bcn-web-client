@@ -3,12 +3,13 @@ import { hasLocale } from "next-intl";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import type { Metadata } from "next";
-import { SettingsCard, SettingsShell } from "../_shell";
+import { SettingsCard, SettingsShell } from "../shell";
 import { DeleteForm } from "./delete-form";
 import { requireAccount } from "@/lib/auth/session";
+import { markHandled } from "@/lib/backend/backend-outage";
 import { accountReturnPath } from "@/lib/auth/next-path";
 import { getAllowance } from "@/lib/allowance/server";
-import { formatRenewalDate } from "@/lib/allowance/format";
+import { formatPlanDate, planEndsAt } from "@/lib/allowance/format";
 import { getPlans } from "@/lib/plans/server";
 import { currentPaidPlan } from "@/lib/plans/view";
 
@@ -19,13 +20,12 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/settings
   return { title: t("metadataTitle") };
 }
 
-/* تسبق آثار الحذف التأكيد حتى يبني الطالب قراره على معرفة. */
+/* The effects of deletion come before the confirmation so the student bases the decision on knowledge. */
 
 const DELETED = [
   "deletedAccount",
   "deletedSessions",
   "deletedEnrollments",
-  "deletedPreferences",
   "deletedAudio",
 ] as const;
 
@@ -39,17 +39,21 @@ export default async function DeletePage(props: PageProps<"/[locale]/settings/de
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   const sp = await props.searchParams;
-  await requireAccount(locale, accountReturnPath("/settings/delete", sp));
+  /* The two reads do not wait for the account (the middleware guarantees the cookie exists), so they start with it; the account is awaited first so that the redirect of a non-enrolled student comes before them. */
+  const accountRead = markHandled(requireAccount(locale, accountReturnPath("/settings/delete", sp)));
+  const allowanceRead = markHandled(getAllowance());
+  const plansRead = markHandled(getPlans());
+  await accountRead;
   const googleError = (Array.isArray(sp.error) ? sp.error[0] : sp.error) || "";
   const [t, format, allowance, plans] = await Promise.all([
     getTranslations("Settings.Delete"),
     getFormatter({ locale }),
-    getAllowance(),
-    getPlans(),
+    allowanceRead,
+    plansRead,
   ]);
-  /* تحذير الاشتراك المدفوع لمن باقته الحالية بسعر أكبر من صفر وحدهم. */
+  /* The paid-subscription warning is for those whose current plan has a price greater than zero only. */
   const paid = allowance.ok ? currentPaidPlan(allowance.data.plan.id, plans.ok ? plans.plans : null) : null;
-  const activeUntil = paid && allowance.ok ? formatRenewalDate(format, new Date(allowance.data.period.end)) : null;
+  const activeUntil = paid && allowance.ok ? formatPlanDate(format, planEndsAt(allowance.data)) : null;
 
   return (
     <SettingsShell

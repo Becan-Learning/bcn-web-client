@@ -33,7 +33,7 @@ export function VerifyEmailForm({
   const { destination, verifyCallbackURL, clearReturn } = useAuthReturn(next, false);
   const { account, isPending } = useAccount();
   const router = useRouter();
-  const hasEmail = z.string().email().safeParse(initialEmail.trim()).success;
+  const hasEmail = z.email().safeParse(initialEmail.trim()).success;
   const [email, setEmail] = useState(initialEmail);
   const [remaining, setRemaining] = useState(queryError || !hasEmail ? 0 : 60);
   const deadline = useRef(0);
@@ -60,7 +60,7 @@ export function VerifyEmailForm({
   const resend = async (event: React.FormEvent) => {
     event.preventDefault();
     if (pending || cooldownSeconds(deadline.current, Date.now()) > 0) return;
-    if (!z.string().email().safeParse(email.trim()).success) {
+    if (!z.email().safeParse(email.trim()).success) {
       setError(errors("invalidEmail"));
       document.getElementById("verify-email-address")?.focus();
       return;

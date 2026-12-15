@@ -1,17 +1,17 @@
 import { z } from "zod";
 import { isValidEmail, isValidSaudiMobile } from "./contact-validation";
 
-/* قواعد نموذج «اطلب مقررًا» — يشترك فيها العميل والمسار فلا تتباعد.
-   قيمة «other» في حقل الجامعة تعني اسمًا مكتوبًا يدويًا. */
+/* Rules for the "Request a course" form: shared by the client and the route so they do not drift apart.
+   The value "other" in the university field means a name typed by hand. */
 
 export const OTHER_UNIVERSITY = "other";
 
-/** بريد حين يختار الطالب البريد، وإلا جوال سعودي. */
+/** An email when the student chooses email, otherwise a Saudi mobile number. */
 export function isValidRequestContact(value: string, byEmail: boolean): boolean {
   return byEmail ? isValidEmail(value) : isValidSaudiMobile(value);
 }
 
-/** الجامعة المرسَلة: معرّف المؤسسة، أو الاسم المكتوب عند «أخرى». */
+/** The university sent: the institution ID, or the typed name when "Other" is chosen. */
 export function universityValue(university: string, universityOther: string): string {
   return university === OTHER_UNIVERSITY ? universityOther.trim() : university.trim();
 }

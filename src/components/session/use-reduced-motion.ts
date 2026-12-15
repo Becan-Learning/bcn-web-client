@@ -1,14 +1,14 @@
 import { useCallback, useSyncExternalStore } from "react";
 
-/* بديل useReducedMotion من motion داخل الجلسة.
+/* A replacement for motion's useReducedMotion inside the session.
 
-   هو يقرأ تفضيل النظام في أوّل رسم على العميل، فيرى الترطيب true بينما
-   رسم الخادم false. و`reduce` يغيّر شكل الشجرة (BoardPresence يضيف
-   AnimatePresence أو يحذفه)، فيتبدّل معرّف useId في LanguageChoice وينكسر
-   الترطيب عند من فعّل «تقليل الحركة».
+   Motion's version reads the system preference on the first render on the client, so hydration sees true while the
+   server render is false. And `reduce` changes the tree's shape (BoardPresence adds
+   AnimatePresence or removes it), so the useId identifier in LanguageChoice changes and
+   hydration breaks for anyone who enabled "reduce motion".
 
-   لقطة الخادم false وتُستعمل أثناء الترطيب نفسه، ثم يصحّح React القيمة
-   برسمٍ ثانٍ — النمط نفسه في use-is-mobile. */
+   Here the server snapshot is false and is used during hydration itself, then React corrects the value
+   with a second render — the same pattern as in use-session-layout. */
 const REDUCE_MQ = "(prefers-reduced-motion: reduce)";
 
 export function useReducedMotion() {

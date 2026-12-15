@@ -5,12 +5,11 @@ import { routing } from "@/i18n/routing";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CourseView, type ViewState } from "./course-view";
-import { getCourse, getEnrollments } from "@/lib/auth/courses";
+import { getCourse, getEnrollments } from "@/lib/courses/server";
 import { getAllowance } from "@/lib/allowance/server";
-import { slotsFull, startDecision } from "@/lib/allowance/rules";
-import { usedUpQuota } from "@/lib/allowance/presentation";
-import { RATE_PARAM, LIMIT_PARAM, readLimitReached, readRateRoom } from "@/lib/session/rating";
-import { getAccount } from "@/lib/auth/session";
+import { chapterAccess } from "@/lib/allowance/rules";
+import { getAccount, requestHasSessionCookie } from "@/lib/auth/session";
+import { isOutage, markHandled, readOrNull } from "@/lib/backend/backend-outage";
 import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
 
 export async function generateMetadata(
@@ -20,7 +19,8 @@ export async function generateMetadata(
   if (!hasLocale(routing.locales, locale)) notFound();
   const t = await getTranslations({ locale, namespace: "Course" });
   const result = await getCourse(code);
-  if (!result.ok) return { title: t("notFoundTitle") };
+  /* An outage is not called "not found": the title is the generic layout one, and the page shows the error screen. */
+  if (!result.ok) return isOutage(result) ? {} : { title: t("notFoundTitle") };
   const course = result.data;
   const format = await getFormatter({ locale });
   return {
@@ -35,35 +35,24 @@ export default async function CoursePage(props: PageProps<"/[locale]/c/[code]">)
   setRequestLocale(locale);
 
   const { code } = await props.params;
-  const search = await props.searchParams;
-  const [result, account] = await Promise.all([getCourse(code), getAccount()]);
-  if (!result.ok) notFound();
-  const course = result.data;
-  /* الحدود مع التسجيلات: الحساب المسجَّل يحتاجها بعد الحصة (كتلة الحدود المستنفدة)، وغير المسجَّل ليعرف أهو غير محدود. */
-  const [enrollments, allowance] = account ? await Promise.all([getEnrollments(), getAllowance()]) : [null, null];
-  const enrollmentError = enrollments !== null && !enrollments.ok;
-  const baseState: ViewState = !account ? "guest" : enrollments?.ok && enrollments.data.some((e) => e.course.id === course.id) ? "enrolled" : "new";
+  /* Everything that does not depend on an earlier answer starts together: the course and the account, and the two student reads for someone with a cookie (they do not wait for the account,
+     and if it turns out there is no account they are discarded). A visitor without a cookie requests none of them. */
+  const courseRead = getCourse(code);
+  const hasCookie = await requestHasSessionCookie();
+  const accountRead = markHandled(getAccount());
+  const studentRead = hasCookie ? markHandled(Promise.all([getEnrollments(), getAllowance()])) : null;
 
-  /* الحساب غير المحدود يبدأ أي فصل دون تسجيل، والفصل غير المنشور أيضًا ليُختبر قبل نشره. */
+  /* Not found (404 from the server) -> 404; server outage -> the error screen (`readOrNull` throws). */
+  const course = readOrNull(await courseRead) ?? notFound();
+  const account = await accountRead;
+  /* A failed read of either is a deliberate degradation: with no enrollments there is no "remove" button, and with no Allowance `chapterAccess` leaves the refusal to the server (the session screen returns the student here). */
+  const [enrollments, allowance] = account && studentRead ? await studentRead : [null, null];
+  const state: ViewState = account ? "student" : "guest";
+  const held = enrollments?.ok === true && enrollments.data.some((e) => e.course.id === course.id);
   const viewer = allowance?.ok ? allowance.data : null;
-  const state: ViewState = baseState === "new"
-    && startDecision({ allowance: viewer, enrolled: false, published: true }).ok
-    ? "open"
-    : baseState;
-  const opensUnpublished = startDecision({ allowance: viewer, enrolled: false, published: false }).ok;
-  const slotQuota = allowance?.ok && allowance.data.limits.enrollments !== null && enrollments?.ok && slotsFull(allowance.data, enrollments.data, course.id)
-    ? {
-      limit: allowance.data.limits.enrollments,
-      courses: enrollments.data.map(({ course: held }) => ({ id: held.id, name: localize(held.name, locale) })),
-    }
-    : null;
-
-  /* بعد الحصة: كتلة الحدود المستنفدة لمن يملك حصةً هنا (كانت في ملخّص الحصة)، وجملة بلوغ وقت الحصة إن لم تكن الحدود مستنفدة.
-     بطاقة التقييم للحساب وحده؛ الضيف لا حصة له. */
-  const startsHere = state === "enrolled" || state === "open";
-  const usedUp = startsHere ? usedUpQuota(allowance?.ok ? allowance.data : null) : null;
-  const limitNotice = startsHere && usedUp === null && readLimitReached(search[LIMIT_PARAM]);
-  const rateRoom = account ? readRateRoom(search[RATE_PARAM]) : null;
+  const access = account
+    ? Object.fromEntries(course.chapters.map((chapter) => [chapter.number, chapterAccess({ allowance: viewer, courseId: course.id, chapter })]))
+    : {};
 
   return (
     <PageShell withFooter>
@@ -73,13 +62,9 @@ export default async function CoursePage(props: PageProps<"/[locale]/c/[code]">)
         <CourseView
           course={course}
           chapters={course.chapters}
-          enrollmentError={enrollmentError}
           state={state}
-          opensUnpublished={opensUnpublished}
-          slotQuota={slotQuota}
-          usedUp={usedUp}
-          limitNotice={limitNotice}
-          rateRoom={rateRoom}
+          held={held}
+          access={access}
         />
       </Section>
     </PageShell>

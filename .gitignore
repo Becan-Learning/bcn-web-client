@@ -45,8 +45,12 @@ next-env.d.ts
 /.clerk/
 
 
-# dev
-.opencode/opencode.json
+# Impeccable hook cache (per machine)
+/.impeccable/hook.cache.json
 
 /ref
 /ref/
+
+# dev-server scratch
+*.log
+*.pid

@@ -17,11 +17,11 @@ export async function generateMetadata(
   return { title: t("metadataTitle"), description: t("metadataDescription") };
 }
 
-/* L4 — ملفات تعريف الارتباط.
+/* L4 — cookies.
 
-   ⚠️ الجدول يصف ما نستعمله فعلًا اليوم. أي أداة تحليلات أو إعلانات
-   تُضاف لاحقًا يجب أن تُضاف إلى هذه الصفحة في نفس الدفعة — صفحة
-   ارتباطات لا تطابق ما يحمّله الموقع أسوأ من غيابها. */
+   ⚠️ The table describes what we actually use today. Any analytics or ad
+   tool added later must be added to this page in the same batch — a
+   cookies page that does not match what the site loads is worse than none. */
 
 export default async function CookiesPage(props: PageProps<"/[locale]/cookies">) {
   const { locale } = await props.params;

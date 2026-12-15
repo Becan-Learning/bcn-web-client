@@ -7,7 +7,7 @@ import { BecanFace } from "@/components/becan/becan-face";
 import { TypedHeadline } from "@/components/becan/typed-headline";
 import { JoinForm } from "./join-form";
 import { PageShell, SiteHeader } from "@/components/becan/kit";
-import { getInstitutions } from "@/lib/auth/catalog";
+import { getInstitutions } from "@/lib/courses/catalog";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/join">): Promise<Metadata> {
   const { locale } = await params;
@@ -35,8 +35,8 @@ export default async function JoinPage(props: PageProps<"/[locale]/join">) {
   const google = one(sp.method) === "google";
   const institutions = await getInstitutions();
 
-  /* سطر السياق إلزامي في البريف — يبقى ظاهرًا حتى بلا معاملات،
-     فلو دخل الطالب مباشرة عرف ماذا يفتح له التسجيل. */
+  /* The context line is mandatory in the brief — it stays visible even with no parameters,
+     so a student who lands directly knows what signing up opens for them. */
   const unlocks = [course, chapter && t("chapter", { chapter })]
     .filter(Boolean)
     .join(" · ");
@@ -45,16 +45,16 @@ export default async function JoinPage(props: PageProps<"/[locale]/join">) {
     <PageShell withFooter>
       <SiteHeader minimal />
 
-      {/* بطاقة متمركزة على الكمبيوتر لا عمودًا يمتدّ عرض الصفحة:
-          الشاشة مهمّة واحدة قصيرة، والبطاقة تحصرها فلا تتشتّت العين
-          في فراغ حولها. وعلى الجوال تسقط حدود البطاقة — الشاشة
-          الضيّقة تحصرها أصلًا، وإطار داخل إطار حشو. */}
+      {/* A centered card on desktop, not a column stretching the page width:
+          the screen is one short task, and the card confines it so the eye is not scattered
+          in the empty space around it. On mobile the card border drops — a
+          narrow screen confines it already, and a frame inside a frame is padding. */}
       <main className="flex flex-1 items-center justify-center px-4 py-10 md:px-8 md:py-14">
         <div className="w-full max-w-[27rem] md:rounded-xl md:border md:border-line md:bg-surface md:p-8 md:shadow-soft">
           <div className="flex items-center gap-3">
             <BecanFace className="w-20 shrink-0" />
-            {/* سطر واحد لا يلتفّ: البطاقة ضيّقة والعنوان كلمتان،
-                فالالتفاف يقطعهما بلا داعٍ. */}
+            {/* One line that does not wrap: the card is narrow and the title is two words,
+                so wrapping would split them for no reason. */}
             <TypedHeadline
               size="card"
               prefix={headlinePrefix.trimEnd()}

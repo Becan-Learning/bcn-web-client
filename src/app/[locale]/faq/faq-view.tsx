@@ -5,32 +5,35 @@ import { localize } from "@/i18n/localized";
 import { useId, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { SearchIcon } from "@/components/becan/icons";
-import { FaqItem } from "./faq-item";
+import { FaqItem } from "@/components/becan/faq-item";
 import { FAQ } from "@/lib/data/faq";
 
-/* H1 — الأسئلة الشائعة.
+/* H1 — frequently asked questions.
 
-   **بحث في الأعلى وأقسام قابلة للطيّ**. البحث يرشّح الأسئلة والأجوبة
-   معًا: الطالب يكتب «ميكروفون» لا عنوان السؤال، والكلمة في الجواب
-   لا في السؤال.
+   **A search on top and collapsible sections**. The search filters
+   questions and answers together: the student types «ميكروفون»
+   ("microphone"), not the question's title, and the word is in the answer,
+   not in the question.
 
-   الطيّ بـ`<details>` الأصلي: يفتح بلا جافاسكربت، ويبحث فيه المتصفّح
-   بـ Ctrl+F، ويُبلَّغ القارئ الصوتي بحالته بلا سمات نضيفها.
+   The collapsing uses the native `<details>`: it opens without JavaScript,
+   the browser searches inside it with Ctrl+F, and a screen reader is told
+   its state without attributes we add.
 
-   وحين يرشّح البحث، تُفتح النتائج كلها: الطالب بحث عن جواب لا عن
-   قائمة عناوين يفتحها واحدًا واحدًا. */
+   And when the search filters, all the results are opened: the student
+   searched for an answer, not for a list of titles to open one by one. */
 
 const normalize = (v: string) =>
   v
     .toLowerCase()
-    /* التشكيل والتطويل يُسقطان، والألف بأشكالها تُوحَّد — وإلا فشل
-       البحث عن «الاشتراك» لمن كتب «الإشتراك». */
+    /* Diacritics and tatweel are dropped, and the alef in its forms is
+       unified — otherwise searching «الاشتراك» would fail for someone who
+       typed «الإشتراك». */
     .replace(/[ً-ْـ]/g, "")
     .replace(/[أإآ]/g, "ا")
     .replace(/ة/g, "ه")
     .replace(/ى/g, "ي");
 
-/* عدّ عربي سليم بدل «1 سؤال» — على نمط `countLabel` في الكتالوج. */
+/* Correct Arabic counting instead of «1 سؤال» ("1 question") — following the `countLabel` pattern in the catalog. */
 
 export function FaqView() {
   const t = useTranslations("Faq.Search");
@@ -54,7 +57,7 @@ export function FaqView() {
 
   return (
     <div>
-      {/* ————— البحث ————— */}
+      {/* ————— Search ————— */}
       <div className="relative max-w-measure">
         <label htmlFor={`${uid}-q`} className="sr-only">
           {t("label")}</label>
@@ -77,7 +80,7 @@ export function FaqView() {
         </p>
       ) : null}
 
-      {/* ————— الأقسام ————— */}
+      {/* ————— Sections ————— */}
       {hits === 0 ? (
         <div className="mt-8 max-w-measure rounded-xl bg-tint-amber p-5">
           <p className="font-semibold text-ink">{t("emptyTitle")}</p>

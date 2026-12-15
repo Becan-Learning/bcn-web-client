@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { getPathname } from "@/i18n/navigation";
 
-/* «شارك بيكان مع زملائك» — الخيار الثانوي في شاشة التأكيد.
-   محدّد الإطار لا كهرماني: الكهرماني محجوز للزر الأساسي الواحد.
+/* «شارك بيكان مع زملائك» ("Share Becan with your classmates") — the secondary option on the confirmation screen.
+   Outlined, not amber: amber is reserved for the single primary button.
 
-   يستخدم مشاركة النظام حيث تتوفّر (الجوال غالبًا)، وينسخ الرابط
-   حيث لا تتوفّر. لا يترك المستخدم بلا استجابة في الحالتين. */
+   It uses the system share sheet where available (mostly on mobile), and
+   copies the link where it is not. It never leaves the user without a
+   response in either case. */
 
 export function ShareButton({ text }: { text: string }) {
   const t = useTranslations("Request.Share");
@@ -22,7 +23,7 @@ export function ShareButton({ text }: { text: string }) {
         await navigator.share({ title: t("title"), text, url });
         return;
       } catch {
-        /* أغلق المستخدم لوحة المشاركة — ننتقل للنسخ */
+        /* The user closed the share sheet — we fall back to copying */
       }
     }
     try {
@@ -30,7 +31,7 @@ export function ShareButton({ text }: { text: string }) {
       setState("copied");
       window.setTimeout(() => setState("idle"), 2500);
     } catch {
-      /* المتصفّح منع الحافظة — نعرض سببًا يمكن تجاوزه. */
+      /* The browser blocked the clipboard — we show a reason that can be worked around. */
       setState("failed");
     }
   };

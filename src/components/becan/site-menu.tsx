@@ -4,23 +4,24 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Dialog } from "radix-ui";
 import { Link } from "@/i18n/navigation";
+import { directionOf } from "@/i18n/direction";
 import { CloseIcon, MenuIcon } from "./icons";
 import { LanguageSwitcher } from "./language-switcher";
 
-/* قائمة الهيدر على الجوال (أقلّ من `md`).
+/* The header menu on mobile (below `md`).
 
-   الهيدر يتّسع عند 320–390px لثلاثة أشياء لا لخمسة: الشعار، ورابط
-   الحساب (دخول / مقرراتك — وهو الفعل الذي يحتاجه الزائر دائمًا)،
-   وزرّ القائمة. فروابط الأقسام ومبدّل اللغة يسكنان هنا بدل أن
-   يتزاحم الخمسة في سطر واحد فيتراكبوا أو ينكسروا سطرًا ثانيًا.
+   At 320–390px the header has room for three things, not five: the logo, the
+   account link (Sign in / Your courses — the action a visitor always needs),
+   and the menu button. So the section links and the language switcher live here instead of
+   five items crowding one line, overlapping or breaking onto a second line.
 
-   Radix Dialog للآلية وحدها: حبس التركيز · Escape · البوابة · إعادة
-   التركيز إلى الزرّ عند الإغلاق. والمظهر بالتوكنات. اللوحة تنزلق من
-   حافة النهاية (يمين في LTR، يسار في RTL — منطقيًا لا بالاتجاه
-   الفيزيائي)، وحركتها CSS يُصفّرها `prefers-reduced-motion` عامًّا.
+   Radix Dialog is used for the mechanism alone: focus trap · Escape · portal · returning
+   focus to the button on close. The look comes from tokens. The panel slides in from the
+   end edge (right in LTR, left in RTL — logical, not the
+   physical direction), and its motion is CSS that `prefers-reduced-motion` zeroes globally.
 
-   النقر على رابط يُغلقها: `Dialog.Close asChild` حول الرابط، وإلا
-   بقيت اللوحة مفتوحة فوق الصفحة الجديدة أو فوق المقطع المقصود. */
+   Clicking a link closes it: `Dialog.Close asChild` wraps the link, otherwise
+   the panel would stay open over the new page or over the intended section. */
 export function SiteMenu({
   nav,
 }: {
@@ -45,7 +46,7 @@ export function SiteMenu({
       <Dialog.Portal>
         <Dialog.Overlay className="bcn-menu-overlay fixed inset-0 z-40 bg-ground/80" />
         <Dialog.Content
-          dir={locale === "ar" ? "rtl" : "ltr"}
+          dir={directionOf(locale)}
           data-theme="light"
           aria-describedby={undefined}
           className="bcn-menu-panel fixed inset-y-0 end-0 z-50 flex w-[min(20rem,calc(100%_-_3rem))] flex-col gap-2 overflow-y-auto border-s border-line bg-ground p-4 shadow-lift"

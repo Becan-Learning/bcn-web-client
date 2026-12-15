@@ -3,7 +3,7 @@ import { oauthErrorKey, type AuthErrorKey } from "./errors";
 import { safeNext } from "./next-path";
 import { toE164Saudi } from "./phone";
 
-/* ما يُسلَّم لـBetter Auth يعيد التوجيه خارج next-intl، فبادئة اللغة هنا يدوية. */
+/* What is handed to Better Auth redirects outside next-intl, so the locale prefix is added by hand here. */
 const prefixed = (locale: Locale, path: string) =>
   locale === "en" ? `/en${path}` : path;
 
@@ -18,7 +18,7 @@ function joinErrorURL(locale: Locale, destination: string) {
   );
 }
 
-/* الدخول: بلا `requestSignUp`، فبريد Google بلا حساب يعود بـ`signup_disabled`. */
+/* Sign-in: without `requestSignUp`, so a Google email with no account returns with `signup_disabled`. */
 export function googleSignInRequest(locale: Locale, next: string) {
   const destination = safeNext(next);
   return {
@@ -34,7 +34,7 @@ export type GoogleSignUpFields = {
   majorId: string;
 };
 
-/* التسجيل: الخادم يتحقّق من الحقول الثلاثة بقواعد التسجيل بالبريد نفسها. */
+/* Sign-up: the server validates the three fields with the same rules as email sign-up. */
 export function googleSignUpRequest(
   locale: Locale,
   next: string,
@@ -58,7 +58,7 @@ export function googleSignUpRequest(
   };
 }
 
-/* إعادة المصادقة قبل حذف الحساب: يعود الطالب إلى صفحة الحذف نجح أم فشل. */
+/* Re-authentication before deleting the account: the student returns to the deletion page whether it succeeded or failed. */
 export function googleReauthRequest(locale: Locale) {
   const deletePage = prefixed(locale, "/settings/delete");
   return {
@@ -73,8 +73,8 @@ export type SignInErrorRoute =
   | { kind: "join"; query: { method: "google"; notice: "no-account"; next: string } }
   | { kind: "message"; key: AuthErrorKey };
 
-/* `?error=` على صفحة الدخول بعد Google: بريد بلا حساب يُحوَّل إلى التسجيل
-   بوضع Google، وغيره رسالة في النموذج. */
+/* `?error=` on the sign-in page after Google: an email with no account is redirected to sign-up
+   in Google mode, and anything else becomes a message in the form. */
 export function signInErrorRoute(
   code: string | null | undefined,
   next: string,
@@ -90,14 +90,14 @@ export function signInErrorRoute(
   return { kind: "message", key };
 }
 
-/* الحساب بكلمة مرور له سجلّ مزوّد `credential`؛ حساب Google وحده لا. */
+/* An account with a password has a `credential` provider record; a Google-only account does not. */
 export function hasPasswordAccount(accounts: readonly { providerId: string }[]) {
   return accounts.some((account) => account.providerId === "credential");
 }
 
-/* مسودة خطوة الجامعة تنجو من رحلة Google كي لا يعيد الطالب اختيارها بعد خطأ.
-   النجاح لا يعود إلى صفحة الانضمام (حساب جديد أو قائم يُربط، كلاهما يهبط على الوجهة)،
-   فتُمسح المسودة حين يظهر حساب مسجَّل في أي شاشة (`useAccount`)، ولها عمر قصير احتياطًا. */
+/* The university step's draft survives the Google journey so the student does not pick again after an error.
+   Success does not return to the join page (a new or existing account is linked, and both land on the destination),
+   so the draft is cleared when a signed-in account appears on any screen (`useAccount`), and it has a short lifetime as a safeguard. */
 const DRAFT_KEY = "becan:join-google";
 const DRAFT_TTL_MS = 10 * 60 * 1000;
 
@@ -105,7 +105,7 @@ export function saveGoogleJoinDraft(fields: GoogleSignUpFields, now = Date.now()
   try {
     sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...fields, savedAt: now }));
   } catch {
-    /* منع التخزين لا يمنع التسجيل. */
+    /* Blocked storage does not block sign-up. */
   }
 }
 
@@ -113,7 +113,7 @@ export function clearGoogleJoinDraft() {
   try {
     sessionStorage.removeItem(DRAFT_KEY);
   } catch {
-    /* منع التخزين لا يمنع الدخول. */
+    /* Blocked storage does not block sign-in. */
   }
 }
 

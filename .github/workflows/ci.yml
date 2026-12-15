@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, stage, main]
+
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the run in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # Reads the pnpm version from `packageManager` in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Fails the build on a high or critical advisory in production dependencies.
+      - run: pnpm audit --prod --audit-level=high
+
+      - run: pnpm lint
+
+      # A fresh checkout has no `.next/types`: `type-check` fails until they are generated (docs/STATE.md, pitfall 3).
+      # `next.config.ts` throws without `BACKEND_URL` and `CONTENT_CDN_URL` in production commands, and `next typegen` is one of them
+      # (it exits with 0 when it throws, so the failure shows up in `type-check`).
+      - run: pnpm exec next typegen
+        env:
+          BACKEND_URL: http://localhost:3000
+          CONTENT_CDN_URL: https://bcn-test.b-cdn.net
+
+      - run: pnpm type-check
+
+      - run: pnpm test
+
+      # Placeholder values: the build does not need a running server, and `check:static` does not depend on their state.
+      - run: pnpm build
+        env:
+          BACKEND_URL: http://localhost:3000
+          CONTENT_CDN_URL: https://bcn-test.b-cdn.net
+
+      - run: pnpm check:static
+
+      # No explicit colours and no physical-direction utilities in components (CLAUDE.md, "Identity" and "Direction").
+      - run: pnpm check:identity

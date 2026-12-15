@@ -13,8 +13,11 @@ Arabic is primary, English secondary. The student chooses it; it also sets the p
 _Avoid_: locale (in conversation), site language, app language
 
 **Explanation language** (لغة الشرح):
-The language the tutor speaks and writes on the board during a session. Chosen by the student
-before the session starts; it defaults to the interface language but is chosen separately.
+The language the tutor speaks and writes on the board during a session. A Chapter offers one or
+both (its Availability, decided by the backend). With two, the student chooses before the session
+starts and it defaults to the interface language but is chosen separately; with one, the session
+uses it and nothing is asked. A choice the student made earlier is kept, and ignored for a Chapter
+that does not offer it.
 _Avoid_: session language, tutor language, agent language
 
 **Content language**:
@@ -49,8 +52,14 @@ _Avoid_: subject, material (مادة), class
 
 **Chapter** (الفصل):
 One numbered part of a Course, and the unit a session teaches. A Chapter is either published, so
-an enrolled student can open it, or announced as coming soon.
+a student whose Plan opens it can start it, or announced as coming soon.
 _Avoid_: unit, module, section
+
+**Free chapter** (الفصل المجاني):
+The one Chapter of a Course that every signed-in student can start on any Plan: the Course's
+lowest-numbered published Chapter. The backend marks it (`free`), and the course page shows it with
+a «مجاني» mark. Every other published Chapter is locked until the student's Plan opens it.
+_Avoid_: trial, demo chapter, sample, first chapter (it is the first published one)
 
 **Lesson** (الدرس):
 One of the ordered parts a Chapter is taught in; a session moves through a Chapter's Lessons in
@@ -58,10 +67,11 @@ order. It is the smallest unit the student sees outside a session.
 _Avoid_: topic (outside a session), part
 
 **Enrollment** (التسجيل في المقرر):
-A student's hold on one Course that lets them open its Chapters. It is active from the moment
-they enroll until it ends; it ends when the student un-enrolls. An ended Enrollment is kept, never
-erased, and a student holds at most one active Enrollment per Course.
-_Avoid_: subscription, registration (that is creating an Account), membership
+A Course being in the student's courses (the home page lists them). It limits nothing: access comes
+from the Plan, and the backend adds the Enrollment when a Session opens in the Course. The student
+can remove a Course from their courses, which does not lock anything the Plan opens. An ended
+Enrollment is kept, never erased, and a student holds at most one active Enrollment per Course.
+_Avoid_: subscription, registration (that is creating an Account), membership, access
 
 ## Session
 
@@ -76,10 +86,11 @@ session; nothing outside a session counts or shows Topics.
 _Avoid_: lesson, section, step
 
 **Checkpoint** (سؤال الفهم):
-A question the tutor puts to the student during a session to confirm they understood a topic.
-It is open from the moment the tutor has finished asking it until the tutor judges an answer or
-moves on. After a wrong answer the tutor explains again and asks again; each ask is opened and
-closed on its own. Topics without one end on a readiness question, which is not a checkpoint.
+A question put to the student after a topic to confirm they understood it, asked and judged on the
+device (the answer is a tap on a choice or a number typed in the field under the board). It is open
+from the moment its ask has finished until the student answers or skips. After a wrong answer a
+recorded explanation plays and it is asked again, once; each ask is opened and closed on its own.
+Nothing about an answer is stored.
 _Avoid_: question (alone), quiz, assessment, open question
 
 **Student question** (سؤال الطالب):
@@ -87,39 +98,52 @@ A spoken question the student deliberately starts by pressing Ask, cutting the t
 mid-explanation. Outside a student question the tutor does not hear the student's voice.
 _Avoid_: question (alone), interruption, voice message
 
-**Rating** (تقييم الحصة):
-What the student says about a Session once it has ended: one to five stars and an optional note. It is asked once, in a
-small card on the Course page the student lands on after the Session, and is stored against the Session's room so it is read
-beside what the tutor recorded about it. An unrated Session is not asked again.
-_Avoid_: feedback, review, survey, summary (the removed page)
-
 ## Plans
 
 **Plan** (الباقة):
-A named set of limits on what a student may use. Every student is on exactly one Plan at a time;
-at launch every student is on the Free Plan.
+What a student may open and how many Live answers they get. Every student is on exactly one Plan at a
+time: Free (the Free chapter of every Course, and 10 Live answers every Period), Single course (every
+Chapter of one Course) or All courses (every Chapter of every Course, including Courses added later), the
+paid two until the Term end ("until the end of finals"). Each Plan carries its **scope** (`free-chapter`,
+`one-course`, `all-courses`), its Price, an optional struck-through price and its Term end. No Plan limits
+Session time (ADR 0007). A paid Plan's Live answer cap is never shown on the pricing pages; only the
+Terms' fair-use section states it.
 _Avoid_: tier, subscription, package, خطة
 
 **Price** (السعر):
-What one Period of a Plan costs, VAT included; the Free Plan's is 0. No payment is taken yet: checkout is a mock and
-charges nothing, so a Price is shown, never collected.
-_Avoid_: fee, subscription cost, monthly price (a Period is 30 days, not a month)
+What a Plan costs for the whole term, VAT included, with the struck-through price beside it on the cards;
+the Free Plan's is 0. The site collects no payment: the student pays once by bank transfer, arranged with
+customer service on WhatsApp, and staff activate the Plan. So a Price is shown, never collected, and no
+page promises a card, a gateway or a renewal.
+_Avoid_: fee, subscription cost, monthly price, per Period (a Period is the Free cap's 30 days)
 
 **Listed** (معروضة):
 A Plan shown on the pricing pages (the landing Pricing section, `/plans` and `/checkout`). The backend decides which Plans are
-Listed; an unlisted Plan has no card and no checkout.
+Listed; an unlisted Plan has no card and no checkout, and a paid Plan past its Term end is not Listed. When no paid Plan is
+Listed the pages show the Free card and a line that the next term's offer opens soon.
 _Avoid_: public, visible, active
 
-**Allowance** (حدود الاستخدام):
-What a Plan lets a student use in one Period: how many Sessions they may start, how many minutes
-of Session time, and how many Courses they may hold an Enrollment in at once.
+**Allowance** (ما تفتحه باقتك):
+What the student's Plan opens: its scope (the Free chapter only, one Course, all Courses), the Course
+a Single course Plan names, the Term end, and the Live answer cap. It carries no Sessions, minutes or
+Course slots. The web reads it as `GET /me/allowance`.
 _Avoid_: quota, credits, balance, الحصة (that is a Session)
 
-**Usage** (الاستخدام):
-How much of the Allowance the student has used in the current Period.
+**Live answer** (الأسئلة):
+The tutor's reply to a Student question, drawn and spoken on the Stage. It is the one thing a Plan counts:
+Free gets 10 per Period, a paid Plan has a fair-use cap that no pricing page shows. Arabic copy names the
+count «الأسئلة» (singular «سؤال»; 3 to 10 take the feminine form: «ثلاثة أسئلة», «10 أسئلة»), by the owner's
+decision of 2026-12-15. English copy keeps "Live answers".
+_Avoid_: in Arabic «إجابات حيّة», «الإجابات الحيّة», «إجابات مباشرة»; in English, answer (alone)
+
+**Usage**:
+Retired as a web term: no Plan counts minutes, Sessions or Courses, so the web shows no usage. The
+Live answer count is the only number a Plan limits, and its screen belongs to its own ticket.
 _Avoid_: consumption, spend
 
-**Period** (دورة الاستخدام):
-The 30-day window an Allowance applies to. When one Period ends the next begins and Usage starts
-again from zero.
-_Avoid_: month, billing cycle, cycle (alone)
+**Period** (الاستخدام الشهري):
+The 30-day window the Free Plan's Live answer cap applies to; a paid Plan runs until its Term end
+instead. When one Period ends the next begins. Arabic copy says «الاستخدام الشهري» (or «شهريًا» where an
+adverb reads better, "10 أسئلة شهريًا"), by the owner's decision of 2026-12-15, which replaced the
+earlier rule never to say month in Arabic. English copy still says "Period" or "every 30 days".
+_Avoid_: month (in English copy), billing cycle, cycle (alone); in Arabic «الدورة», «دورة الاستخدام», «الفترة»

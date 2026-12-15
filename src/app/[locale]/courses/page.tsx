@@ -3,9 +3,10 @@ import { hasLocale } from "next-intl";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import type { Metadata } from "next";
-import { getInstitutions } from "@/lib/auth/catalog";
-import { getCourses } from "@/lib/auth/courses";
+import { getInstitutions } from "@/lib/courses/catalog";
+import { getCourses } from "@/lib/courses/server";
 import { getAccount } from "@/lib/auth/session";
+import { ignoreOutage, readOrThrow } from "@/lib/backend/backend-outage";
 import { Finder } from "./finder";
 import { PageShell, SiteHeader } from "@/components/becan/kit";
 
@@ -21,12 +22,14 @@ export default async function CoursesPage(props: PageProps<"/[locale]/courses">)
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
 
-  const [institutions, courses, account] = await Promise.all([getInstitutions(), getCourses(), getAccount()]);
+  /* The three reads together. The account only helps here to precede choosing its university: its failure means "no choice", not an error screen,
+     whereas the course list is the core of the page: its failure is an error, not an empty list. */
+  const [institutions, courses, account] = await Promise.all([getInstitutions(), getCourses(), getAccount().catch(ignoreOutage)]);
 
   return (
     <PageShell withFooter>
       <SiteHeader />
-      <Finder institutions={institutions} courses={courses.ok ? courses.data : []} institutionId={account?.user.institutionId} />
+      <Finder institutions={institutions} courses={readOrThrow(courses)} institutionId={account?.user.institutionId} />
     </PageShell>
   );
 }

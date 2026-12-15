@@ -57,7 +57,6 @@
     "login": "دخول",
     "terms": "الشروط والأحكام",
     "privacy": "سياسة الخصوصية",
-    "refunds": "الاسترجاع والإلغاء",
     "cookies": "ملفات تعريف الارتباط",
     "contactInfo": "معلومات التواصل",
     "emailLabel": "البريد الإلكتروني: ",
@@ -131,39 +130,13 @@
     "sections": "أقسام الإعدادات",
     "account": "الحساب",
     "accountHint": "اسمك وبريدك وجامعتك",
-    "study": "تفضيلات المذاكرة",
-    "studyHint": "سرعة الشرح وشكل الاختبار",
     "subscription": "الباقة",
     "subscriptionHint": "حدودك واستخدامك",
-    "invoices": "الفواتير",
-    "invoicesHint": "سجل مدفوعاتك بالضريبة مفصولة",
     "data": "بياناتك",
     "dataHint": "تنزيل بياناتك أو حذف حسابك",
     "saved": "انحفظ",
     "signOut": "اخرج من حسابك",
     "signingOut": "تخرج من حسابك…",
-    "Study": {
-      "metadataTitle": "تفضيلات المذاكرة — بيكان",
-      "title": "تفضيلات المذاكرة",
-      "lede": "قيم البداية لكل حصة جديدة — وكلها تتغيّر أثناء الشرح نفسه.",
-      "slow": "بطيء",
-      "normal": "طبيعي",
-      "fast": "سريع",
-      "mcq": "اختيار من متعدد",
-      "essay": "مقالي",
-      "problems": "مسائل",
-      "time": "وقتك للمذاكرة",
-      "timeEffect": "«مستعجل» يعطيك المختصر ويركّز على الأهم. «عندي وقت» يشرح بهدوء بأمثلة ويتأكد إنك فهمت. يسري من الحصة الجاية.",
-      "speed": "سرعة الشرح الافتراضية — قريبًا",
-      "speedEffect": "الشرح اليوم بسرعة واحدة. هذا الخيار يُفعَّل مع دعم السرعة في الحصة.",
-      "format": "شكل الاختبار الافتراضي",
-      "formatEffect": "يحدّد شكل الأسئلة اللي تجاوب عليها بعد كل موضوع — وتقدر تحدّد شكلًا مختلفًا لكل مقرر من صفحته.",
-      "recordings": "تسجيلاتك الصوتية",
-      "keepAudio": "احتفظ بتسجيلات أسئلتي",
-      "recordingsEffect": "مطفأ افتراضيًا: صوتك يُحذف خلال 24 ساعة من نهاية الحصة. بتشغيله يبقى 30 يومًا تقدر تسمعه فيها من صفحة الحصة.",
-      "quick": "مستعجل",
-      "relaxed": "عندي وقت"
-    },
     "Data": {
       "metadataTitle": "بياناتك — بيكان",
       "title": "بياناتك",
@@ -183,7 +156,6 @@
       "deletedAccount": "حسابك واسمك وبريدك وجوالك.",
       "deletedSessions": "حصصك كلها: وش شرحه لك بيكان، وأسئلتك وإجاباتك، ووين تعثّرت.",
       "deletedEnrollments": "تسجيلك في مقرراتك.",
-      "deletedPreferences": "تفضيلاتك في المذاكرة.",
       "deletedAudio": "أي تسجيل صوتي باقٍ لك عندنا.",
       "keptInvoices": "فواتيرك ومبالغ مدفوعاتك — تلزمنا الأنظمة الضريبية بحفظها، وما فيها محتوى مذاكرتك.",
       "keptStats": "بيانات إحصائية مجمَّعة ما ترجع لك ولا تدلّ عليك، مثل عدد الطلاب اللي درسوا فصلًا معيّنًا.",
@@ -205,65 +177,20 @@
       "cancel": "تراجع",
       "phraseInvalid": "اكتب «{phrase}» بالضبط لتأكيد قرارك",
       "phraseHint": "اكتبها بالضبط: {phrase}",
-      "activeSubscription": "عندك اشتراك مدفوع شغّال حتى <strong>{date}</strong>. الحذف يوقفه من الحين، وما نرجّع قيمة المدة المتبقية — <cancel>الإلغاء بدون حذف</cancel> يخلّيك تستفيد منها لآخرها."
-    },
-    "Invoices": {
-      "metadataTitle": "الفواتير — بيكان",
-      "title": "الفواتير",
-      "lede": "فواتير مدفوعاتك، والضريبة مفصولة عن الصافي.",
-      "emptyTitle": "ما فيه فواتير بعد",
-      "emptyBody": "أول فاتورة تظهر هنا بعد أول اشتراك مدفوع."
+      "activeSubscription": "عندك باقة مدفوعة شغّالة حتى <strong>{date}</strong>. الحذف يوقفها من الحين، وما نرجّع قيمة المدة المتبقية."
     },
     "Subscription": {
       "metadataTitle": "الباقة — بيكان",
       "title": "الباقة",
-      "minutesLeft": "دقائقك الباقية حتى التجديد",
-      "unlimited": "بلا حد",
-      "sessions": "الحصص",
-      "minutesUsed": "الدقائق المستخدمة",
-      "courses": "المقررات",
-      "usage": "{used} من {limit}",
-      "renewal": "تتجدد حدود استخدامك في {date}",
       "errorTitle": "ما قدرنا نعرض باقتك",
-      "errorBody": "ما قدرنا نجيب حدودك واستخدامك الحين. حاول مرة ثانية.",
-      "lede": "حدود استخدامك في دورة الاستخدام هذي وما استخدمته منها",
-      "usedUp": "وصلت لحدود استخدامك في دورة الاستخدام هذي؛ ما تقدر تبدأ حصة جديدة قبل {date}",
+      "errorBody": "ما قدرنا نجيب باقتك الحين. حاول مرة ثانية.",
+      "lede": "اللي تفتحه باقتك من الفصول",
       "retry": "حاول مرة ثانية",
-      "upgrade": "ترقية الباقة",
-      "compare": "قارن الباقات",
-      "paidTitle": "اشتراكك المدفوع",
-      "paidPrice": "{price} ريال كل 30 يومًا",
-      "vatNote": "السعر شامل ضريبة القيمة المضافة.",
-      "renewsOn": "التجديد القادم",
-      "endsOn": "تنتهي في",
-      "method": "وسيلة الدفع",
-      "canceledTitle": "التجديد ملغى",
-      "canceledBody": "{plan} تبقى مفعّلة لك حتى <strong>{date}</strong>، وبعدها ترجع للباقة المجانية. ما راح ينخصم منك شيء.",
-      "resume": "استأنف الاشتراك",
-      "cancelTitle": "إلغاء الاشتراك",
-      "cancelBody": "تقدر تلغي التجديد في أي وقت، وتبقى باقتك شغّالة حتى نهاية المدة المدفوعة.",
-      "cancel": "ألغِ التجديد",
-      "confirmTitle": "بالإلغاء ترجع للباقة المجانية",
-      "activeUntil": "{plan} تبقى شغّالة حتى {date}.",
-      "confirm": "أكّد الإلغاء",
-      "keep": "خلّني على باقتي"
-    }
-  },
-  "Quota": {
-    "usedUp": {
-      "progress": "ذاكرت {minutes, plural, zero {{minutesLabel} دقيقة} one {دقيقة واحدة} two {دقيقتين} few {{minutesLabel} دقائق} many {{minutesLabel} دقيقةً} other {{minutesLabel} دقيقة}} في {sessions, plural, zero {{sessionsLabel} حصة} one {حصة واحدة} two {حصتين} few {{sessionsLabel} حصص} many {{sessionsLabel} حصةً} other {{sessionsLabel} حصة}}",
-      "renewal": "تتجدد حدود استخدامك في {date}",
-      "limit": "وصلت لحدود استخدامك في دورة الاستخدام هذي",
-      "nextSession": "تقدر تبدأ حصتك الجاية في {date}",
-      "upgrade": "تبي تكمّل مذاكرتك من الحين؟ باقة أكبر تعطيك دقائق وحصص أكثر.",
-      "compare": "قارن الباقات",
-      "whatsapp": "كلّمنا على واتساب",
-      "whatsappMessage": "السلام عليكم، استهلكت حدود باقتي وأبي أنتقل لباقة أكبر"
-    },
-    "slotsFull": {
-      "enrolled": "مسجّل في <courses></courses>",
-      "release": "{count, plural, one {ألغِ تسجيلك فيه لتسجّل هنا} two {ألغِ تسجيلك في أحد المقررَين لتسجّل هنا} other {ألغِ تسجيلك في أحد هذه المقررات لتسجّل هنا}}",
-      "rule": "حدود استخدامك تسمح {count, plural, zero {بـ{countLabel} مقرر} one {بمقرر واحد} two {بمقررَين} few {بـ{countLabel} مقررات} many {بـ{countLabel} مقررًا} other {بـ{countLabel} مقرر}} في وقت واحد"
+      "plans": "شوف الباقات",
+      "liveLeft": "{cap, plural, zero {ما باقي لك أسئلة} one {باقي لك {leftLabel} من سؤال واحد} two {باقي لك {leftLabel} من سؤالين} few {باقي لك {leftLabel} من {capLabel} أسئلة} many {باقي لك {leftLabel} من {capLabel} سؤالًا} other {باقي لك {leftLabel} من {capLabel} سؤال}}",
+      "resetsOn": "ترجع لك أسئلتك في {date}",
+      "course": "المقرر",
+      "validUntil": "صالحة حتى نهاية الفاينل"
     }
   },
   "Error": {
@@ -273,6 +200,9 @@
     "courses": "ارجع لمقرراتك",
     "help": "تكرّر معك؟ <contact>راسلنا</contact> وشوف <status>حالة النظام</status>.",
     "digest": "لو راسلتنا، أرفق هذا الرمز ويوصلنا سجل العطل مباشرة: <code>{digest}</code>"
+  },
+  "Loading": {
+    "status": "نجهّز لك الصفحة…"
   },
   "NotFound": {
     "metadataTitle": "الصفحة مو موجودة — بيكان",
@@ -319,7 +249,7 @@
     },
     "parts": {
       "voice": "الشرح الصوتي",
-      "board": "السبورة والشرائح",
+      "board": "السبورة والسلايدات",
       "auth": "الدخول والتسجيل",
       "billing": "الدفع والاشتراك"
     },
@@ -331,7 +261,7 @@
       },
       "slides": {
         "date": "2 أغسطس 2026",
-        "title": "بطء في فتح الشرائح",
+        "title": "بطء في فتح السلايدات",
         "what": "ضغط على خادم الملفات وقت الاختبارات النهائية. زدنا السعة ووضعنا حدًّا يمنع تكراره."
       },
       "maintenance": {
@@ -478,7 +408,7 @@
     "contact": "ما لقيت جوابك؟ راسلنا",
     "Search": {
       "label": "ابحث في الأسئلة",
-      "placeholder": "ابحث — مثلًا: ميكروفون، إلغاء، مدى",
+      "placeholder": "ابحث — مثلًا: ميكروفون، دفع، واتساب",
       "emptyTitle": "سؤالك مو هنا؟",
       "hits": "{count, plural, zero {ما فيه سؤال يطابق بحثك.} one {سؤال واحد يطابق بحثك.} two {سؤالان يطابقان بحثك.} few {{countLabel} أسئلة تطابق بحثك.} many {{countLabel} سؤالًا يطابق بحثك.} other {{countLabel} سؤال يطابق بحثك.}}",
       "emptyBody": "اسألنا مباشرة على واتساب من <contact>صفحة التواصل</contact>، ونضيف الجواب هنا لو تكرّر."
@@ -486,47 +416,45 @@
   },
   "Plans": {
     "metadataTitle": "الباقات — بيكان",
-    "metadataDescription": "الأسعار لكل 30 يومًا وشاملة ضريبة القيمة المضافة.",
-    "minutes": "الدقائق",
-    "hours": "بالساعات",
-    "courses": "المقررات",
+    "metadataDescription": "عرض الفاينل: مادة واحدة أو كل المواد، والأسعار شاملة ضريبة القيمة المضافة.",
     "title": "الباقات",
-    "comparisonCaption": "مقارنة حجم الباقات",
-    "comparison": "المقارنة",
-    "sharedFeatures": "الشرح والسبورة والأسئلة والملخّص",
-    "included": "كامل",
+    "intro": "في كل الباقات تحصل على نفس الشرح ونفس السبورة ونفس الأسئلة. الفرق فيما <strong>تفتحه</strong> لك: الفصل الأول من كل مقرر، أو مادة كاملة، أو كل المواد.",
     "beforePaying": "قبل ما تدفع",
-    "tryFree": "الباقة المجانية بلا بطاقة — جرّب أولًا.",
-    "cancel": "تلغي التجديد بضغطة، وباقتك تكمل إلى نهاية المدة المدفوعة.",
-    "refunds": "الاسترجاع والإلغاء",
+    "tryFree": "ابدأ بالباقة المجانية: الفصل الأول من كل مقرر بلا دفع.",
+    "howToPay": "تدفع مرة وحدة بتحويل بنكي، وتتفق عليه مع خدمة العملاء على واتساب.",
+    "validUntil": "باقتك المدفوعة صالحة حتى نهاية الفاينل.",
     "pricingFaq": "أسئلة عن الأسعار",
-    "intro": "بيكان نفسه في كل الباقات — نفس الشرح، ونفس السبورة، ونفس الأسئلة، ونفس الملخّص. الفرق في <strong>الوقت</strong> و<strong>عدد الحصص</strong> و<strong>عدد المقررات</strong> فقط.",
-    "paymentMethods": "مدى و <latin>Apple Pay</latin> والبطاقات الائتمانية.",
-    "sessions": "الحصص",
+    "noPaidPlans": "عرض الفاينل انتهى. عرض الفصل الدراسي القادم يفتح قريبًا.",
     "errorTitle": "ما قدرنا نعرض الباقات",
     "errorBody": "ما قدرنا نجيب الباقات وأسعارها الحين. حاول مرة ثانية.",
     "retry": "حاول مرة ثانية"
   },
   "PlanCard": {
     "current": "باقتك الحالية",
-    "freeNote": "بلا بطاقة ولا اشتراك",
     "vatIncluded": "شامل ضريبة القيمة المضافة",
+    "untilFinals": "حتى نهاية الفاينل",
     "startFree": "ابدأ مجانًا",
+    "goHome": "افتح مقرراتك",
     "choose": "اختر {plan}",
-    "price": "<price>{priceLabel}</price> <unit>ريال كل 30 يومًا</unit>",
-    "minutes": "{count, plural, zero {<amount>{countLabel}</amount> <unit>دقيقة كل 30 يومًا</unit>} one {<unit>دقيقة واحدة كل 30 يومًا</unit>} two {<unit>دقيقتان كل 30 يومًا</unit>} few {<amount>{countLabel}</amount> <unit>دقائق كل 30 يومًا</unit>} many {<amount>{countLabel}</amount> <unit>دقيقة كل 30 يومًا</unit>} other {<amount>{countLabel}</amount> <unit>دقيقة كل 30 يومًا</unit>}}",
-    "minutesUnlimited": "<amount>دقائق بلا حد</amount> <unit>كل 30 يومًا</unit>",
-    "sessionsPerPeriod": "{sessions} كل 30 يومًا",
-    "goHome": "افتح مقرراتك"
-  },
-  "PlanFacts": {
-    "minutes": "{count, plural, zero {{countLabel} دقيقة} one {دقيقة واحدة} two {دقيقتان} few {{countLabel} دقائق} many {{countLabel} دقيقة} other {{countLabel} دقيقة}}",
-    "minutesUnlimited": "دقائق بلا حد",
-    "hours": "{count, plural, zero {≈ {countLabel} ساعة مذاكرة موجّهة} one {≈ ساعة مذاكرة موجّهة} two {≈ ساعتان مذاكرة موجّهة} few {≈ {countLabel} ساعات مذاكرة موجّهة} many {≈ {countLabel} ساعة مذاكرة موجّهة} other {≈ {countLabel} ساعة مذاكرة موجّهة}}",
-    "courses": "{count, plural, zero {{countLabel} مقرر} one {مقرر واحد} two {مقرران} few {{countLabel} مقررات} many {{countLabel} مقررًا} other {{countLabel} مقرر}}",
-    "coursesAll": "كل مقرراتك",
-    "sessions": "{count, plural, zero {بلا حصص} one {حتى حصة واحدة} two {حتى حصتين} few {حتى {countLabel} حصص} many {حتى {countLabel} حصة} other {حتى {countLabel} حصة}}",
-    "sessionsUnlimited": "حصص بلا حد"
+    "price": "<price>{priceLabel}</price> <unit>ريال</unit>",
+    "comparePrice": "{priceLabel} ريال",
+    "comparePriceLabel": "السعر الأصلي",
+    "liveAnswersPerPeriod": "{count, plural, zero {بلا أسئلة} one {سؤال واحد شهريًا} two {سؤالان شهريًا} few {{countLabel} أسئلة شهريًا} many {{countLabel} سؤالًا شهريًا} other {{countLabel} سؤال شهريًا}}",
+    "scope": {
+      "free-chapter": {
+        "main": "الفصل الأول من كل مقرر",
+        "detail": "جرّب بيكان على أي مقرر قبل ما تدفع."
+      },
+      "one-course": {
+        "main": "مادة واحدة كاملة",
+        "detail": "كل فصولها، وتختارها وقت الدفع."
+      },
+      "all-courses": {
+        "title": "كل المواد المتاحة + أي مادة نضيفها",
+        "main": "كل فصول كل المواد",
+        "detail": "وتشمل المواد اللي نضيفها لاحقًا."
+      }
+    }
   },
   "Landing": {
     "metadataTitle": "بيكان — مدرّسك الخصوصي لمقررك",
@@ -550,7 +478,7 @@
       "groundedWhy": "لأنه مدرَّب على مقررك",
       "easyClaim": "سهل جدًا",
       "easyWhy": "بضغطة زر تبدأ مذاكرة",
-      "freeNote": "بلا بطاقة ولا اشتراك",
+      "freeNote": "ابدأ بلا دفع",
       "chooseCourse": "اختر مقررك",
       "chooseCourseDetail": "برمزه أو باسمه — تلقاه جاهزًا بفصوله",
       "chooseChapter": "اختر الفصل",
@@ -569,23 +497,24 @@
       "sessionAverage": "{count, plural, zero {دقيقة للحصة في المتوسط} one {دقيقة واحدة للحصة في المتوسط} two {دقيقتان للحصة في المتوسط} few {دقائق للحصة في المتوسط} many {دقيقة للحصة في المتوسط} other {دقيقة للحصة في المتوسط}}",
       "proofTitle": "من الطلاب قالوا إن بيكان صار مصدرهم الأساسي للمذاكرة",
       "proofNote": "الأرقام من الاختبار الميداني — حصص فعلية لا تسجيلات اهتمام.",
-      "pricingTitle": "اشترك الآن",
+      "pricingTitle": "اختر باقتك للفاينل",
       "faqTitle": "أسئلة قبل ما تبدأ",
       "faqLink": "شوف كل الأسئلة",
       "stepNumber": "الخطوة {step}",
       "ratingLabel": "{rating} من 5",
       "rating": "<strong>{rating}</strong> من 5 · تقييم الحصص",
-      "pricingBody": "تاخذ فايدة المدرّس الخصوصي — <strong>بسعر حصة واحدة منه</strong>.",
-      "pricingNote": "الأسعار لكل 30 يومًا وشاملة ضريبة القيمة المضافة · <refunds>تلغي في أي وقت</refunds>",
+      "pricingBody": "تدفع مرة وحدة، وتذاكر <strong>حتى نهاية الفاينل</strong>.",
+      "pricingNote": "الأسعار شاملة ضريبة القيمة المضافة · الدفع بتحويل بنكي، وتتفق عليه مع خدمة العملاء على واتساب.",
       "comparePlans": "قارن الباقات",
-      "voice": "<hears>يسمع منك</hears> <speaks>ويتكلم معك</speaks>"
+      "voice": "<hears>يسمع منك</hears> <speaks>ويتكلم معك</speaks>",
+      "pricingNoPaid": "عرض الفاينل انتهى. عرض الفصل الدراسي القادم يفتح قريبًا."
     },
     "Demo": {
-      "caption": "لمحة من حصة شرح في بيكان — مسار المواضيع والسبورة والشرائح.",
+      "caption": "لمحة من حصة شرح في بيكان — مسار المواضيع والسبورة والسلايدات.",
       "explaining": "يشرح الآن",
       "course": "مبادئ المحاسبة 1 · الفصل 3",
       "penalty": "ما يفقد الدرجة:",
-      "slideTitle": "شريحة من المقرر"
+      "slideTitle": "سلايد من المقرر"
     }
   },
   "Courses": {
@@ -620,20 +549,17 @@
     "metadataDescription": "{university} · {count, plural, zero {لا فصول جاهزة} one {فصل واحد جاهز} two {فصلان جاهزان} few {{countLabel} فصول جاهزة} many {{countLabel} فصلًا جاهزًا} other {{countLabel} فصل جاهز}}.",
     "courseSummary": "{university} · {count, plural, zero {{countLabel} فصل} one {فصل واحد} two {فصلان} few {{countLabel} فصول} many {{countLabel} فصلًا} other {{countLabel} فصل}}",
     "minutes": "{count, plural, zero {{countLabel} دقيقة} one {دقيقة واحدة} two {دقيقتان} few {{countLabel} دقائق} many {{countLabel} دقيقة} other {{countLabel} دقيقة}}",
-    "slotsFullHint": "حدّ التسجيل مكتمل",
-    "enroll": "سجّل في المقرر",
-    "unenroll": "ألغِ التسجيل في المقرر",
-    "unenrollTitle": "تلغي تسجيلك في المقرر؟",
-    "unenrollBody": "إذا ألغيت تسجيلك في «{course}»، لن تتمكّن من فتح حصصه. تقدر تسجّل فيه مرة ثانية.",
-    "unenrollConfirm": "ألغِ التسجيل",
-    "unenrollCancel": "احتفظ بتسجيلي",
-    "enrolling": "جارٍ التسجيل…",
-    "unenrolling": "جارٍ إلغاء التسجيل…",
-    "enrollError": "ما قدرنا نسجّلك في المقرر. حاول مرة ثانية.",
-    "unenrollError": "ما قدرنا نلغي تسجيلك. حاول مرة ثانية.",
-    "enrollmentLoadError": "ما قدرنا نتحقّق من تسجيلك في المقرر. أعد تحميل الصفحة للمحاولة.",
+    "unenroll": "أزل من مقرراتي",
+    "unenrollTitle": "تزيل المقرر من مقرراتك؟",
+    "unenrollBody": "«{course}» يختفي من صفحة مقرراتك. ما تتغيّر باقتك، وتقدر تفتح فصوله متى ما حبيت.",
+    "unenrollConfirm": "أزل المقرر",
+    "unenrollCancel": "خلّه في مقرراتي",
+    "unenrolling": "جارٍ الإزالة…",
+    "unenrollError": "ما قدرنا نزيل المقرر. حاول مرة ثانية.",
     "lessons": "{count, plural, zero {{countLabel} دروس} one {{countLabel} درس} two {{countLabel} درسان} few {{countLabel} دروس} many {{countLabel} درسًا} other {{countLabel} درس}}",
-    "sessionLimit": "خلص الوقت المسموح للحصة، وتقدر تبدأ حصة جديدة."
+    "free": "مجاني",
+    "unlock": "افتح الفصل",
+    "joinToStart": "سجّل لتبدأ"
   },
   "Home": {
     "metadataTitle": "مقرراتك — بيكان",
@@ -642,187 +568,292 @@
     "title": "مقرراتك",
     "add": "أضف مقررًا",
     "soon": "قريبًا",
-    "empty": "ما سجّلت في أي مقرر بعد.",
+    "empty": "ما فتحت أي مقرر بعد.",
     "browseCourses": "تصفّح المقررات",
     "loadError": "ما قدرنا نحمّل مقرراتك. أعد تحميل الصفحة للمحاولة."
   },
   "Checkout": {
-    "metadataTitle": "الدفع — بيكان",
-    "title": "الدفع",
-    "numberInvalid": "رقم البطاقة 16 رقمًا",
-    "expiryInvalid": "اكتب الشهر والسنة — مثل 09/28",
-    "monthInvalid": "الشهر بين 01 و 12",
-    "cvcInvalid": "رمز التحقق 3 أرقام خلف البطاقة",
-    "nameRequired": "اكتب الاسم كما هو على البطاقة",
-    "method": "وسيلة الدفع",
-    "number": "رقم البطاقة",
-    "expiry": "الانتهاء",
-    "cvc": "رمز التحقق",
-    "name": "الاسم على البطاقة",
-    "phonePayment": "تكمل الدفع من جوالك بلا كتابة أي رقم.",
-    "summary": "ملخص الطلب",
-    "net": "الصافي",
-    "total": "الإجمالي",
-    "security": "الدفع يمرّ عبر بوابة دفع معتمدة، وبيكان لا يحفظ رقم بطاقتك. يتجدّد الاشتراك كل 30 يومًا وتقدر تلغيه في أي وقت.",
-    "Result": {
-      "metadataTitle": "نتيجة الدفع — بيكان",
-      "declinedWhy": "بنكك رفض العملية.",
-      "declinedFix": "تواصل مع بنكك أو جرّب بطاقة ثانية — الرفض من عندهم لا من بيكان.",
-      "fundsWhy": "الرصيد لا يكفي المبلغ.",
-      "fundsFix": "اشحن الحساب أو جرّب وسيلة ثانية، والباقة تبقى محجوزة لك.",
-      "expiredWhy": "البطاقة منتهية الصلاحية.",
-      "expiredFix": "استخدم بطاقة سارية، أو ادفع من جوالك بلا كتابة أرقام.",
-      "onlineWhy": "الشراء عبر الإنترنت غير مفعّل على بطاقتك.",
-      "onlineFix": "فعّله من تطبيق بنكك — عادةً تحت «إعدادات البطاقة» — ثم أعد المحاولة.",
-      "successTitle": "شكرًا لاهتمامك",
-      "home": "ارجع لمقرراتك",
-      "failedTitle": "ما تمّ الدفع",
-      "unchanged": "ما انخصم منك شيء، وباقتك ما تغيّرت.",
-      "retry": "حاول مرة ثانية",
-      "anotherMethod": "جرّب وسيلة ثانية",
-      "pendingTitle": "الدفع قيد المعالجة",
-      "pendingBody": "بنكك يراجع العملية، وهذا يستغرق دقائق. نبلّغك على واتساب وعلى بريدك أول ما تكتمل، وما تحتاج تعيد المحاولة.",
-      "continueTitle": "تقدر تكمّل الحين",
-      "pendingDefault": "دقائق باقتك الحالية باقية، وتقدر تذاكر بها إلى أن يكتمل الدفع.",
-      "status": "تابع حالة الاشتراك",
-      "help": "تكرّر معك؟ <contact>راسلنا على واتساب</contact> ونتابعها معك.",
-      "successDirect": "الدفع المباشر على المنصة غير متاح حاليًا.",
-      "successContact": "للاشتراك، تواصل مع خدمة العملاء على واتساب ونكمّل لك الاشتراك.",
-      "successContactPlan": "للاشتراك في {plan}، تواصل مع خدمة العملاء على واتساب ونكمّل لك الاشتراك.",
-      "whatsapp": "تواصل مع خدمة العملاء على واتساب",
-      "whatsappMessage": "السلام عليكم، أبي أشترك في إحدى الباقات",
-      "whatsappMessagePlan": "السلام عليكم، أبي أشترك في {plan}",
-      "successNothing": "ما انخصم منك أي مبلغ، وباقتك الحالية ما تغيّرت.",
-      "browse": "تصفّح المقررات",
-      "backToPlans": "ارجع للباقات"
-    },
-    "planSummary": "{plan} — {minutes} كل 30 يومًا، {courses}.",
-    "vatRate": "ضريبة القيمة المضافة {rate}٪",
+    "metadataTitle": "الدفع بالتحويل البنكي — بيكان",
+    "title": "الدفع بالتحويل البنكي",
+    "planLabel": "باقتك",
     "amount": "{amount} ريال",
-    "pay": "ادفع {amount} ريال",
-    "numberPlaceholder": "0000 0000 0000 0000",
-    "expiryPlaceholder": "MM/YY",
-    "cvcPlaceholder": "123",
-    "planPeriod": "{plan} — 30 يومًا",
+    "courseLabel": "المادة",
+    "courseHint": "اختر المادة اللي تبي تفتحها بالكامل.",
+    "coursePlaceholder": "اختر المادة",
+    "noCourses": "ما في مواد منشورة الحين. حاول مرة ثانية بعد قليل.",
+    "stepsTitle": "كيف تكمّل",
+    "step1": "حوّل {amount} إلى الحساب البنكي أدناه.",
+    "step2": "أرسل إيصال التحويل لخدمة العملاء على واتساب.",
+    "step3": "نفعّل لك الباقة.",
+    "bankTitle": "بيانات الحساب",
+    "bankName": "اسم البنك",
+    "accountHolder": "اسم صاحب الحساب",
+    "iban": "رقم الآيبان",
+    "accountNumber": "رقم الحساب",
+    "copy": "نسخ",
+    "copyValue": "نسخ {label}",
+    "copied": "تم النسخ",
+    "copyFailed": "ما قدرنا ننسخه، انسخه يدويًا",
+    "chooseCourseFirst": "اختر المادة لتظهر بيانات الحساب وزر واتساب.",
+    "whatsapp": "أرسل الإيصال على واتساب",
+    "whatsappHint": "تفتح المحادثة برسالة جاهزة فيها باقتك{withCourse, select, yes { والمادة} other {}} وبريد حسابك <email>{address}</email>.",
+    "whatsappMessageSingle": "السلام عليكم، حوّلت مبلغ باقة {plan} وأبي أفعّلها.\nالمادة: {course}\nبريد حسابي: {email}\nوأرسل لكم إيصال التحويل هنا.",
+    "whatsappMessageAll": "السلام عليكم، حوّلت مبلغ باقة {plan} وأبي أفعّلها.\nبريد حسابي: {email}\nوأرسل لكم إيصال التحويل هنا.",
     "errorTitle": "ما قدرنا نعرض الباقة",
     "errorBody": "ما قدرنا نجيب الباقات وأسعارها الحين. حاول مرة ثانية.",
     "retry": "حاول مرة ثانية"
   },
   "Session": {
-    "loadingSlides": "تجهيز الشرائح…",
     "supportLabel": "تواصل مع الدعم على واتساب",
     "supportContext": "السلام عليكم، عندي سؤال أثناء حصة {course} — الفصل {number}",
-    "supportCard": "عندك مشكلة؟ كلّمنا على واتساب",
-    "supportShort": "الدعم",
     "supportHint": "لو صار أي خلل، كلّمنا من هنا",
     "exit": "خروج من الحصة",
-    "lessons": "الدروس",
-    "lessonsShort": "دروس",
-    "noLessons": "ما وصلت قائمة الدروس. تقدر تبدأ الشرح من الدرس الأول مباشرة.",
-    "closeLessonsList": "أغلق قائمة الدروس",
-    "openLessonsList": "افتح قائمة الدروس",
-    "closeLessons": "أغلق الدروس",
-    "close": "إغلاق",
-    "rotate": "اقلب الشاشة",
-    "rotateHint": "عشان تاخذ أفضل تجربة",
-    "okay": "تمام",
     "explanationLanguage": "لغة الشرح",
     "languageOptions": {
       "ar": "عربي",
       "en": "English"
     },
-    "chatQuestion": "اكتب سؤالك",
-    "chatPlaceholder": "وش اللي ما وضح؟",
-    "send": "أرسل",
-    "closeChat": "أغلق الشات",
-    "comingSoon": "قريبًا",
-    "startHint": "اضغط هنا لتبدأ الشرح",
-    "start": "ابدأ الشرح",
-    "minutesRemaining": "باقي لك {count, plural, zero {{countLabel} دقيقة} one {دقيقة واحدة} two {دقيقتين} few {{countLabel} دقائق} many {{countLabel} دقيقةً} other {{countLabel} دقيقة}} في دورة الاستخدام هذي",
-    "chat": "الشات",
-    "chatShort": "شات",
-    "slides": "الشرائح",
-    "end": "إنهاء الحصة",
-    "questionTitle": "سؤال الفهم",
-    "answerVoice": "أجب بصوتك",
-    "question": "سؤال",
-    "answerHint": "اضغط «أجب بصوتك»، أو اكتب جوابك في الشات.",
-    "endTitle": "تنهي الحصة؟",
-    "endHint": "تقدر ترجع لنفس الفصل بعدين.",
-    "continue": "كمّل",
-    "confirmEnd": "أنهِ الحصة",
-    "connectionCut": "انقطع الاتصال",
-    "connectionFailed": "ما قدرنا نوصل للشرح. تأكّد من اتصالك وجرّب مرة ثانية.",
     "retry": "جرّب مرة ثانية",
     "backCourse": "ارجع للمقرر",
-    "chooseLesson": "أو اختر درسًا من المسار لتبدأ منه.",
     "preparingExplanation": "يجهّز الشرح…",
-    "boardHint": "السبورة تُكتب مع الشرح.",
     "chapter": "الفصل {number}",
     "courseChapter": "{course} · الفصل {number}",
-    "courseChapterDetail": "{course} · الفصل {number} · {detail}",
-    "lessonAccessible": "{number}. {lesson} — {state}",
-    "lessonTitle": "{number}. {lesson}",
-    "lessonProgress": "{done}/{total}",
-    "topicOf": "الموضوع {number} من {total}",
-    "topic": "الموضوع {number}",
-    "lastPosition": "كنت في: <lesson>{lessonName}</lesson>",
-    "lastPositionDetail": "كنت في: <lesson>{lessonName}</lesson> · {detail}",
     "metadataFallback": "الحصة — بيكان",
     "metadata": "{chapter} — {course} — بيكان",
+    "duration": "{count, plural, zero {<estimate>~{countLabel}</estimate> دقيقة} one {دقيقة واحدة تقريبًا} two {دقيقتان تقريبًا} few {<estimate>~{countLabel}</estimate> دقائق} many {<estimate>~{countLabel}</estimate> دقيقة} other {<estimate>~{countLabel}</estimate> دقيقة}}",
+    "connectionFailed": "ما قدرنا نوصل للشرح. تأكّد من اتصالك وجرّب مرة ثانية.",
+    "continue": "كمّل",
+    "open": "افتح الحصة",
+    "begin": "ابدأ الشرح",
+    "continueFrom": "كمّل من حيث وقفت",
+    "startLessonOver": "ابدأ الدرس من أوله",
+    "nextLesson": "الدرس التالي: {lesson}",
+    "play": "شغّل",
+    "pause": "وقّف",
+    "skip": "تخطَّ السؤال",
+    "answer": "أجب",
+    "numberInvalid": "اكتب رقمًا.",
+    "tapAnswer": "اضغط على إجابتك في السبورة.",
+    "outline": "الفهرس",
+    "outlineTitle": "فهرس الفصل",
+    "outlineList": "الدروس والمواضيع",
+    "jumpFailed": "ما قدرنا ننتقل هناك. اختر مكانًا ثانيًا أو جرّب مرة ثانية.",
+    "closeOutline": "أغلق الفهرس",
+    "jumpLesson": "ابدأ الدرس: {lesson}",
+    "topicsLoading": "يجهّز المواضيع…",
+    "topicsFailed": "ما قدرنا نحمّل مواضيع هذا الدرس.",
+    "backToPlace": "ارجع لمكانك",
+    "chooseLesson": "اختر درسًا",
+    "pace": "وتيرة الشرح",
+    "paceHint": "الوتيرة الجديدة تسري من الموضوع التالي.",
+    "restartTopic": "أعد هذا الموضوع بالوتيرة الجديدة",
+    "paceOptions": {
+      "detailed": "مفصّل",
+      "standard": "عادي",
+      "revision": "مراجعة"
+    },
+    "comingSoonTitle": "شرح هذا الفصل لم يجهز بعد",
+    "comingSoonHint": "ما فتحنا لك حصة، فما انخصم من وقتك شيء. ارجع للمقرر وجرّب فصلًا ثانيًا.",
+    "ended": {
+      "idle": {
+        "title": "أوقفنا الحصة لأنك ما تفاعلت",
+        "hint": "مرّت ساعة بلا نشاط فأنهينا الحصة وحفظنا مكانك. افتحها من المقرر وكمّل."
+      },
+      "superseded": {
+        "title": "الحصة مفتوحة على جهاز ثاني",
+        "hint": "فتحت حصة من جهاز آخر فتوقفت هذي. ارجع للمقرر إن حبيت تكمّل من هنا."
+      },
+      "closed": {
+        "title": "انتهت هذي الحصة",
+        "hint": "أُغلقت الحصة. ارجع للمقرر وافتحها من جديد."
+      }
+    },
+    "tour": {
+      "close": "أغلق الجولة",
+      "progress": "الخطوة {number} من {total}",
+      "next": "التالي",
+      "done": "تمام",
+      "ask": {
+        "title": "اسأل متى ما تحب",
+        "body": "اضغط «اسأل» ثم اكتب سؤالك أو قله بصوتك. يتوقف الشرح ويجاوبك المدرّس، وبعدها اضغط «كمّل» ونرجع للشرح."
+      },
+      "stage": {
+        "title": "اضغط على السبورة",
+        "body": "اضغط على أي جزء فيها، يتوقف الشرح عنده وتقدر تسأل عنه مباشرة."
+      },
+      "pause": {
+        "title": "وقّف متى ما احتجت",
+        "body": "زر الإيقاف هنا يوقف الشرح لحظة، وتشغّله ويكمّل من نفس المكان."
+      }
+    },
+    "ask": {
+      "open": "اسأل",
+      "form": "اسأل المدرّس",
+      "label": "اكتب سؤالك",
+      "placeholder": "اسأل عن أي شيء في الشرح",
+      "placeholderChip": "اكتب سؤالك عن هذا الجزء، أو أرسله كما هو",
+      "placeholderBlocked": "الأسئلة مقفلة",
+      "blocked": {
+        "session_closed": "انتهت هذي الحصة، فالأسئلة مقفلة."
+      },
+      "send": "أرسل",
+      "chipAbout": "عن الجزء المحدّد",
+      "chipFallback": "جزء من السبورة",
+      "removeChip": "أزل الجزء المحدّد: {text}",
+      "explainThis": {
+        "ar": "اشرح لي هذا الجزء.",
+        "en": "Explain this part to me."
+      },
+      "transcript": "محادثة السؤال",
+      "you": "سؤالك",
+      "tutor": "ردّ بيكان",
+      "waiting": "يفكّر في سؤالك…",
+      "answering": "يشرح لك الآن…",
+      "interrupted": "توقف الشرح قبل أن يكتمل.",
+      "gettingReady": "نجهّز المدرّس…",
+      "retry": "أعد الإرسال",
+      "failed": {
+        "closed": "هذي الحصة ما عادت مفتوحة، فما نقدر نوصل للمدرّس.",
+        "unavailable": "ما قدرنا نوصل للمدرّس. جرّب مرة ثانية.",
+        "timeout": "تأخّر المدرّس في الوصول. جرّب مرة ثانية.",
+        "signed-out": "انتهت جلسة دخولك. سجّل دخولك من جديد.",
+        "no-reply": "المدرّس ما ردّ. جرّب مرة ثانية."
+      },
+      "refused": {
+        "live_answers_used_up": "ما بقي لك أسئلة.",
+        "session_closed": "انتهت هذي الحصة، فما نقدر نسأل فيها.",
+        "unavailable": "ما قدر المدرّس يجاوب هالمرة. جرّب مرة ثانية."
+      },
+      "hearAnswer": "اضغط لتسمع الإجابة",
+      "control": {
+        "jump": "ننتقل إلى <tag>{place}</tag>.",
+        "jumpSomewhere": "ننتقل إلى المكان الذي طلبته.",
+        "repeat_topic": "نعيد هذا الموضوع من أوله.",
+        "resume": "نكمّل الشرح.",
+        "pause": "الشرح موقوف.",
+        "set_pace": {
+          "detailed": "صارت وتيرة الشرح: مفصّل.",
+          "standard": "صارت وتيرة الشرح: عادي.",
+          "revision": "صارت وتيرة الشرح: مراجعة."
+        },
+        "pace_same": {
+          "detailed": "الشرح أصلًا بوتيرة «مفصّل».",
+          "standard": "الشرح أصلًا بوتيرة «عادي».",
+          "revision": "الشرح أصلًا بوتيرة «مراجعة»."
+        },
+        "end_session": "تبي تنهي الحصة؟ أكّد من النافذة.",
+        "unsupported": {
+          "speed": "ما نقدر نغيّر سرعة الصوت.",
+          "language": "ما نقدر نغيّر لغة الشرح داخل الحصة.",
+          "other": "ما نقدر ننفّذ هذا الطلب."
+        }
+      },
+      "voice": {
+        "ask": "اسأل بالصوت",
+        "send": "أرسل سؤالك",
+        "cancel": "ألغِ",
+        "gettingReady": "نجهّز المدرّس والمايك… اسمح بالمايك إذا طلب المتصفح.",
+        "listening": "أسمعك الآن. قُل سؤالك ثم اضغط «أرسل سؤالك».",
+        "transcribing": "نكتب ما قلته…",
+        "noTranscript": "سؤال بصوتك",
+        "refusedUnheard": "ما سمعنا سؤالك. اضغط على المايك وجرّب مرة ثانية.",
+        "failed": {
+          "denied": "المتصفح منع المايك. اسمح به من إعدادات الموقع، أو اكتب سؤالك.",
+          "no-device": "ما لقينا مايك على جهازك (أو المتصفح لا يسمح به هنا). اكتب سؤالك.",
+          "busy": "ما قدرنا نفتح المايك، ممكن تطبيق ثاني يستخدمه. اكتب سؤالك أو جرّب مرة ثانية.",
+          "not-ready": "الأسئلة ما تفتح الآن. جرّب بعد لحظة."
+        },
+        "heard": "سمعنا:",
+        "refusedHeard": "سمعنا سؤالك لكن المدرّس ما قدر يجاوب. اضغط على المايك وجرّب مرة ثانية."
+      },
+      "notice": {
+        "count": "{count, plural, zero {ما باقي لك أسئلة من الاستخدام الشهري} one {باقي لك سؤال واحد من الاستخدام الشهري} two {باقي لك سؤالان من الاستخدام الشهري} few {باقي لك {countLabel} أسئلة من الاستخدام الشهري} many {باقي لك {countLabel} سؤالًا من الاستخدام الشهري} other {باقي لك {countLabel} سؤال من الاستخدام الشهري}}",
+        "warning": "للعلم، اقتربت من حد الاستخدام العادل في باقتك.",
+        "dismiss": "أخفِ التنبيه",
+        "capFree": "خلصت أسئلتك المجانية من الاستخدام الشهري. الدرس يكمل كالعادة.",
+        "capFreeUntil": "خلصت أسئلتك المجانية من الاستخدام الشهري، وترجع لك في {date}. الدرس يكمل كالعادة.",
+        "capPaid": "وصلت إلى حد الاستخدام العادل في باقتك. يمكنك متابعة الدرس.",
+        "plans": "شوف الباقات",
+        "support": "كلّم خدمة العملاء على واتساب",
+        "supportContext": "السلام عليكم، وصلت إلى حد الاستخدام العادل في باقتي وأبغى أستفسر عن أسئلتي."
+      }
+    },
     "phase": {
       "idle": "",
       "connecting": "يجهّز الحصة",
       "live": "يشرح الآن",
-      "thinking": "يفكّر",
-      "listening": "يسمعك",
+      "paused": "متوقّف",
       "question": "سؤال",
-      "ending": "انتهت الحصة",
       "cut": "انقطع الاتصال"
     },
-    "lessonState": {
-      "none": "لم يبدأ",
-      "now": "يُشرح الآن",
-      "done": "تم"
+    "endSession": {
+      "title": "تنهي الحصة؟",
+      "hint": "تنتهي الحصة وتعود إلى صفحة المقرر. تقدر تبدأ من جديد وقت ما تبي، ونكمّل من حيث وقفت.",
+      "confirm": "أنهِ الحصة",
+      "cancel": "كمّل الحصة"
     },
-    "duration": "{count, plural, zero {<estimate>~{countLabel}</estimate> دقيقة} one {دقيقة واحدة تقريبًا} two {دقيقتان تقريبًا} few {<estimate>~{countLabel}</estimate> دقائق} many {<estimate>~{countLabel}</estimate> دقيقة} other {<estimate>~{countLabel}</estimate> دقيقة}}",
-    "introStats": "{lessons, plural, zero {لا دروس} one {درس واحد} two {درسان} few {{lessonsLabel} دروس} many {{lessonsLabel} درسًا} other {{lessonsLabel} درس}} · {count, plural, zero {<estimate>~{countLabel}</estimate> دقيقة} one {دقيقة واحدة تقريبًا} two {دقيقتان تقريبًا} few {<estimate>~{countLabel}</estimate> دقائق} many {<estimate>~{countLabel}</estimate> دقيقة} other {<estimate>~{countLabel}</estimate> دقيقة}}",
+    "controls": "أدوات الحصة",
+    "chat": "المحادثة",
+    "closeChat": "أغلق المحادثة",
+    "slides": "السلايدات",
+    "loadingSlides": "تجهيز السلايدات…",
+    "end": "إنهاء الحصة",
+    "lessonPosition": "{number}/{total}",
     "Slides": {
-      "loadError": "ما قدرنا نفتح الشرائح. جرّب تحدّث الصفحة.",
-      "slide": "الشريحة {number}",
-      "enlargeSlide": "كبّر الشريحة {number}",
+      "none": "ما فيه سلايدات لهذا الجزء من الشرح.",
+      "loadError": "ما قدرنا نفتح السلايدات. جرّب تحدّث الصفحة.",
+      "slide": "السلايد {number}",
+      "enlargeSlide": "كبّر السلايد {number}",
       "now": "الآن",
       "enlarge": "تكبير",
-      "startHereSoon": "ابدأ الشرح من هنا — قريبًا",
-      "slideOf": "الشريحة {number} من {total}",
+      "explain": "اشرح السلايد",
+      "explainFrom": "اشرح السلايد — يبدأ من: {topic}",
+      "slideOf": "السلايد {number} من {total}",
       "closeZoom": "أغلق التكبير",
-      "previous": "الشريحة السابقة",
-      "next": "الشريحة التالية",
-      "pageOf": "{number} من {total}"
+      "previous": "السلايد السابق",
+      "next": "السلايد التالي",
+      "pageOf": "{number} من {total}",
+      "hide": "أخفِ السلايدات",
+      "forTopic": "{count, plural, zero {{countLabel} سلايد} one {سلايد واحد} two {سلايدان} few {{countLabel} سلايدات} many {{countLabel} سلايدًا} other {{countLabel} سلايد}} لهذا الموضوع · من سلايدات الفصل",
+      "fromChapter": "من سلايدات الفصل",
+      "inTopic": "المزيد في هذا الموضوع",
+      "upNext": "السلايدات التالية",
+      "showAll": "كل السلايدات",
+      "compactHint": "ترجع السلايدات لما تغلق المحادثة.",
+      "ofTopic": "{number} من {total} في هذا الموضوع"
     },
-    "studentQuestionAsk": "اسأل",
-    "studentQuestionCancel": "إلغاء",
-    "studentQuestionNoSpeech": "ما وصلنا صوتك",
-    "studentQuestionMicUnavailable": "المايك غير متاح أو إذنه مرفوض — تقدر تكتب في الشات.",
-    "studentQuestionShortcut": "اسأل: Space · أرسل: Space مرة ثانية · إلغاء: Escape"
-  },
-  "SessionRating": {
-    "sent": "وصل تقييمك. نقرأ كل ملاحظة.",
-    "title": "كيف كانت الحصة؟",
-    "ratingLabel": "تقييم الحصة",
-    "close": "إغلاق",
-    "cancel": "إلغاء",
-    "notes": "وش نحسّن؟",
-    "error": "ما وصل التقييم. تأكّد من اتصالك وجرّب مرة ثانية.",
-    "sending": "يُرسل…",
-    "submit": "أرسل التقييم",
-    "rating": {
-      "bad": "سيئة",
-      "poor": "ضعيفة",
-      "acceptable": "مقبولة",
-      "good": "جيدة",
-      "excellent": "ممتازة"
-    }
+    "short": {
+      "begin": "ابدأ",
+      "continueFrom": "كمّل",
+      "startLessonOver": "من الأول",
+      "chooseLesson": "اختر درسًا",
+      "nextLesson": "الدرس التالي",
+      "backCourse": "المقرر",
+      "skip": "تخطَّ",
+      "restartTopic": "أعده بالوتيرة الجديدة",
+      "backToPlace": "ارجع لمكانك"
+    },
+    "help": "مساعدة",
+    "explainedIn": {
+      "ar": "الشرح بالعربي",
+      "en": "الشرح بالإنجليزي"
+    },
+    "lessonN": "الدرس {number}",
+    "lessonTopicOf": "الدرس {lesson} · الموضوع {number} من {total}",
+    "stageHint": "اضغط على أي جزء في السبورة لتسأل عنه",
+    "paceNow": "وتيرة الشرح: {pace}",
+    "topicsShort": "مواضيع",
+    "chapterTopicOf": "الموضوع {number} من {total} في هذا الفصل",
+    "chapterTopics": "{count, plural, zero {{countLabel} موضوع} one {موضوع واحد} two {موضوعان} few {{countLabel} مواضيع} many {{countLabel} موضوعًا} other {{countLabel} موضوع}} في هذا الفصل",
+    "outlineSummary": "الفصل {number} · {lessons, plural, zero {{lessonsLabel} درس} one {درس واحد} two {درسان} few {{lessonsLabel} دروس} many {{lessonsLabel} درسًا} other {{lessonsLabel} درس}} · {topics, plural, zero {{topicsLabel} موضوع} one {موضوع واحد} two {موضوعان} few {{topicsLabel} مواضيع} many {{topicsLabel} موضوعًا} other {{topicsLabel} موضوع}}",
+    "goHere": "انتقل هنا",
+    "showChat": "اعرض المحادثة",
+    "stageHintShort": "اضغط على السبورة لتسأل عنها",
+    "fullBoard": "اعرض السبورة بملء الشاشة",
+    "exitFullBoard": "اخرج من ملء الشاشة",
+    "chooseAnswer": "اختر إجابتك",
+    "orTapBoard": "أو اضغطها على السبورة",
+    "yourAnswer": "إجابتك"
   },
   "Legal": {
     "Privacy": {
@@ -847,15 +878,14 @@
             "item3": "يُحذف التسجيل الصوتي نفسه تلقائيًا خلال 24 ساعة من انتهاء الحصة.",
             "item4": "يبقى النص المستخرج منه مرتبطًا بحسابك ليعرف بيكان أين تعثّرت. ويمكنك حذفه بحذف حسابك.",
             "item5": "لا نستخدم صوتك في تدريب النماذج، ولا نشاركه مع أحد سوى مزوّد المعالجة الصوتية الذي نستخدمه."
-          },
-          "paragraph2": "إذا أردت أن يحتفظ بيكان بتسجيلاتك مدة أطول لتراجعها بنفسك، فهذا خيار تفعّله أنت من <study>تفضيلات المذاكرة</study>. وهو معطّل افتراضيًا."
+          }
         },
         "what": {
           "title": "بقية البيانات التي نجمعها",
           "points1": {
             "item1": "بيانات الحساب: اسمك وبريدك الإلكتروني أو رقم جوالك وجامعتك وتخصصك.",
             "item2": "بيانات المذاكرة: المقررات التي اخترتها، والفصول التي أنجزتها، وأسئلتك وإجاباتك، وأين تعثّرت، وعدد الدقائق التي استهلكتها.",
-            "item3": "بيانات الدفع: باقتك وتاريخ التجديد وآخر أربعة أرقام من بطاقتك. أما رقم البطاقة الكامل فلا يمرّ بنا أصلًا، بل يذهب مباشرة إلى بوابة الدفع.",
+            "item3": "بيانات الدفع: باقتك وتاريخ انتهائها. وإيصال التحويل البنكي ترسله أنت لخدمة العملاء على واتساب، ولا نحفظ أي مبلغ في حسابك.",
             "item4": "بيانات تقنية: نوع جهازك ومتصفحك وسجلات الأعطال، لنعرف سبب توقف الحصة لديك."
           }
         },
@@ -872,7 +902,7 @@
           "paragraph1": "لا نبيع بياناتك. نشاركها فقط مع مزوّدي الخدمات الذين نحتاج إليهم لتشغيل بيكان، وبالقدر الذي يحتاجون إليه:",
           "points1": {
             "item1": "مزوّد المعالجة الصوتية ونماذج الشرح.",
-            "item2": "بوابة الدفع، وهي تستلم بيانات بطاقتك مباشرة منك لا عن طريقنا.",
+            "item2": "واتساب، حين ترسل لخدمة العملاء إيصال التحويل البنكي.",
             "item3": "مزوّد الاستضافة والتحليلات التشغيلية.",
             "item4": "الجهات النظامية إذا طلبتها بموجب النظام."
           },
@@ -944,19 +974,25 @@
         },
         "content": {
           "title": "المحتوى والملكية",
-          "paragraph1": "الشرح والسبورة والأسئلة والصوت ملك لبيكان. ولك حق استخدامها في مذاكرتك ما دام اشتراكك فعّالًا. أما أسماء المقررات ورموزها وأغلفة الجامعات فتعود إلى أصحابها، وذكرها هنا للتعريف فقط.",
+          "paragraph1": "الشرح والسبورة والأسئلة والصوت ملك لبيكان. ولك حق استخدامها في مذاكرتك ما دامت باقتك سارية. أما أسماء المقررات ورموزها وأغلفة الجامعات فتعود إلى أصحابها، وذكرها هنا للتعريف فقط.",
           "paragraph2": "بيكان ليس بديلًا عن محاضرات أستاذك ولا عن مرجع مقررك المعتمد. والمحتوى الذي نجهّزه مبني على مصادر مقررك ويُراجَع، لكنه يبقى مادة مساندة. والدرجة النهائية مسؤوليتك ومسؤولية أستاذك."
         },
         "money": {
-          "title": "الاشتراك والدفع",
-          "paragraph1": "الأسعار المعروضة في <plans>صفحة الباقات</plans> شاملة ضريبة القيمة المضافة. ويتجدّد الاشتراك تلقائيًا كل 30 يومًا إلى أن تلغيه.",
-          "paragraph2": "تفاصيل الإلغاء والاسترجاع كاملة في <refunds>سياسة الاسترجاع والإلغاء</refunds>.",
-          "paragraph3": "يحق لنا تغيير الأسعار. وإذا حدث ذلك فسنبلغك قبله بثلاثين يومًا على الأقل، ويسري السعر الجديد من أول تجديد بعد الإبلاغ، لا من منتصف مدتك الحالية."
+          "title": "الأسعار والدفع",
+          "paragraph1": "الأسعار المعروضة في <plans>صفحة الباقات</plans> شاملة ضريبة القيمة المضافة. والباقة المدفوعة تفتح لك ما تصفه حتى نهاية الفاينل، ولا تمتد بعده.",
+          "paragraph2": "الدفع مرة وحدة بتحويل بنكي: تحوّل المبلغ، وترسل الإيصال لخدمة العملاء على واتساب، ويفعّل فريقنا باقتك. ما فيه دفع داخل الموقع حاليًا.",
+          "paragraph3": "يحق لنا تغيير الأسعار عند فتح عرض فصل دراسي جديد، ولا يغيّر ذلك ما دفعته لباقتك الحالية."
+        },
+        "fairUse": {
+          "title": "الاستخدام العادل",
+          "paragraph1": "أسئلتك للمعلّم أثناء الحصة، وردّه عليها، هي الشيء الوحيد الذي نحدّ منه. أما شرح المقرر نفسه (المحتوى الأساسي) فلا حدّ عليه.",
+          "paragraph2": "تشمل باقة «مادة واحدة» 100 سؤال، وباقة «كل المواد» 150 سؤالًا، طوال مدة الباقة حتى نهاية الفاينل.",
+          "paragraph3": "عند الوصول إلى الحد يبقى المحتوى الأساسي متاحًا بالكامل، وتتوقف الأسئلة."
         },
         "availability": {
           "title": "توفّر الخدمة",
           "paragraph1": "نعمل على إبقاء خدمة بيكان متاحة، لكنها تحتاج إلى صيانة، وقد يحدث عطل أحيانًا. وحالة النظام والأعطال السابقة منشورة في <status>صفحة الحالة</status>.",
-          "paragraph2": "إذا حدث انقطاع طويل بسببنا، فسنعوّضك بدقائق أو باسترجاع، حسب ما توضحه سياسة الاسترجاع."
+          "paragraph2": "إذا حدث انقطاع طويل بسببنا، فتواصل معنا لننظر في حالتك."
         },
         "end": {
           "title": "إيقاف الحساب",
@@ -976,51 +1012,7 @@
         }
       },
       "metadataDescription": "كُتبت بلغة بسيطة لتقرأها فعلًا. إن وجدت بندًا غامضًا فراسلنا لنوضّحه.",
-      "updated": "2026-10-31",
-      "translationNotice": "هذه ترجمة للتيسير. النسخة العربية هي النصّ المعتمد. <arabic>اقرأ النسخة العربية</arabic>"
-    },
-    "Refunds": {
-      "metadataTitle": "الاسترجاع والإلغاء — بيكان",
-      "title": "الاسترجاع والإلغاء",
-      "lede": "تلغي اشتراكك متى شئت بضغطة واحدة، وتعرف منذ الآن متى يعود إليك مبلغك ومتى لا يعود.",
-      "sections": {
-        "cancel": {
-          "title": "الإلغاء",
-          "paragraph1": "يمكنك إلغاء اشتراكك في أي وقت من <subscription>صفحة الاشتراك</subscription>، بضغطة وخطوة تأكيد واحدة. لا نطلب منك ذكر السبب، ولا نحوّلك إلى أحد.",
-          "paragraph2": "يوقف الإلغاء التجديد القادم، ولا يوقف باقتك الحالية. تبقى فعّالة بكامل دقائقها حتى نهاية المدة التي دفعتها، ويُكتب لك التاريخ صراحةً في الصفحة نفسها. بعد ذلك ترجع تلقائيًا إلى الباقة المجانية، وتبقى بياناتك وتقدّمك كما هما."
-        },
-        "refund": {
-          "title": "متى يعود إليك مبلغك",
-          "paragraph1": "<strong>استرجاع كامل خلال 7 أيام</strong> من أول عملية دفع لك في بيكان، بشرط ألا تكون قد استهلكت أكثر من 20٪ من دقائق باقتك. جرّب الخدمة بجدّية، وإذا لم تنفعك فسنرجع لك المبلغ كاملًا.",
-          "paragraph2": "ونرجع لك المبلغ أيضًا في الحالات التالية:",
-          "points1": {
-            "item1": "خصم مكرّر أو خصم بمبلغ خاطئ: نرجعه كاملًا دون شروط.",
-            "item2": "انقطاع من جانبنا يمنعك من المذاكرة مدة طويلة: نرجع لك قيمة المدة المتأثرة أو نعوّضك بدقائق، وتختار أنت.",
-            "item3": "مقرر وعدناك بجاهزيته في تاريخ معيّن ثم تأخر، وكان اشتراكك من أجله."
-          }
-        },
-        "noRefund": {
-          "title": "متى لا يتم الاسترجاع",
-          "points1": {
-            "item1": "بعد مرور 7 أيام على الدفع، أو بعد استهلاك أكثر من 20٪ من دقائق الباقة، أيهما أسبق. ويمكنك إلغاء التجديد، وتستمر المدة المدفوعة معك.",
-            "item2": "التجديدات بعد أول 30 يومًا: يمنع الإلغاء التجديد الذي يليه، ولا يسترجع ما تم.",
-            "item3": "إيقاف الحساب بسبب مخالفة الشروط، مثل مشاركة الحساب أو إعادة نشر المحتوى."
-          }
-        },
-        "how": {
-          "title": "كيف تطلب الاسترجاع",
-          "paragraph1": "راسلنا من <contact>صفحة التواصل</contact> (والمراسلة عبر واتساب أسرع)، واكتب رقم الفاتورة، وستجده في <invoices>فواتيرك</invoices>. لا نطلب منك أي رقم بطاقة.",
-          "paragraph2": "نردّ على طلبك خلال يوم عمل واحد بالقبول أو بالرفض مع ذكر السبب. ولا نتركك بلا جواب."
-        },
-        "when": {
-          "title": "متى يصلك المبلغ",
-          "paragraph1": "يعود المبلغ إلى وسيلة الدفع نفسها التي دفعت بها. ولا نرجعه إلى وسيلة أخرى، ولا كرصيد داخل بيكان، إلا إذا طلبت ذلك أنت.",
-          "paragraph2": "نصدر الاسترجاع من جانبنا خلال يوم إلى ثلاثة أيام عمل، ثم يحتاج البنك من 5 إلى 10 أيام عمل ليظهر المبلغ في حسابك. المدة الثانية تتعلق ببنكك لا بنا، ونعطيك رقم العملية لتسأل به.",
-          "paragraph3": "تُرجَع الضريبة مع المبلغ، وتصدر لك فاتورة استرجاع تجدها في <invoices>فواتيرك</invoices>."
-        }
-      },
-      "metadataDescription": "تلغي اشتراكك متى شئت بضغطة واحدة، وتعرف منذ الآن متى يعود إليك مبلغك ومتى لا يعود.",
-      "updated": "2026-08-23",
+      "updated": "2026-12-15",
       "translationNotice": "هذه ترجمة للتيسير. النسخة العربية هي النصّ المعتمد. <arabic>اقرأ النسخة العربية</arabic>"
     },
     "Cookies": {

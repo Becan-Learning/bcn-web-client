@@ -12,15 +12,16 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/maintena
   return { title: t("metadataTitle") };
 }
 
-/* E4 — الصيانة.
+/* E4 — maintenance.
 
-   **الوقت المتوقع للعودة بالساعة، لا «قريبًا»**: الطالب الذي يذاكر
-   ليلة اختبار يحتاج أن يقرّر — ينتظر أم يذاكر بطريقة ثانية. و«قريبًا»
-   لا تُتيح له القرار.
+   **The expected return time as a clock hour, not «قريبًا» ("soon")**: a
+   student studying the night before an exam needs to decide — wait, or
+   study another way. «قريبًا» does not let them decide.
 
-   الساعة ثابتة لا محسوبة من `new Date()`: الحساب وقت الرسم يختلف بين
-   الخادم والمتصفّح فينكسر الترطيب (مزلق مسجَّل في STATE). في الإنتاج
-   تأتي من لوحة الصيانة نفسها. */
+   The hour is fixed, not computed from `new Date()`: computing it at
+   render time differs between the server and the browser, which breaks
+   hydration (docs/STATE.md, pitfall 14). In production it comes from the
+   maintenance panel itself. */
 
 export default async function MaintenancePage(props: PageProps<"/[locale]/maintenance">) {
   const { locale } = await props.params;
@@ -34,24 +35,24 @@ export default async function MaintenancePage(props: PageProps<"/[locale]/mainte
 
       <Section className="pt-12 pb-16 md:pt-16">
         <div className="max-w-measure">
-          {/* ماذا حدث */}
+          {/* What happened */}
           <h1 className="font-display text-4xl leading-tight font-bold text-ink md:text-5xl">
             {t("title")}
           </h1>
 
-          {/* لماذا */}
+          {/* Why */}
           <p className="mt-4 leading-base text-ink-2">
             {t("body")}
           </p>
 
-          {/* رقم واحد بارز: متى يرجع — بالساعة لا «قريبًا» */}
+          {/* One prominent number: when it returns — as a clock hour, not «قريبًا» */}
           <p className="mt-8 text-sm font-semibold text-ink-2">{t("backLabel")}</p>
           <p className="font-display text-5xl leading-tight font-bold text-ink md:text-6xl">
             {t("backAt")}
           </p>
           <p className="mt-2 text-ink-2">{t("backIn")}</p>
 
-          {/* ماذا تفعل الآن */}
+          {/* What to do now */}
           <div className="mt-8 flex flex-col items-start">
             <QuietLink href="/status">{t("status")}</QuietLink>
             <QuietLink href="/contact">{t("contact")}</QuietLink>

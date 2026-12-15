@@ -1,17 +1,17 @@
 import type { Localized } from "@/i18n/localized";
 
-/* H1 — أسئلة الطالب الشائعة.
+/* H1: the student's frequently asked questions.
 
-   **الأول إلزامًا: «وش الفرق بينك وبين ChatGPT؟»** — أكثر سؤال سيصل،
-   وجوابه يجب أن يكون في مكان يجده. لهذا هو أول سؤال في أول قسم، لا
-   مدفونًا في قسم «عن بيكان».
+   **First, by requirement: "وش الفرق بينك وبين ChatGPT؟" (what is the difference between you and ChatGPT?)**: the question that will arrive most,
+   and its answer must be somewhere it can be found. That is why it is the first question in the first section, not
+   buried in the "About Becan" section.
 
-   الجواب يقارن بما يفعله المنتج فعلًا — مصدر المحتوى، السبورة،
-   السؤال بعد الشرح — لا بادّعاء تفوّق عام. */
+   The answer compares what the product actually does (the source of the content, the board,
+   the question after the explanation), not a claim of general superiority. */
 
 export type Question = {
   q: Localized;
-  /** أسطر الجواب — كل سطر فقرة */
+  /** The answer lines: each line is a paragraph */
   a: Localized[];
 };
 
@@ -76,7 +76,6 @@ export const FAQ: FaqGroup[] = [
         a: [
           { ar: "الميكروفون ما يشتغل إلا لما تضغط زر الكلام — ما فيه استماع مستمر.", en: "Your microphone only turns on when you press the talk button. It doesn’t listen continuously." },
           { ar: "صوتك يتحوّل إلى نصّ عشان يفهم بيكان سؤالك، والتسجيل نفسه يُحذف تلقائيًا خلال 24 ساعة. وما نستعمله في تدريب نماذج.", en: "Your voice is converted to text so Becan can understand your question. The recording is automatically deleted within 24 hours and isn’t used to train models." },
-          { ar: "إذا تبيه يبقى 30 يوم عشان تسمعه بنفسك، فيه خيار تشغّله أنت من تفضيلات المذاكرة، ومطفأ افتراضيًا.", en: "If you want to keep it for 30 days to listen back, turn on the option in your study preferences. It’s off by default." },
         ],
       },
       {
@@ -91,32 +90,37 @@ export const FAQ: FaqGroup[] = [
   },
   {
     id: "money",
-    title: { ar: "الاشتراك والدفع", en: "Subscriptions and payments" },
+    title: { ar: "الباقات والدفع", en: "Plans and payment" },
     questions: [
       {
-        q: { ar: "كيف ألغي الاشتراك؟", en: "How do I cancel my subscription?" },
+        q: { ar: "كيف أدفع؟", en: "How do I pay?" },
         a: [
-          { ar: "من الإعدادات ← الاشتراك ← «ألغِ التجديد»، بخطوة تأكيد واحدة. ما نطلب سبب ولا نحوّلك على أحد.", en: "Go to Settings → Subscription → “Cancel renewal”, then confirm once. You don’t need to give a reason or contact anyone." },
-          { ar: "الإلغاء يوقف التجديد الجاي فقط: باقتك تكمل شغّالة بدقائقها إلى نهاية المدة اللي دفعتها، والتاريخ مكتوب لك في نفس الصفحة.", en: "Cancellation stops the next renewal. You keep your plan and minutes until the end of your paid period; the date is shown on the same page." },
+          { ar: "الدفع مرة وحدة بتحويل بنكي. تختار باقتك من صفحة الباقات، وتشوف بيانات الحساب في صفحة الدفع، وتحوّل المبلغ، وترسل الإيصال لخدمة العملاء على واتساب، وفريقنا يفعّل باقتك.", en: "You pay once, by bank transfer. Choose your plan on the Plans page, find the account details on the payment page, transfer the amount, and send the receipt to customer service on WhatsApp. Our team then activates your plan." },
         ],
       },
       {
-        q: { ar: "وش يصير لو خلصت دقائقي؟", en: "What happens if I run out of minutes?" },
+        q: { ar: "إلى متى تصلح باقتي؟", en: "How long does my plan last?" },
         a: [
-          { ar: "الحصة اللي أنت فيها تكمل إلى آخرها — ما نقطعها عليك.", en: "You can finish the session you’re in without interruption." },
-          { ar: "بعدها تشوف كم ذاكرت وكم باقي عليك قبل اختبارك، وتختار: ترقّي، أو تنتظر تجديد دقائقك.", en: "Afterwards, see how much you’ve studied and what’s left before your exam. You can upgrade or wait for your minutes to renew when your 30-day period ends." },
+          { ar: "الباقة المدفوعة تصلح حتى نهاية الفاينل. ما نخصم منك شيء بعدها، وترجع لك الباقة المجانية.", en: "A paid plan lasts until the end of finals. Nothing is charged after that, and you go back to the free plan." },
         ],
       },
       {
-        q: { ar: "أقدر أدفع بمدى؟", en: "Can I pay with mada?" },
+        q: { ar: "وش الفرق بين الباقات؟", en: "What is the difference between the plans?" },
         a: [
-          { ar: "إي، ومدى هي الخيار الأول في صفحة الدفع. وفيه Apple Pay والبطاقات الائتمانية.", en: "Yes. mada is the first option at checkout. Apple Pay and credit cards are also available." },
+          { ar: "بيكان نفسه في كل الباقات. الفرق فيما تفتحه لك: المجانية تفتح الفصل الأول من كل مقرر، و«مادة واحدة» تفتح مقررًا كاملًا تختاره، و«كل المواد» تفتح كل المقررات، حتى اللي نضيفها لاحقًا.", en: "Becan is the same on every plan. The difference is what it opens: Free opens the first chapter of every course, Single course opens one whole course that you choose, and All courses opens every course, including the ones we add later." },
+        ],
+      },
+      {
+        q: { ar: "وش يصير لو خلصت أسئلتي؟", en: "What happens if I run out of live answers?" },
+        a: [
+          { ar: "الشرح الأساسي يبقى متاح لك كامل، واللي يوقف هو أسئلتك للمعلّم.", en: "The base explanation stays fully available. Only the live answers to your questions stop." },
+          { ar: "في الباقة المجانية ترجع لك أسئلتك مع بداية الاستخدام الشهري الجديد، بعد 30 يومًا من بداية الأول.", en: "On the free plan your live answers come back 30 days after your period starts." },
         ],
       },
       {
         q: { ar: "الأسعار شاملة الضريبة؟", en: "Do prices include VAT?" },
         a: [
-          { ar: "إي، السعر اللي تشوفه هو اللي ينخصم — ما فيه رسوم تنضاف عند الدفع. والفاتورة تفصل لك الصافي عن ضريبة القيمة المضافة.", en: "Yes. You pay the price shown, with no added charges at checkout. Your invoice lists the net amount and VAT separately." },
+          { ar: "إي، السعر اللي تشوفه هو اللي تحوّله، وما فيه رسوم تنضاف. والسعر المشطوب جنبه هو السعر قبل عرض الفاينل.", en: "Yes. You transfer the price shown, with no added charges. The struck-through price beside it is the price before the finals offer." },
         ],
       },
     ],

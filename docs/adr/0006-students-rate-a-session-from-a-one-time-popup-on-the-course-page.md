@@ -1,6 +1,6 @@
 # Students rate a Session from a one-time popup on the Course page
 
-Status: **implemented** (2026-10-20).
+Status: **set aside** (2026-12-02): the new Session screen (W1) has no room name to rate against and no end call yet, so the rating card, `/done` and `/api/feedback` were deleted. W3 adds the end call and may bring a rating back, with a new ADR. Implemented 2026-10-20.
 
 A Session used to end on a summary page, `/session/{code}/{n}/done`. After the removal of the
 fake progress figures (stumbles, days to the exam) it was a heading, a time-limit or usage notice, a

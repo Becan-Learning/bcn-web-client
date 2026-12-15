@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { backendErrorSchema, chapterSchema, courseSchema, coursesSchema, enrollmentsSchema, tokenSchema } from "./schema";
+import { backendErrorSchema, chapterSchema, courseSchema, coursesSchema, enrollmentsSchema } from "./schema";
 
 const summary = {
   id: "course-101", code: "COURSE 101", name: { ar: "مقرر", en: "Course" },
   institution: { id: "ksu", name: { ar: "جامعة", en: "University" } },
   icon: "atom", tone: "deep", chapterCount: 2, publishedChapterCount: 1,
 };
-const chapter = { number: 1, title: { ar: "فصل", en: "Chapter" }, minutes: 20, lessonCount: 2, published: true };
+const chapter = { number: 1, title: { ar: "فصل", en: "Chapter" }, minutes: 20, lessonCount: 2, published: true, free: true, availability: { Arabic: ["standard", "revision"] } };
 
 describe("courses backend contract", () => {
   it("parses catalog, detail and timestamped active enrollments", () => {
@@ -27,18 +27,27 @@ describe("courses backend contract", () => {
   ])("rejects malformed catalog fields %j", (fields) => {
     expect(coursesSchema.safeParse([{ ...summary, ...fields }]).success).toBe(false);
   });
-  it.each([{ number: 0 }, { minutes: 0 }, { lessonCount: -1 }, { published: "true" }])("rejects malformed chapter fields %j", (fields) => {
+  it.each([{ number: 0 }, { minutes: 0 }, { lessonCount: -1 }, { published: "true" }, { free: "yes" }, { free: undefined }])("rejects malformed chapter fields %j", (fields) => {
     expect(chapterSchema.safeParse({ ...chapter, ...fields }).success).toBe(false);
   });
+  it("reads a Chapter's availability: each language's Paces, a language that is not offered has no key", () => {
+    expect(chapterSchema.parse({ ...chapter, availability: { Arabic: ["standard", "revision"], English: ["detailed", "standard"] } }).availability)
+      .toEqual({ Arabic: ["standard", "revision"], English: ["detailed", "standard"] });
+    expect(chapterSchema.parse({ ...chapter, availability: {} }).availability).toEqual({});
+    expect(chapterSchema.parse({ ...chapter, availability: { Arabic: ["standard"], French: ["standard"] } }).availability).toEqual({ Arabic: ["standard"] });
+  });
+  it.each([{ availability: undefined }, { availability: { Arabic: ["fast"] } }, { availability: { Arabic: "standard" } }, { availability: null }])(
+    "rejects a Chapter whose availability is missing or malformed %j",
+    (fields) => {
+      expect(chapterSchema.safeParse({ ...chapter, ...fields }).success).toBe(false);
+    },
+  );
   it("rejects partial details and invalid enrollment dates", () => {
     expect(courseSchema.safeParse(summary).success).toBe(false);
     expect(enrollmentsSchema.safeParse([{ enrolledAt: "yesterday", course: summary }]).success).toBe(false);
     expect(enrollmentsSchema.safeParse([{ enrolledAt: "2026-10-12T10:00:00Z" }]).success).toBe(false);
   });
-  it("parses tokens and error envelopes without exposing malformed payloads", () => {
-    expect(tokenSchema.parse({ token: "jwt", serverUrl: "wss://session.example.com" }).token).toBe("jwt");
-    expect(tokenSchema.safeParse({ token: "", serverUrl: "not-a-url" }).success).toBe(false);
-    expect(tokenSchema.safeParse({ token: "jwt" }).success).toBe(false);
+  it("parses error envelopes without exposing malformed payloads", () => {
     expect(backendErrorSchema.parse({ error: { message: "Enrollment required", code: "NOT_ENROLLED" } }).error.code).toBe("NOT_ENROLLED");
     expect(backendErrorSchema.safeParse({ message: "Enrollment required" }).success).toBe(false);
   });

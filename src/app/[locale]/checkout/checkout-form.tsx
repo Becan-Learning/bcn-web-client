@@ -10,31 +10,32 @@ import { ErrorText, FieldLabel, PrimaryButton, TextField } from "@/components/be
 import { breakdown, formatPrice, VAT, type PlanView } from "@/lib/plans/view";
 import { METHODS, type MethodId } from "@/lib/data/billing";
 
-/* P2 — نموذج الدفع.
+/* P2 — payment form.
 
-   مدى أولًا في الترتيب، ثم Apple Pay، ثم البطاقة الائتمانية — ترتيب
-   البريف حرفيًا، ومصدره `METHODS` فلا يفترق عن بقية الشاشات.
+   Mada comes first in the order, then Apple Pay, then the credit card — the
+   brief's order verbatim, and it comes from `METHODS` so it does not diverge
+   from the other screens.
 
-   حقول البطاقة إنجليزية الأرقام بـ`dir="ltr"` و`inputmode="numeric"`
-   و`autocomplete` صحيح، كي يملأها مدير كلمات المرور بلا كتابة.
+   The card fields use Western digits with `dir="ltr"` and `inputmode="numeric"`
+   and a correct `autocomplete`, so a password manager can fill them without typing.
 
-   `noValidate` مقصود: رسائل المتصفّح بلغة النظام لا بالعربية.
+   `noValidate` is deliberate: the browser's messages are in the system language, not Arabic.
 
-   **الدفع تجريبي حتى تتوفّر بوابة**: بيانات البطاقة لا تغادر المتصفّح
-   (لا `fetch` ولا إجراء خادم)، ولا يُحصَّل شيء ولا تتغيّر باقة أحد.
-   الإرسال الصحيح ينتقل إلى صفحة النتيجة فقط. */
+   **Payment is a stand-in until a gateway is available**: card data never leaves
+   the browser (no `fetch` and no server action), nothing is charged and nobody's
+   plan changes. A valid submit only navigates to the result page. */
 
 type Errors = Partial<Record<"number" | "expiry" | "cvc" | "name", string>>;
 
 const digits = (v: string) => v.replace(/\D/g, "");
 
-/** تجميع أرقام البطاقة أرباعًا — يقرأها الطالب ويصحّحها أسرع */
+/** Group the card digits in fours — the student reads and corrects them faster */
 const groupCard = (v: string) =>
   digits(v)
     .slice(0, 16)
     .replace(/(.{4})(?=.)/g, "$1 ");
 
-/** الانتهاء بصيغة MM/YY — الفاصل يُكتب تلقائيًا */
+/** Expiry in MM/YY format — the separator is typed automatically */
 const groupExpiry = (v: string) => {
   const d = digits(v).slice(0, 4);
   return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
@@ -84,7 +85,7 @@ export function CheckoutForm({ plan }: { plan: PlanView }) {
     const found = validate();
     setErrors(found);
 
-    /* أول حقل ناقص يستقبل التركيز — فلا يبحث الطالب عن الخطأ بنفسه */
+    /* The first incomplete field receives focus — so the student does not hunt for the error */
     const first = (["number", "expiry", "cvc", "name"] as const).find(
       (k) => found[k],
     );
@@ -98,7 +99,7 @@ export function CheckoutForm({ plan }: { plan: PlanView }) {
 
   return (
     <form className="mt-9" onSubmit={submit} noValidate>
-      {/* ————— وسيلة الدفع ————— */}
+      {/* ————— Payment method ————— */}
       <fieldset>
         <legend className="text-sm font-semibold text-ink-2">
           {t("method")}
@@ -107,8 +108,8 @@ export function CheckoutForm({ plan }: { plan: PlanView }) {
         <div className="mt-3 flex flex-col gap-2">
           {METHODS.map((m) => {
             const on = method === m.id;
-            /* الصنف يُبنى شرطيًا لا بتكديس صنفَي لون-حدّ: المتساويان
-               في الأولوية يحسمهما ترتيب Tailwind لا ترتيب السمة. */
+            /* The class is built conditionally rather than stacking two color-border classes: equals
+               in priority are decided by Tailwind's order, not the attribute's order. */
             return (
               <label
                 key={m.id}
@@ -127,7 +128,7 @@ export function CheckoutForm({ plan }: { plan: PlanView }) {
                   className="sr-only"
                 />
 
-                {/* القرص مرسوم لا افتراضي — الافتراضي لا يقبل التوكنات */}
+                {/* The disc is drawn, not the default — the default does not accept the tokens */}
                 <span
                   aria-hidden="true"
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-pill border-2 ${
@@ -151,7 +152,7 @@ export function CheckoutForm({ plan }: { plan: PlanView }) {
         </div>
       </fieldset>
 
-      {/* ————— حقول البطاقة ————— */}
+      {/* ————— Card fields ————— */}
       {needsCard ? (
         <div className="mt-7">
           <FieldLabel htmlFor={`${uid}-number`}>{t("number")}</FieldLabel>
@@ -248,7 +249,7 @@ export function CheckoutForm({ plan }: { plan: PlanView }) {
         </p>
       )}
 
-      {/* ————— ملخص الطلب — قبل الزر لا في عمود جانبي ————— */}
+      {/* ————— Order summary — before the button, not in a side column ————— */}
       <section className="mt-8 rounded-xl bg-tint-walnut p-5">
         <h2 className="text-sm font-semibold text-ink-2">{t("summary")}</h2>
 
@@ -270,12 +271,12 @@ export function CheckoutForm({ plan }: { plan: PlanView }) {
         </div>
       </section>
 
-      {/* المبلغ في الزر لا «تأكيد» — يعرف كم يدفع قبل أن يضغط */}
+      {/* The amount is in the button, not "confirm" — they know how much they pay before pressing */}
       <PrimaryButton type="submit" className="mt-6 w-full">
         {t("pay", { amount: formatPrice(plan.price) })}
       </PrimaryButton>
 
-      {/* شارة أمان نصّية — لا أقفال ذهبية */}
+      {/* A text-only security badge — no golden padlocks */}
       <p className="mt-4 text-sm text-ink-2">
         {t("security")}
       </p>

@@ -25,23 +25,23 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/checkout
   return { title: t("metadataTitle") };
 }
 
-/* P3 — نتيجة الدفع.
+/* P3 — payment result.
 
-   ثلاث حالات تُعايَن بـ`?s=`. وكلها تلتزم قاعدة شاشات الخطأ العامة:
-   **ماذا حدث · لماذا · ماذا تفعل الآن** — والجزء الثالث شرط قبول،
-   فشاشةٌ بلا فعلٍ ممكن مرفوضة.
+   Three states, previewed with `?s=`. All follow the generic error-screen rule:
+   **what happened · why · what to do now** — the third part is an acceptance
+   condition, so a screen with no possible action is rejected.
 
-   الفشل يذكر **سببًا محدّدًا** لا «حدث خطأ»: الطالب لا يستطيع تصحيح
-   ما لا يعرفه. والسبب يأتي من البوابة في الإنتاج، ويُعايَن هنا بـ`?r=`.
+   A failure states a **specific reason**, not "something went wrong": the student cannot fix
+   what they do not know. In production the reason comes from the gateway, and it is previewed here with `?r=`.
 
-   **الدفع تجريبي حتى تتوفّر بوابة**، فالنجاح هنا شكر لا ترقية: نقول صراحةً
-   إن الدفع المباشر على المنصة غير متاح الآن، ونحيله إلى خدمة العملاء على
-   واتساب ليكمل الاشتراك (الكهرماني الأساسي، برسالة جاهزة فيها اسم الباقة
-   إن عُرفت)، ونطمئنه أنه لم يُخصم شيء وباقته كما هي. «تصفّح المقررات»
-   محدّد الإطار. والفشل والمعلّق لا يبلغهما إلا من يكتب `?s=` بنفسه.
+   **Payment is a stand-in until a gateway is available**, so success here is a thank-you, not an upgrade: we say
+   explicitly that direct payment on the platform is not available now, and we refer them to customer support on
+   WhatsApp to complete the subscription (the primary amber, with a ready-made message containing the plan name
+   if it is known), and reassure them that nothing was charged and their plan is unchanged. "Browse courses"
+   is outlined. The failure and pending states are reached only by someone who types `?s=` themselves.
 
-   الصفحة مفتوحة للزائر. والباقة تُقرأ من الخادم؛ إن غابت أو تعذّرت
-   قراءتها يبقى الشكر بلا اسم باقة. */
+   The page is open to a visitor. The plan is read from the server; if it is missing or
+   cannot be read, the thank-you stays without a plan name. */
 
 const STATES = ["success", "failed", "pending"] as const;
 type ResultState = (typeof STATES)[number];
@@ -49,8 +49,8 @@ type ResultState = (typeof STATES)[number];
 const isState = (v: unknown): v is ResultState =>
   typeof v === "string" && (STATES as readonly string[]).includes(v);
 
-/* أسباب الرفض التي تصل من بوابات الدفع — كلٌّ بفعله الممكن.
-   `unknown` ليس «حدث خطأ»: يقول ما يعرفه ويحيل إلى البنك. */
+/* The rejection reasons that arrive from the payment gateways — each with its possible action.
+   `unknown` is not "something went wrong": it says what is known and refers to the bank. */
 const REASONS = {
   declined: {
     why: "declinedWhy",
@@ -85,7 +85,7 @@ export default async function ResultPage(props: PageProps<"/[locale]/checkout/re
   const state: ResultState = isState(rawState) ? rawState : "success";
   const plans = await getPlans();
   const found = plans.ok ? planById(plans.plans, rawPlan ?? "") : undefined;
-  /* الباقة المجانية لا تُدفع: لا تُسمّى هنا. */
+  /* The free plan is not paid for: it is not named here. */
   const plan = found && found.price > 0 ? found : undefined;
   const reason = Object.hasOwn(REASONS, rawReason ?? "") ? REASONS[rawReason as keyof typeof REASONS] : FALLBACK;
 
@@ -108,7 +108,7 @@ export default async function ResultPage(props: PageProps<"/[locale]/checkout/re
   );
 }
 
-/* ————— نجاح ————— */
+/* ————— Success ————— */
 
 async function Success({ plan }: { plan: string | null }) {
   const t = await getTranslations("Checkout.Result");
@@ -125,7 +125,7 @@ async function Success({ plan }: { plan: string | null }) {
       <p className="mt-3 leading-base text-ink-2">{t("successNothing")}</p>
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-        {/* الفعل الأول — الكهرماني الوحيد في الشاشة. رابط خارجي، فلا `PrimaryButton` (يمرّ بـ`Link` المترجَم). */}
+        {/* The first action — the only amber on the screen. An external link, so not `PrimaryButton` (which goes through the localized `Link`). */}
         <a
           href={whatsappHref(plan ? t("whatsappMessagePlan", { plan }) : t("whatsappMessage"))}
           target="_blank"
@@ -148,7 +148,7 @@ async function Success({ plan }: { plan: string | null }) {
   );
 }
 
-/* ————— فشل ————— */
+/* ————— Failure ————— */
 
 async function Failed({
   planId,
@@ -158,19 +158,19 @@ async function Failed({
   reason: (typeof REASONS)[keyof typeof REASONS];
 }) {
   const t = await getTranslations("Checkout.Result");
-  /* بلا باقة معروفة لا رابط دفع لها: يرجع إلى الباقات يختار. */
+  /* Without a known plan there is no payment link for it: they go back to the plans to choose. */
   const retryHref = planId ? `/checkout?plan=${encodeURIComponent(planId)}` : "/plans";
   return (
     <div>
-      {/* ماذا حدث */}
+      {/* What happened */}
       <h1 className="font-display text-4xl leading-tight font-bold text-ink md:text-5xl">
         {t("failedTitle")}
       </h1>
 
-      {/* لماذا — سبب محدّد، والأحمر لدلالة الخطأ وحدها */}
+      {/* Why — a specific reason, and red only for the error meaning */}
       <p className="mt-4 text-lg font-semibold text-error">{t(reason.why)}</p>
 
-      {/* ماذا تفعل الآن */}
+      {/* What to do now */}
       <p className="mt-3 leading-base text-ink-2">{t(reason.fix)}</p>
 
       <p className="mt-4 leading-base text-ink-2">
@@ -197,13 +197,13 @@ async function Failed({
   );
 }
 
-/* ————— معلّق ————— */
+/* ————— Pending ————— */
 
 async function Pending() {
   const t = await getTranslations("Checkout.Result");
   return (
     <div>
-      {/* ماذا حدث · لماذا — بلا لون خطأ: هذه ليست حالة خطأ */}
+      {/* What happened · why — no error color: this is not an error state */}
       <h1 className="font-display text-4xl leading-tight font-bold text-ink md:text-5xl">
         {t("pendingTitle")}
       </h1>
@@ -212,7 +212,7 @@ async function Pending() {
         {t("pendingBody")}
       </p>
 
-      {/* ماذا تفعل الآن — ما يستطيع فعله بخطته الحالية، لا انتظارًا فارغًا */}
+      {/* What to do now — what they can do with their current plan, not an empty wait */}
       <section className="mt-8 rounded-xl bg-tint-amber p-5">
         <h2 className="text-lg font-bold text-ink">{t("continueTitle")}</h2>
         <p className="mt-2 leading-base text-ink-2">

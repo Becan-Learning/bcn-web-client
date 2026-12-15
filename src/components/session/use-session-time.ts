@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createSessionTime, type SessionTime } from "./session-time";
+import { createSessionTime, type SessionTime } from "@/lib/session/session-time";
 
 /** Time of an open session: the heartbeat starts with the screen and stops when it is left, and hiding or leaving the page sends a last heartbeat with `keepalive`. */
 export function useSessionTime(sessionId: string, { onSignedOut }: { onSignedOut: () => void }): SessionTime {

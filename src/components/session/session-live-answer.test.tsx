@@ -13,7 +13,7 @@ import stream from "@/lib/session/fixtures/live_stream_ar.json";
 import { chapterFiles, createTestStage, flush, liveClock } from "@/lib/session/live-rig.test-helper";
 import { markTourSeen } from "@/lib/session/tour";
 import { SessionView } from "./session-view";
-import { createPlayback, loadChapterFiles, startPlayback } from "./play-session";
+import { createPlayback, loadChapterFiles, startPlayback } from "@/lib/session/play-session";
 
 /* The real session on the real screen (W5): the bcn-stage core and its stage are real, and the only fakes are the room, the network and the clock.
    What is verified from the screen: the recorded answer is drawn on the page's stage, and «كمّل» (Continue) in a discussion over a waiting comprehension question resumes the explanation
@@ -21,7 +21,7 @@ import { createPlayback, loadChapterFiles, startPlayback } from "./play-session"
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router, Link: (props: ComponentProps<"a">) => <a {...props} /> }));
-vi.mock("./play-session", () => ({ loadChapterFiles: vi.fn(), warmChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
+vi.mock("@/lib/session/play-session", () => ({ loadChapterFiles: vi.fn(), warmChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
 vi.mock("@/lib/session/open-session", () => ({
   openSession: vi.fn(async () => ({
     kind: "opened",

@@ -65,6 +65,11 @@ export function offersContinue(snapshot: SessionSnapshot): boolean {
   return snapshot.discussion !== null && (phase === "topic" || phase === "intro" || phase === "checkpoint");
 }
 
+/** Does the current topic show at a pace other than the session's pace? Then «أعد هذا الموضوع بالوتيرة الجديدة» (Replay this topic at the new pace) is shown. */
+export function canRestartAtNewPace(snapshot: SessionSnapshot): boolean {
+  return snapshot.topic !== null && snapshot.topicPace !== null && snapshot.topicPace !== snapshot.pace;
+}
+
 /** How far the current clip has got, from 0 to 1; null with no clip */
 export function clipProgress(snapshot: SessionSnapshot): number | null {
   const p = snapshot.playback;

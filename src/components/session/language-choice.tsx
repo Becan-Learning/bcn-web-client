@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { useTranslations } from "next-intl";
-import type { ExplanationLanguage } from "./explanation-language";
+import type { ExplanationLanguage } from "@/lib/session/explanation-language";
 
 /** The Explanation language choice: before opening the session only, because it is sent with it and it decides the board's direction. */
 export function LanguageChoice({

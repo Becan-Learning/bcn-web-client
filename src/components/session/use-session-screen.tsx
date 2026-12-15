@@ -6,7 +6,7 @@ import type { Lang } from "@becan/player";
 import { isNavigable, isOver, phaseOf, tourReady, type ProgressFeed } from "@/lib/session/screen-snapshot";
 import { explainTarget } from "@/lib/session/slides";
 import { AskComposer, AskStatus, AskTranscript, useLiveAnswersLeft } from "./ask-chat";
-import type { LoadedChapter } from "./play-session";
+import type { LoadedChapter } from "@/lib/session/play-session";
 import type { SessionActions, SessionTools } from "./session-controls";
 import { chatPlacement, offersStageHint, screenPlace, topicPagesIn, type BoardModel, type SessionScreen } from "./session-screen";
 import type { SlidesExplain } from "./slides-pane";

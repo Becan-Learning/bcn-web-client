@@ -1,8 +1,8 @@
 import { createWebAudioClock, type AudioClock, type Session, type SessionEvent } from "@becan/player";
-import { createChapterFiles, type LoadedChapter } from "@/lib/session/chapter-files";
-import { contentImageUrl, type ContentOrigins } from "@/lib/session/content";
-import { startDeadline, type Deadline } from "@/lib/session/timeouts";
-import type { OpenedSession } from "@/lib/session/open-session";
+import { createChapterFiles, type LoadedChapter } from "./chapter-files";
+import { contentImageUrl, type ContentOrigins } from "./content";
+import { startDeadline, type Deadline } from "./timeouts";
+import type { OpenedSession } from "./open-session";
 import { directionOf } from "@/i18n/direction";
 import { sessionLang, type ExplanationLanguage } from "./explanation-language";
 import { SILENT_WAV } from "./silent-wav";

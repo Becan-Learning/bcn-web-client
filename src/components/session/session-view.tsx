@@ -14,7 +14,7 @@ import { openSession, type OpenedSession } from "@/lib/session/open-session";
 import { createProgressWriter } from "@/lib/session/progress";
 import { createProgressFeed, isSpeaking } from "@/lib/session/screen-snapshot";
 import { timeoutSignal } from "@/lib/session/timeouts";
-import { useSessionTime } from "@/lib/session/use-session-time";
+import { useSessionTime } from "./use-session-time";
 import {
   getExplanationLanguage,
   getServerExplanationLanguage,
@@ -24,11 +24,11 @@ import {
   setExplanationLanguage,
   subscribeExplanationLanguage,
   type ExplanationLanguage,
-} from "./explanation-language";
+} from "@/lib/session/explanation-language";
 import { AskTranscript } from "./ask-chat";
 import { EndSessionDialog } from "./end-session-dialog";
 import { LanguageChoice } from "./language-choice";
-import { createPlayback, loadChapterFiles, releasePlayback, warmChapterFiles, type LoadedChapter, type Playback } from "./play-session";
+import { createPlayback, loadChapterFiles, releasePlayback, warmChapterFiles, type LoadedChapter, type Playback } from "@/lib/session/play-session";
 import { RemainingMinutes } from "./remaining-minutes";
 import type { SessionActions } from "./session-controls";
 import { SessionLayout } from "./session-layout";

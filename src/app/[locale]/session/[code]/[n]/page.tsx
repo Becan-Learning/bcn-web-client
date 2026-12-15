@@ -16,7 +16,7 @@ import { getAllowance } from "@/lib/allowance/server";
 import { minutesLeft, nearlyOut, startDecision } from "@/lib/allowance/rules";
 import { usedUpQuota } from "@/lib/allowance/presentation";
 import { SessionComingSoon, SessionUsedUp } from "@/components/session/session-start";
-import { availableLanguages } from "@/components/session/explanation-language";
+import { availableLanguages } from "@/lib/session/explanation-language";
 
 /* `viewport-fit=cover`: the session screen extends under the notch and the gesture bar, so the `env(safe-area-inset-*)` values it pads with (the top
    and bottom bars and the full-screen board) become real numbers instead of zero. On this route only: the other pages do not pad with them, so they stay inside

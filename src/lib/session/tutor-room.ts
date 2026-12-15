@@ -7,7 +7,7 @@
    The agent's voice is one audio track. The student's mic is one audio track that the device publishes muted and opens only between `open` and `send` or `cancel`
    (W6, web ADR 0003). */
 
-import { SILENT_WAV } from "@/components/session/silent-wav";
+import { SILENT_WAV } from "./silent-wav";
 import { createOrderedDelivery } from "./ordered-delivery";
 
 /** The topics the device publishes on. */

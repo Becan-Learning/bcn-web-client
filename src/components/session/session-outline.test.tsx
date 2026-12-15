@@ -7,7 +7,8 @@ import type { SessionSnapshot } from "@becan/player";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
-import { Outline, canRestartAtNewPace, outlineShape, type OutlineActions } from "./session-outline";
+import { canRestartAtNewPace } from "@/lib/session/screen-snapshot";
+import { Outline, outlineShape, type OutlineActions } from "./session-outline";
 import type { OutlineModel } from "./session-screen";
 import { useLessonTopics, type OutlineSource } from "./use-lesson-topics";
 

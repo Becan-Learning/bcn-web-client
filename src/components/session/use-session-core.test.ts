@@ -4,13 +4,14 @@ import type { SessionEvent, SessionSnapshot } from "@becan/player";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProgressFeed } from "@/lib/session/screen-snapshot";
 import { inLesson, playback } from "@/lib/session/snapshot.test-helper";
-import { startPlayback } from "./play-session";
-import { startSessionCore, useSessionCore, type CoreListeners, type CoreSetup } from "./use-session-core";
+import { startPlayback } from "@/lib/session/play-session";
+import { startSessionCore, type CoreListeners, type CoreSetup } from "@/lib/session/session-core";
+import { useSessionCore } from "./use-session-core";
 
 /* The core and what is created and destroyed with it, without the screen: the order of creation and destruction, what reaches the screen from the snapshots, and what stays after "حاول مرة ثانية" (Try again). */
 
 const log = vi.hoisted(() => ({ calls: [] as string[] }));
-vi.mock("./play-session", () => ({ startPlayback: vi.fn() }));
+vi.mock("@/lib/session/play-session", () => ({ startPlayback: vi.fn() }));
 vi.mock("@/lib/session/room-contract", () => ({ loadRoomContract: vi.fn(async () => ({ contract: true })) }));
 vi.mock("@/lib/session/tutor-room", () => ({ connectLivekitRoom: vi.fn(), createAgentAudio: vi.fn(), acquireLivekitMic: vi.fn() }));
 const tutor = vi.hoisted(() => ({ dispatch: vi.fn() }));

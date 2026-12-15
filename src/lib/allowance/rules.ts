@@ -27,9 +27,9 @@ export type StartDecision =
   | { ok: true }
   | { ok: false; reason: "unpublished" | "not-enrolled" | "used-up" };
 
-/* هل يبدأ هذا الحساب حصةً في هذا الفصل؟ القرار الوحيد للمنع بسبب النشر أو التسجيل أو الحدود.
-   الحساب غير المحدود (مشرف بتحقق بخطوتين، `tutor:unlimited` في الخادم) يبدأ أي فصل، منشورًا أو لا، دون تسجيل ولا حدود:
-   هكذا يُختبر الفصل قبل نشره (ADR 0007 في الخادم). الفصل غير المنشور يُرفض لكل حساب آخر. */
+/* Does this account start a quota-counted session in this Chapter? The single decision for blocking on publication, enrollment or limits.
+   An unlimited account (an admin with two-step verification, `tutor:unlimited` on the server) starts any Chapter, published or not, with no enrollment and no limits:
+   this is how a Chapter is tested before it is published (ADR 0007 on the server). An unpublished Chapter is refused for every other account. */
 export function startDecision({ allowance, enrolled, published }: {
   allowance: Allowance | null;
   enrolled: boolean;

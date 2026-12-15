@@ -4,7 +4,7 @@ const countSchema = z.number().int().nonnegative();
 const limitSchema = countSchema.nullable();
 
 export const allowanceSchema = z.object({
-  /* صحيح لمشرف مفعّل التحقق بخطوتين فقط؛ يغيب عن خادم أقدم فيُعدّ false. */
+  /* True only for an admin with two-step verification enabled; absent from an older server, so it counts as false. */
   unlimited: z.boolean().optional().default(false),
   plan: z.object({
     id: z.string().min(1),

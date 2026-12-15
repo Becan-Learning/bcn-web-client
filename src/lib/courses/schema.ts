@@ -16,8 +16,8 @@ export const courseSummarySchema = z.object({
   publishedChapterCount: countSchema,
 });
 export const paceSchema = z.enum(["detailed", "standard", "revision"]);
-/** إتاحة الفصل (ADR 0019): لكل لغة شرح متاحة وتيرها بترتيب الخادم. اللغة غير المتاحة بلا مفتاح، ولا شيء متاح `{}`.
-    مفتاح غريب يُسقطه التحليل، ومصفوفة فارغة تُقرأ «غير متاحة» (`availableLanguages`) فلا تُسقط صفحة المقرر كلها. */
+/** Chapter availability (ADR 0019): for each available explanation language, its Paces in the server's order. An unavailable language has no key, and nothing available is `{}`.
+    An unknown key is dropped by parsing, and an empty array reads as "unavailable" (`availableLanguages`) so it does not drop the whole course page. */
 export const availabilitySchema = z.object({
   Arabic: z.array(paceSchema).optional(),
   English: z.array(paceSchema).optional(),

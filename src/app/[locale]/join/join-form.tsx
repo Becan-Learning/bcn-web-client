@@ -47,7 +47,7 @@ export function JoinForm({
 }: {
   next: string;
   institutions: Institution[];
-  /* وضع Google من الرابط: يصل إليه من دخول بريدٍ بلا حساب أو من خطأ عاد من Google. */
+  /* Google mode from the link: reached from an email sign-in with no account or from an error returned by Google. */
   initialGoogle?: boolean;
   noAccountNotice?: boolean;
   oauthError?: string;
@@ -85,8 +85,8 @@ export function JoinForm({
     if (issue) document.getElementById(`join-${issue.field}`)?.focus();
   }, [issue, step]);
 
-  /* عاد الطالب من Google بخطأ: نعيد له جامعته وتخصصه وجواله بدل أن يختارها من جديد.
-     التخزين غير متاح وقت الرسم على الخادم، فالقراءة بعد التركيب لا في قيمة البداية. */
+  /* The student came back from Google with an error: we restore their university, major and phone instead of making them choose again.
+     Storage is not available while rendering on the server, so the read happens after mount, not in the initial value. */
   useEffect(() => {
     if (!initialGoogle || !oauthError) return;
     const draft = takeGoogleJoinDraft();
@@ -120,7 +120,7 @@ export function JoinForm({
   const submitGoogle = async () => {
     setIssue(null);
     saveGoogleJoinDraft(values);
-    /* الوجهة تعود في رابط الخطأ (`next`)؛ نسخة التخزين لا حاجة لها بعد الآن. */
+    /* The destination comes back in the error link (`next`); the stored copy is no longer needed. */
     clearReturn();
     const error = await startGoogle(googleSignUpRequest(locale, destination, values));
     if (error) showError(authErrorKey(error));
@@ -143,7 +143,7 @@ export function JoinForm({
         showError(authErrorKey(error));
         return;
       }
-      /* رابط البريد ومعامل next يحملان الوجهة؛ لا نترك نسخة قديمة لدخول لاحق. */
+      /* The email link and the next parameter carry the destination; we do not leave a stale copy for a later sign-in. */
       clearReturn();
       router.push(
         `/verify-email?${new URLSearchParams({ email: values.email.trim(), next: destination })}`,
@@ -199,7 +199,7 @@ export function JoinForm({
           <AuthDivider label={t("or")} />
         </>
       ) : null}
-      {/* الدخول برقم الجوال غير مفعّل؛ الرقم هنا من بيانات الحساب فقط.
+      {/* Phone sign-in is not enabled; the number here comes from the account data only.
       <GhostButton onClick={() => setStep(2)}>{t("phoneSignIn")}</GhostButton>
       */}
 

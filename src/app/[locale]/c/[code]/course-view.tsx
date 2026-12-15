@@ -11,7 +11,7 @@ import type { UsedUpQuota } from "@/lib/allowance/presentation";
 import { mutateEnrollment } from "./enrollment-mutation";
 import { Link, useRouter } from "@/i18n/navigation";
 import { ArrowForward } from "@/components/becan/icons";
-import { SubjectIcon } from "@/app/[locale]/courses/subject-icon";
+import { SubjectIcon } from "@/components/becan/subject-icon";
 import type { Chapter, Course } from "@/lib/courses/schema";
 import { TONES } from "@/lib/courses/presentation";
 import { directionOf } from "@/i18n/direction";

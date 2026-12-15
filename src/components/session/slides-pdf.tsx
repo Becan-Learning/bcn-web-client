@@ -15,7 +15,8 @@ import {
   type PickedSlide,
 } from "@/lib/session/slides";
 import { CardSlide } from "./slides-card";
-import { useSeenPages, useSize } from "./slides-observers";
+import { useSeenPages } from "./use-seen-pages";
+import { useSize } from "./use-size";
 import { SlidesMessage, type SlidesExplain, type SlidesShape } from "./slides-pane";
 import { PanelSlides } from "./slides-panel";
 import { StripSlides } from "./slides-strip";

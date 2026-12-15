@@ -5,7 +5,8 @@ import { useTranslations } from "next-intl";
 import { motion } from "motion/react";
 import { CloseIcon } from "@/components/becan/icons";
 import type { ChatModel } from "./session-screen";
-import { SheetGrab, useSheetDrag } from "./sheet-grab";
+import { SheetGrab } from "./sheet-grab";
+import { useSheetDrag } from "./use-sheet-drag";
 import type { Arrangement } from "./use-session-layout";
 
 /* The chat panel («اسأل المدرّس», "Ask the tutor"): its header (the title, the remaining live answers, and the close button), the conversation, and at

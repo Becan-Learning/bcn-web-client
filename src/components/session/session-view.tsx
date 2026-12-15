@@ -277,7 +277,7 @@ function Playing({
 }) {
   const t = useTranslations("Session");
   const reduce = useReducedMotion();
-  /* The full-screen board: a phone flipped to landscape, or with its button in any arrangement (`useFullBoard` in `session-layout.tsx`) */
+  /* The full-screen board: a phone flipped to landscape, or with its button in any arrangement (`useFullBoard` in `use-full-board.ts`) */
   const [boardExpanded, setBoardExpanded] = useState(false);
   const media = useArrangement();
   const arrangement = boardExpanded ? "board" : media;

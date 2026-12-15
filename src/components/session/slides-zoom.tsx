@@ -8,7 +8,7 @@ import { ArrowBack, ArrowForward, ShrinkIcon } from "@/components/becan/icons";
 import { slideRatio, zoomKeyTarget, type ExplainTarget } from "@/lib/session/slides";
 import { focusAskOrPause } from "./focus-fallback";
 import { ExplainButton } from "./slide-thumb";
-import { useSize } from "./slides-observers";
+import { useSize } from "./use-size";
 
 /** The slide enlarged over the screen (a Radix dialog: focus trap, Escape and the portal), in all the board's shapes. It fits whole without scrolling, and the navigation
     below it is within thumb reach, and the arrows follow the UI language (`zoomKeyTarget`). It stays mounted as long as the board does (and its size with it), so it opens again at its size

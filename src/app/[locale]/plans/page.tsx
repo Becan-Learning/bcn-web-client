@@ -9,7 +9,7 @@ import { CheckIcon } from "@/components/becan/icons";
 import { getPlans, getViewer } from "@/lib/plans/server";
 import { coursesLabel, hoursLabel, minutesLabel, sessionsLabel } from "@/lib/plans/labels";
 import { type PlanView } from "@/lib/plans/view";
-import { PlanCard } from "./plan-card";
+import { PlanCard } from "@/components/becan/plan-card";
 import { RetryButton } from "@/components/becan/retry-button";
 
 /* P1 — plans.

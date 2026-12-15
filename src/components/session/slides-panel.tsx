@@ -6,7 +6,8 @@ import { Page } from "react-pdf";
 import { ExpandIcon } from "@/components/becan/icons";
 import type { ExplainTarget, SlideMark } from "@/lib/session/slides";
 import { ExplainButton, Thumb } from "./slide-thumb";
-import type { ObserveItem, Size, SizeRef } from "./slides-observers";
+import type { ObserveItem } from "./use-seen-pages";
+import type { Size, SizeRef } from "./use-size";
 
 /** `panel` (the side-column board on `wide`): the current slide large at the file's aspect ratio (it fits the whole space without cropping) with a line above it, not above
     its content (the "الآن" (Now) tag or the selected slide's number, "اشرح السلايد", and "تكبير" (Enlarge)), and below it a horizontal thumbnail strip: choosing a thumbnail makes it the large one until

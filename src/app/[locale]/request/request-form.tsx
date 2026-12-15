@@ -6,7 +6,7 @@ import { localize } from "@/i18n/localized";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
-import type { Institution } from "@/lib/auth/catalog";
+import type { Institution } from "@/lib/courses/catalog";
 import type { CourseSummary } from "@/lib/courses/schema";
 import {
   ErrorText,

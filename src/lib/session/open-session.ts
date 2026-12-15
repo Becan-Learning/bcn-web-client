@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { Pace, ResumePoint } from "@becan/player";
-import { backendErrorSchema, paceSchema } from "@/lib/courses/schema";
+import { paceSchema } from "@/lib/courses/schema";
+import { browserBackend } from "@/lib/backend/browser";
 import type { ExplanationLanguage } from "@/components/session/explanation-language";
-import { timeoutSignal } from "./timeouts";
 
 /* Opening the session — `POST /api/v1/sessions` (hand-off §1). No room and no agent: the server checks the usage limits
    and returns the grant, the resume point, the Pace and the session's Paces, and rejects with 409 a language the Chapter does not offer. It replaces requesting a LiveKit token. */
@@ -48,30 +48,20 @@ export type OpenOutcome =
    the server carried it out: `POST /sessions` resumes the session already open for the same Chapter, so the next attempt opens the same session, not a second one. */
 export async function openSession(
   input: { courseId: string; chapterNumber: number; language: ExplanationLanguage },
-  fetchImpl: typeof fetch = (...args) => fetch(...args),
+  fetchImpl?: typeof fetch,
 ): Promise<OpenOutcome> {
-  let response: Response;
-  try {
-    response = await fetchImpl("/api/v1/sessions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-      cache: "no-store",
-      signal: timeoutSignal("openSession"),
-    });
-  } catch {
-    return { kind: "failed" };
-  }
-  const body: unknown = await response.json().catch(() => null);
-  if (response.ok) {
-    const parsed = openedSessionSchema.safeParse(body);
-    return parsed.success ? { kind: "opened", session: parsed.data } : { kind: "failed" };
-  }
-  if (response.status === 401) return { kind: "signed-out" };
-  const code = backendErrorSchema.safeParse(body);
-  const errorCode = code.success ? code.data.error.code : undefined;
-  if (response.status === 403 && (errorCode === "SESSIONS_USED_UP" || errorCode === "MINUTES_USED_UP")) return { kind: "used-up" };
-  if (response.status === 409 && errorCode === "LANGUAGE_NOT_AVAILABLE") return { kind: "language-not-available" };
+  const result = await browserBackend(fetchImpl).request("/api/v1/sessions", openedSessionSchema, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+    cache: "no-store",
+    timeout: "openSession",
+  });
+  if (result.ok) return { kind: "opened", session: result.data };
+  if (result.status === 401) return { kind: "signed-out" };
+  const errorCode = result.code;
+  if (result.status === 403 && (errorCode === "SESSIONS_USED_UP" || errorCode === "MINUTES_USED_UP")) return { kind: "used-up" };
+  if (result.status === 409 && errorCode === "LANGUAGE_NOT_AVAILABLE") return { kind: "language-not-available" };
   if (errorCode === "NOT_ENROLLED" || errorCode === "CHAPTER_NOT_PUBLISHED") return { kind: "not-allowed" };
   return { kind: "failed" };
 }

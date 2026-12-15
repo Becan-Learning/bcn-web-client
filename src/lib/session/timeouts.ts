@@ -1,4 +1,4 @@
-/* Timeouts for the session-opening path and for writing progress: all the values are in one place, and each is sized to what its step transfers, not one guess for all.
+/* Timeouts for the session-opening path, for writing progress and for the other calls from the device to the backend: all the values are in one place, and each is sized to what its step transfers, not one guess for all.
 
    A poor network makes a step hang with no error (a stalled connection, not a drop), so the «جارٍ التحضير» (Preparing) state stays forever. After the timeout the student drops to
    the existing failure state («حاول مرة ثانية») and the next attempt starts afresh.
@@ -28,6 +28,10 @@ export const TIMEOUTS_MS = {
   /* The two session-time calls, the heartbeat and `end` (`session-time-client.ts`): their body is one line as well. Outside the opening path, they are gathered here with the other timeouts and
      nothing more; the value was 10 seconds */
   sessionTime: 10_000,
+  /* Calling the tutor (`POST /sessions/:id/tutor`): the server checks the session, dispatches the agent and mints the room token. It was a constant of its own in `tutor-dispatch.ts` */
+  tutorDispatch: 15_000,
+  /* Enrolling and un-enrolling (`PUT` and `DELETE /me/enrollments/:course`): a one-row write with no body. A request that hangs ends in the error state, not in a button pending for ever */
+  enrollmentWrite: 10_000,
 } as const;
 
 export type TimeoutStep = keyof typeof TIMEOUTS_MS;

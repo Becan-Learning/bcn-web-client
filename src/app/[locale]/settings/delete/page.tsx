@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import { SettingsCard, SettingsShell } from "../shell";
 import { DeleteForm } from "./delete-form";
 import { requireAccount } from "@/lib/auth/session";
-import { markHandled } from "@/lib/auth/backend-outage";
+import { markHandled } from "@/lib/backend/backend-outage";
 import { accountReturnPath } from "@/lib/auth/next-path";
 import { getAllowance } from "@/lib/allowance/server";
 import { formatRenewalDate } from "@/lib/allowance/format";

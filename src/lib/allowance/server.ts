@@ -2,7 +2,7 @@ import "server-only";
 
 import { headers } from "next/headers";
 import { studentHeaders } from "@/lib/auth/forwarded-headers";
-import { readBackend } from "@/lib/auth/read-backend";
+import { readBackend } from "@/lib/backend/read-backend";
 import { allowanceSchema } from "./schema";
 
 export async function getAllowance() {

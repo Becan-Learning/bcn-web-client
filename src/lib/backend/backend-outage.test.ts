@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { BackendResult } from "./read-backend";
+import type { BackendResult } from "./client";
 import { BackendUnavailableError, markHandled, ignoreOutage, isOutage, readOrNull, readOrThrow } from "./backend-outage";
 
 const ok: BackendResult<string> = { ok: true, data: "data" };

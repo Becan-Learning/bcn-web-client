@@ -1,8 +1,8 @@
 import "server-only";
 
 import { headers } from "next/headers";
-import { studentHeaders } from "./forwarded-headers";
-import { readBackend } from "./read-backend";
+import { studentHeaders } from "@/lib/auth/forwarded-headers";
+import { readBackend } from "@/lib/backend/read-backend";
 import { courseSchema, coursesSchema, enrollmentsSchema } from "@/lib/courses/schema";
 
 export function getCourses() {

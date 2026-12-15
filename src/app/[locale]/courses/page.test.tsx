@@ -1,12 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BackendUnavailableError } from "@/lib/auth/backend-outage";
+import { BackendUnavailableError } from "@/lib/backend/backend-outage";
 import type { CourseSummary } from "@/lib/courses/schema";
 import CoursesPage from "./page";
 
 const backend = vi.hoisted(() => ({ courses: vi.fn(), institutions: vi.fn(), account: vi.fn() }));
-vi.mock("@/lib/auth/courses", () => ({ getCourses: backend.courses }));
-vi.mock("@/lib/auth/catalog", () => ({ getInstitutions: backend.institutions }));
+vi.mock("@/lib/courses/server", () => ({ getCourses: backend.courses }));
+vi.mock("@/lib/courses/catalog", () => ({ getInstitutions: backend.institutions }));
 vi.mock("@/lib/auth/session", () => ({ getAccount: backend.account }));
 vi.mock("next-intl/server", () => ({ setRequestLocale: vi.fn() }));
 vi.mock("@/components/becan/kit", () => ({ PageShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main>, SiteHeader: () => null }));

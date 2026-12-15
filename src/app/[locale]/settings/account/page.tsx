@@ -7,7 +7,7 @@ import { SettingsShell } from "../shell";
 import { AccountView } from "./account-view";
 import { requireAccount } from "@/lib/auth/session";
 import { accountReturnPath } from "@/lib/auth/next-path";
-import { getInstitutions } from "@/lib/auth/catalog";
+import { getInstitutions } from "@/lib/courses/catalog";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/settings/account">): Promise<Metadata> {
   const { locale } = await params;

@@ -21,7 +21,7 @@ import {
   useSignedInRedirect,
 } from "@/components/auth/use-auth-return";
 import { authClient } from "@/lib/auth/client";
-import type { Institution } from "@/lib/auth/catalog";
+import type { Institution } from "@/lib/courses/catalog";
 import { authErrorKey, oauthErrorKey } from "@/lib/auth/errors";
 import { toE164Saudi } from "@/lib/auth/phone";
 import {

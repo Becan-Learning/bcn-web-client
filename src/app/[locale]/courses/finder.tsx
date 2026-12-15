@@ -23,7 +23,7 @@ import { BecanFace, type LookPoint } from "@/components/becan/becan-face";
 import { TypedHeadline } from "@/components/becan/typed-headline";
 import { TONES } from "@/lib/courses/presentation";
 import type { CourseSummary } from "@/lib/courses/schema";
-import type { Institution } from "@/lib/auth/catalog";
+import type { Institution } from "@/lib/courses/catalog";
 
 const MotionLink = motion.create(Link);
 

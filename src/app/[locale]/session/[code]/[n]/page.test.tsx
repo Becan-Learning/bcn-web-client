@@ -9,11 +9,11 @@ import type { Course } from "@/lib/courses/schema";
 import { SessionView } from "@/components/session/session-view";
 import { RemainingMinutes } from "@/components/session/remaining-minutes";
 import { redirect } from "@/i18n/navigation";
-import { BackendUnavailableError } from "@/lib/auth/backend-outage";
+import { BackendUnavailableError } from "@/lib/backend/backend-outage";
 import SessionPage from "./page";
 
 const backend = vi.hoisted(() => ({ course: vi.fn(), enrollments: vi.fn(), allowance: vi.fn(), base: vi.fn(), account: vi.fn(), push: vi.fn() }));
-vi.mock("@/lib/auth/courses", () => ({ getCourse: backend.course, getEnrollments: backend.enrollments }));
+vi.mock("@/lib/courses/server", () => ({ getCourse: backend.course, getEnrollments: backend.enrollments }));
 vi.mock("@/lib/auth/session", () => ({ requireAccount: backend.account }));
 vi.mock("@/lib/allowance/server", () => ({ getAllowance: backend.allowance }));
 vi.mock("@/lib/session/content", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/session/content")>(), hasBaseContent: backend.base }));

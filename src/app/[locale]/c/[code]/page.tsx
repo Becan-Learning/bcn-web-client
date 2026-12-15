@@ -5,12 +5,12 @@ import { routing } from "@/i18n/routing";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CourseView, type ViewState } from "./course-view";
-import { getCourse, getEnrollments } from "@/lib/auth/courses";
+import { getCourse, getEnrollments } from "@/lib/courses/server";
 import { getAllowance } from "@/lib/allowance/server";
 import { slotsFull, startDecision } from "@/lib/allowance/rules";
 import { usedUpQuota } from "@/lib/allowance/presentation";
 import { getAccount, requestHasSessionCookie } from "@/lib/auth/session";
-import { isOutage, markHandled, readOrNull } from "@/lib/auth/backend-outage";
+import { isOutage, markHandled, readOrNull } from "@/lib/backend/backend-outage";
 import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
 
 export async function generateMetadata(

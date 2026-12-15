@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../../messages/ar.json";
 import en from "../../../../../messages/en.json";
 import type { Allowance } from "@/lib/allowance/schema";
-import type { BackendResult } from "@/lib/auth/read-backend";
+import type { BackendResult } from "@/lib/backend/read-backend";
 import type { PlanView } from "@/lib/plans/view";
 import SubscriptionPage, { generateMetadata } from "./page";
 import { RetryButton } from "@/components/becan/retry-button";

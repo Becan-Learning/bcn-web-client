@@ -1,4 +1,4 @@
-import type { BackendResult } from "./read-backend";
+import type { BackendResult } from "./client";
 
 /* A server outage is not read as "not found", "you are not signed in" or "an empty list".
 

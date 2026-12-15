@@ -3,13 +3,13 @@ import { hasLocale } from "next-intl";
 import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import type { Metadata } from "next";
-import { getEnrollments } from "@/lib/auth/courses";
+import { getEnrollments } from "@/lib/courses/server";
 import { HomeView } from "./home-view";
 import { requireAccount } from "@/lib/auth/session";
 import { accountReturnPath } from "@/lib/auth/next-path";
 import { getAllowance } from "@/lib/allowance/server";
 import { usedUpQuota } from "@/lib/allowance/presentation";
-import { markHandled } from "@/lib/auth/backend-outage";
+import { markHandled } from "@/lib/backend/backend-outage";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/home">): Promise<Metadata> {
   const { locale } = await params;

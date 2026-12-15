@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { getCourse } from "@/lib/auth/courses";
-import { readOrNull } from "@/lib/auth/backend-outage";
+import { getCourse } from "@/lib/courses/server";
+import { readOrNull } from "@/lib/backend/backend-outage";
 import { SegmentMessages } from "@/i18n/segment-messages";
 
 /* Whether the course exists is settled here, before `loading.tsx` starts streaming the skeleton: once streaming

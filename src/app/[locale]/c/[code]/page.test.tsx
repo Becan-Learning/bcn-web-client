@@ -20,13 +20,11 @@ vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/c/math-101",
 }));
 vi.mock("@/components/becan/kit", () => ({
+  PageShell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
   Section: ({ children }: { children: ReactNode }) => <section>{children}</section>,
+  SiteHeader: () => null,
   PrimaryButton: ({ href, ...props }: ComponentProps<"button"> & { href?: string }) => href
     ? <a href={href}>{props.children}</a> : <button {...props} />,
-}));
-vi.mock("@/components/becan/site-chrome", () => ({
-  PageShell: ({ children }: { children: ReactNode }) => <main>{children}</main>,
-  SiteHeader: () => null,
 }));
 
 const course: Course = {

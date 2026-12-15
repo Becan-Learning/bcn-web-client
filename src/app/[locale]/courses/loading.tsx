@@ -1,4 +1,4 @@
-import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
+import { PageShell, SiteHeader } from "@/components/becan/kit";
 import { LoadingStatus, Skeleton } from "@/components/becan/skeleton";
 
 /* Skeleton of `/courses`: the search section, then the card grid, sized like `Finder` and `CourseCard`. */

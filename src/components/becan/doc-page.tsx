@@ -1,6 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { Section } from "./kit";
-import { PageShell, SiteHeader } from "./site-chrome";
+import { PageShell, Section, SiteHeader } from "./kit";
 
 /* Group C — the shell of the policy pages.
 

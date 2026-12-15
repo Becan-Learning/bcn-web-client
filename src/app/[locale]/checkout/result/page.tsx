@@ -7,11 +7,12 @@ import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
 import {
   GhostButton,
+  PageShell,
   PrimaryButton,
   QuietLink,
   Section,
+  SiteHeader,
 } from "@/components/becan/kit";
-import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
 import { getPlans } from "@/lib/plans/server";
 import { planById } from "@/lib/plans/view";
 import { whatsappHref } from "@/lib/data/support";

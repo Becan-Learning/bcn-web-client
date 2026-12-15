@@ -2,8 +2,13 @@
 
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { PrimaryButton, QuietLink, Section } from "@/components/becan/kit";
-import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
+import {
+  PageShell,
+  PrimaryButton,
+  QuietLink,
+  Section,
+  SiteHeader,
+} from "@/components/becan/kit";
 import { useRetry } from "@/components/becan/use-retry";
 
 /* E2 — a general error.

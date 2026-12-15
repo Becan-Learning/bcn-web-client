@@ -9,7 +9,7 @@ vi.mock("@/lib/courses/server", () => ({ getCourses: backend.courses }));
 vi.mock("@/lib/courses/catalog", () => ({ getInstitutions: backend.institutions }));
 vi.mock("@/lib/auth/session", () => ({ getAccount: backend.account }));
 vi.mock("next-intl/server", () => ({ setRequestLocale: vi.fn() }));
-vi.mock("@/components/becan/site-chrome", () => ({ PageShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main>, SiteHeader: () => null }));
+vi.mock("@/components/becan/kit", () => ({ PageShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main>, SiteHeader: () => null }));
 vi.mock("./finder", () => ({
   Finder: ({ courses, institutionId }: { courses: CourseSummary[]; institutionId?: string }) => <div data-finder data-count={courses.length} data-institution={institutionId ?? ""} />,
 }));

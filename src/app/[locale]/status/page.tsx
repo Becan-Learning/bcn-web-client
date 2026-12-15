@@ -4,8 +4,7 @@ import { routing } from "@/i18n/routing";
 import { getTranslations, getFormatter, setRequestLocale } from "next-intl/server";
 import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
-import { QuietLink, Section } from "@/components/becan/kit";
-import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
+import { PageShell, QuietLink, Section, SiteHeader } from "@/components/becan/kit";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/status">): Promise<Metadata> {
   const { locale } = await params;

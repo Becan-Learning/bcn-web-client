@@ -5,8 +5,13 @@ import { routing } from "@/i18n/routing";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { Metadata } from "next";
 import { Link } from "@/i18n/navigation";
-import { PrimaryButton, QuietLink, Section } from "@/components/becan/kit";
-import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
+import {
+  PageShell,
+  PrimaryButton,
+  QuietLink,
+  Section,
+  SiteHeader,
+} from "@/components/becan/kit";
 import { ContactForm } from "./contact-form";
 import { HOURS, WHATSAPP_SHOWN, whatsappHref } from "@/lib/data/support";
 

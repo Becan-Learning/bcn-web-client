@@ -21,12 +21,10 @@ vi.mock("next-intl/server", () => ({
 }));
 vi.mock("@/i18n/navigation", () => ({ Link: (props: ComponentProps<"a">) => <a {...props} /> }));
 vi.mock("@/components/becan/kit", () => ({
+  PageShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Copy: ({ children }: { children: ReactNode }) => <>{children}</>,
   PrimaryButton: (props: ComponentProps<"a">) => <a {...props} />,
   GhostButton: (props: ComponentProps<"a">) => <a {...props} />,
-}));
-vi.mock("@/components/becan/site-chrome", () => ({
-  PageShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 
 const enrollment: Enrollment = {

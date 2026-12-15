@@ -11,8 +11,7 @@ import { slotsFull, startDecision } from "@/lib/allowance/rules";
 import { usedUpQuota } from "@/lib/allowance/presentation";
 import { getAccount, requestHasSessionCookie } from "@/lib/auth/session";
 import { isOutage, markHandled, readOrNull } from "@/lib/backend/backend-outage";
-import { Section } from "@/components/becan/kit";
-import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
+import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
 
 export async function generateMetadata(
   props: PageProps<"/[locale]/c/[code]">,

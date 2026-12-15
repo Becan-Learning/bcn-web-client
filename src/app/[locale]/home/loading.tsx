@@ -1,4 +1,4 @@
-import { PageShell } from "@/components/becan/site-chrome";
+import { PageShell } from "@/components/becan/kit";
 import { LoadingStatus, Skeleton } from "@/components/becan/skeleton";
 
 /* Skeleton of `/home`: the greeting and settings line, then the title and course cards, sized like `HomeView`. */

@@ -15,11 +15,9 @@ vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace: string) => createTranslator({ locale: "ar", messages: ar, namespace: namespace as "Loading" }),
 }));
 vi.mock("@/components/becan/kit", () => ({
-  Section: ({ children }: { children: ReactNode }) => <section>{children}</section>,
-}));
-vi.mock("@/components/becan/site-chrome", () => ({
   PageShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   SiteHeader: () => <header />,
+  Section: ({ children }: { children: ReactNode }) => <section>{children}</section>,
 }));
 
 async function html(ui: ReactNode) {

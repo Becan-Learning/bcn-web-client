@@ -16,10 +16,11 @@ import {
 import {
   CaptureBand,
   Marked,
+  PageShell,
   PrimaryButton,
   Section,
+  SiteHeader,
 } from "@/components/becan/kit";
-import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
 
 /* Screen 4 — the landing page.
 

@@ -21,14 +21,12 @@ vi.mock("next-intl/server", () => ({
   },
 }));
 vi.mock("@/components/becan/kit", () => ({
+  PageShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Section: ({ children }: { children: ReactNode }) => <section>{children}</section>,
+  SiteHeader: () => null,
   PrimaryButton: ({ href, children }: { href?: string; children: ReactNode }) => <a href={href}>{children}</a>,
   GhostButton: ({ href, children }: { href?: string; children: ReactNode }) => <a href={href}>{children}</a>,
   QuietLink: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
-}));
-vi.mock("@/components/becan/site-chrome", () => ({
-  PageShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  SiteHeader: () => null,
 }));
 vi.mock("./checkout-form", () => ({ CheckoutForm: ({ plan }: { plan: PlanView }) => <form data-plan={plan.id} /> }));
 vi.mock("@/components/becan/retry-button", () => ({ RetryButton: ({ label }: { label: string }) => <button>{label}</button> }));

@@ -1,8 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { QuietLink, Section } from "@/components/becan/kit";
-import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
+import { PageShell, QuietLink, Section, SiteHeader } from "@/components/becan/kit";
 
 /* E1 — 404.
 

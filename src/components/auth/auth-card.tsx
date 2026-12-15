@@ -1,6 +1,6 @@
 import { BecanFace } from "@/components/becan/becan-face";
 import { TypedHeadline } from "@/components/becan/typed-headline";
-import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
+import { PageShell, SiteHeader } from "@/components/becan/kit";
 
 export function AuthCard({
   title,

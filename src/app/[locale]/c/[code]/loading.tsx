@@ -1,5 +1,4 @@
-import { Section } from "@/components/becan/kit";
-import { PageShell, SiteHeader } from "@/components/becan/site-chrome";
+import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
 import { LoadingStatus, Skeleton } from "@/components/becan/skeleton";
 
 /* Skeleton of the course page: header, primary button, tabs and chapter cards, sized like `CourseView`. */

@@ -103,7 +103,7 @@ describe("the Live answer on the Session screen", () => {
   it("draws the answer over a waiting Checkpoint, and Continue brings back the Scene with the Checkpoint still waiting", async () => {
     render(
       <NextIntlClientProvider locale="ar" messages={ar} timeZone="UTC">
-        <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={["Arabic", "English"]}
+        <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={["Arabic", "English"]} liveAnswersResetsAt={null}
           origins={{ json: "/cdn", media: "https://cdn.example.com" }} />
       </NextIntlClientProvider>,
     );

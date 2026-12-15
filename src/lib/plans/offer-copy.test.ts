@@ -4,9 +4,7 @@ import en from "../../../messages/en.json";
 import { FAQ } from "@/lib/data/faq";
 
 /* The finals offer is one payment by bank transfer, arranged with customer service on WhatsApp, valid until the end of finals (ADR 0021).
-   Nothing on the site may promise a payment method, a gateway or a renewal that does not exist.
-   One namespace is exempt until its own ticket lands: `Settings` (web ticket 131 removes the subscription page's renewal and cancel copy). */
-const PENDING = new Set(["Settings"]);
+   Nothing on the site may promise a payment method, a gateway or a renewal that does not exist; every namespace is searched. */
 
 const BANNED: [string, RegExp][] = [
   ["mada", /\bmada\b|(^|\s)مدى(\s|$|[،.:])/i],
@@ -28,9 +26,9 @@ function offenders(entries: [string, string][]) {
 }
 
 describe.each([["ar", ar], ["en", en]] as const)("%s copy", (locale, messages) => {
-  it("promises no payment method, gateway, renewal or cancel-anytime outside the namespaces waiting for their tickets", () => {
+  it("promises no payment method, gateway, renewal or cancel-anytime in any namespace", () => {
     const entries: [string, string][] = [];
-    for (const [namespace, value] of Object.entries(messages)) if (!PENDING.has(namespace)) strings(value, [namespace], entries);
+    for (const [namespace, value] of Object.entries(messages)) strings(value, [namespace], entries);
     expect(offenders(entries)).toEqual([]);
   });
 

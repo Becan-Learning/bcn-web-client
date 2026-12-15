@@ -19,11 +19,13 @@ export const allowanceSchema = z.object({
     start: z.string().datetime({ offset: true }),
     end: z.string().datetime({ offset: true }),
   }),
-  /* The Live answers of the current Plan assignment: the only limit a Plan sets. `cap` (Extra Live answers included) and `left` are null when unlimited; `resetsAt` is when a Free
-     count starts again, null on a paid Plan. Showing the count and its warning is the session screen's own ticket. */
+  /* The Live answers of the current Plan assignment: the only limit a Plan sets. `cap` (the Extra Live answers in `granted` included) and `left` are null when unlimited; `resetsAt` is when a Free
+     count starts again, null on a paid Plan. `countShown` and `warnAt` say whether the student sees the count and when the warning comes (the session screen and the Plan page read them). */
   liveAnswers: z.object({
     cap: z.number().int().nonnegative().nullable(),
     used: z.number().int().nonnegative(),
+    /** The Extra Live answers staff gave this assignment, already part of `cap` */
+    granted: z.number().int().nonnegative(),
     left: z.number().int().nonnegative().nullable(),
     countShown: z.boolean(),
     warnAt: z.number().int().nonnegative(),

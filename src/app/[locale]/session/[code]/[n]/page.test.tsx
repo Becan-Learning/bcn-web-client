@@ -44,7 +44,7 @@ const allowance: Allowance = {
   unlimited: false,
   plan: { id: "free", name: { ar: "مجانية", en: "Free" }, scope: "free-chapter", courseId: null, termEndsOn: null },
   period: { start: "2026-10-01T00:00:00Z", end: "2026-10-30T22:00:00Z" },
-  liveAnswers: { cap: 10, used: 3, left: 7, countShown: true, warnAt: 3, resetsAt: "2026-10-31T00:00:00Z" },
+  liveAnswers: { cap: 10, used: 3, granted: 0, left: 7, countShown: true, warnAt: 3, resetsAt: "2026-10-31T00:00:00Z" },
 };
 const single = (courseId: string): Allowance => ({ ...allowance, plan: { ...allowance.plan, id: "single-course", scope: "one-course", courseId, termEndsOn: "2027-01-20" } });
 const everything: Allowance = { ...allowance, plan: { ...allowance.plan, id: "all-courses", scope: "all-courses", termEndsOn: "2027-01-20" } };
@@ -72,6 +72,19 @@ describe("Session page plan gate", () => {
     expect(await render()).toContain("data-session-view");
     expect(redirect).not.toHaveBeenCalled();
     expect(backend.allowance).toHaveBeenCalledOnce();
+  });
+  it("passes the Free count's reset date to the screen, and none when the Allowance cannot be read or the Plan has no reset", async () => {
+    withTwoChapters();
+    await render();
+    expect(vi.mocked(SessionView).mock.calls[0][0]).toMatchObject({ liveAnswersResetsAt: "2026-10-31T00:00:00Z" });
+    vi.mocked(SessionView).mockClear();
+    backend.allowance.mockResolvedValue({ ok: true, data: { ...everything, liveAnswers: { ...everything.liveAnswers, resetsAt: null } } });
+    await render();
+    expect(vi.mocked(SessionView).mock.calls[0][0]).toMatchObject({ liveAnswersResetsAt: null });
+    vi.mocked(SessionView).mockClear();
+    backend.allowance.mockResolvedValue({ ok: false, kind: "network" });
+    await render();
+    expect(vi.mocked(SessionView).mock.calls[0][0]).toMatchObject({ liveAnswersResetsAt: null });
   });
   it("sends a Free student who opens a locked Chapter's link back to the course page", async () => {
     withTwoChapters();

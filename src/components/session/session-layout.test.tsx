@@ -53,7 +53,7 @@ function Harness({ media = "compact", chat = false, onExpanded }: { media?: Arra
     stageHint: false,
     askStatus: null,
     chat: {
-      shown: chat, leftText: null, close: () => {}, continueHere: false, recording: false, onContinue: () => {}, collapsed: false, expand: () => {},
+      shown: chat, notice: null, close: () => {}, continueHere: false, recording: false, onContinue: () => {}, collapsed: false, expand: () => {},
       transcript: () => <p>transcript</p>, composer: <input aria-label="composer" />,
     },
     slides: { shown: false, slide: null, url: null, explain: undefined, pages: [], hide: () => {}, showAll: () => {}, card: false },

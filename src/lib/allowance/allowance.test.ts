@@ -7,7 +7,7 @@ const free: Allowance = {
   unlimited: false,
   plan: { id: "free", name: { ar: "الباقة المجانية", en: "Free plan" }, scope: "free-chapter", courseId: null, termEndsOn: null },
   period: { start: "2026-10-01T00:00:00Z", end: "2026-10-31T00:00:00Z" },
-  liveAnswers: { cap: 10, used: 3, left: 7, countShown: true, warnAt: 3, resetsAt: "2026-10-31T00:00:00Z" },
+  liveAnswers: { cap: 10, used: 3, granted: 0, left: 7, countShown: true, warnAt: 3, resetsAt: "2026-10-31T00:00:00Z" },
 };
 const single: Allowance = { ...free, plan: { ...free.plan, id: "single-course", scope: "one-course", courseId: "cs101", termEndsOn: "2027-01-20" } };
 const all: Allowance = { ...free, plan: { ...free.plan, id: "all-courses", scope: "all-courses", termEndsOn: "2027-01-20" } };
@@ -24,7 +24,7 @@ describe("allowance backend contract", () => {
     expect(allowanceSchema.safeParse({ ...free, period: { ...free.period, end: "2026-10-31T03:00:00+03:00" } }).success).toBe(true);
   });
   it("accepts an unlimited Live answer cap and a paid Plan's count, which has no reset", () => {
-    const unlimited = { cap: null, used: 2, left: null, countShown: false, warnAt: 10, resetsAt: null };
+    const unlimited = { cap: null, used: 2, granted: 0, left: null, countShown: false, warnAt: 10, resetsAt: null };
     expect(allowanceSchema.parse({ ...free, liveAnswers: unlimited }).liveAnswers).toEqual(unlimited);
   });
   it.each([
@@ -39,6 +39,7 @@ describe("allowance backend contract", () => {
     { liveAnswers: { ...free.liveAnswers, cap: -1 } },
     { liveAnswers: { ...free.liveAnswers, countShown: "yes" } },
     { liveAnswers: { ...free.liveAnswers, resetsAt: "tomorrow" } },
+    { liveAnswers: { ...free.liveAnswers, granted: undefined } },
     { liveAnswers: { cap: 10 } },
     { liveAnswers: undefined },
   ])("rejects an invalid shape %#", (patch) => {

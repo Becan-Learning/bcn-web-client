@@ -5,7 +5,7 @@ import { TIMEOUTS_MS } from "./timeouts";
 const input = { courseId: "demo-ifrs", chapterNumber: 18, language: "Arabic" } as const;
 const opened = {
   sessionId: "11111111-1111-4111-8111-111111111111",
-  liveAnswers: { cap: 10, used: 0 },
+  liveAnswers: { cap: 10, used: 0, countShown: true, warnAt: 3 },
   resume: { lesson: "five-step-model", topic: "five-steps", finished: false },
   pace: "standard",
   paces: ["standard", "revision"],
@@ -38,8 +38,8 @@ describe("openSession", () => {
   });
 
   it("accepts no Resume point and an unlimited Live answer cap", async () => {
-    const outcome = await openSession(input, reply(200, { ...opened, resume: null, liveAnswers: { cap: null, used: 2 } }));
-    expect(outcome).toMatchObject({ kind: "opened", session: { resume: null, liveAnswers: { cap: null, used: 2 } } });
+    const outcome = await openSession(input, reply(200, { ...opened, resume: null, liveAnswers: { cap: null, used: 2, countShown: false, warnAt: 10 } }));
+    expect(outcome).toMatchObject({ kind: "opened", session: { resume: null, liveAnswers: { cap: null, used: 2, countShown: false, warnAt: 10 } } });
   });
 
   it("maps 403 CHAPTER_LOCKED (the Plan does not open the Chapter) to locked", async () => {

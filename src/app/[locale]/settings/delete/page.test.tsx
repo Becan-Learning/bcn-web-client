@@ -29,7 +29,7 @@ const allowance: Allowance = {
   unlimited: false,
   plan: { id: "lite", name: lite.name, scope: "one-course", courseId: "math-101", termEndsOn: "2026-12-31" },
   period: { start: "2026-10-01T00:00:00Z", end: "2026-10-31T00:00:00Z" },
-  limits: { liveAnswersPerSession: 100 },
+  liveAnswers: { cap: 100, used: 3, left: 97, countShown: false, warnAt: 10, resetsAt: null },
 };
 const props = () => ({ params: Promise.resolve({ locale: "ar" as const }), searchParams: Promise.resolve({}) });
 

@@ -61,7 +61,7 @@ vi.mock("./slides-pdf", () => ({
 
 const opened = {
   sessionId: "s1",
-  liveAnswers: { cap: 10, used: 0 }, resume: null, pace: "standard" as const, paces: ["detailed", "standard", "revision"] as ("detailed" | "standard" | "revision")[],
+  liveAnswers: { cap: 10, used: 0, countShown: true, warnAt: 3 }, resume: null, pace: "standard" as const, paces: ["detailed", "standard", "revision"] as ("detailed" | "standard" | "revision")[],
 };
 const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   phase: "greeting", lesson: "l1", manifest: null, topic: null, pace: "standard", paces: ["detailed", "standard", "revision"], topicPace: null, resume: null, next: null, back: null,

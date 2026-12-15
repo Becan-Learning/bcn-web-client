@@ -44,7 +44,7 @@ const allowance: Allowance = {
   unlimited: false,
   plan: { id: "free", name: { ar: "مجانية", en: "Free" }, scope: "free-chapter", courseId: null, termEndsOn: null },
   period: { start: "2026-10-01T00:00:00Z", end: "2026-10-30T22:00:00Z" },
-  limits: { liveAnswersPerSession: 10 },
+  liveAnswers: { cap: 10, used: 3, left: 7, countShown: true, warnAt: 3, resetsAt: "2026-10-31T00:00:00Z" },
 };
 const single = (courseId: string): Allowance => ({ ...allowance, plan: { ...allowance.plan, id: "single-course", scope: "one-course", courseId, termEndsOn: "2027-01-20" } });
 const everything: Allowance = { ...allowance, plan: { ...allowance.plan, id: "all-courses", scope: "all-courses", termEndsOn: "2027-01-20" } };

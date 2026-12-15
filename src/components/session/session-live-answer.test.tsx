@@ -25,7 +25,7 @@ vi.mock("@/lib/session/play-session", () => ({ loadChapterFiles: vi.fn(), warmCh
 vi.mock("@/lib/session/open-session", () => ({
   openSession: vi.fn(async () => ({
     kind: "opened",
-    session: { sessionId: "s1", liveAnswers: { cap: 10, used: 0 }, resume: null, pace: "standard", paces: ["detailed", "standard", "revision"] },
+    session: { sessionId: "s1", liveAnswers: { cap: 10, used: 0, countShown: true, warnAt: 3 }, resume: null, pace: "standard", paces: ["detailed", "standard", "revision"] },
   })),
 }));
 vi.mock("@/lib/session/tutor-dispatch", () => ({ callTutor: vi.fn(async () => ({ kind: "ok", token: "jwt", serverUrl: "wss://lk.example.com" })) }));

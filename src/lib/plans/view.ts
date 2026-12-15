@@ -28,17 +28,17 @@ export type PlanView = {
   featured: boolean;
 };
 
+/* No Plan limits minutes, Sessions or Courses any more (ADR 0021), so the old fact rows have no source: they stay `null` ("no limit") until the plans page ticket (#129)
+   replaces its cards with what a Plan opens. */
 export function toPlanView(plan: ApiPlan): PlanView {
-  const minutes = plan.limits.seconds === null ? null : plan.limits.seconds / 60;
-  const hours = minutes === null ? null : Math.round(minutes / 60);
   return {
     id: plan.id,
     name: plan.name,
     price: plan.priceHalalas / 100,
-    minutes,
-    hours: hours === null || hours < 1 ? null : hours,
-    courses: plan.limits.enrollments,
-    sessions: plan.limits.sessions,
+    minutes: null,
+    hours: null,
+    courses: null,
+    sessions: null,
     badge: plan.badge,
     featured: plan.featured,
   };

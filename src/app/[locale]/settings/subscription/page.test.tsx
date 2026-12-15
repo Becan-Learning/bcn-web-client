@@ -43,7 +43,7 @@ const allowance: Allowance = {
   unlimited: false,
   plan: { id: "free", name: { ar: "الباقة المجانية", en: "Free plan" }, scope: "free-chapter", courseId: null, termEndsOn: null },
   period: { start: "2026-10-01T00:00:00Z", end: "2026-10-31T00:00:00Z" },
-  limits: { liveAnswersPerSession: 10 },
+  liveAnswers: { cap: 10, used: 3, left: 7, countShown: true, warnAt: 3, resetsAt: "2026-10-31T00:00:00Z" },
 };
 const liteAllowance: Allowance = { ...allowance, plan: { id: "lite", name: { ar: "باقة لايت", en: "Lite plan" }, scope: "one-course", courseId: "math-101", termEndsOn: "2027-01-20" } };
 

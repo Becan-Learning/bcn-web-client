@@ -14,4 +14,4 @@ Status: **accepted** (2026-12-15). The web side of [ADR 0021](https://github.com
 ## Consequences
 
 - No screen shows minutes of allowance, Sessions used or Course slots. The estimated length of a Chapter ("about 25 minutes") is content, not an allowance, and stays.
-- `/plans` still reads the old `limits` shape of `GET /plans` (its schema and cards are the plans page's own ticket, bcn-web-client#129). The subscription page shows the Plan, what it opens and its end date; the Live answer count is bcn-web-client#131.
+- `GET /plans` now carries `liveAnswers: { cap } | null` and no time limits: `lib/plans/schema.ts` parses it and `toPlanView` leaves the old minutes, hours, courses and sessions facts empty, which the plans page ticket (bcn-web-client#129) replaces. The Allowance and `POST /sessions` also carry the Live answer count (`liveAnswers`, parsed here, shown by bcn-web-client#131). The subscription page shows the Plan, what it opens and its end date; the Live answer count is bcn-web-client#131.

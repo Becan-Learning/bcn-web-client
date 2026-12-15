@@ -12,7 +12,7 @@ const free: ApiPlan = {
   priceHalalas: 0,
   featured: false,
   badge: null,
-  limits: { sessions: 6, seconds: 3600, enrollments: 1, sessionSeconds: 1800, minStartSeconds: 180 },
+  liveAnswers: { cap: 10 },
 };
 const lite: ApiPlan = {
   id: "lite",
@@ -20,7 +20,7 @@ const lite: ApiPlan = {
   priceHalalas: 9000,
   featured: true,
   badge: { ar: "الأنسب للبداية", en: "Best for getting started" },
-  limits: { sessions: 25, seconds: 15000, enrollments: null, sessionSeconds: 1800, minStartSeconds: 180 },
+  liveAnswers: null,
 };
 const pro: ApiPlan = {
   id: "pro",
@@ -28,19 +28,24 @@ const pro: ApiPlan = {
   priceHalalas: 14900,
   featured: false,
   badge: { ar: "الأنسب قبل الاختبارات", en: "Best before exams" },
-  limits: { sessions: 50, seconds: 30000, enrollments: null, sessionSeconds: 1800, minStartSeconds: 180 },
+  liveAnswers: null,
 };
 
 describe("plans response schema", () => {
   it("parses the contract with the seed Plans in display order", () => {
     const parsed = plansResponseSchema.parse({ plans: [free, lite, pro] });
     expect(parsed.plans.map((plan) => plan.id)).toEqual(["free", "lite", "pro"]);
-    expect(parsed.plans[1].limits.enrollments).toBeNull();
+    expect(parsed.plans[0].liveAnswers).toEqual({ cap: 10 });
+    expect(parsed.plans[1].liveAnswers).toBeNull();
     expect(parsed.plans[0].badge).toBeNull();
   });
-  it("accepts any limit as null (unlimited)", () => {
-    const limits = { sessions: null, seconds: null, enrollments: null, sessionSeconds: null, minStartSeconds: null };
-    expect(planSchema.parse({ ...pro, limits }).limits).toEqual(limits);
+  it("accepts an unlimited cap (null) and no published cap (null)", () => {
+    expect(planSchema.parse({ ...pro, liveAnswers: { cap: null } }).liveAnswers).toEqual({ cap: null });
+    expect(planSchema.parse({ ...pro, liveAnswers: null }).liveAnswers).toBeNull();
+  });
+  it("rejects the old time limits as the only limits", () => {
+    const old = { ...lite, liveAnswers: undefined, limits: { sessions: 25, seconds: 15000, enrollments: null, sessionSeconds: 1800, minStartSeconds: 180 } };
+    expect(plansResponseSchema.safeParse({ plans: [old] }).success).toBe(false);
   });
   it.each([
     ["an empty list", { plans: [] }],
@@ -51,8 +56,9 @@ describe("plans response schema", () => {
     ["a missing name language", { plans: [{ ...lite, name: { ar: "باقة لايت" } }] }],
     ["an empty id", { plans: [{ ...lite, id: "" }] }],
     ["a missing badge", { plans: [{ ...lite, badge: undefined }] }],
-    ["a negative limit", { plans: [{ ...lite, limits: { ...lite.limits, sessions: -1 } }] }],
-    ["a missing limit", { plans: [{ ...lite, limits: { sessions: 1 } }] }],
+    ["a negative cap", { plans: [{ ...lite, liveAnswers: { cap: -1 } }] }],
+    ["a missing cap", { plans: [{ ...lite, liveAnswers: {} }] }],
+    ["a missing liveAnswers key", { plans: [{ ...lite, liveAnswers: undefined }] }],
     ["a non-boolean featured", { plans: [{ ...lite, featured: "yes" }] }],
   ])("rejects %s", (_name, body) => {
     expect(plansResponseSchema.safeParse(body).success).toBe(false);
@@ -60,25 +66,15 @@ describe("plans response schema", () => {
 });
 
 describe("plan view-model", () => {
-  it("converts halalas to riyals and seconds to minutes and hours", () => {
+  it("converts halalas to riyals and leaves the old time facts empty: no Plan limits minutes, Sessions or Courses", () => {
     expect(toPlanView(free)).toEqual({
-      id: "free", name: free.name, price: 0, minutes: 60, hours: 1, courses: 1, sessions: 6, badge: null, featured: false,
+      id: "free", name: free.name, price: 0, minutes: null, hours: null, courses: null, sessions: null, badge: null, featured: false,
     });
-    expect(toPlanView(lite)).toMatchObject({ price: 90, minutes: 250, hours: 4, courses: null, sessions: 25, featured: true, badge: lite.badge });
-    expect(toPlanView(pro)).toMatchObject({ price: 149, minutes: 500, hours: 8, courses: null, sessions: 50 });
+    expect(toPlanView(lite)).toMatchObject({ price: 90, featured: true, badge: lite.badge });
+    expect(toPlanView(pro)).toMatchObject({ price: 149 });
   });
   it("does not estimate chapters", () => {
     expect(Object.keys(toPlanView(lite))).not.toContain("chapters");
-  });
-  it("keeps unlimited limits as null without inventing hours", () => {
-    const view = toPlanView({ ...pro, limits: { ...pro.limits, seconds: null, sessions: null } });
-    expect(view.minutes).toBeNull();
-    expect(view.hours).toBeNull();
-    expect(view.sessions).toBeNull();
-  });
-  it("drops an hours translation that rounds to zero", () => {
-    expect(toPlanView({ ...free, limits: { ...free.limits, seconds: 600 } }).hours).toBeNull();
-    expect(toPlanView({ ...free, limits: { ...free.limits, seconds: 1800 } }).hours).toBe(1);
   });
   it("formats prices with Latin digits and two decimals only when needed", () => {
     expect(formatPrice(toPlanView(pro).price)).toBe("149");
@@ -108,20 +104,6 @@ describe("plan labels", () => {
     createTranslator({ locale, messages: locale === "ar" ? ar : en, namespace: "PlanFacts" }) as unknown as FactsTranslator;
   const views = [free, lite, pro].map(toPlanView);
 
-  it("labels the English seed Plans", () => {
-    const t = facts("en");
-    expect(views.map((plan) => hoursLabel(t, plan))).toEqual(["≈ 1 hour of guided study", "≈ 4 hours of guided study", "≈ 8 hours of guided study"]);
-    expect(views.map((plan) => coursesLabel(t, plan))).toEqual(["One course", "All your courses", "All your courses"]);
-    expect(views.map((plan) => sessionsLabel(t, plan))).toEqual(["Up to 6 sessions", "Up to 25 sessions", "Up to 50 sessions"]);
-    expect(views.map((plan) => minutesLabel(t, plan))).toEqual(["60 minutes", "250 minutes", "500 minutes"]);
-  });
-  it("labels the Arabic seed Plans with Latin digits", () => {
-    const t = facts("ar");
-    expect(views.map((plan) => hoursLabel(t, plan))).toEqual(["≈ ساعة مذاكرة موجّهة", "≈ 4 ساعات مذاكرة موجّهة", "≈ 8 ساعات مذاكرة موجّهة"]);
-    expect(views.map((plan) => coursesLabel(t, plan))).toEqual(["مقرر واحد", "كل مقرراتك", "كل مقرراتك"]);
-    expect(views.map((plan) => sessionsLabel(t, plan))).toEqual(["حتى 6 حصص", "حتى 25 حصة", "حتى 50 حصة"]);
-    expect(views.map((plan) => minutesLabel(t, plan))).toEqual(["60 دقيقة", "250 دقيقة", "500 دقيقة"]);
-  });
   it.each(["ar", "en"] as const)("handles courses, sessions and minutes counts and null limits in %s", (locale) => {
     const t = facts(locale);
     const plan = { ...views[1], courses: 3, sessions: 12, minutes: null, hours: null };

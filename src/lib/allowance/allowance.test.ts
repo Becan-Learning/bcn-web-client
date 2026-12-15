@@ -7,7 +7,7 @@ const free: Allowance = {
   unlimited: false,
   plan: { id: "free", name: { ar: "الباقة المجانية", en: "Free plan" }, scope: "free-chapter", courseId: null, termEndsOn: null },
   period: { start: "2026-10-01T00:00:00Z", end: "2026-10-31T00:00:00Z" },
-  limits: { liveAnswersPerSession: 10 },
+  liveAnswers: { cap: 10, used: 3, left: 7, countShown: true, warnAt: 3, resetsAt: "2026-10-31T00:00:00Z" },
 };
 const single: Allowance = { ...free, plan: { ...free.plan, id: "single-course", scope: "one-course", courseId: "cs101", termEndsOn: "2027-01-20" } };
 const all: Allowance = { ...free, plan: { ...free.plan, id: "all-courses", scope: "all-courses", termEndsOn: "2027-01-20" } };
@@ -23,8 +23,9 @@ describe("allowance backend contract", () => {
     expect(allowanceSchema.parse(single)).toEqual(single);
     expect(allowanceSchema.safeParse({ ...free, period: { ...free.period, end: "2026-10-31T03:00:00+03:00" } }).success).toBe(true);
   });
-  it("accepts an unlimited Live answer cap", () => {
-    expect(allowanceSchema.parse({ ...free, limits: { liveAnswersPerSession: null } }).limits.liveAnswersPerSession).toBeNull();
+  it("accepts an unlimited Live answer cap and a paid Plan's count, which has no reset", () => {
+    const unlimited = { cap: null, used: 2, left: null, countShown: false, warnAt: 10, resetsAt: null };
+    expect(allowanceSchema.parse({ ...free, liveAnswers: unlimited }).liveAnswers).toEqual(unlimited);
   });
   it.each([
     { unlimited: undefined },
@@ -35,8 +36,11 @@ describe("allowance backend contract", () => {
     { plan: { ...free.plan, courseId: undefined } },
     { plan: { ...free.plan, termEndsOn: "20 January" } },
     { period: { ...free.period, start: "yesterday" } },
-    { limits: { liveAnswersPerSession: -1 } },
-    { limits: {} },
+    { liveAnswers: { ...free.liveAnswers, cap: -1 } },
+    { liveAnswers: { ...free.liveAnswers, countShown: "yes" } },
+    { liveAnswers: { ...free.liveAnswers, resetsAt: "tomorrow" } },
+    { liveAnswers: { cap: 10 } },
+    { liveAnswers: undefined },
   ])("rejects an invalid shape %#", (patch) => {
     expect(allowanceSchema.safeParse({ ...free, ...patch }).success).toBe(false);
   });
@@ -48,6 +52,7 @@ describe("allowance backend contract", () => {
       limits: { sessions: 6, seconds: 3600, enrollments: 1, sessionSeconds: 1800, minStartSeconds: 180 },
       usage: { sessions: 4, seconds: 2280, enrollments: 1 },
     }).success).toBe(false);
+    expect(allowanceSchema.safeParse({ ...free, liveAnswers: undefined, limits: { liveAnswersPerSession: 10 } }).success).toBe(false);
   });
 });
 

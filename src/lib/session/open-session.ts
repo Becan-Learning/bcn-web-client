@@ -11,7 +11,8 @@ const resumeSchema = z.object({ lesson: z.string().min(1), topic: z.string().min
 
 export const openedSessionSchema = z.object({
   sessionId: z.string().min(1),
-  liveAnswers: z.object({ cap: z.number().nullable(), used: z.number() }),
+  /** The count of the Plan assignment (not of the Session): whether the student sees it and when the tutor warns are the Live answer screen's to use */
+  liveAnswers: z.object({ cap: z.number().nullable(), used: z.number(), countShown: z.boolean(), warnAt: z.number() }),
   resume: resumeSchema.nullable(),
   pace: paceSchema,
   /** The session's Paces (ADR 0019): those the Chapter offered in its language when the session opened, ordered detailed, regular, review; `pace` is always one of them */
@@ -20,7 +21,7 @@ export const openedSessionSchema = z.object({
 
 export type OpenedSession = {
   sessionId: string;
-  liveAnswers: { cap: number | null; used: number };
+  liveAnswers: { cap: number | null; used: number; countShown: boolean; warnAt: number };
   resume: ResumePoint;
   pace: Pace;
   paces: Pace[];

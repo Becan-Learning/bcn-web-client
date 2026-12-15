@@ -6,8 +6,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
 import { getPlans } from "@/lib/plans/server";
-import { coursesLabel, minutesLabel } from "@/lib/plans/labels";
-import { planById } from "@/lib/plans/view";
+import { isPaid, planById } from "@/lib/plans/view";
 import { RetryButton } from "@/components/becan/retry-button";
 import { CheckoutForm } from "./checkout-form";
 
@@ -39,9 +38,9 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
      `/checkout?plan=…` would have been served it (and the retry would return the same cached copy) until
      the next deploy. So the rendering mode is not left to the server's state at build time. */
   const sp = await props.searchParams;
-  const [t, facts, result] = await Promise.all([
+  const [t, card, result] = await Promise.all([
     getTranslations("Checkout"),
-    getTranslations("PlanFacts"),
+    getTranslations("PlanCard"),
     getPlans(),
   ]);
 
@@ -72,7 +71,7 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
 
   /* An unknown, unlisted or free plan is not replaced with a default plan:
      paying an amount the student did not choose is worse than a page that does not exist. */
-  if (!plan || plan.price === 0) notFound();
+  if (!plan || !isPaid(plan)) notFound();
 
   return (
     <PageShell withFooter>
@@ -84,7 +83,7 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
             {t("title")}
           </h1>
           <p className="mt-3 leading-base text-ink-2">
-            {t("planSummary", { plan: localize(plan.name, locale), minutes: minutesLabel(facts, plan), courses: coursesLabel(facts, plan) })}
+            {t("planSummary", { plan: localize(plan.name, locale), opens: card(`scope.${plan.scope}.main`) })}
           </p>
 
           <CheckoutForm plan={plan} />

@@ -24,7 +24,6 @@ const MUST_BE_STATIC = [
   "/faq",
   "/maintenance",
   "/privacy",
-  "/refunds",
   "/request",
   "/request/sent",
   "/status",

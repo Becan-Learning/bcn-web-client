@@ -102,19 +102,25 @@ _Avoid_: question (alone), interruption, voice message
 
 **Plan** (الباقة):
 What a student may open and how many Live answers they get. Every student is on exactly one Plan at a
-time: Free (the Free chapter of every Course), Single course (every Chapter of one Course) or All
-courses (every Chapter of every Course), the paid two until the Term end. No Plan limits Session time
-(ADR 0007).
+time: Free (the Free chapter of every Course, and 10 Live answers every Period), Single course (every
+Chapter of one Course) or All courses (every Chapter of every Course, including Courses added later), the
+paid two until the Term end ("until the end of finals"). Each Plan carries its **scope** (`free-chapter`,
+`one-course`, `all-courses`), its Price, an optional struck-through price and its Term end. No Plan limits
+Session time (ADR 0007). A paid Plan's Live answer cap is never shown on the pricing pages; only the
+Terms' fair-use section states it.
 _Avoid_: tier, subscription, package, خطة
 
 **Price** (السعر):
-What one Period of a Plan costs, VAT included; the Free Plan's is 0. No payment is taken yet: checkout is a mock and
-charges nothing, so a Price is shown, never collected.
-_Avoid_: fee, subscription cost, monthly price (a Period is 30 days, not a month)
+What a Plan costs for the whole term, VAT included, with the struck-through price beside it on the cards;
+the Free Plan's is 0. The site collects no payment: the student pays once by bank transfer, arranged with
+customer service on WhatsApp, and staff activate the Plan. So a Price is shown, never collected, and no
+page promises a card, a gateway or a renewal.
+_Avoid_: fee, subscription cost, monthly price, per Period (a Period is the Free cap's 30 days)
 
 **Listed** (معروضة):
 A Plan shown on the pricing pages (the landing Pricing section, `/plans` and `/checkout`). The backend decides which Plans are
-Listed; an unlisted Plan has no card and no checkout.
+Listed; an unlisted Plan has no card and no checkout, and a paid Plan past its Term end is not Listed. When no paid Plan is
+Listed the pages show the Free card and a line that the next term's offer opens soon.
 _Avoid_: public, visible, active
 
 **Allowance** (ما تفتحه باقتك):

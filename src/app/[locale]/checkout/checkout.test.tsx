@@ -4,6 +4,7 @@ import { createTranslator } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../messages/ar.json";
 import en from "../../../../messages/en.json";
+import { viewFree, viewSingle } from "@/lib/plans/plan-fixtures.test-helper";
 import type { PlanView } from "@/lib/plans/view";
 import CheckoutPage from "./page";
 import ResultPage from "./result/page";
@@ -34,8 +35,8 @@ vi.mock("@/components/becan/retry-button", () => ({ RetryButton: ({ label }: { l
 vi.mock("@/lib/auth/session", () => ({ requireAccount: () => { throw new Error("must stay public"); } }));
 
 const plans: PlanView[] = [
-  { id: "free", name: { ar: "باقة مجانية", en: "Free plan" }, price: 0, minutes: 60, hours: 1, courses: 1, sessions: 6, badge: null, featured: false },
-  { id: "lite", name: { ar: "باقة لايت", en: "Lite plan" }, price: 90, minutes: 250, hours: 4, courses: null, sessions: 25, badge: null, featured: true },
+  { ...viewFree, name: { ar: "باقة مجانية", en: "Free plan" } },
+  { ...viewSingle, id: "lite", name: { ar: "باقة لايت", en: "Lite plan" }, price: 90 },
 ];
 const props = (locale: "ar" | "en", search: Record<string, string> = {}) => ({ params: Promise.resolve({ locale }), searchParams: Promise.resolve(search) });
 /* The result page composes async server components, so it is rendered by streaming, not with `renderToStaticMarkup`. */
@@ -55,7 +56,7 @@ describe("checkout page", () => {
   it.each(["ar", "en"] as const)("is open to a visitor and passes the listed paid Plan to the form in %s", async (locale) => {
     const html = renderToStaticMarkup(await CheckoutPage(props(locale, { plan: "lite" })));
     expect(html).toContain('data-plan="lite"');
-    expect(textOf(html)).toContain(locale === "ar" ? "باقة لايت — 250 دقيقة كل 30 يومًا، كل مقرراتك." : "Lite plan — 250 minutes every 30 days, All your courses.");
+    expect(textOf(html)).toContain(locale === "ar" ? "باقة لايت — مادة واحدة كاملة." : "Lite plan — One whole course.");
   });
 
   it.each([["an unknown Plan", { plan: "gold" }], ["a free Plan", { plan: "free" }], ["no Plan", {}]])("returns not found for %s", async (_name, search) => {

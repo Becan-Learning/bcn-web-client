@@ -6,6 +6,7 @@ import ar from "../../../../../messages/ar.json";
 import en from "../../../../../messages/en.json";
 import type { Allowance } from "@/lib/allowance/schema";
 import type { BackendResult } from "@/lib/backend/read-backend";
+import { viewFree, viewSingle } from "@/lib/plans/plan-fixtures.test-helper";
 import type { PlanView } from "@/lib/plans/view";
 import SubscriptionPage, { generateMetadata } from "./page";
 import { RetryButton } from "@/components/becan/retry-button";
@@ -35,8 +36,8 @@ vi.mock("../shell", () => ({
 }));
 
 const plansList: PlanView[] = [
-  { id: "free", name: { ar: "باقة مجانية", en: "Free plan" }, price: 0, minutes: 60, hours: 1, courses: 1, sessions: 6, badge: null, featured: false },
-  { id: "lite", name: { ar: "باقة لايت", en: "Lite plan" }, price: 90, minutes: 250, hours: 4, courses: null, sessions: 25, badge: null, featured: true },
+  { ...viewFree, id: "free", name: { ar: "باقة مجانية", en: "Free plan" } },
+  { ...viewSingle, id: "lite", name: { ar: "باقة لايت", en: "Lite plan" }, price: 90, featured: true },
 ];
 
 const allowance: Allowance = {

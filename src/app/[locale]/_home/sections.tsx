@@ -16,6 +16,7 @@ import { PrimaryButton, QuietLink, Section } from "@/components/becan/kit";
 import { BecanMorph } from "@/components/becan/becan-morph";
 import { getPlans } from "@/lib/plans/server";
 import { PlanCard } from "@/components/becan/plan-card";
+import { isPaid } from "@/lib/plans/view";
 import { FAQ } from "@/lib/data/faq";
 import { FaqItem } from "@/components/becan/faq-item";
 
@@ -486,47 +487,31 @@ export async function Proof() {
   );
 }
 
-/* ————— Subscribe now —————
+/* ————— Pick your plan for finals —————
 
-   **The heading is a verb, not a label**: «الأسعار» ("Prices") is an index
-   heading, and «اشترك الآن» ("Subscribe now") is a request. Under it sits
-   the comparison that justifies it.
+   **The heading is a request, not a label**: «اختر باقتك للفاينل» ("Pick your plan for finals"), and the line under it
+   says what the offer is: one payment, valid until the end of finals. The private-tutor price anchor that used to sit here
+   was removed with the rewrite for the finals offer (ADR 0021).
 
-   ⚠️ **«بسعر حصة واحدة» ("for the price of one session") is an anchor that
-   the research file warns against** (finding 8: «مرساة سعر المدرس الخاص
-   عندك مشكوك فيها», "your private-tutor price anchor is questionable").
-   It was written on explicit request, and the per-session price must be
-   pinned down before publishing, otherwise the sentence becomes an
-   unsupported claim. Recorded in docs/STATE.md (section 9).
+   **The sentence «بيكان نفسه في كل الباقات» ("Becan itself in every plan") is not here** on purpose: the heading is a
+   request, not a comparison, and explaining the equality at the point of request cools the impulse. It remains in
+   `/plans`, where the student actually compares.
 
-   **The sentence «بيكان نفسه في كل الخطط» ("Becan itself in every plan")
-   was removed from here** on explicit request: the heading is a request,
-   not a comparison, and explaining the equality at the point of request
-   cools the impulse. It remains in the page where the student actually
-   compares.
+   **The featured one is All courses** (the backend's `featured` mark), and every paid card shows the launch price with the
+   struck-through price beside it and "until the end of finals" under it, as on `/plans`.
 
-   **The featured one is the middle** (Lite), not the last: the middle is
-   what the eye lands on first in a three-card grid, and the jump from the
-   free plan to it is shorter — so it is more likely to be bought than the
-   most expensive one.
+   The plan card is shared with `/plans` (`components/becan/plan-card`) so the pricing look does not diverge between two
+   places. A paid card leads to the payment page, a guest through sign-up first; the full page sits behind the «قارن
+   الباقات» ("Compare plans") link under the grid. The free plan leads the visitor to `/join` and the student to their
+   courses, as in `/plans`.
 
-   The plan card is shared with `/plans` (`components/becan/plan-card`) so the
-   pricing look does not diverge between two places. The paid plan leads
-   straight to payment, and the full comparison sits behind the «قارن
-   الباقات» ("Compare plans") link under the grid. The free plan leads the
-   visitor to `/join` and the student to their courses, as in `/plans`.
+   **The section is static (no cookie reads here)**: the buttons are rendered in the visitor version, and a client component
+   (`ViewerSwap`, inside the card) swaps them for the student version after mounting. There is no «الحالية» ("Current")
+   badge here, so there is no need for their plan. Reading `getViewer()` here would make the whole page dynamic.
 
-   **The section is static (no cookie reads here)**: the free plan's button
-   is rendered in the visitor version, and a client component
-   (`ViewerSwap`) swaps it for the student version after mounting. That is
-   all a student changes on the landing page; there is no «الحالية»
-   ("Current") badge here, so there is no need for their plan. Reading
-   `getViewer()` here would make the whole page dynamic.
-
-   **No chapter count in the card**, while minutes and their translation
-   into hours remain — the brief requires the translation. The plans come
-   from the server (`getPlans`): if reading them fails, the whole section
-   disappears and the rest of the page is unaffected. */
+   The plans come from the server (`getPlans`): if reading them fails, the whole section disappears and the rest of the
+   page is unaffected. When no paid Plan is listed (the Term has ended) the section shows the Free card and a line that the
+   next term's offer opens soon. */
 
 export async function Pricing() {
   const [t, result] = await Promise.all([
@@ -534,6 +519,7 @@ export async function Pricing() {
     getPlans(),
   ]);
   if (!result.ok) return null;
+  const anyPaid = result.plans.some(isPaid);
   return (
     <Section id="pricing" className="py-16 md:py-20">
       <SectionTitle>{t("pricingTitle")}</SectionTitle>
@@ -555,13 +541,13 @@ export async function Pricing() {
         ))}
       </ul>
 
+      {anyPaid ? null : <p className="mt-6 max-w-measure text-lg leading-base text-ink">{t("pricingNoPaid")}</p>}
+
       <div className="mt-6">
         <QuietLink href="/plans">{t("comparePlans")}</QuietLink>
       </div>
 
-      <p className="mt-4 text-sm text-ink-2">
-        {t.rich("pricingNote", { refunds: (chunks) => <Link href="/refunds" className="font-semibold text-pressable underline underline-offset-4">{chunks}</Link> })}
-      </p>
+      {anyPaid ? <p className="mt-4 text-sm text-ink-2">{t("pricingNote")}</p> : null}
     </Section>
   );
 }
@@ -581,7 +567,7 @@ export async function Pricing() {
    Its position is **right before the capture strip**: the objection is
    cleared out of the way at the moment before the request, not after it. */
 
-const LANDING_FAQ = [FAQ[0].questions[0], FAQ[1].questions[0], FAQ[0].questions[1], FAQ[3].questions[1], FAQ[3].questions[0]];
+const LANDING_FAQ = [FAQ[0].questions[0], FAQ[1].questions[0], FAQ[0].questions[1], FAQ[3].questions[0], FAQ[3].questions[3]];
 
 export async function LandingFaq() {
   const t = await getTranslations("Landing.Sections");

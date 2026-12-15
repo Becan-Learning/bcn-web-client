@@ -4,6 +4,7 @@ import { createFormatter, createTranslator } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../../messages/ar.json";
 import type { Allowance } from "@/lib/allowance/schema";
+import { viewSingle } from "@/lib/plans/plan-fixtures.test-helper";
 import type { PlanView } from "@/lib/plans/view";
 import DeletePage from "./page";
 
@@ -24,7 +25,7 @@ vi.mock("./delete-form", () => ({
   DeleteForm: (props: { activeUntil: string | null }) => <div data-delete-form={props.activeUntil ?? ""} />,
 }));
 
-const lite: PlanView = { id: "lite", name: { ar: "باقة لايت", en: "Lite plan" }, price: 90, minutes: 250, hours: 4, courses: null, sessions: 25, badge: null, featured: true };
+const lite: PlanView = { ...viewSingle, id: "lite", name: { ar: "باقة لايت", en: "Lite plan" }, price: 90 };
 const allowance: Allowance = {
   unlimited: false,
   plan: { id: "lite", name: lite.name, scope: "one-course", courseId: "math-101", termEndsOn: "2026-12-31" },

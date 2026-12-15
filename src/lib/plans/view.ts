@@ -1,48 +1,49 @@
 import type { Localized } from "@/i18n/localized";
-import type { ApiPlan } from "./schema";
+import type { ApiPlan, PlanScope } from "./schema";
 
-/* Plans as the web shows them: derived from the server response, not written here.
-
+/* Plans as the web shows them: derived from the server response, not written here, so a price or a
+   struck-through price changed in the backend's Plan data changes the cards with no web change.
    Prices **include 15% VAT**, so the net amount is derived from them, not the reverse:
-   the student sees 149 and pays 149, and only the breakdown separates the parts. The visible phrases
-   (hours, courses, sessions) are built from these numbers in `messages/`, not here. */
+   the student sees 99 and pays 99, and only the breakdown separates the parts. The visible phrases
+   are in `messages/` and chosen by `scope`, not here. */
 
 export const VAT = 0.15;
 
 export type PlanView = {
   id: string;
   name: Localized;
-  /** The price of one cycle in riyals including tax; free is 0 */
+  /** The price in riyals including tax; free is 0 */
   price: number;
-  /** Minutes in the cycle; null means no limit */
-  minutes: number | null;
-  /** The minutes translated to approximate hours; null if unknown or under half an hour */
-  hours: number | null;
-  /** The number of courses open at once; null means all your courses */
-  courses: number | null;
-  /** Sessions in the cycle; null means no limit */
-  sessions: number | null;
+  /** The struck-through price in riyals, or null when the Plan has none */
+  comparePrice: number | null;
+  /** What the Plan opens */
+  scope: PlanScope;
+  /** The last day of a paid Plan, `YYYY-MM-DD`; null for Free */
+  termEndsOn: string | null;
+  /** The Live answer cap, only when the backend publishes it (Free); null for a paid Plan, whose cap is never shown */
+  liveAnswerCap: number | null;
   /** A justification, not decoration: it says when the plan helps, not that it is the best */
   badge: Localized | null;
   /** The plan highlighted visually */
   featured: boolean;
 };
 
-/* No Plan limits minutes, Sessions or Courses any more (ADR 0021), so the old fact rows have no source: they stay `null` ("no limit") until the plans page is rebuilt (web ticket 129)
-   replaces its cards with what a Plan opens. */
 export function toPlanView(plan: ApiPlan): PlanView {
   return {
     id: plan.id,
     name: plan.name,
     price: plan.priceHalalas / 100,
-    minutes: null,
-    hours: null,
-    courses: null,
-    sessions: null,
+    comparePrice: plan.comparePriceHalalas === null ? null : plan.comparePriceHalalas / 100,
+    scope: plan.scope,
+    termEndsOn: plan.termEndsOn,
+    liveAnswerCap: plan.liveAnswers?.cap ?? null,
     badge: plan.badge,
     featured: plan.featured,
   };
 }
+
+/** A paid Plan is one that opens more than the Free chapter. */
+export const isPaid = (plan: PlanView) => plan.scope !== "free-chapter";
 
 export const planById = (plans: PlanView[], id: string) => plans.find((plan) => plan.id === id);
 

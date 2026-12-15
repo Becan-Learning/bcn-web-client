@@ -14,10 +14,10 @@ Checked against the code on 2026-12-15 (after Next 16.5.1 and zod 4, the single 
 
 | Area | Routes |
 |---|---|
-| Marketing | `/` (`_home/`) · `/plans` · `/faq` · `/contact` · `/request` · `/request/sent` · `/status` · `/maintenance` · `/terms` · `/privacy` · `/refunds` · `/cookies` |
+| Marketing | `/` (`_home/`) · `/plans` · `/faq` · `/contact` · `/request` · `/request/sent` · `/status` · `/maintenance` · `/terms` · `/privacy` · `/cookies` |
 | Catalog | `/courses` · `/c/[code]` (chapters: free, open or locked by the Plan) |
 | Account | `/sign-in` · `/join` · `/forgot-password` · `/reset-password` · `/verify-email` · `/two-factor` (the admin's second step) |
-| Student | `/home` · `/session/[code]/[n]` · `/settings` (`account`, `subscription`, `invoices`, `invoices/[id]`, `data`, `delete`) |
+| Student | `/home` · `/session/[code]/[n]` · `/settings` (`account`, `subscription`, `data`, `delete`) |
 | Payment (a mock) | `/checkout` · `/checkout/result` |
 | Other | `/api/forms/contact` · `/api/forms/request` · `robots.ts` · `sitemap.ts` · `not-found` · `global-error` |
 
@@ -29,7 +29,9 @@ Checked against the code on 2026-12-15 (after Next 16.5.1 and zod 4, the single 
 - **Plan access** (ADR 0007, `lib/allowance/`): `GET /me/allowance` gives the Plan's scope (`free-chapter`, `one-course`, `all-courses`), its Course and Term end; nothing counts minutes, Sessions or Course slots. `chapterAccess` (`rules.ts`) is the only decision: a Chapter is open when it is the Free chapter (`chapter.free`, set by the backend: the Course's lowest-numbered published Chapter) or the Plan covers the Course, locked otherwise, `unpublished` while not published.
   An unlimited account (an admin with two-step verification) opens any Chapter, published or not. If the Allowance cannot be read, a published Chapter counts as open and the backend refuses (`403 CHAPTER_LOCKED`), which returns the student to the course page.
   **No enroll step:** the course page has no enroll button, and the backend adds the Enrollment when a Session opens. A student who holds the Course can remove it (`enrollment-mutation.ts`); `/home` lists the held Courses. A locked Chapter's button goes to `/plans?course=<course id>` (`lib/plans/course-param.ts`: `PLANS_COURSE_PARAM`, `plansHref`); the plans page (#129) and the payment page (#130) read the Course from that parameter.
-- **Payment is a mock:** `/checkout` sends and charges nothing and moves to `/checkout/result?s=success`; invoices are an empty state; `paid-plan-panel.tsx` shows only for a plan that costs more than zero (nobody today).
+- **The finals offer** (ADR 0021 in the workspace repo, web ticket 129). `/plans` and the landing's pricing section show the same `PlanCard`s from `GET /plans`: Free (the first Chapter of every Course and the Free cap per 30 days, from the Plan's `liveAnswers.cap`), Single course and All courses (titled in full, "كل المواد المتاحة + أي مادة نضيفها", the highlighted card). A paid card shows the launch price, the struck-through price (`comparePriceHalalas`) beside it and "حتى نهاية الفاينل" under it, every time; prices include VAT. Everything comes from the backend's Plan data (price, struck-through price, `scope`, `featured`), so a changed price changes the cards with no web change; the card's wording is chosen by `scope` (`PlanCard.scope.*` in `messages/`). A paid Plan's Live answer cap is never shown on these pages (only the Terms' fair-use section states it). No comparison table (no Plan limits minutes, Sessions or Courses). When the backend lists no paid Plan (the Term has ended) both places show the Free card and "the next term's offer opens soon" (`Plans.noPaidPlans`, `Landing.Sections.pricingNoPaid`). No page promises a payment method or a renewal: the offer is one payment by bank transfer, arranged with customer service on WhatsApp, valid until the end of finals; `offer-copy.test.ts` searches both locale files and the FAQ data for mada, Apple Pay, card, gateway, renewal and cancel-anytime copy. The `/refunds` page and the settings invoices pages are gone, with their messages, footer link and sitemap entry; no page speaks of a refund guarantee or credit towards next term.
+- **A paid card's destination is the payment page, with the Plan and the remembered Course in its URL:** `/checkout?plan=<plan id>&course=<course id>` (`course` only when the student came from a locked Chapter: `/plans?course=<course id>` → every card). The names are `CHECKOUT_PLAN_PARAM` (`plan`) and `PLANS_COURSE_PARAM` (`course`), built by `checkoutHref` (`lib/plans/course-param.ts`). A guest's paid card goes to `/join?next=<that URL, encoded>` (`signUpThenCheckoutHref`), so sign-up ends on the same payment page. Web ticket 130 builds the page on these two parameters (today `/checkout` reads `plan` only).
+- **Payment is a mock until ticket 130:** `/checkout` still has the old card form and method list (`lib/data/billing.ts`, the `Checkout` messages) and moves to `/checkout/result?s=success`; ticket 130 replaces them with the bank-transfer page and deletes them. `paid-plan-panel.tsx` (cancel renewal) and the `Settings.Subscription` copy go with ticket 131. Until then `offer-copy.test.ts` skips the `Checkout` and `Settings` namespaces.
 - **Forms** (`lib/forms/`): contact and request post JSON to their route, which forwards to a public Google Form. The field ids are in `contact-form.ts` and `request-form.ts`: editing a question in Google changes them, and every submission is rejected until updated.
   `spam-guards.ts`: a hidden field, three seconds minimum, five per ten minutes per address (in memory).
 - **Sign-in:** email and password, Google (`lib/auth/google.ts`) and the admin's second step (`two-factor.ts`). `src/proxy.ts` sends a visitor with no session cookie from `/home`, `/session` and `/settings` to sign-in (pages verify on the server).
@@ -81,7 +83,7 @@ wrapping `children` in `<SegmentMessages scope="…" locale={locale}>`. The nest
 
 ## 5. Static pages and SEO
 
-- `pnpm check:static` (after `pnpm build`) fails when a static page became dynamic or the other way round (lists in `scripts/check-static.mjs`: 11 static pages × 2 languages, 15 dynamic routes). The landing and `/request` revalidate every five minutes.
+- `pnpm check:static` (after `pnpm build`) fails when a static page became dynamic or the other way round (lists in `scripts/check-static.mjs`: 10 static pages × 2 languages, 13 dynamic routes). The landing and `/request` revalidate every five minutes.
 - `robots.ts` and `sitemap.ts` take the origin from the request headers (`lib/seo/origin.ts`; `x-forwarded-proto` is not read: Next fills it in). Which paths are listed and why: `lib/seo/sitemap-paths.ts`, guarded by `sitemap-paths.test.ts`.
   Known limit: `/plans` is listed and answers `200` with an error card during an outage.
 
@@ -109,6 +111,8 @@ All were requested by the owner.
 | 10 | The landing's rotating words carry an emoji (`aria-hidden`), and the brick-coloured headline carries text (3.07:1, passes only because it is large) | `CLAUDE.md`: no emoji; brick never carries text |
 | 11 | The landing's amber action "pick your course for free" repeats in four places (hero, fourth card, how it works, capture strip) | one amber button per screen |
 | 12 | The dashboard shows only courses and progress | the brief |
+| 13 | The All courses card is titled "كل المواد المتاحة + أي مادة نضيفها" and says "every chapter of every course" (landing and `/plans`) | `CLAUDE.md`: no claim of completeness on the landing. The ticket (web 129) fixes this title for the owner's offer; "available" is the qualifier |
+| 14 | Each of the three plan cards shows its price at the same large size, and the featured card's badge slot (empty today) is amber | the brief's "one prominent number" and "amber only on clickable elements". The price is the card's one number, as in the earlier cards; the badge is the earlier card's own and the backend sends none |
 
 ## 8. Pitfalls that still apply
 
@@ -155,10 +159,10 @@ All were requested by the owner.
 ## 9. Decisions still open
 
 - **Error screens: `retry` or `router.refresh()` + `reset()`?** Next 16.5.1 has `retry` on `error.tsx` and `global-error.tsx`; moving to it removes `useRetry`. Not done: it changes both screens, and `next dev` may render `global-error` without `reset`.
-- **The landing:** restrict the repeated amber button (deviation 11) or record it as approved; the 3D Becana in the hero is an asset or a recorded absence; the private-tutor price anchor needs the per-session price pinned down.
-- **Before launch, outside the code:** the four legal texts need a lawyer (`/terms`: age and usage limits; `/privacy`: 24 hours for voice, 30 days for deletion, PDPL rights); the refund numbers on `/refunds` (7 days, a 20% cap, 5 to 10 business days); ZATCA requirements for invoices;
+- **The landing:** restrict the repeated amber button (deviation 11) or record it as approved; the 3D Becana in the hero is an asset or a recorded absence; the private-tutor price anchor was dropped with the finals pricing section.
+- **Before launch, outside the code:** the four legal texts need a lawyer (`/terms`: age and usage limits and the fair-use section, which is the owner's draft of the paid caps: 100 Live answers for Single course and 150 for All courses until the Term end; `/privacy`: 24 hours for voice, 30 days for deletion, PDPL rights, and its payment-data lines, rewritten for a bank transfer); whether tax records are kept at all now that there are no invoices (`Settings.Delete.keptInvoices` and the privacy policy's "invoice records" line still speak of them); the real last day of finals (the backend's placeholder Term end);
   the response times on `/contact` (two hours on WhatsApp, one business day by email); the landing's student testimonials, which are rewordings: copy them word for word from the original chats and check they do not contain the old name "Sanad".
-- **`/plans` shows no facts per Plan yet.** `GET /plans` now returns `liveAnswers: { cap } | null` instead of the time `limits` (bcn-backend-main#94, #95, #96), so `toPlanView` leaves `minutes`, `hours`, `courses` and `sessions` empty and the cards and checkout summary have nothing true to say about them until the plans page ticket (#129) rebuilds them around `scope`, `termEndsOn` and `comparePriceHalalas`. The Course a student came from arrives as `?course=<course id>`. The Live answer count (`liveAnswers` of the Allowance and of `POST /sessions`) is parsed but not shown: that is #131.
+- **The Live answer count** (`liveAnswers` of the Allowance and of `POST /sessions`) is parsed but not shown: that is #131, which also rebuilds the settings Plan page.
 - **A real payment gateway:** the server creates the payment and changes the plan, the result page reads the outcome from the server (not `?s=`), invoices come from the server, `paid-plan-panel.tsx` needs real cancel and resume calls.
 - A cross-device "tour seen" flag needs an account field (`lib/session/tour.ts` is the one place to replace).
 

@@ -10,7 +10,7 @@ import { getPlans, getViewer } from "@/lib/plans/server";
 import { coursesLabel, hoursLabel, minutesLabel, sessionsLabel } from "@/lib/plans/labels";
 import { type PlanView } from "@/lib/plans/view";
 import { PlanCard } from "./plan-card";
-import { RetryPlans } from "./retry-plans";
+import { RetryButton } from "@/components/becan/retry-button";
 
 /* P1 — plans.
 
@@ -64,7 +64,7 @@ export default async function PlansPage(props: PageProps<"/[locale]/plans">) {
           <div className="mt-8 max-w-measure rounded-xl bg-tint-amber p-5 md:p-6">
             <h2 className="text-lg font-bold text-ink">{t("errorTitle")}</h2>
             <p className="mt-2 leading-base text-ink-2">{t("errorBody")}</p>
-            <RetryPlans label={t("retry")} />
+            <RetryButton label={t("retry")} />
           </div>
         </Section>
       </PageShell>

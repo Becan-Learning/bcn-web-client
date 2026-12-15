@@ -11,11 +11,11 @@ import { authErrorKey } from "@/lib/auth/errors";
 import { toLocalSaudi } from "@/lib/auth/phone";
 import { ErrorText, FieldLabel, SelectField, TextField } from "@/components/becan/kit";
 import { LanguageSwitcher } from "@/components/becan/language-switcher";
-import { SaveNotice, useSaveNotice } from "../_controls";
-import { SettingsCard } from "../_shell";
+import { SaveNotice, useSaveNotice } from "../controls";
+import { SettingsCard } from "../shell";
 import { planAccountChange, type AccountChange, type SavedAccount } from "./account-changes";
 import { AddPasswordForm, EmailForm, PasswordForm } from "./security-forms";
-import { runSettingsAuthMutation } from "../_auth-mutations";
+import { runSettingsAuthMutation } from "../auth-mutations";
 import { retryAccountInstitutions } from "./retry-catalog";
 import { useHasPassword } from "@/components/auth/use-has-password";
 

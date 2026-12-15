@@ -9,7 +9,7 @@ import HomeLoading from "@/app/[locale]/home/loading";
 import CourseLoading from "@/app/[locale]/c/[code]/loading";
 import SessionLoading from "@/app/[locale]/session/[code]/[n]/loading";
 import { Skeleton } from "@/components/becan/skeleton";
-import { SettingsSkeleton } from "@/app/[locale]/settings/_skeleton";
+import { SettingsSkeleton } from "@/app/[locale]/settings/skeleton";
 
 vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace: string) => createTranslator({ locale: "ar", messages: ar, namespace: namespace as "Loading" }),

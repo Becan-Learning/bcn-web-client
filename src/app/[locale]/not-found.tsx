@@ -2,7 +2,7 @@ import { hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { routing } from "@/i18n/routing";
-import NotFoundContent from "./not-found-content";
+import { NotFoundContent } from "./not-found-content";
 
 /* ⚠️ **The locale comes from `params`, not from the request.** `[locale]` is
    a prebuilt route, so an unknown segment (`/robots.txt` · `/foo.bar` —

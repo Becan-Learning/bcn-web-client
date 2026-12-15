@@ -8,7 +8,7 @@ import type { Allowance } from "@/lib/allowance/schema";
 import type { BackendResult } from "@/lib/auth/read-backend";
 import type { PlanView } from "@/lib/plans/view";
 import SubscriptionPage, { generateMetadata } from "./page";
-import { RetryAllowance } from "./retry-allowance";
+import { RetryButton } from "@/components/becan/retry-button";
 
 const backend = vi.hoisted(() => ({ allowance: vi.fn(), plans: vi.fn(), account: vi.fn(), refresh: vi.fn(), locale: "ar" as "ar" | "en" }));
 vi.mock("@/i18n/navigation", () => ({
@@ -29,7 +29,7 @@ vi.mock("next-intl/server", () => ({
   },
   getFormatter: async ({ locale }: { locale: "ar" | "en" }) => createFormatter({ locale, timeZone: "UTC" }),
 }));
-vi.mock("../_shell", () => ({
+vi.mock("../shell", () => ({
   SettingsShell: ({ title, lede, children }: { title: string; lede?: string; children: ReactNode }) => <main><h1>{title}</h1>{lede ? <p>{lede}</p> : null}{children}</main>,
   SettingsCard: ({ title, children }: { title?: string; children: ReactNode }) => <section>{title ? <h2>{title}</h2> : null}{children}</section>,
 }));
@@ -151,7 +151,7 @@ describe("Plan page", () => {
   });
 
   it("refreshes the page when retry is clicked", () => {
-    const button = RetryAllowance({ label: en.Settings.Subscription.retry });
+    const button = RetryButton({ label: en.Settings.Subscription.retry });
     button.props.onClick();
     expect(backend.refresh).toHaveBeenCalledOnce();
   });

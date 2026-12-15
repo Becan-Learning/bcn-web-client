@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { ArrowBack } from "@/components/becan/icons";
 import { PageShell, Section, SiteHeader } from "@/components/becan/kit";
-import { SignOut } from "./_sign-out";
+import { SignOut } from "./sign-out";
 
 /* The unified settings layout — the subscription and invoices share its shell.
 

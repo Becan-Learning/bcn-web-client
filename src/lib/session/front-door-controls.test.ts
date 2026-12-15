@@ -2,7 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SessionSnapshot } from "@becan/player";
 import { createAskFlow, type AskFlow } from "./ask-flow";
-import { createLiveRig, flush, type LiveRig } from "./live-test-rig";
+import { createLiveRig, flush, type LiveRig } from "./live-rig.test-helper";
 import { loadRoomContract, type RoomContract } from "./room-contract";
 import { createTutorLink, type TutorLink } from "./tutor-link";
 import type { RoomEvents, TutorRoom } from "./tutor-room";

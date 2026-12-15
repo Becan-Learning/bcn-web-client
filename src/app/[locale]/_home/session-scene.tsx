@@ -5,7 +5,7 @@ import {
   BOARD,
   SLIDE_OF_TOPIC,
   TOPICS_META,
-} from "@/lib/data/session-demo";
+} from "./session-demo";
 
 /* A glimpse of the real session screen — the brief forbids student photos
    from stock-image banks and asks for a scene from the product itself.

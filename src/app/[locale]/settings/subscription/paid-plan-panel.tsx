@@ -131,7 +131,7 @@ function Row({ term, value }: { term: string; value: React.ReactNode }) {
   );
 }
 
-/* The settings card itself (`SettingsCard`) — copied here because `_shell` is a server component
+/* The settings card itself (`SettingsCard`) — copied here because `shell` is a server component
    and cannot be imported from a client component. */
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (

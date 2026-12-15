@@ -29,7 +29,7 @@ vi.mock("@/components/becan/kit", () => ({
   QuietLink: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
 }));
 vi.mock("./checkout-form", () => ({ CheckoutForm: ({ plan }: { plan: PlanView }) => <form data-plan={plan.id} /> }));
-vi.mock("../plans/retry-plans", () => ({ RetryPlans: ({ label }: { label: string }) => <button>{label}</button> }));
+vi.mock("@/components/becan/retry-button", () => ({ RetryButton: ({ label }: { label: string }) => <button>{label}</button> }));
 /* Both pages are open to a visitor: any call to the account guard fails the test. */
 vi.mock("@/lib/auth/session", () => ({ requireAccount: () => { throw new Error("must stay public"); } }));
 

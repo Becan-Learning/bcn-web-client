@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runSettingsAuthMutation } from "./_auth-mutations";
+import { runSettingsAuthMutation } from "./auth-mutations";
 
 describe("Settings auth mutations", () => {
   it("still allows sign-out after a failed Account save", async () => {

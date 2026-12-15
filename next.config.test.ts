@@ -36,6 +36,24 @@ describe("content CDN rewrite", () => {
 
     expect(getRewrittenUrl(response)).toBe("https://bcn-test.b-cdn.net/courses/demo-ifrs/ch_18/base/chapter.json");
   });
+
+  it("serves a slide source under the same path", async () => {
+    const response = await unstable_getResponseFromNextConfig({
+      url: "https://becan.test/cdn/courses/demo-ifrs/ch_18/base/sources/slides.pdf",
+      nextConfig,
+    });
+
+    expect(getRewrittenUrl(response)).toBe("https://bcn-test.b-cdn.net/courses/demo-ifrs/ch_18/base/sources/slides.pdf");
+  });
+
+  it.each(["/cdn/voices/ar/ack.mp3", "/cdn/other/file.json", "/cdn/coursesx/a.json", "/cdn", "/cdn/"])(
+    "does not proxy %s: only Chapter files under /cdn/courses/ go to the content CDN",
+    async (path) => {
+      const response = await unstable_getResponseFromNextConfig({ url: `https://becan.test${path}`, nextConfig });
+
+      expect(getRewrittenUrl(response)).toBeNull();
+    },
+  );
 });
 
 /* `public/` files: bounded cache, not `immutable`, for names without a content hash, and set per existing file by name, not per folder: Next does not condition the header on the response status,

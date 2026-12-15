@@ -2,8 +2,8 @@
 
 import { useRouter } from "@/i18n/navigation";
 
-/* Retry after reading the plans failed — it re-renders the page from the server. */
-export function RetryPlans({ label }: { label: string }) {
+/* Retry after reading a page's data failed — it re-renders the page from the server. */
+export function RetryButton({ label }: { label: string }) {
   const router = useRouter();
 
   return (

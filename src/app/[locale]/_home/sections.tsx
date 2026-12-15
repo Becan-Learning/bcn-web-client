@@ -355,7 +355,7 @@ async function Stars({ value }: { value: number }) {
         ))}
       </span>
 
-      {/* `start-0`, not `left-0`: the clipping starts at the start of the line in both directions */}
+      {/* `start-0` (a logical offset): the clipping starts at the start of the line in both directions */}
       <span
         aria-hidden="true"
         className="absolute inset-y-0 start-0 overflow-hidden text-warmth"

@@ -34,12 +34,6 @@
       "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
       "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
     },
-    "codex-delegate": {
-      "source": "amElnagdy/delegate-skills",
-      "sourceType": "github",
-      "skillPath": "skills/codex-delegate/SKILL.md",
-      "computedHash": ""
-    },
     "create-auth": {
       "source": "better-auth/skills",
       "sourceType": "github",
@@ -107,12 +101,6 @@
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
       "computedHash": "f0820b18426a7d9a6c823a890988ba0ac70bf0fd596d30d7ef07c88558728c23",
       "commit": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777"
-    },
-    "opencode-delegate": {
-      "source": "amElnagdy/delegate-skills",
-      "sourceType": "github",
-      "skillPath": "skills/opencode-delegate/SKILL.md",
-      "computedHash": ""
     },
     "organization-best-practices": {
       "source": "better-auth/skills",

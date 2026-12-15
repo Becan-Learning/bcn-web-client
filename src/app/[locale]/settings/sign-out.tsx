@@ -6,7 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth/client";
 import { authErrorKey } from "@/lib/auth/errors";
 import { ErrorText } from "@/components/becan/kit";
-import { runSettingsAuthMutation } from "./_auth-mutations";
+import { runSettingsAuthMutation } from "./auth-mutations";
 
 export function SignOut() {
   const t = useTranslations("Settings");

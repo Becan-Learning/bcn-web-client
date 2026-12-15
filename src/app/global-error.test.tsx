@@ -13,7 +13,7 @@ vi.mock("./fonts", () => ({ ibmPlexSansArabic: { variable: "font-plex" }, elMess
 vi.mock("@/styles/globals.css", () => ({}));
 /* `next/dynamic` carries the message module in its own chunk; the test loads it in place. */
 vi.mock("next/dynamic", async () => {
-  const { default: Content } = await import("./global-error-content");
+  const { GlobalErrorContent: Content } = await import("./global-error-content");
   return { default: () => Content };
 });
 vi.mock("@/components/becan/kit", () => ({

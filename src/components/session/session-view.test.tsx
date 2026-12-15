@@ -14,7 +14,7 @@ import { StepTimeoutError, TIMEOUTS_MS } from "@/lib/session/timeouts";
 import { createChapterFiles } from "@/lib/session/chapter-files";
 import { MicError } from "@/lib/session/tutor-room";
 import { markTourSeen } from "@/lib/session/tour";
-import { playback as playbackSnapshot } from "@/lib/session/fixtures/snapshot-fixture";
+import { playback as playbackSnapshot } from "@/lib/session/snapshot.test-helper";
 import { SessionView } from "./session-view";
 import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, warmChapterFiles } from "./play-session";
 

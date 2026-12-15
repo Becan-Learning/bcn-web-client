@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { routing } from "@/i18n/routing";
 import type { Metadata } from "next";
 import { QuietLink, PrimaryButton } from "@/components/becan/kit";
-import { SettingsCard, SettingsShell } from "../_shell";
+import { SettingsCard, SettingsShell } from "../shell";
 import { localize } from "@/i18n/localized";
 import { getAllowance } from "@/lib/allowance/server";
 import { formatRenewalDate } from "@/lib/allowance/format";
@@ -15,7 +15,7 @@ import { accountReturnPath } from "@/lib/auth/next-path";
 import { getPlans } from "@/lib/plans/server";
 import { currentPaidPlan, formatPrice } from "@/lib/plans/view";
 import { PaidPlanPanel } from "./paid-plan-panel";
-import { RetryAllowance } from "./retry-allowance";
+import { RetryButton } from "@/components/becan/retry-button";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/settings/subscription">): Promise<Metadata> {
   const { locale } = await params;
@@ -49,7 +49,7 @@ export default async function SubscriptionPage(
           <p className="mt-2 max-w-measure leading-base text-ink-2">
             {t("errorBody")}
           </p>
-          <RetryAllowance label={t("retry")} />
+          <RetryButton label={t("retry")} />
         </SettingsCard>
       </SettingsShell>
     );

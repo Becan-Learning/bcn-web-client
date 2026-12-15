@@ -1839,8 +1839,8 @@ CSS لا Motion (المزلق 12)، و`prefers-reduced-motion` يثبّته عل
     `.next/prerender-manifest.json` ويفشل إن لم تُرسَم صفحة ثابتة بكلتا اللغتين أو
     رُسمت صفحة يجب أن تبقى ديناميكية.
 
-17. **`pnpm lint` يتجاهل مجلّدات أدوات الوكلاء** (`.agents` · `.claude` · `.opencode` ·
-    `.codex`) في `eslint.config.mjs`: سكربتات المهارات المضمَّنة كانت تعطي 422 تحذيرًا
+17. **`pnpm lint` يتجاهل مجلّدات أدوات الوكلاء** (`.agents` · `.claude`) في
+    `eslint.config.mjs` (`.opencode` و`.codex` حُذفا): سكربتات المهارات المضمَّنة كانت تعطي 422 تحذيرًا
     وتطيل الفحص. لا تُرجعها.
 
 18. **قراءة لغة الطلب في مسار الـ404 لمسار `[locale]` مُسبَق البناء تحوّل المسارات المنقوطة
@@ -1980,7 +1980,7 @@ pnpm dev          # المنفذ 3001
 pnpm lint && pnpm type-check && pnpm test && pnpm build
 ```
 
-وافحص الهوية:
+وافحص الهوية (`pnpm check:identity` يشغّل الفحصين ويعمل في CI؛ ويتجاوز ملفات الاختبار):
 
 ```bash
 grep -rnE '#[0-9a-fA-F]{3,8}|rgb\(' src/ --include=*.tsx --include=*.ts

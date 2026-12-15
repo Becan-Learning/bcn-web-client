@@ -23,7 +23,7 @@ import { HighlightSvg, highlightBox } from "./kit";
 /* The size is an option, not a class stacked on top of the base classes: passing
    `text-4xl` in className does not beat the `xl:text-7xl` written here —
    the winner is Tailwind's order, not the string's order, so the headline comes out at its
-   larger size and overflows its container. (Pitfall 8 in STATE.) */
+   larger size and overflows its container. (docs/STATE.md, pitfall 13.) */
 const HEADLINE_SIZE = {
   page: "text-5xl md:text-6xl xl:text-7xl",
   card: "text-3xl md:text-4xl",

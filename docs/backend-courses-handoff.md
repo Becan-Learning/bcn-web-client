@@ -238,7 +238,7 @@ reads it server-side in `src/lib/plans/` and caches it for 5 minutes, like the C
   as a failed read: the landing hides its Pricing section, and `/plans` and `/checkout` show an
   error with a retry.
 - No payment is taken yet. The web checkout is a mock and sends nothing to the backend, so no
-  student's Plan changes (see [STATE.md](STATE.md)).
+  student's Plan changes (see [STATE.md](STATE.md), section 1).
 
 ```json
 {

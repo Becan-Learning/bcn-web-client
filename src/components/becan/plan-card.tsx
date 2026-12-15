@@ -19,7 +19,7 @@ import { formatPrice, type PlanView } from "@/lib/plans/view";
    the deep aubergine instead of dissolving into it. It is the same pattern as `CaptureBand`.
 
    **And `text-ink` is fixed on the wrapper**: text inside a theme attribute inherits the color of
-   `body`, not of the surface — a pitfall recorded in docs/STATE.md.
+   `body`, not of the surface — a pitfall recorded in docs/STATE.md (pitfall 14).
 
    **The prominent number is the minutes count**, and below it its translation into hours — the student does not
    measure their study in minutes, and the brief requires the translation. And there is no estimate of the number of chapters

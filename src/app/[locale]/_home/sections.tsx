@@ -58,7 +58,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 
    ⚠️ With it the amber action comes back in **four places** on the landing
    page (hero · this card · how it works · the capture strip), a deviation
-   from «one amber button per screen» recorded in docs/STATE.md. It was
+   from «one amber button per screen» recorded in docs/STATE.md (deviation 11). It was
    added on explicit request — and the action is one, with one text, in all
    its places.
 
@@ -166,8 +166,8 @@ export async function ThreePoints({ cta }: { cta: string }) {
    The wave is green `--live`, exactly as in the session bar — «يحدث الآن»
    ("happening now").
 
-   CSS, not Motion: a motion that runs by itself with no event (pitfall
-   12). And `prefers-reduced-motion` pins it to the first keyframe: both
+   CSS, not Motion: a motion that runs by itself with no event (docs/STATE.md,
+   pitfall 14). And `prefers-reduced-motion` pins it to the first keyframe: both
    icons are visible, so nothing is lost. */
 
 export async function TwoWayVoice() {
@@ -497,7 +497,7 @@ export async function Proof() {
    عندك مشكوك فيها», "your private-tutor price anchor is questionable").
    It was written on explicit request, and the per-session price must be
    pinned down before publishing, otherwise the sentence becomes an
-   unsupported claim. Recorded in docs/STATE.md.
+   unsupported claim. Recorded in docs/STATE.md (section 9).
 
    **The sentence «بيكان نفسه في كل الخطط» ("Becan itself in every plan")
    was removed from here** on explicit request: the heading is a request,
@@ -575,7 +575,7 @@ export async function Pricing() {
    **The first is «وش الفرق بينك وبين ChatGPT؟»** ("What is the difference
    between you and ChatGPT?"), as the brief requires. With this, the first
    objection to the product returns to the landing page after having been
-   removed from it (a deviation recorded in docs/STATE.md) — but as an
+   removed from it — but as an
    answer in its place, not a standalone section that argues.
 
    Its position is **right before the capture strip**: the objection is

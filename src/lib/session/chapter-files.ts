@@ -12,7 +12,7 @@ import { StepTimeoutError, withDeadline } from "./timeouts";
      the warm-up started some time before it;
    - the stage module and its fonts (neither can be cancelled): the press's timeout only stops waiting, and the load keeps running in the runtime, so the next attempt on the page
      joins it and does not start from zero; a timeout twice in a row is healed only by reloading the page (`needsPageReload`);
-   - a chunk the runtime rejected (`ChunkLoadError`): it stays rejected for the life of the page (see `isPoisonedChunk`), so `import()` is not repeated for it. */
+   - a chunk the runtime rejected (`ChunkLoadError`): the runtime has already retried it once (Next 16.5) and a deploy may have removed it, so `import()` is not repeated for it (see `isPoisonedChunk`) and the press reloads the page. */
 
 type StageModule = typeof import("@becan/stage");
 type PlayerModule = typeof import("@becan/player");
@@ -42,8 +42,8 @@ type Entry<T> = { promise: Promise<T>; startedAt: number; speculative: boolean; 
 /**
  * A resource with one shared promise. `warm` starts it as a warm-up, and `get` shares it if it is running or fresh, or starts it.
  *
- * - A promise that was rejected is cleared from its place so it does not stay rejected forever, except the poisoned chunk (`isPoisonedChunk`): the runtime itself keeps it rejected, so it stays so here as well
- *   and its rejection reaches the press at once with no second `import()`.
+ * - A promise that was rejected is cleared from its place so it does not stay rejected forever, except the poisoned chunk (`isPoisonedChunk`): a second `import()` would repeat a failed retry, so it stays rejected here
+ *   and its rejection reaches the press at once.
  * - If what the warm-up started is rejected and the press was waiting for it, the press tries once on its own (a fresh load it owns) and then shows its own failure.
  * - The `bound` timeout is on the waiting, not on the promise: the promise is not rejected by it, so it stays in place with the load running, and the next attempt joins it.
  */
@@ -153,8 +153,8 @@ export function createChapterFiles(deps: ChapterFilesDeps) {
 }
 
 /**
- * Did the runtime reject the chunk? The Turbopack runtime keeps the result of loading each chunk by its address for the life of the page (`loadChunkCached`): a chunk that failed
- * (`ChunkLoadError`) stays rejected even if the network comes back, and every `import()` after it returns the same rejection with no network request. Only reloading the page fixes this.
+ * Did the runtime reject the chunk? On Next 16.5 Turbopack retries a failed chunk once and then forgets it (on 16.1.1 it kept the rejection for the life of the page), but the retry has
+ * already failed when `ChunkLoadError` reaches us and a deploy may have removed the old build's chunks, so only reloading the page is certain to fix it (docs/STATE.md, pitfall 11).
  */
 export function isPoisonedChunk(error: unknown): boolean {
   return error instanceof Error && error.name === "ChunkLoadError";

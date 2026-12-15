@@ -63,7 +63,7 @@ export default async function Home(props: PageProps<"/[locale]">) {
      ⚠️ The emoji **violates `CLAUDE.md`** («ممنوع: إيموجي», "forbidden:
      emoji") and the acceptance criterion «صفر إيموجي» ("zero emoji") in
      this group's brief. It was added on explicit request on 2026-08-23,
-     and is recorded as a deviation in docs/STATE.md.
+     and is recorded as a deviation in docs/STATE.md (deviation 10).
 
      The chosen ones are symbols, not faces: faces at 60px pull the eye
      away from the word and read as a chat message, while a symbol stays a

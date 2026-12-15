@@ -1,21 +1,21 @@
 import "server-only";
 
-/* إرسال نماذج الموقع إلى Google Forms من الخادم وحده.
-   المسار يرسل إلى نقطة `formResponse` العامة؛ العميل لا يكلّم Google أبدًا.
-   معرّفات النموذج ليست أسرارًا لكنها تبقى هنا خارج حزمة العميل. */
+/* Sends the site's forms to Google Forms from the server alone.
+   The route posts to the public `formResponse` endpoint; the client never talks to Google.
+   The form IDs are not secrets, but they stay here, outside the client bundle. */
 
 export const SUBMIT_TIMEOUT_MS = 8_000;
 
 export type GoogleFormConfig<Field extends string> = {
-  /** اسم يظهر في السجلات فقط. */
+  /** A name that appears in the logs only. */
   name: string;
-  /** عنوان `…/formResponse` للنموذج. */
+  /** The form's `…/formResponse` URL. */
   url: string;
-  /** حقل الإدخال في الكود ← معرّف الإدخال في Google (`entry.NNN`). */
+  /** The input field in code to the input ID in Google (`entry.NNN`). */
   entries: Record<Field, string>;
 };
 
-/** يرسل القيم؛ `true` فقط عند استجابة 2xx. لا يسجّل أي قيمة من الطالب. */
+/** Sends the values; `true` only on a 2xx response. Logs no value from the student. */
 export async function submitToGoogleForm<Field extends string>(
   form: GoogleFormConfig<Field>,
   values: Record<Field, string>,

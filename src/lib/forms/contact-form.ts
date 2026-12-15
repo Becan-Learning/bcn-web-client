@@ -1,10 +1,10 @@
 import "server-only";
 import type { GoogleFormConfig } from "./google-forms";
 
-/* نموذج «تواصل معنا» في Google Forms.
-   **تغيير النموذج في Google يعني تحديث هذه المعرّفات هنا.** كل الحقول مطلوبة
-   في النموذج، وحقل اللغة اختيار من متعدد: قيمته "Arabic" أو "English" حرفيًا
-   وإلا رفضته Google. */
+/* The "Contact us" form in Google Forms.
+   **Changing the form in Google means updating these IDs here.** All fields are required
+   in the form, and the language field is a multiple choice: its value is literally "Arabic" or "English"
+   or Google rejects it. */
 
 export type ContactField = "topic" | "contact" | "message" | "language";
 
@@ -19,5 +19,5 @@ export const CONTACT_FORM: GoogleFormConfig<ContactField> = {
   },
 };
 
-/** لغة الواجهة ← خيار النموذج. */
+/** Interface language to form option. */
 export const INTERFACE_LANGUAGE = { ar: "Arabic", en: "English" } as const;

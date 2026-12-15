@@ -15,9 +15,9 @@ import {
 import { PrimaryButton, QuietLink, Section } from "@/components/becan/kit";
 import { BecanMorph } from "@/components/becan/becan-morph";
 import { getPlans } from "@/lib/plans/server";
-import { PlanCard } from "@/app/[locale]/plans/plan-card";
+import { PlanCard } from "@/components/becan/plan-card";
 import { FAQ } from "@/lib/data/faq";
-import { FaqItem } from "@/app/[locale]/faq/faq-item";
+import { FaqItem } from "@/components/becan/faq-item";
 
 /* Landing sections — screen 4 in docs/design-brief.md.
 
@@ -510,7 +510,7 @@ export async function Proof() {
    free plan to it is shorter — so it is more likely to be bought than the
    most expensive one.
 
-   The plan card is shared with `/plans` (`./plans/plan-card`) so the
+   The plan card is shared with `/plans` (`components/becan/plan-card`) so the
    pricing look does not diverge between two places. The paid plan leads
    straight to payment, and the full comparison sits behind the «قارن
    الباقات» ("Compare plans") link under the grid. The free plan leads the

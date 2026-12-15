@@ -5,7 +5,8 @@ import { useFormatter, useTranslations } from "next-intl";
 import { ExpandIcon } from "@/components/becan/icons";
 import type { ExplainTarget, SlideMark, SlideStrip } from "@/lib/session/slides";
 import { Thumb } from "./slide-thumb";
-import { useSize, type ObserveItem } from "./slides-observers";
+import type { ObserveItem } from "./use-seen-pages";
+import { useSize } from "./use-size";
 
 /* What surrounds the `strip` thumbnails in the card's height: its padding (8 + 10), its header line (44) and gap (6), and the line below the thumbnail (44) and its gap (4) */
 const STRIP_CHROME = 116;

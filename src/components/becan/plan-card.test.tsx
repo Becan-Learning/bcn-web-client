@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import ar from "../../../../messages/ar.json";
+import ar from "../../../messages/ar.json";
 import type { PlanView } from "@/lib/plans/view";
 import { PlanCard } from "./plan-card";
 

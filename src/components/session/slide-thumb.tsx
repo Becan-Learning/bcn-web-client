@@ -3,7 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { Page } from "react-pdf";
 import type { ExplainTarget } from "@/lib/session/slides";
-import type { ObserveItem } from "./slides-observers";
+import type { ObserveItem } from "./use-seen-pages";
 
 /* What all the shapes of the slides board draw: the thumbnail in a strip, and the "اشرح السلايد" (Explain the slide) button. */
 

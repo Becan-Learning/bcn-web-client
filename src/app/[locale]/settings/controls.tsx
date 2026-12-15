@@ -1,8 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-
-import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckIcon } from "@/components/becan/icons";
 
 /* Settings controls.
@@ -12,27 +10,6 @@ import { CheckIcon } from "@/components/becan/icons";
 
    The notice is live (`aria-live="polite"`) so a screen reader announces it, and it disappears after
    two and a half seconds — too long to be missed, and too short to remain noise. */
-
-export function useSaveNotice() {
-  const [saved, setSaved] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  /* The timer is cleared on unmount — otherwise it would call setState on an unmounted component */
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  const ping = useCallback(() => {
-    setSaved(true);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setSaved(false), 2500);
-  }, []);
-
-  return { saved, ping };
-}
 
 /** The light notice — it appears without shifting what is below it. */
 export function SaveNotice({ saved }: { saved: boolean }) {

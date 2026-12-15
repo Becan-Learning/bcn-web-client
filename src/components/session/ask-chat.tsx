@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import type { Lang, SessionSnapshot } from "@becan/player";
 import { CloseIcon, MicIcon } from "@/components/becan/icons";
 import type { AskFlow, AskState, ChatTurn, ControlSummary, VoiceFailure } from "@/lib/session/ask-flow";
 import type { TutorLink } from "@/lib/session/tutor-link";
 import { directionOf } from "@/i18n/direction";
 import { firstSentence } from "./first-sentence";
+import { useAskState } from "./use-ask-state";
 
 /* «اسأل» (Ask) (W4, W6): one «اسأل» button in the bar's capsule opens the chat panel and puts focus in the input box (what comes from the box's focus is an
    intent that pauses the explanation and readies the tutor, ADR 0003); the choice between typing and voice is inside the panel: an input box, a mic button «اسأل بالصوت» (Ask by voice),
@@ -24,14 +25,6 @@ import { firstSentence } from "./first-sentence";
 
    What the student types is in any language (`dir="auto"`), and what the tutor says is in the session's language; in the panel only the first sentence of the tutor's reply shows
    (`firstSentence`), and its full text is in the announcement region for the screen reader. There is no fixed text here: all of it comes from `messages/`. */
-
-const EMPTY: AskState = { turns: [], voice: { phase: "idle" }, blocked: null };
-const never = () => () => {};
-
-/** The conversation state from the frame; before the frame is created (the room contract loads first) an empty conversation */
-export function useAskState(flow: AskFlow | null): AskState {
-  return useSyncExternalStore(flow?.subscribe ?? never, flow?.state ?? (() => EMPTY), () => EMPTY);
-}
 
 const SECONDARY =
   "inline-flex min-h-12 items-center justify-center rounded-pill border border-line bg-surface px-5 font-semibold text-ink hover:bg-surface-2";
@@ -274,16 +267,6 @@ export function AskComposer({
       )}
     </form>
   );
-}
-
-/** «باقي لك N إجابات حيّة» (You have N live answers left) in the chat panel's header. The count comes from the core (it matches the server's count: the session's opening, then every `answer_started`); with no cap or
-    after the lock, nothing */
-export function useLiveAnswersLeft(snapshot: SessionSnapshot | null, blocked: boolean): string | null {
-  const t = useTranslations("Session.ask");
-  const format = useFormatter();
-  const left = snapshot?.liveAnswersLeft ?? null;
-  if (left === null || left <= 0 || blocked) return null;
-  return t("left", { count: left, countLabel: format.number(left, { numberingSystem: "latn" }) });
 }
 
 export function AskTranscript({

@@ -5,7 +5,7 @@ import { localize } from "@/i18n/localized";
 import { useId, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { SearchIcon } from "@/components/becan/icons";
-import { FaqItem } from "./faq-item";
+import { FaqItem } from "@/components/becan/faq-item";
 import { FAQ } from "@/lib/data/faq";
 
 /* H1 — frequently asked questions.

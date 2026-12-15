@@ -8,7 +8,7 @@ import type { ExplanationLanguage } from "@/lib/session/explanation-language";
 import type { OpenedSession } from "@/lib/session/open-session";
 import type { LoadedChapter, Playback } from "@/lib/session/play-session";
 import { startSessionCore, type CoreAsk, type CoreProgress, type CoreSetup } from "@/lib/session/session-core";
-import { useAskState } from "./ask-chat";
+import { useAskState } from "./use-ask-state";
 
 /* `useSessionCore` binds the core (`startSessionCore`, `lib/session/session-core.ts`) to the screen: one effect creates the core at mount and destroys it at exit, and
    recreates it in place after a failure (`retry`). */

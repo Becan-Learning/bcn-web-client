@@ -13,7 +13,7 @@ vi.mock("@/lib/plans/server", () => ({ getPlans: mocks.plans }));
 vi.mock("next-intl/server", () => ({
   getTranslations: async (namespace: string) => createTranslator({ locale: "ar", messages: ar, namespace } as never),
 }));
-vi.mock("@/app/[locale]/plans/plan-card", () => ({ PlanCard: ({ plan, viewer }: { plan: PlanView; viewer?: string }) => <article data-plan={plan.id} data-viewer={viewer} /> }));
+vi.mock("@/components/becan/plan-card", () => ({ PlanCard: ({ plan, viewer }: { plan: PlanView; viewer?: string }) => <article data-plan={plan.id} data-viewer={viewer} /> }));
 vi.mock("@/components/becan/kit", () => ({
   Section: ({ children, id }: { children: ReactNode; id?: string }) => <section id={id}>{children}</section>,
   PrimaryButton: () => null,

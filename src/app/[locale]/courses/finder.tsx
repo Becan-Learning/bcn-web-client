@@ -17,7 +17,7 @@ import {
   type Variants,
 } from "motion/react";
 import { Link } from "@/i18n/navigation";
-import { SubjectIcon } from "./subject-icon";
+import { SubjectIcon } from "@/components/becan/subject-icon";
 import { ArrowForward, Chevron, SearchIcon } from "@/components/becan/icons";
 import { BecanFace, type LookPoint } from "@/components/becan/becan-face";
 import { TypedHeadline } from "@/components/becan/typed-headline";

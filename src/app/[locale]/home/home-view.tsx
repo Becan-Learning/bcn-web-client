@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { CourseCardBody } from "@/app/[locale]/courses/course-card";
+import { CourseCardBody } from "@/components/becan/course-card";
 import { TONES } from "@/lib/courses/presentation";
 import { GearIcon } from "@/components/becan/icons";
 import { Copy, GhostButton, PageShell, PrimaryButton } from "@/components/becan/kit";

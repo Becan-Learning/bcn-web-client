@@ -21,6 +21,8 @@ export type SessionCore = {
   /** The live page stage: `tapAt` is asked for the hand pointer over the tappable parts */
   engine: RefObject<StageEngine | null>;
   ask: CoreAsk | null;
+  /** The room contract did not load, so `ask` never arrives: the screen says so and offers a reload, and the first-lesson tour does not wait for Ask */
+  askLoadFailed: boolean;
   askState: AskState;
   /** The resume point the core reached if it is ending the lesson now (`time-up`, no seconds left), otherwise null: exiting then writes it itself
       because the `end` event that writes it is lost with the teardown */
@@ -73,6 +75,7 @@ export function useSessionCore({
   const [attempt, setAttempt] = useState(0);
   const latest = useRef<CoreProgress>({ pace: opened.pace, paces: opened.paces, resume: opened.resume, liveAnswers: opened.liveAnswers });
   const [ask, setAsk] = useState<CoreAsk | null>(null);
+  const [askLoadFailed, setAskLoadFailed] = useState(false);
   const askState = useAskState(ask?.flow ?? null);
   const { json: jsonOrigin, media: mediaOrigin } = origins;
   const sessionId = opened.sessionId;
@@ -106,6 +109,7 @@ export function useSessionCore({
           },
           bind: (s) => time.bind(s),
           ask: setAsk,
+          loadFailed: () => setAskLoadFailed(true),
           signedOut: () => signIn.current(),
           stopping: () => handlers.current.onStopping(),
         },
@@ -116,6 +120,7 @@ export function useSessionCore({
 
   const retry = useCallback(() => {
     setSnapshot(null);
+    setAskLoadFailed(false);
     setAttempt((n) => n + 1);
   }, []);
   const resumeIfEnding = useCallback(() => {
@@ -123,5 +128,5 @@ export function useSessionCore({
     return resume && session.current?.snapshot().secondsLeft === 0 ? resume : null;
   }, []);
 
-  return { snapshot, session, engine, ask, askState, resumeIfEnding, retry };
+  return { snapshot, session, engine, ask, askLoadFailed, askState, resumeIfEnding, retry };
 }

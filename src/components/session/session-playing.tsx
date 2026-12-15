@@ -11,6 +11,7 @@ import type { OpenedSession } from "@/lib/session/open-session";
 import type { LoadedChapter, Playback } from "@/lib/session/play-session";
 import { AskTranscript } from "./ask-chat";
 import { EndSessionDialog } from "./end-session-dialog";
+import { LateLoadFailed } from "./late-load-failed";
 import type { SessionActions } from "./session-controls";
 import { SessionLayout } from "./session-layout";
 import { SessionTour } from "./session-tour";
@@ -175,6 +176,12 @@ export function Playing({
       <SessionLayout screen={screen} view={view} chatPanel={chatPanel} />
       {/* The permanent announcement region: drawn throughout the lesson outside the panel, so every new line is announced even if the panel opened with it or was folded */}
       <AskTranscript turns={core.askState.turns} lang={lang} announce />
+      {/* The room contract did not load: «اسأل» (Ask) stays off for the lesson, so the existing connection-failed message and a reload button sit below the top bar (the reload is the student's click) */}
+      {core.askLoadFailed ? (
+        <div className="absolute inset-x-3 top-16 z-30 mx-auto w-fit max-w-full rounded-lg border border-line bg-surface-3 p-3 text-sm shadow-lift">
+          <LateLoadFailed />
+        </div>
+      ) : null}
       <SessionTour accountId={accountId} root={view} ready={tourReady} />
       <EndSessionDialog
         open={confirmingEnd && !snapshot?.ended}

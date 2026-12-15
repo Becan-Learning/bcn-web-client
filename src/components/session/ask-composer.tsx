@@ -5,7 +5,8 @@ import { useTranslations } from "next-intl";
 import type { SessionSnapshot } from "@becan/player";
 import { CloseIcon, MicIcon } from "@/components/becan/icons";
 import type { AskFlow, AskState, VoiceFailure } from "@/lib/session/ask-flow";
-import type { TutorLink } from "@/lib/session/tutor-link";
+import type { LinkFailure, TutorLink } from "@/lib/session/tutor-link";
+import { LateLoadFailed } from "./late-load-failed";
 import { useAskState } from "./use-ask-state";
 
 /* «اسأل» (Ask) (W4, W6): one «اسأل» button in the bar's capsule opens the chat panel and puts focus in the input box (what comes from the box's focus is an
@@ -27,7 +28,7 @@ const SECONDARY =
 type AskT = ReturnType<typeof useTranslations<"Session.ask">>;
 
 /** The reason a spoken question failed, as text: mic errors are under `voice.failed` and link errors under `failed` (W4 texts) */
-function failureText(t: AskT, failure: VoiceFailure): string {
+function failureText(t: AskT, failure: Exclude<VoiceFailure, "load">): string {
   switch (failure) {
     case "denied":
     case "no-device":
@@ -126,23 +127,33 @@ export function AskStatus({ flow, link }: { flow: AskFlow; link: TutorLink }) {
     else (find("mic") ?? find("input"))?.focus();
   }, [voice.phase]);
 
+  /* `livekit-client` did not load: only a reload recovers, so the status line gives way to the message with its reload button (`LateLoadFailed`) */
+  const loadFailed =
+    !blocked &&
+    (voice.phase === "failed"
+      ? voice.failure === "load"
+      : voice.phase !== "getting-ready" && voice.phase !== "listening" && linkState.state === "failed" && linkState.failure === "load");
+
   return (
     <>
       <p ref={region} role="status" className="min-h-0 empty:sr-only">
-        {voice.phase === "getting-ready"
+        {loadFailed
+          ? null
+          : voice.phase === "getting-ready"
           ? t("voice.gettingReady")
           : voice.phase === "listening"
             ? t("voice.listening")
             : blocked
               ? t(`blocked.${blocked}`)
               : voice.phase === "failed"
-              ? failureText(t, voice.failure)
+              ? failureText(t, voice.failure as Exclude<VoiceFailure, "load">)
               : linkState.state === "getting-ready"
                 ? t("gettingReady")
                 : linkState.state === "failed"
-                  ? t(`failed.${linkState.failure}`)
+                  ? t(`failed.${linkState.failure as Exclude<LinkFailure, "load">}`)
                   : null}
       </p>
+      {loadFailed ? <LateLoadFailed /> : null}
       {audioBlocked ? (
         <button
           type="button"

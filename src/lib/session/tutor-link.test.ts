@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LateLoadError } from "./late-load";
 import type { DispatchOutcome } from "./tutor-dispatch";
 import { createTutorLink, TutorLinkError, type TutorLink } from "./tutor-link";
 import { MicError, type MicTrack, type RoomEvents, type TutorRoom } from "./tutor-room";
@@ -185,6 +186,14 @@ describe("the tutor link", () => {
     const caught = link.ensure().catch((error: unknown) => error);
     await settle();
     expect(await caught).toMatchObject({ failure: "unavailable" });
+  });
+
+  it("fails with `load` when livekit-client does not load, so the screen offers a reload", async () => {
+    rooms.connect.mockRejectedValueOnce(new LateLoadError("livekit-client"));
+    const caught = link.ensure().catch((error: unknown) => error);
+    await settle();
+    expect(await caught).toMatchObject({ failure: "load" });
+    expect(link.state()).toEqual({ state: "failed", failure: "load" });
   });
 
   it("silences the agent's voice now and in the rooms joined later", async () => {

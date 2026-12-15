@@ -1,3 +1,4 @@
+import { LateLoadError } from "./late-load";
 import type { DispatchOutcome } from "./tutor-dispatch";
 import { MicError, type MicSource, type MicTrack, type PublishTopic, type RoomConnector, type TutorRoom } from "./tutor-room";
 
@@ -10,7 +11,8 @@ import { MicError, type MicSource, type MicTrack, type PublishTopic, type RoomCo
      `releaseMic()` withdraws it and stops the capture. No capture lingers outside a spoken question: the room dropping stops it and `onMicLost` reports it.
    - It does not know `livekit-client`: the room comes from the injected `RoomConnector` and the mic from the injected `MicSource`. */
 
-export type LinkFailure = "closed" | "unavailable" | "signed-out" | "timeout";
+/** `load`: `livekit-client` did not load (a deploy may have removed its chunk); only a page reload recovers, so the screen offers that instead of a retry */
+export type LinkFailure = "closed" | "unavailable" | "signed-out" | "timeout" | "load";
 
 export class TutorLinkError extends Error {
   constructor(readonly failure: LinkFailure) {
@@ -204,10 +206,10 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
       await waitForAgent();
       set({ state: "ready" });
     } catch (error) {
-      const failure = error instanceof TutorLinkError ? error.failure : "unavailable";
+      const failure = error instanceof TutorLinkError ? error.failure : error instanceof LateLoadError ? "load" : "unavailable";
       if (failure === "timeout" || failure === "unavailable") drop();
       if (!closed) set({ state: "failed", failure });
-      if (!(error instanceof TutorLinkError)) console.error("Joining the tutor's room failed", error);
+      if (!(error instanceof TutorLinkError) && !(error instanceof LateLoadError)) console.error("Joining the tutor's room failed", error);
       throw error instanceof TutorLinkError ? error : new TutorLinkError(failure);
     }
   };
@@ -247,6 +249,7 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
         late.stop();
         if (capturing === late) capturing = null;
       }, () => undefined);
+      if (error instanceof LateLoadError) throw new TutorLinkError("load");
       throw error instanceof MicError || error instanceof TutorLinkError ? error : new MicError("busy");
     }
     if (gen !== micGen) {

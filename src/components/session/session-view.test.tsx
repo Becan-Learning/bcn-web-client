@@ -12,6 +12,7 @@ import { openSession } from "@/lib/session/open-session";
 import { reloadPage } from "@/lib/session/reload-page";
 import { StepTimeoutError, TIMEOUTS_MS } from "@/lib/session/timeouts";
 import { createChapterFiles } from "@/lib/session/chapter-files";
+import { LateLoadError } from "@/lib/session/late-load";
 import { MicError } from "@/lib/session/tutor-room";
 import { markTourSeen } from "@/lib/session/tour";
 import { playback as playbackSnapshot } from "@/lib/session/snapshot.test-helper";
@@ -22,6 +23,12 @@ const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => router, Link: (props: ComponentProps<"a">) => <a {...props} /> }));
 vi.mock("@/lib/session/play-session", () => ({ loadChapterFiles: vi.fn(), warmChapterFiles: vi.fn(), startPlayback: vi.fn(), createPlayback: vi.fn(), releasePlayback: vi.fn() }));
 vi.mock("@/lib/session/open-session", () => ({ openSession: vi.fn() }));
+/* The room contract is the real one unless a test makes its chunk fail to load */
+const contract = vi.hoisted(() => ({ fail: false }));
+vi.mock("@/lib/session/room-contract", async (original) => {
+  const real = await original<typeof import("@/lib/session/room-contract")>();
+  return { ...real, loadRoomContract: () => (contract.fail ? Promise.reject(new Error("Loading chunk failed")) : real.loadRoomContract()) };
+});
 vi.mock("@/lib/session/reload-page", () => ({ reloadPage: vi.fn() }));
 const tutor = vi.hoisted(() => ({
   dispatch: vi.fn(async (): Promise<unknown> => ({ kind: "ok", token: "jwt", serverUrl: "wss://lk.example.com" })),
@@ -169,6 +176,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   cleanup();
+  contract.fail = false;
   /* Leaving the screen sends its last heartbeat and `end` after a tick: it is awaited before the mocks are reset so they do not leak into the next test */
   await new Promise((resolve) => setTimeout(resolve, 5));
   timeClient.heartbeat.mockReset().mockResolvedValue({ kind: "reply", reply: { state: "open", secondsLeft: 1000 } });
@@ -1782,11 +1790,60 @@ describe("the first-time tour", () => {
     again.view.unmount();
   });
 
+  it("does not wait for an Ask that cannot arrive: it shows when the room contract fails to load, with the reload offered beside it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    contract.fail = true;
+    await openGreeting();
+    expect(await screen.findByRole("heading", { name: ar.Session.tour.ask.title })).toBeTruthy();
+    expect(screen.getByText(ar.Session.connectionFailed)).toBeTruthy();
+  });
+
   it("keeps the Session usable while it is open: Start works from the Greeting", async () => {
     const { session } = await openGreeting();
     await screen.findByRole("heading", { name: ar.Session.tour.ask.title });
     await userEvent.click(screen.getByRole("button", { name: ar.Session.begin }));
     expect(session.start).toHaveBeenCalledOnce();
+  });
+});
+
+describe("code that loads late and fails to load", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("says so when the room contract does not load: the connection-failed message and a reload button, and the page reloads only on the click", async () => {
+    contract.fail = true;
+    const fake = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(fake.session);
+    mount();
+    await open();
+    await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
+    fake.emit(snapshot());
+    expect(await screen.findByText(ar.Session.connectionFailed)).toBeTruthy();
+    /* Ask stays off for the Session: nothing is silently disabled */
+    expect((screen.getByRole("button", { name: ar.Session.ask.open }) as HTMLButtonElement).disabled).toBe(true);
+    expect(reloadPage).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.retry }));
+    expect(reloadPage).toHaveBeenCalledOnce();
+    expect(fake.session.dispose).not.toHaveBeenCalled();
+  });
+
+  it("says so when livekit-client does not load on the first Ask, and reloads only on the click", async () => {
+    rooms.connect.mockRejectedValue(new LateLoadError("livekit-client"));
+    const fake = fakeSession();
+    vi.mocked(startPlayback).mockReturnValue(fake.session);
+    mount("en");
+    await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
+    await waitFor(() => expect(fake.session.greet).toHaveBeenCalled());
+    fake.emit(snapshot({ phase: "topic", lesson: "one", topic: "a", manifest: lessonFile("one", ["a", "b"]) as never }));
+    await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
+    await userEvent.click(await screen.findByRole("textbox", { name: en.Session.ask.label }));
+    expect(await screen.findByText(en.Session.connectionFailed)).toBeTruthy();
+    expect(reloadPage).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: en.Session.retry }));
+    expect(reloadPage).toHaveBeenCalledOnce();
   });
 });
 

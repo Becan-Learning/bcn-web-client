@@ -50,6 +50,8 @@ export type CoreListeners = {
   /** The link of the lesson's time to the core (`SessionTime.bind`) */
   bind: (session: Session) => () => void;
   ask: (ask: CoreAsk | null) => void;
+  /** The room contract schema did not load, so «اسأل» (Ask) cannot be offered for the rest of the lesson: only a page reload recovers (`LateLoadFailed`) */
+  loadFailed: () => void;
   /** The tutor left the lesson (the entry ended) */
   signedOut: () => void;
   /** The core is destroyed: what is waiting on it for an answer is folded away (the "أنهِ الحصة؟" (End the lesson?) dialog) */
@@ -130,7 +132,10 @@ export function startSessionCore(setup: CoreSetup, on: CoreListeners): () => voi
       });
       on.ask({ flow, link });
     },
-    (error) => console.error("Failed to load the room contract:", error),
+    (error) => {
+      console.error("Failed to load the room contract:", error);
+      if (!cancelled) on.loadFailed();
+    },
   );
   return () => {
     cancelled = true;

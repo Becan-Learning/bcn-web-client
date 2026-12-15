@@ -1,9 +1,11 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { useEffect, useState, type ComponentProps } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { PanelHideIcon } from "@/components/becan/icons";
+import { lateImport } from "@/lib/session/late-load";
 import type { ExplainTarget, SlidePage } from "@/lib/session/slides";
+import { LateLoadFailed } from "./late-load-failed";
 import type { Arrangement } from "./use-session-layout";
 
 /* Slides beside or below the stage: the source page the lesson is explaining right now (`snapshot().slide`). The viewer (pdf.js) is heavy and does not run
@@ -31,14 +33,49 @@ export type SlidesExplain = {
   onExplain: (target: ExplainTarget) => void;
 };
 
-const SlidesPdf = dynamic(() => import("./slides-pdf").then((m) => m.SlidesPdf), {
-  ssr: false,
-  loading: LoadingSlides,
-});
+type PdfViewer = typeof import("./slides-pdf").SlidesPdf;
+/** The viewer once it has loaded, so a pane mounted later draws it at once instead of showing the loading message again */
+let loadedViewer: PdfViewer | null = null;
+
+/** The viewer chunk loads when there is a page to show, not with the page. A failed load shows the connection-failed message with a reload button (`LateLoadFailed`) in the viewer's place. */
+function useSlidesPdf(): { viewer: PdfViewer | null; failed: boolean } {
+  const [state, setState] = useState<{ viewer: PdfViewer | null; failed: boolean }>({ viewer: loadedViewer, failed: false });
+  useEffect(() => {
+    if (loadedViewer) return;
+    let live = true;
+    lateImport("the slides viewer", () => import("./slides-pdf")).then(
+      (module) => {
+        loadedViewer = module.SlidesPdf;
+        if (live) setState({ viewer: module.SlidesPdf, failed: false });
+      },
+      () => {
+        if (live) setState({ viewer: null, failed: true });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return state;
+}
 
 function LoadingSlides() {
   const t = useTranslations("Session");
   return <SlidesMessage text={t("loadingSlides")} />;
+}
+
+/** The viewer, or the loading message while its chunk loads, or the failure with its reload action. It stays in the same place in the tree (`SlidesPane`'s comment). */
+function LazySlidesPdf(props: ComponentProps<PdfViewer>) {
+  const { viewer: Viewer, failed } = useSlidesPdf();
+  if (Viewer) return <Viewer {...props} />;
+  if (failed) {
+    return (
+      <div className={`flex items-center justify-center rounded-lg border border-line bg-panel p-4 text-sm ${props.shape === "strip" ? "shrink-0" : "min-h-24 flex-1"}`}>
+        <LateLoadFailed className="justify-center text-center" />
+      </div>
+    );
+  }
+  return <LoadingSlides />;
 }
 
 export function SlidesPane({
@@ -98,7 +135,7 @@ export function SlidesPane({
         <SlidesMessage text={t("Slides.none")} compact={shape === "strip"} />
       ) : (
         /* Another file is a new board: it does not inherit the previous file's page count or the student's selection in it */
-        <SlidesPdf key={url} url={url} tutorPage={slide.page} explain={explain} shape={shape} pages={pages} onShowAll={onShowAll} />
+        <LazySlidesPdf key={url} url={url} tutorPage={slide.page} explain={explain} shape={shape} pages={pages} onShowAll={onShowAll} />
       )}
     </section>
   );

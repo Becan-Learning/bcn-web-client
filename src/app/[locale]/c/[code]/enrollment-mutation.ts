@@ -4,7 +4,7 @@ export async function mutateEnrollment(courseId: string, method: "PUT" | "DELETE
   const response = await fetch(`/api/v1/me/enrollments/${encodeURIComponent(courseId)}`, { method, cache: "no-store" });
   if (!response.ok) {
     const parsed = backendErrorSchema.safeParse(await response.json());
-    /* قد يُحجز آخر مقرر بعد قراءة الصفحة؛ نعيد قراءة الحدود والتسجيلات. */
+    /* The last course may be taken after the page was read; re-read the limits and enrollments. */
     if (method === "PUT" && response.status === 409 && parsed.success && parsed.data.error.code === "ENROLLMENT_LIMIT_REACHED") {
       refresh();
       return;

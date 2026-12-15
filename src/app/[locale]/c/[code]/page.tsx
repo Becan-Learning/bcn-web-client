@@ -20,7 +20,7 @@ export async function generateMetadata(
   if (!hasLocale(routing.locales, locale)) notFound();
   const t = await getTranslations({ locale, namespace: "Course" });
   const result = await getCourse(code);
-  /* الانقطاع لا يُسمّى «غير موجود»: عنوان التخطيط العام، والصفحة تعرض شاشة الخطأ. */
+  /* An outage is not called "not found": the title is the generic layout one, and the page shows the error screen. */
   if (!result.ok) return isOutage(result) ? {} : { title: t("notFoundTitle") };
   const course = result.data;
   const format = await getFormatter({ locale });
@@ -36,22 +36,22 @@ export default async function CoursePage(props: PageProps<"/[locale]/c/[code]">)
   setRequestLocale(locale);
 
   const { code } = await props.params;
-  /* كل ما لا يتوقّف على جواب سابق يبدأ معًا: المقرر والحساب، وقراءتا الطالب لمن معه كوكي (لا ينتظران الحساب،
-     وإن تبيّن أنه غير مسجَّل أُهملتا). الزائر بلا كوكي لا يطلب شيئًا منها. */
+  /* Everything that does not depend on an earlier answer starts together: the course and the account, and the two student reads for someone with a cookie (they do not wait for the account,
+     and if it turns out the student is not enrolled they are discarded). A visitor without a cookie requests none of them. */
   const courseRead = getCourse(code);
   const hasCookie = await requestHasSessionCookie();
   const accountRead = markHandled(getAccount());
   const studentRead = hasCookie ? markHandled(Promise.all([getEnrollments(), getAllowance()])) : null;
 
-  /* غير موجود (404 من الخادم) ← 404؛ انقطاع الخادم ← شاشة الخطأ (`readOrNull` يرمي). */
+  /* Not found (404 from the server) -> 404; server outage -> the error screen (`readOrNull` throws). */
   const course = readOrNull(await courseRead) ?? notFound();
   const account = await accountRead;
-  /* الحدود مع التسجيلات: الحساب المسجَّل يحتاجها بعد الحصة (كتلة الحدود المستنفدة)، وغير المسجَّل ليعرف أهو غير محدود. */
+  /* The limits with the enrollments: an enrolled account needs them after the session (the used-up limits block), and a non-enrolled one to know whether it is unlimited. */
   const [enrollments, allowance] = account && studentRead ? await studentRead : [null, null];
   const enrollmentError = enrollments !== null && !enrollments.ok;
   const baseState: ViewState = !account ? "guest" : enrollments?.ok && enrollments.data.some((e) => e.course.id === course.id) ? "enrolled" : "new";
 
-  /* الحساب غير المحدود يبدأ أي فصل دون تسجيل، والفصل غير المنشور أيضًا ليُختبر قبل نشره. */
+  /* The unlimited account starts any chapter without enrollment, including an unpublished chapter so it can be tested before it is published. */
   const viewer = allowance?.ok ? allowance.data : null;
   const state: ViewState = baseState === "new"
     && startDecision({ allowance: viewer, enrolled: false, published: true }).ok
@@ -65,7 +65,7 @@ export default async function CoursePage(props: PageProps<"/[locale]/c/[code]">)
     }
     : null;
 
-  /* كتلة الحدود المستنفدة لمن يملك حصةً هنا (كانت في ملخّص الحصة). */
+  /* The used-up limits block for someone who has a session here (it used to be in the session summary). */
   const startsHere = state === "enrolled" || state === "open";
   const usedUp = startsHere ? usedUpQuota(allowance?.ok ? allowance.data : null) : null;
 

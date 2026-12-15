@@ -18,7 +18,7 @@ import { useAskState } from "./use-ask-state";
    with the mic live) takes the place of the input row inside the panel, not the capsule; «أرسل سؤالك» is then the only amber button on the screen. Mic errors (permission,
    no device) are said in the status line above the capsule, and typing is always the alternative.
 
-   The cap (W8): when the live answers run out (or time is refused and closed, `AskState.blocked`) the box, both mic buttons and «أرسل» are disabled and the
+   The cap (W8): when the live answers run out (or the session is closed, `AskState.blocked`) the box, both mic buttons and «أرسل» are disabled and the
    reason is said in the status region. The Live answer cap's own reason, and the count under the box, belong to `LiveAnswerNotice`. «كمّل» (Continue) and the bar's other
    tools are outside this component, so they keep working. */
 

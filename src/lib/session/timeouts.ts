@@ -6,11 +6,11 @@
    What is cancelled by a signal (`fetch`) really cuts the request; what cannot be cancelled (`import()` and `FontFace.load()`) is not stopped:
    the timeout only stops waiting for it (`withDeadline`) and it keeps downloading in the background, so the next attempt may find it ready.
 
-   Base content's own loads are not here: the player bounds them itself (bcn-stage 0.11.0: 15 s for a JSON file, request and body together, and 30 s for an audio file to become
+   Base content's own loads are not here: the player bounds them itself (bcn-stage 0.12.0: 15 s for a JSON file, request and body together, and 30 s for an audio file to become
    playable or for a stall), and fails them with its `LoadTimeoutError`, which ends in the connection-lost state with «حاول مرة ثانية» (Try again). */
 
 export const TIMEOUTS_MS = {
-  /* The stage module (`import("@becan/stage")`): one chunk of about 1.7 MB raw and 600 KB compressed (bcn-stage 0.11.0), the largest transfer at opening.
+  /* The stage module (`import("@becan/stage")`): one chunk of about 1.7 MB raw and 600 KB compressed (bcn-stage 0.12.0), the largest transfer at opening.
      At 400 kbit/s it takes 12 seconds and at 150 kbit/s about 32 seconds; anything beyond a minute is not slow but stuck. It is not cancelled, only waited for */
   engine: 60_000,
   /* The stage fonts: twelve woff2 files totalling 284 KB (the bundle loads all of them whatever the language). Not cancelled either */

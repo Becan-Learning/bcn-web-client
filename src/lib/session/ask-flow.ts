@@ -25,7 +25,7 @@ import { MicError, type MicFailure } from "./tutor-room";
      playing), its turn shows the interruption mark instead of «يشرح الآن…» (Explaining now…), and a question still waiting for its first reply fails at once with a retry
      instead of running out its 20 seconds (the retry calls the tutor again).
    - The cap (W8): `blocked` in the state. From `liveAnswersLeft === 0` in the core snapshot (updated by `answer_started.left` and the
-     `live_answers_used_up` rejection) or from a `grant_spent`/`session_closed` rejection (it stays to the end of the session). Then `focus`, `send` and `listen` do
+     `live_answers_used_up` rejection) or from a `session_closed` rejection (it stays to the end of the session). Then `focus`, `send` and `listen` do
      nothing, and a running spoken question is cancelled; the current conversation, the «كمّل» (Continue) button and the rest of the screen stay as they are.
    - The conversation the box shows (a question, the answer text, the interruption mark, the rejection) is kept by this unit for one discussion; when the discussion ends
      (continue, a jump, the end of the session) it is cleared and the agent's voice is muted. */
@@ -106,8 +106,8 @@ export type VoiceState =
   | { phase: "listening" }
   | { phase: "failed"; failure: VoiceFailure };
 
-/** Why there is no question from now on (W8): the live-answer cap (from the count or from the worker's rejection), or the worker's rejection for the session's time (`grant_spent`) or
-    for its closing (`session_closed`). The end of the session itself is shown by W3 from the heartbeat; here only the question is disabled and the session is not ended. */
+/** Why there is no question from now on (W8): the live-answer cap (from the count or from the worker's rejection), or the worker's rejection for the session's closing
+    (`session_closed`). The end of the session itself is shown by W3 from the heartbeat; here only the question is disabled and the session is not ended. */
 export type AskBlock = Exclude<Refused["reason"], "unavailable">;
 
 export type AskState = { turns: ChatTurn[]; voice: VoiceState; blocked: AskBlock | null };
@@ -270,7 +270,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       }
       case "refused":
         clearReply(message.turn);
-        if (message.reason === "grant_spent" || message.reason === "session_closed") refusedBy = message.reason;
+        if (message.reason === "session_closed") refusedBy = message.reason;
         patch(message.turn, { state: "refused", refusal: message.reason });
         cancelVoiceIfBlocked();
         return;

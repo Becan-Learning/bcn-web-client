@@ -25,7 +25,7 @@ describe("session messages", () => {
     /* What the new session design removed: the two-sided bar, the screen-heart alert, and the old outline headings */
     const gone = [
       "typeQuestion", "chatShort", "ask.voice.short",
-      "minutesRemaining", "timeLeftBar", "timeLeftChip", "ended.time_up.title", "ended.time_up.hint",
+      "minutesRemaining", "timeLeftBar", "timeLeftChip", "ended.time_up.title", "ended.time_up.hint", "ask.blocked.grant_spent", "ask.refused.grant_spent",
       "rotate", "rotateHint", "okay", "close", "topicOf", "openOutline", "lessonsShort", "sessionTimeLeft",
       "lessonAccessible", "lessonTitle", "lessonState.none", "lessonState.now", "lessonState.done",
     ];

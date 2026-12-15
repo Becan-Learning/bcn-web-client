@@ -181,8 +181,8 @@ describe.each(ARRANGEMENTS)("the %s bar: what the student can press", (arrangeme
     expect(view.tl.onChat).toHaveBeenCalledWith(ask);
   });
 
-  it("disables Ask once the session has ended or time is up", () => {
-    mount(inLesson({ phase: "time-up" }), { arrangement });
+  it("disables Ask once the session has ended", () => {
+    mount(inLesson({ ended: "closed" }), { arrangement });
     expect((screen.getByRole("button", { name: en.Session.ask.open }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -244,7 +244,7 @@ describe.each(["compact", "board"] as const)("the %s bar: the Ask status", (arra
   });
 
   it("shows no status for a session that cannot be asked", () => {
-    mount(playing({ ended: "time_up" as never }), { arrangement, askStatus: <p role="status">listening</p> });
+    mount(playing({ ended: "closed" }), { arrangement, askStatus: <p role="status">listening</p> });
     expect(within(bar()).queryByText("listening")).toBeNull();
   });
 });
@@ -378,7 +378,7 @@ describe("the compact bar", () => {
   });
 
   it("keeps the placeholder that holds the grid when a Session of several Paces is over", () => {
-    mount(inLesson({ ended: "time_up" as never }));
+    mount(inLesson({ ended: "closed" }));
     const slots = bar().querySelector<HTMLElement>(".grid")!;
     expect(slots.className).toContain("grid-cols-5");
     expect(slots.children).toHaveLength(5);
@@ -411,7 +411,7 @@ describe("the compact bar", () => {
     await userEvent.click(await screen.findByRole("menuitemradio", { name: "Detailed" }));
     expect(view.a.setPace).toHaveBeenCalledExactlyOnceWith("detailed");
     cleanup();
-    mount(inLesson({ ended: "time_up" as never }));
+    mount(inLesson({ ended: "closed" }));
     expect(screen.queryByRole("button", { name: /Explanation pace/ })).toBeNull();
   });
 

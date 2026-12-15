@@ -82,12 +82,8 @@ describe("situationOf: each Session phase", () => {
     expect(r.askPrimary).toBe(false);
   });
 
-  it("time-up: not live, nor askable", () => {
-    expect(rules(inLesson({ phase: "time-up" }))).toMatchObject({ live: false, askable: false, askPrimary: false });
-  });
-
   it("an ended session: not live, and no Choose a lesson since the core refuses every command", () => {
-    const r = rules(snapshot({ ended: "time_up" as never, resume: { lesson: "l2", topic: "c", finished: true } }));
+    const r = rules(snapshot({ ended: "closed", resume: { lesson: "l2", topic: "c", finished: true } }));
     expect(buttons(r)).toEqual(["over:main:startOver"]);
     expect(r).toMatchObject({ live: false, askable: false });
   });
@@ -147,7 +143,7 @@ describe("situationOf: each input flag", () => {
   });
 });
 
-/* bcn-stage 0.11.0 tells the core when the platform stopped the audio (a call, another app, headphones) and when it is not advancing; the screen draws both from the snapshot alone */
+/* bcn-stage 0.12.0 tells the core when the platform stopped the audio (a call, another app, headphones) and when it is not advancing; the screen draws both from the snapshot alone */
 describe("audio the student did not stop", () => {
   it("the platform's pause reads as the student's own: paused, with Play", () => {
     const paused = inLesson({ playback: playback({ playing: false, positionMs: 4_000 }) });

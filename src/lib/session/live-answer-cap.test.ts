@@ -139,8 +139,8 @@ describe("the Live answer cap, on the real core", () => {
     expect(flow!.state().blocked).toBe("live_answers_used_up");
   });
 
-  it("blocks asking after a grant_spent or session_closed refusal without ending the Session itself", async () => {
-    for (const reason of ["grant_spent", "session_closed"] as const) {
+  it("blocks asking after a session_closed refusal without ending the Session itself", async () => {
+    for (const reason of ["session_closed"] as const) {
       await setup({ cap: 5, used: 0 });
       const turn = await ask();
       tutor({ type: "refused", turn, reason });

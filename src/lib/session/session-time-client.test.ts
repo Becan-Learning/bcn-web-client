@@ -9,9 +9,8 @@ describe("session time client", () => {
     const fetchImpl = vi.fn(async () => json({ state: "open" }));
     const client = createSessionTimeClient(fetchImpl);
     const result = await client.heartbeat("s 1", 29);
-    /* The reply is the state only; `secondsLeft` is what the vendored player's type still asks for, and any positive number does */
-    expect(result).toEqual({ kind: "reply", reply: { state: "open", secondsLeft: expect.any(Number) } });
-    expect(result.kind === "reply" && result.reply.secondsLeft).toBeGreaterThan(0);
+    /* The reply is the state only, passed to the player as it is */
+    expect(result).toEqual({ kind: "reply", reply: { state: "open" } });
     expect(fetchImpl).toHaveBeenCalledWith("/api/v1/sessions/s%201/heartbeat", expect.objectContaining({
       method: "POST", body: JSON.stringify({ countedSeconds: 29 }), keepalive: false,
     }));
@@ -47,7 +46,7 @@ describe("session time client", () => {
 
     const odd = createSessionTimeClient(vi.fn(async () => json({ state: "weird" })));
     expect(await odd.heartbeat("s1", 1)).toEqual({ kind: "failed" });
-    /* `grant_spent` is gone from the backend (ADR 0021): a reply that still says it is not a state this app knows */
+    /* `grant_spent` is gone from the backend and the player (ADR 0021): a reply that still says it is not a state this app knows */
     const spent = createSessionTimeClient(vi.fn(async () => json({ state: "grant_spent" })));
     expect(await spent.heartbeat("s1", 1)).toEqual({ kind: "failed" });
     error.mockRestore();

@@ -9,7 +9,7 @@ Status: **accepted** (2026-12-15). The web side of [ADR 0021](https://github.com
 - **A locked Chapter links to `/plans?course=<course id>`** (`lib/plans/course-param.ts`: `PLANS_COURSE_PARAM` and `plansHref`), so the plans page and the payment page can remember the Course. A guest is still sent to sign-up and back to the course.
 - **The Session page redirects a locked Chapter to the course page**, and the session screen does the same when the backend refuses with `403 CHAPTER_LOCKED`. The page never asks for the Enrollments.
 - **When the Allowance cannot be read, a published Chapter counts as open:** the backend is the one that refuses, and the refusal returns the student to the course page.
-- **The heartbeat reply is the state only.** The vendored player's `HeartbeatReply` type still asks for `secondsLeft`, so `session-time-client.ts` adds a positive number at the boundary (`replyForPlayer`). The player only stores it. The core's `time_up` end cannot happen without a `grant_spent` reply, and `session-time.ts` ignores it. `vendor/` is untouched; bcn-stage#45 removes the field from the player.
+- **The heartbeat reply is the state only.** `session-time-client.ts` passes it to the player's `reportHeartbeat` as it is. bcn-stage 0.12.0 removed `secondsLeft`, the `time-up` phase, the `time_up` end reason and `grant_spent` from the player, so nothing is adapted or ignored any more (before 0.12.0 the client added a dummy `secondsLeft` and ignored the core's `time_up` end).
 
 ## Consequences
 

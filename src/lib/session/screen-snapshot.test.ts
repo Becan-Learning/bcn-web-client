@@ -70,7 +70,7 @@ describe("offersContinue", () => {
 
   it("is false without a discussion, and in the phases whose own button ends it", () => {
     expect(offersContinue(snapshot({ phase: "topic", discussion: null }))).toBe(false);
-    for (const phase of ["greeting", "lesson-end", "chapter-end", "time-up"] as const) {
+    for (const phase of ["greeting", "lesson-end", "chapter-end"] as const) {
       expect(offersContinue(snapshot({ phase, discussion }))).toBe(false);
     }
   });
@@ -154,10 +154,9 @@ describe("sameScreen", () => {
     ["discussion", { discussion: { turns: 1 } as never }],
     ["chip", { chip: { text: "x" } as never }],
     ["liveAnswersLeft", { liveAnswersLeft: 2 }],
-    ["secondsLeft", { secondsLeft: 60 }],
     ["error", { error: "audio failed" }],
     ["loading", { loading: true }],
-    ["ended", { ended: "time_up" as never }],
+    ["ended", { ended: "closed" as const }],
     ["slide", { slide: { file: "deck.pdf", page: 2 } }],
     ["resume", { resume: { lesson: "l1", topic: "a", finished: false } }],
   ])("is a different screen when %s changes", (_name, over) => {
@@ -240,11 +239,11 @@ describe("phaseOf: the explanation's state for the bar and the buttons", () => {
 });
 
 describe("isOver and isNavigable", () => {
-  it("is over once the Session ended or its time is up, and not before the first snapshot", () => {
+  it("is over once the Session ended, and not before the first snapshot", () => {
     expect(isOver(null)).toBe(false);
     expect(isOver(inLesson())).toBe(false);
-    expect(isOver(inLesson({ ended: "time_up" }))).toBe(true);
-    expect(isOver(snapshot({ phase: "time-up" }))).toBe(true);
+    expect(isOver(inLesson({ ended: "closed" }))).toBe(true);
+    expect(isOver(inLesson({ ended: "idle" }))).toBe(true);
   });
 
   it("navigates only with a snapshot, no cut and a Session still going", () => {
@@ -252,7 +251,6 @@ describe("isOver and isNavigable", () => {
     expect(isNavigable(inLesson())).toBe(true);
     expect(isNavigable(inLesson({ error: "audio failed" }))).toBe(false);
     expect(isNavigable(inLesson({ ended: "idle" }))).toBe(false);
-    expect(isNavigable(snapshot({ phase: "time-up" }))).toBe(false);
   });
 });
 
@@ -264,7 +262,6 @@ describe("tourReady: when the bar with Ask first shows", () => {
     expect(tourReady(inLesson({ loading: true }), true)).toBe(false);
     expect(tourReady(inLesson({ error: "x" }), true)).toBe(false);
     expect(tourReady(inLesson({ ended: "closed" }), true)).toBe(false);
-    expect(tourReady(snapshot({ phase: "time-up" }), true)).toBe(false);
   });
 });
 
@@ -276,7 +273,7 @@ describe("placeKey", () => {
   });
 });
 
-/* bcn-stage 0.11.0: a pause the platform made, a stall and a stall past its deadline, as the top bar and the buttons read them */
+/* bcn-stage 0.12.0: a pause the platform made, a stall and a stall past its deadline, as the top bar and the buttons read them */
 describe("phaseOf for audio the student did not stop", () => {
   it("is paused after the platform's pause, loading during a stall, and cut once the stall fails", () => {
     expect(phaseOf(inLesson({ playback: playback({ playing: false, positionMs: 4_000 }) }))).toBe("paused");

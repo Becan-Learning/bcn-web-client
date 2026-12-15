@@ -21,7 +21,7 @@ describe("createProgressWriter", () => {
   it("writes the Resume point an end carries, and nothing for an end with none", async () => {
     const fetchImpl = vi.fn(async () => ok());
     const write = createProgressWriter("demo-ifrs", 18, fetchImpl);
-    write({ type: "end", reason: "time_up", resume: { lesson: "l", topic: "t", finished: false } });
+    write({ type: "end", reason: "idle", resume: { lesson: "l", topic: "t", finished: false } });
     write({ type: "end", reason: "idle", resume: null });
     await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
     expect(fetchImpl).toHaveBeenCalledWith("/api/v1/me/progress/demo-ifrs/18", expect.objectContaining({
@@ -67,7 +67,7 @@ describe("events that are not progress", () => {
   it("ignores ask events and an end with no Resume point instead of writing a Pace", async () => {
     const fetchImpl = vi.fn(async () => ok());
     const write = createProgressWriter("demo-ifrs", 18, fetchImpl);
-    write({ type: "end", reason: "time_up", resume: null });
+    write({ type: "end", reason: "idle", resume: null });
     write({ type: "ask", message: { type: "cancel", turn: 1 } });
     write({ type: "pace", pace: "standard" });
     await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));

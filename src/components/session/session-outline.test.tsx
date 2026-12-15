@@ -22,7 +22,7 @@ beforeEach(() => {
 
 const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
   phase: "topic", lesson: "l1", manifest: lessonOne, topic: "a", pace: "standard", paces: ["detailed", "standard", "revision"], topicPace: "standard", resume: null, next: null, back: null,
-  loading: false, playback: null, error: null, discussion: null, chip: null, liveAnswersLeft: null, secondsLeft: null, ended: null, slide: null,
+  loading: false, playback: null, error: null, discussion: null, chip: null, liveAnswersLeft: null, ended: null, slide: null,
   ...over,
 });
 const topic = (slug: string, title: string) => ({ slug, title: { ar: title, en: title }, checkpoint: false, duration_ms: {}, slide: null, slides: [] }) as never;

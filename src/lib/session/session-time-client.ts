@@ -6,16 +6,8 @@ import { browserBackend } from "@/lib/backend/browser";
    A plain POST request with the session cookies (no beacon, and nothing that depends on the cookie alone). `keepalive` keeps the request
    alive after the page is left. Failure is not thrown: the outcome says whether it was a reply or a failure, and the caller decides. */
 
-/* The reply is the state only (ADR 0021): no Plan limits Session time, so there is no grant, no seconds left and no `grant_spent`. */
-const replySchema = z.object({ state: z.enum(["open", "superseded", "closed"]) });
-
-/** What the vendored player's `HeartbeatReply` type still asks for on every reply (bcn-stage#45 removes it). The player only stores it and never ends on it, so any positive number does. */
-const SECONDS_LEFT_FOR_PLAYER = Number.MAX_SAFE_INTEGER;
-
-/** The reply as the player's type wants it */
-export function replyForPlayer(state: z.infer<typeof replySchema>["state"]): HeartbeatReply {
-  return { state, secondsLeft: SECONDS_LEFT_FOR_PLAYER };
-}
+/* The reply is the state only (ADR 0021): no Plan limits Session time, so there is no grant and no seconds left. It is the player's `HeartbeatReply` as it is. */
+const replySchema: z.ZodType<HeartbeatReply> = z.object({ state: z.enum(["open", "superseded", "closed"]) });
 
 /** The end reason the server accepts from this app; `superseded` and `closed` are not sent (the server already closed the session). */
 export type EndReason = "student" | "idle";
@@ -47,7 +39,7 @@ export function createSessionTimeClient(fetchImpl?: typeof fetch): SessionTimeCl
   return {
     async heartbeat(sessionId, countedSeconds, options) {
       const result = await post(sessionId, "heartbeat", { countedSeconds }, options?.keepalive ?? false, replySchema);
-      if (result.ok) return { kind: "reply", reply: replyForPlayer(result.data.state) };
+      if (result.ok) return { kind: "reply", reply: result.data };
       if (result.status === 401) return { kind: "signed-out" };
       if (result.status === 404) return { kind: "gone" };
       console.error("Heartbeat failed", { status: result.status, kind: result.kind });

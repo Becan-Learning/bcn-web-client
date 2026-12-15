@@ -5,12 +5,10 @@ import { TONES } from "@/lib/courses/presentation";
 import { GearIcon } from "@/components/becan/icons";
 import { Copy, GhostButton, PageShell, PrimaryButton } from "@/components/becan/kit";
 import type { Enrollment } from "@/lib/courses/schema";
-import { QuotaBlock } from "@/components/becan/quota";
-import type { UsedUpQuota } from "@/lib/allowance/presentation";
 
-/* Screen 8 — the `/home` dashboard, limited to enrolled courses. */
+/* Screen 8 — the `/home` dashboard, the courses the student holds. */
 
-export async function HomeView({ name, enrollments, quota }: { name: string; enrollments: Enrollment[] | null; quota: UsedUpQuota | null }) {
+export async function HomeView({ name, enrollments }: { name: string; enrollments: Enrollment[] | null }) {
   const t = await getTranslations("Home");
 
   return (
@@ -29,8 +27,6 @@ export async function HomeView({ name, enrollments, quota }: { name: string; enr
 
       <main className="mx-auto w-full max-w-page px-4 pt-4 pb-16 md:px-8 xl:px-10">
         {/* The screen has one primary amber button: "Browse courses" claims the amber when there are no courses */}
-        {quota ? <div className="mb-6"><QuotaBlock {...quota} primary={enrollments === null || enrollments.length > 0} /></div> : null}
-
         <h1 className="font-display text-3xl leading-tight font-bold text-ink md:text-4xl">
           {t("title")}
         </h1>
@@ -57,7 +53,7 @@ export async function HomeView({ name, enrollments, quota }: { name: string; enr
   );
 }
 
-/* The card is the very same /courses card, and an unpublished course remains a link for managing enrollment. */
+/* The card is the very same /courses card, and an unpublished course remains a link to remove it from the list. */
 async function EnrolledCard({ c }: { c: Enrollment }) {
   const t = await getTranslations("Home");
   const tone = TONES[c.course.tone];

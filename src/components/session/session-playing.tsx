@@ -102,15 +102,12 @@ export function Playing({
     loaded, playback, svg, progress, language, origins, courseSlug, chapterNo, opened, time,
     explainThis: explain, signIn: signInRef, onEvent: onCoreEvent, onStopping: onCoreStopping,
   });
-  const { snapshot, session, resumeIfEnding } = core;
+  const { snapshot, session } = core;
 
   const onExit = useCallback(() => {
-    /* Exit while the core is ending the lesson with `time-up`: the `end` event is lost with the teardown, so the current resume point is saved here */
-    const resume = resumeIfEnding();
-    if (resume) write({ type: "resume-point", resume });
     time.leave();
     leaveCourse();
-  }, [time, write, leaveCourse, resumeIfEnding]);
+  }, [time, leaveCourse]);
 
   const retry = core.retry;
   const actions = useMemo<SessionActions>(() => {
@@ -154,7 +151,6 @@ export function Playing({
   const { screen, tourReady } = useSessionScreen({
     course: { name: courseName, slug: courseSlug, chapterNo, chapterTitle, jsonOrigin: origins.json },
     loaded,
-    secondsAtOpen: opened.secondsLeft,
     lang,
     supportHint,
     arrangement,

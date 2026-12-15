@@ -25,7 +25,6 @@ import type { Arrangement } from "./use-session-layout";
 export function useSessionScreen({
   course,
   loaded,
-  secondsAtOpen,
   lang,
   supportHint,
   arrangement,
@@ -41,7 +40,6 @@ export function useSessionScreen({
   course: { name: string; slug: string; chapterNo: number; chapterTitle: string; jsonOrigin: string };
   loaded: LoadedChapter;
   /** The time left in the lesson as it was opened, before the first heartbeat */
-  secondsAtOpen: number;
   /** The explanation language */
   lang: Lang;
   supportHint: boolean;
@@ -158,7 +156,6 @@ export function useSessionScreen({
     caption: snapshot?.playback?.sentence?.text ?? "",
     stage,
     progress,
-    secondsLeft: over ? null : (snapshot?.secondsLeft ?? secondsAtOpen),
     over,
     supportHint,
     requestExit,

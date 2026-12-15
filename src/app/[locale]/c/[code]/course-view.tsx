@@ -6,17 +6,18 @@ import { localize } from "@/i18n/localized";
 import { useRef, useState, useTransition } from "react";
 import { Dialog } from "radix-ui";
 import { PrimaryButton } from "@/components/becan/kit";
-import { QuotaBlock, type CourseSlotQuota } from "@/components/becan/quota";
-import type { UsedUpQuota } from "@/lib/allowance/presentation";
-import { mutateEnrollment } from "./enrollment-mutation";
+import { removeEnrollment } from "./enrollment-mutation";
 import { Link, useRouter } from "@/i18n/navigation";
-import { ArrowForward } from "@/components/becan/icons";
+import { ArrowForward, LockIcon } from "@/components/becan/icons";
 import { SubjectIcon } from "@/components/becan/subject-icon";
 import type { Chapter, Course } from "@/lib/courses/schema";
 import { TONES } from "@/lib/courses/presentation";
 import { directionOf } from "@/i18n/direction";
+import type { ChapterAccess } from "@/lib/allowance/rules";
+import { plansHref } from "@/lib/plans/course-param";
 
-/* The course page is browsable, and opening a chapter requires an active enrollment in the course. */
+/* The course page is browsable. A Chapter opens when the student's Plan opens it (its `access`, decided on the server by `chapterAccess`): there is no enroll step, and a locked
+   Chapter leads to the plans page with this Course in the URL. */
 
 const TABS = [
   { id: "chapters", label: "chapters", ready: true },
@@ -24,8 +25,8 @@ const TABS = [
   { id: "sources", label: "sources", ready: false },
 ] as const;
 
-/* "open": an unlimited account (admin) that is not enrolled — starts published chapters directly. */
-export type ViewState = "guest" | "new" | "enrolled" | "open";
+/* A guest has no Plan to read: the chapters lead to sign-up and back to this course. */
+export type ViewState = "guest" | "student";
 
 /* The chapter cards are dark. The palette has no dark amber or walnut that
    works as a fill carrying text, so the two available families are eggplant and olive.
@@ -50,22 +51,15 @@ function ChapterCard({
   chapter,
   course,
   state,
-  opensUnpublished,
+  access,
   joinHref,
-  pending,
-  disabled,
-  onEnroll,
-  quotaReached,
 }: {
   chapter: Chapter;
   course: Course;
   state: ViewState;
-  opensUnpublished: boolean;
+  /** For a student: what their Plan does with this Chapter. A guest has none */
+  access: ChapterAccess | undefined;
   joinHref: string;
-  pending: boolean;
-  disabled: boolean;
-  onEnroll: () => void;
-  quotaReached: boolean;
 }) {
   const t = useTranslations("Course");
   const locale = useLocale();
@@ -74,6 +68,7 @@ function ChapterCard({
   const skin = skinOf(course.tone);
   const fill = skin.fills[(chapter.number - 1) % skin.fills.length];
   /* An unpublished chapter is "coming soon" with no action, except for the unlimited account: it opens it with an "unpublished" badge. */
+  const opensUnpublished = !chapter.published && access === "open";
   const opens = chapter.published || opensUnpublished;
 
   return (
@@ -100,7 +95,9 @@ function ChapterCard({
           <h3 className="font-display text-lg font-semibold text-on-dominant">
             {localize(chapter.title, locale)}
           </h3>
-          {chapter.published ? null : opensUnpublished ? (
+          {chapter.published ? chapter.free ? (
+            <span className={`rounded-pill border px-2 py-0.5 text-[11px] font-semibold ${skin.arrow}`}>{t("free")}</span>
+          ) : null : opensUnpublished ? (
             <span className={`rounded-pill border border-dashed px-2 py-0.5 text-[11px] font-semibold ${skin.arrow}`}>{t("unpublished")}</span>
           ) : null}
         </div>
@@ -115,22 +112,18 @@ function ChapterCard({
       <div className="relative z-10 mt-auto flex justify-end pt-4">
         {!opens ? (
           <span className={`rounded-pill border px-4 py-2 text-xs font-semibold ${skin.arrow}`}>{t("soon")}</span>
-        ) : state === "enrolled" || state === "open" ? (
+        ) : state === "guest" ? (
+          <Link href={joinHref} className={`inline-flex min-h-11 items-center gap-2 rounded-pill border px-5 font-semibold ${skin.arrow}`}>{t("joinToStart")}</Link>
+        ) : access === "locked" ? (
+          <Link href={plansHref(course.id)}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-pill border px-5 font-semibold transition-colors hover:bg-pressable hover:text-on-pressable ${skin.arrow}`}>
+            <LockIcon className="h-4 w-4" />{t("unlock")}
+          </Link>
+        ) : (
           <Link href={`/session/${course.id}/${chapter.number}`}
             className={`inline-flex min-h-11 items-center gap-2 rounded-pill border px-5 font-semibold transition-colors hover:bg-pressable hover:text-on-pressable ${skin.arrow}`}>
             {t("start")}<ArrowForward />
           </Link>
-        ) : state === "guest" ? (
-          <Link href={joinHref} className={`inline-flex min-h-11 items-center gap-2 rounded-pill border px-5 font-semibold ${skin.arrow}`}>{t("enroll")}</Link>
-        ) : quotaReached ? (
-          <Link href="#quota" className={`inline-flex min-h-11 items-center rounded-pill border px-5 font-semibold ${skin.arrow}`}>
-            {t("slotsFullHint")}
-          </Link>
-        ) : (
-          <button type="button" disabled={pending || disabled} onClick={onEnroll}
-            className={`inline-flex min-h-11 items-center rounded-pill border px-5 font-semibold disabled:opacity-60 ${skin.arrow}`}>
-            {t(pending ? "enrolling" : "enroll")}
-          </button>
         )}
       </div>
     </li>
@@ -140,21 +133,17 @@ function ChapterCard({
 export function CourseView({
   course,
   chapters,
-  enrollmentError,
   state,
-  opensUnpublished,
-  slotQuota,
-  usedUp = null,
+  held,
+  access,
 }: {
   course: Course;
   chapters: Chapter[];
-  enrollmentError: boolean;
   state: ViewState;
-  /* The unlimited account opens unpublished chapters to test them before they are published. */
-  opensUnpublished: boolean;
-  slotQuota: CourseSlotQuota | null;
-  /* An enrolled (or unlimited) account that has used up its limits: a quiet block with what it studied and the renewal date. */
-  usedUp?: UsedUpQuota | null;
+  /** The student holds this Course in their courses (a Session opened in it adds it); only then can they remove it. False when the read failed */
+  held: boolean;
+  /** Per Chapter number: what the student's Plan does with it. Empty for a guest */
+  access: Record<number, ChapterAccess>;
 }) {
   const t = useTranslations("Course");
   const locale = useLocale();
@@ -163,20 +152,20 @@ export function CourseView({
   const format = useFormatter();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<"enrollError" | "unenrollError" | null>(null);
+  const [error, setError] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const joinHref = `/join?course=${encodeURIComponent(localize(course.name, locale))}&next=${encodeURIComponent(`/c/${course.id}`)}`;
 
-  const mutate = (method: "PUT" | "DELETE") => {
-    if (pending || enrollmentError) return;
-    setError(null);
+  const remove = () => {
+    if (pending) return;
+    setError(false);
     startTransition(async () => {
       try {
-        await mutateEnrollment(course.id, method, () => router.refresh(), () => router.push(`/sign-in?${new URLSearchParams({ next: `/c/${course.id}` })}`));
+        await removeEnrollment(course.id, () => router.refresh(), () => router.push(`/sign-in?${new URLSearchParams({ next: `/c/${course.id}` })}`));
         setConfirmOpen(false);
       } catch {
-        setError(method === "PUT" ? "enrollError" : "unenrollError");
+        setError(true);
       }
     });
   };
@@ -207,44 +196,35 @@ export function CourseView({
         </div>
       </div>
 
-      {usedUp ? (
-        <div className="mt-6"><QuotaBlock {...usedUp} /></div>
+      {state === "guest" || held ? (
+        <div className="mt-6">
+          {state === "guest" ? (
+            <PrimaryButton href={joinHref}>{t("joinToStart")}</PrimaryButton>
+          ) : (
+            <Dialog.Root open={confirmOpen} onOpenChange={setConfirmOpen}>
+              <Dialog.Trigger asChild>
+                <button type="button" disabled={pending} className="inline-flex min-h-11 items-center rounded-pill border border-line px-5 font-semibold text-ink disabled:opacity-60">{t("unenroll")}</button>
+              </Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 z-40 bg-ground/80" />
+                <Dialog.Content dir={directionOf(locale)} data-theme="light"
+                  onOpenAutoFocus={(event) => { event.preventDefault(); cancelRef.current?.focus(); }}
+                  className="fixed top-1/2 start-1/2 z-50 w-[calc(100%_-_2rem)] max-w-md -translate-y-1/2 rounded-xl border border-line bg-surface p-6 ltr:-translate-x-1/2 rtl:translate-x-1/2">
+                  <Dialog.Title className="font-display text-2xl font-bold text-ink">{t("unenrollTitle")}</Dialog.Title>
+                  <Dialog.Description className="mt-3 leading-base text-ink-2">{t("unenrollBody", { course: localize(course.name, locale) })}</Dialog.Description>
+                  {error ? <p role="alert" className="mt-4 text-error">{t("unenrollError")}</p> : null}
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    <PrimaryButton type="button" disabled={pending} onClick={remove}>{t(pending ? "unenrolling" : "unenrollConfirm")}</PrimaryButton>
+                    <Dialog.Close asChild>
+                      <button type="button" ref={cancelRef} className="inline-flex min-h-11 items-center rounded-pill border border-line px-5 font-semibold text-ink">{t("unenrollCancel")}</button>
+                    </Dialog.Close>
+                  </div>
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
+          )}
+        </div>
       ) : null}
-
-      <div className="mt-6">
-        {state === "guest" ? (
-          <PrimaryButton href={joinHref}>{t("enroll")}</PrimaryButton>
-        ) : state === "open" ? null : state === "new" ? slotQuota !== null ? (
-          <QuotaBlock id="quota" kind="slots-full" {...slotQuota} />
-        ) : (
-          <PrimaryButton type="button" disabled={pending || enrollmentError} onClick={() => mutate("PUT")}>
-            {t(pending ? "enrolling" : "enroll")}
-          </PrimaryButton>
-        ) : (
-          <Dialog.Root open={confirmOpen} onOpenChange={setConfirmOpen}>
-            <Dialog.Trigger asChild>
-              <button type="button" disabled={pending} className="inline-flex min-h-11 items-center rounded-pill border border-line px-5 font-semibold text-ink disabled:opacity-60">{t("unenroll")}</button>
-            </Dialog.Trigger>
-            <Dialog.Portal>
-              <Dialog.Overlay className="fixed inset-0 z-40 bg-ground/80" />
-              <Dialog.Content dir={directionOf(locale)} data-theme="light"
-                onOpenAutoFocus={(event) => { event.preventDefault(); cancelRef.current?.focus(); }}
-                className="fixed top-1/2 start-1/2 z-50 w-[calc(100%_-_2rem)] max-w-md -translate-y-1/2 rounded-xl border border-line bg-surface p-6 ltr:-translate-x-1/2 rtl:translate-x-1/2">
-                <Dialog.Title className="font-display text-2xl font-bold text-ink">{t("unenrollTitle")}</Dialog.Title>
-                <Dialog.Description className="mt-3 leading-base text-ink-2">{t("unenrollBody", { course: localize(course.name, locale) })}</Dialog.Description>
-                {error ? <p role="alert" className="mt-4 text-error">{t(error)}</p> : null}
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <PrimaryButton type="button" disabled={pending} onClick={() => mutate("DELETE")}>{t(pending ? "unenrolling" : "unenrollConfirm")}</PrimaryButton>
-                  <Dialog.Close asChild>
-                    <button type="button" ref={cancelRef} className="inline-flex min-h-11 items-center rounded-pill border border-line px-5 font-semibold text-ink">{t("unenrollCancel")}</button>
-                  </Dialog.Close>
-                </div>
-              </Dialog.Content>
-            </Dialog.Portal>
-          </Dialog.Root>
-        )}
-        {enrollmentError ? <p role="alert" className="mt-3 text-error">{t("enrollmentLoadError")}</p> : error && !confirmOpen ? <p role="alert" className="mt-3 text-error">{t(error)}</p> : null}
-      </div>
 
       {/* ————— Tabs ————— */}
       <div
@@ -294,12 +274,8 @@ export function CourseView({
               chapter={ch}
               course={course}
               state={state}
-              opensUnpublished={opensUnpublished}
+              access={access[ch.number]}
               joinHref={joinHref}
-              pending={pending}
-              disabled={enrollmentError}
-              quotaReached={slotQuota !== null}
-              onEnroll={() => mutate("PUT")}
             />
           ))}
         </ul>

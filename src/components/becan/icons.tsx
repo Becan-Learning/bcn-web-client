@@ -186,6 +186,16 @@ export function ClockIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
+/** A padlock — for a Chapter the student's Plan does not open. */
+export function LockIcon({ className = "h-5 w-5" }: P) {
+  return (
+    <svg {...base} viewBox="0 0 24 24" className={className}>
+      <rect x="5" y="11" width="14" height="9" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+    </svg>
+  );
+}
+
 /** A globe — for the Explanation language. */
 export function GlobeIcon({ className = "h-5 w-5" }: P) {
   return (

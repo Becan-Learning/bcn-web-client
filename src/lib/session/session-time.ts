@@ -1,9 +1,9 @@
 import type { Session, SessionEvent } from "@becan/player";
-import { createSessionTimeClient, type EndReason, type SessionTimeClient } from "./session-time-client";
+import { createSessionTimeClient, replyForPlayer, type EndReason, type SessionTimeClient } from "./session-time-client";
 
 /* Session time on the device (ADR 0013): the core counts the seconds and the app carries them. A heartbeat every 30 seconds as long as the
    Chapter screen is open, with a single body, `takeCountedSeconds()`, and the whole server reply is handed to
-   `reportHeartbeat`: the core decides what happens for `grant_spent`, `superseded` and `closed`.
+   `reportHeartbeat`: the core decides what happens for `superseded` and `closed`. No Plan limits Session time (ADR 0021), so the time is counted for Insights only.
    When the session ends — an `end` event from the core, or the student leaving — a last heartbeat with whatever remains is sent, then `POST …/end`.
 
    All calls go in one chain, in order: a heartbeat in flight does not arrive after `end` and lose its seconds. A failed heartbeat does not stop
@@ -90,10 +90,10 @@ export function createSessionTime({
     const current = core;
     if (!current) return;
     /* 404: the server does not know the session, so it is closed on its side; the core is stopped as if it had said `closed` */
-    const reply = result.kind === "gone" ? { state: "closed" as const, secondsLeft: 0 } : result.reply;
+    const reply = result.kind === "gone" ? replyForPlayer("closed") : result.reply;
     current.reportHeartbeat(reply);
     /* `superseded` and `closed` stopped the core: no session from now on and no `end` is sent (the server already closed it). It is tracked here,
-       not from `snapshot().ended`: the core sets `ended` for `time_up` and `idle` too, before it emits the `end` event. */
+       not from `snapshot().ended`: the core sets `ended` for `idle` too, before it emits the `end` event. */
     if (reply.state === "superseded" || reply.state === "closed") {
       over = true;
       stopTimer();
@@ -134,7 +134,8 @@ export function createSessionTime({
       };
     },
     handleEvent(event) {
-      if (event.type === "end") finish(event.reason);
+      /* The core's `time_up` ending follows a `grant_spent` reply, which the backend no longer sends and the client no longer parses: only `idle` can arrive */
+      if (event.type === "end" && event.reason === "idle") finish("idle");
     },
     leave: () => finish("student"),
     setOnSignedOut(handler) {

@@ -60,7 +60,7 @@ vi.mock("./slides-pdf", () => ({
 }));
 
 const opened = {
-  sessionId: "s1", grantedSeconds: 1500, secondsLeft: 1500, sessionLimit: "session" as const,
+  sessionId: "s1",
   liveAnswers: { cap: 10, used: 0 }, resume: null, pace: "standard" as const, paces: ["detailed", "standard", "revision"] as ("detailed" | "standard" | "revision")[],
 };
 const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
@@ -118,14 +118,14 @@ function fakeSession() {
 }
 
 type Languages = ComponentProps<typeof SessionView>["languages"];
-const tree = (locale: "ar" | "en", minutesRemaining: number | null, origins = { json: "/cdn", media: "https://cdn.example.com" }, languages: Languages = ["Arabic", "English"]) => (
+const tree = (locale: "ar" | "en", origins = { json: "/cdn", media: "https://cdn.example.com" }, languages: Languages = ["Arabic", "English"]) => (
   <NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="UTC">
     <SessionView accountId="acc1" courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="الأول" minutes={30} languages={languages}
-      origins={origins} minutesRemaining={minutesRemaining} />
+      origins={origins} />
   </NextIntlClientProvider>
 );
-function mount(locale: "ar" | "en" = "ar", minutesRemaining: number | null = null, languages?: Languages) {
-  return render(tree(locale, minutesRemaining, undefined, languages));
+function mount(locale: "ar" | "en" = "ar", languages?: Languages) {
+  return render(tree(locale, undefined, languages));
 }
 
 const playback = { audio: {}, clock: {} } as never;
@@ -190,11 +190,11 @@ afterEach(async () => {
 const open = () => userEvent.click(screen.getByRole("button", { name: ar.Session.open }));
 
 describe("before the Session opens", () => {
-  it("shows the Chapter, its length, the explanation language and the remaining minutes, and opens nothing yet", () => {
-    mount("ar", 13);
+  it("shows the Chapter, its length and the explanation language, with no minutes of allowance, and opens nothing yet", () => {
+    mount("ar");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("الأول");
     expect(screen.getByRole("group", { name: ar.Session.explanationLanguage })).toBeTruthy();
-    expect(screen.getByText(/باقي لك 13 دقيقةً/)).toBeTruthy();
+    expect(screen.queryByText(/باقي لك/)).toBeNull();
     expect(loadChapterFiles).not.toHaveBeenCalled();
     expect(openSession).not.toHaveBeenCalled();
   });
@@ -443,8 +443,8 @@ describe("opening a Session", () => {
     const { rerender } = mount();
     await open();
     await waitFor(() => expect(session.greet).toHaveBeenCalledOnce());
-    rerender(tree("ar", 12, { json: "/cdn", media: "https://cdn.example.com" }));
-    rerender(tree("ar", null, { json: "/cdn", media: "https://cdn.example.com" }));
+    rerender(tree("ar", { json: "/cdn", media: "https://cdn.example.com" }));
+    rerender(tree("ar", { json: "/cdn", media: "https://cdn.example.com" }));
     expect(startPlayback).toHaveBeenCalledOnce();
     expect(session.dispose).not.toHaveBeenCalled();
     expect(session.greet).toHaveBeenCalledOnce();
@@ -1045,15 +1045,15 @@ describe("Session time", () => {
     const { emit } = await mountPlaying(3);
     const resume = { lesson: "l1", topic: "t2", finished: false };
     /* Like the real core: `ended` is set before the `end` event is emitted */
-    emit(snapshot({ phase: "time-up", ended: "time_up", secondsLeft: 0 }));
-    act(() => onEvent()({ type: "end", reason: "time_up", resume }));
+    emit(snapshot({ ended: "idle" }));
+    act(() => onEvent()({ type: "end", reason: "idle", resume }));
 
-    await waitFor(() => expect(timeClient.end).toHaveBeenCalledExactlyOnceWith("s1", "time_up"));
+    await waitFor(() => expect(timeClient.end).toHaveBeenCalledExactlyOnceWith("s1", "idle"));
     expect(timeClient.heartbeat).toHaveBeenLastCalledWith("s1", 3, { keepalive: true });
     expect(vi.mocked(fetch).mock.calls.map(([url, init]) => [url, init?.method, init?.body])).toContainEqual([
       "/api/v1/me/progress/calc/3", "PUT", JSON.stringify(resume),
     ]);
-    expect(screen.getByText(ar.Session.ended.time_up.title)).toBeTruthy();
+    expect(screen.getByText(ar.Session.ended.idle.title)).toBeTruthy();
     expect(screen.queryByRole("button", { name: ar.Session.begin })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: ar.Session.backCourse }));
     expect(router.push).toHaveBeenCalledWith("/c/calc");
@@ -1078,17 +1078,6 @@ describe("Session time", () => {
     expect(timeClient.end).not.toHaveBeenCalled();
   });
 
-  it("saves the current Resume point when the student leaves while time-up is playing, since the core's end is lost with it", async () => {
-    const { session, emit } = await mountPlaying();
-    act(() => onEvent()({ type: "resume-point", resume: { lesson: "l1", topic: "t3", finished: false } }));
-    session.snapshot.mockReturnValue(snapshot({ secondsLeft: 0 }));
-    emit(snapshot({ phase: "time-up", secondsLeft: 0 }));
-    await userEvent.click(await screen.findByRole("button", { name: ar.Session.exit }));
-    await waitFor(() => expect(timeClient.end).toHaveBeenCalledExactlyOnceWith("s1", "student"));
-    const puts = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/v1/me/progress/calc/3");
-    expect(puts).toHaveLength(2);
-  });
-
   it("sends the student to sign-in when a heartbeat says the sign-in expired", async () => {
     await mountPlaying();
     timeClient.heartbeat.mockResolvedValueOnce({ kind: "signed-out" });
@@ -1111,16 +1100,11 @@ describe("Session time", () => {
     await waitFor(() => expect(timeClient.end).toHaveBeenCalledExactlyOnceWith("s1", "student"));
   });
 
-  it("shows the time left in whole minutes from the start of the Session, rounding up, and nothing once it is zero", async () => {
+  it("shows no time left, whatever the heartbeat reports: no Plan limits Session time", async () => {
     const { emit } = await mountPlaying();
     emit(snapshot({ secondsLeft: 900 }));
-    /* The number in a prominent tag inside the sentence: the top bar carries the short and long forms and CSS shows one of them */
-    expect(screen.getAllByText("15 دقيقةً").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/دقيق/)).toBeNull();
     emit(snapshot({ secondsLeft: 61 }));
-    expect(screen.getAllByText("دقيقتين").length).toBeGreaterThan(0);
-    expect(screen.queryByText("15 دقيقةً")).toBeNull();
-    emit(snapshot({ secondsLeft: 0 }));
-    expect(screen.queryByText("دقيقتين")).toBeNull();
     expect(screen.queryByText(/دقيق/)).toBeNull();
   });
 
@@ -1133,55 +1117,14 @@ describe("Session time", () => {
 });
 
 describe("outcomes that are not a Session", () => {
-  const allowance = (usage: { sessions: number; seconds: number }) => ({
-    unlimited: false,
-    plan: { id: "free", name: { ar: "مجانية", en: "Free" } },
-    period: { start: "2026-10-01T00:00:00Z", end: "2026-10-30T22:00:00Z" },
-    limits: { sessions: 6, seconds: 3600, enrollments: 1, sessionSeconds: 1800, minStartSeconds: 180 },
-    usage: { ...usage, enrollments: 1 },
-  });
-
-  it("shows the used-up state straight from a refusal, with the current usage, even when the page thought the start was fine", async () => {
-    vi.mocked(openSession).mockResolvedValue({ kind: "used-up" });
-    /* 3450 seconds of 3600: the page (its read is stale) saw starting as available, and the server refuses because what remains is below the minimum to start */
-    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify(allowance({ sessions: 4, seconds: 3450 })), { status: 200 }));
+  it("returns the student to the course page when the Plan does not open the Chapter, and plays nothing", async () => {
+    vi.mocked(openSession).mockResolvedValue({ kind: "locked" });
     mount();
     await open();
-    expect(await screen.findByText(/31 أكتوبر 2026/)).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("الأول");
-    expect(screen.getByRole("link", { name: ar.Quota.usedUp.compare })).toBeTruthy();
-    expect(screen.getByRole("button", { name: ar.Session.backCourse })).toBeTruthy();
-    expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/api/v1/me/allowance");
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/c/calc"));
     expect(startPlayback).not.toHaveBeenCalled();
-    expect(router.refresh).not.toHaveBeenCalled();
-  });
-
-  it("does not stay silent when the usage cannot be read after a used-up refusal", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(openSession).mockResolvedValue({ kind: "used-up" });
-    vi.mocked(fetch).mockRejectedValue(new TypeError("network"));
-    mount();
-    await open();
-    expect((await screen.findByRole("alert")).textContent).toBe(ar.Session.connectionFailed);
-    error.mockRestore();
-  });
-
-  it("reads the usage with the allowance limit from timeouts.ts, which fake timers drive", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      vi.mocked(openSession).mockResolvedValue({ kind: "used-up" });
-      let signal: AbortSignal | null | undefined;
-      vi.mocked(fetch).mockImplementation(async (_url, init) => { signal = init?.signal; return new Response(JSON.stringify(allowance({ sessions: 4, seconds: 3450 })), { status: 200 }); });
-      mount();
-      fireEvent.click(screen.getByRole("button", { name: ar.Session.open }));
-      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      expect(signal).toBeInstanceOf(AbortSignal);
-      expect(signal!.aborted).toBe(false);
-      await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.allowanceRead);
-      expect(signal!.reason).toMatchObject({ name: "StepTimeoutError", step: "allowanceRead" });
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 
   it("sends an expired sign-in to sign-in and back to this Chapter, not into the retry loop", async () => {
@@ -1223,7 +1166,7 @@ describe("outcomes that are not a Session", () => {
     localStorage.setItem("becan:explanation-language", "English");
     vi.mocked(openSession).mockResolvedValue({ kind: "failed" });
     vi.spyOn(console, "error").mockImplementation(() => {});
-    mount("en", null, ["Arabic"]);
+    mount("en", ["Arabic"]);
     expect(screen.queryByRole("group", { name: en.Session.explanationLanguage })).toBeNull();
     expect(screen.queryByRole("button", { name: "English" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: en.Session.open }));
@@ -1236,7 +1179,7 @@ describe("outcomes that are not a Session", () => {
   it("opens in English alone when that is all the Chapter offers, in the Arabic interface", async () => {
     vi.mocked(openSession).mockResolvedValue({ kind: "failed" });
     vi.spyOn(console, "error").mockImplementation(() => {});
-    mount("ar", null, ["English"]);
+    mount("ar", ["English"]);
     expect(screen.queryByRole("group", { name: ar.Session.explanationLanguage })).toBeNull();
     await open();
     await waitFor(() => expect(openSession).toHaveBeenCalledOnce());

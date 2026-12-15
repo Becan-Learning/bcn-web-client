@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { Lang } from "@becan/player";
-import { Chevron, ClockIcon, GlobeIcon, WhatsappIcon } from "@/components/becan/icons";
+import { Chevron, GlobeIcon, WhatsappIcon } from "@/components/becan/icons";
 import { whatsappHref } from "@/lib/data/support";
 import type { Phase } from "@/lib/session/screen-snapshot";
 import { PulseDot } from "./pulse-dot";
@@ -25,11 +25,9 @@ type ExitKind = "leave" | "end";
 type InSession = {
   /** The student's position and the topic title (`StageHeading`) on `compact`; on `wide` it is above the stage, not here */
   heading: ReactNode;
-  /** Time left in the lesson in seconds (rounded up to minutes); null means no line */
-  secondsLeft: number | null;
   /** The explanation language locked for the lesson */
   language: Lang;
-  /** The chat covers the bottom bar on `compact`: the explanation status is here instead of the time */
+  /** The chat covers the bottom bar on `compact`: the explanation status is here */
   chatPhase: Phase | null;
 };
 
@@ -80,8 +78,6 @@ export function TopBar({
   const format = useFormatter();
   const number = (value: number) => format.number(value, { numberingSystem: "latn" });
   const exitLabel = exit === "end" ? t("end") : t("exit");
-  const minutes = session?.secondsLeft ? Math.ceil(session.secondsLeft / 60) : 0;
-  const n = (chunks: ReactNode) => <strong className="font-semibold text-ink">{chunks}</strong>;
 
   return (
     <header className="flex shrink-0 items-center gap-1.5 pb-2 pe-3 ps-1.5 pt-[max(0.625rem,env(safe-area-inset-top))] compact:mx-auto compact:w-full compact:max-w-session-column wide:h-[4.25rem] wide:gap-4 wide:border-b wide:border-line wide:px-6 wide:py-0">
@@ -124,16 +120,6 @@ export function TopBar({
               {t(`phase.${session.chatPhase}`)}
             </p>
           ) : null}
-          {minutes > 0 ? (
-            <p
-              className={`${CHIP} wide:h-auto wide:gap-2 wide:bg-transparent wide:px-0 wide:text-sm ${session.chatPhase !== null ? "hidden wide:inline-flex" : ""}`}
-            >
-              <ClockIcon className="h-4 w-4 shrink-0 wide:h-[18px] wide:w-[18px]" />
-              <span className="wide:hidden">{t.rich("timeLeftChip", { count: minutes, countLabel: number(minutes), n })}</span>
-              <span className="hidden wide:inline">{t.rich("timeLeftBar", { count: minutes, countLabel: number(minutes), n })}</span>
-            </p>
-          ) : null}
-          {minutes > 0 ? <span aria-hidden="true" className="hidden h-6 w-px shrink-0 bg-line wide:block" /> : null}
           <p className="hidden shrink-0 items-center gap-2 text-sm text-ink-2 wide:inline-flex">
             <GlobeIcon className="h-[18px] w-[18px]" />
             {t(`explainedIn.${session.language}`)}

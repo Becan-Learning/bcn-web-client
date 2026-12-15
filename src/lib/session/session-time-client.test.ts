@@ -6,23 +6,25 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 describe("session time client", () => {
   it("posts the counted seconds to the Session's heartbeat and returns the reply", async () => {
-    const fetchImpl = vi.fn(async () => json({ state: "grant_spent", secondsLeft: 0 }));
+    const fetchImpl = vi.fn(async () => json({ state: "open" }));
     const client = createSessionTimeClient(fetchImpl);
     const result = await client.heartbeat("s 1", 29);
-    expect(result).toEqual({ kind: "reply", reply: { state: "grant_spent", secondsLeft: 0 } });
+    /* The reply is the state only; `secondsLeft` is what the vendored player's type still asks for, and any positive number does */
+    expect(result).toEqual({ kind: "reply", reply: { state: "open", secondsLeft: expect.any(Number) } });
+    expect(result.kind === "reply" && result.reply.secondsLeft).toBeGreaterThan(0);
     expect(fetchImpl).toHaveBeenCalledWith("/api/v1/sessions/s%201/heartbeat", expect.objectContaining({
       method: "POST", body: JSON.stringify({ countedSeconds: 29 }), keepalive: false,
     }));
   });
 
   it("asks for keepalive when the page is going away, and always for end", async () => {
-    const fetchImpl = vi.fn(async () => json({ state: "closed", secondsLeft: 0 }));
+    const fetchImpl = vi.fn(async () => json({ state: "closed" }));
     const client = createSessionTimeClient(fetchImpl);
     await client.heartbeat("s1", 3, { keepalive: true });
     expect(fetchImpl).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ keepalive: true }));
-    expect(await client.end("s1", "time_up")).toBe(true);
+    expect(await client.end("s1", "student")).toBe(true);
     expect(fetchImpl).toHaveBeenLastCalledWith("/api/v1/sessions/s1/end", expect.objectContaining({
-      method: "POST", body: JSON.stringify({ reason: "time_up" }), keepalive: true,
+      method: "POST", body: JSON.stringify({ reason: "student" }), keepalive: true,
     }));
   });
 
@@ -43,8 +45,11 @@ describe("session time client", () => {
     expect(await refused.heartbeat("s1", 1)).toEqual({ kind: "failed" });
     expect(await refused.end("s1", "student")).toBe(false);
 
-    const odd = createSessionTimeClient(vi.fn(async () => json({ state: "weird", secondsLeft: 1 })));
+    const odd = createSessionTimeClient(vi.fn(async () => json({ state: "weird" })));
     expect(await odd.heartbeat("s1", 1)).toEqual({ kind: "failed" });
+    /* `grant_spent` is gone from the backend (ADR 0021): a reply that still says it is not a state this app knows */
+    const spent = createSessionTimeClient(vi.fn(async () => json({ state: "grant_spent" })));
+    expect(await spent.heartbeat("s1", 1)).toEqual({ kind: "failed" });
     error.mockRestore();
   });
 });

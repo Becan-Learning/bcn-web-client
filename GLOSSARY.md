@@ -52,8 +52,14 @@ _Avoid_: subject, material (مادة), class
 
 **Chapter** (الفصل):
 One numbered part of a Course, and the unit a session teaches. A Chapter is either published, so
-an enrolled student can open it, or announced as coming soon.
+a student whose Plan opens it can start it, or announced as coming soon.
 _Avoid_: unit, module, section
+
+**Free chapter** (الفصل المجاني):
+The one Chapter of a Course that every signed-in student can start on any Plan: the Course's
+lowest-numbered published Chapter. The backend marks it (`free`), and the course page shows it with
+a «مجاني» mark. Every other published Chapter is locked until the student's Plan opens it.
+_Avoid_: trial, demo chapter, sample, first chapter (it is the first published one)
 
 **Lesson** (الدرس):
 One of the ordered parts a Chapter is taught in; a session moves through a Chapter's Lessons in
@@ -61,10 +67,11 @@ order. It is the smallest unit the student sees outside a session.
 _Avoid_: topic (outside a session), part
 
 **Enrollment** (التسجيل في المقرر):
-A student's hold on one Course that lets them open its Chapters. It is active from the moment
-they enroll until it ends; it ends when the student un-enrolls. An ended Enrollment is kept, never
-erased, and a student holds at most one active Enrollment per Course.
-_Avoid_: subscription, registration (that is creating an Account), membership
+A Course being in the student's courses (the home page lists them). It limits nothing: access comes
+from the Plan, and the backend adds the Enrollment when a Session opens in the Course. The student
+can remove a Course from their courses, which does not lock anything the Plan opens. An ended
+Enrollment is kept, never erased, and a student holds at most one active Enrollment per Course.
+_Avoid_: subscription, registration (that is creating an Account), membership, access
 
 ## Session
 
@@ -94,8 +101,10 @@ _Avoid_: question (alone), interruption, voice message
 ## Plans
 
 **Plan** (الباقة):
-A named set of limits on what a student may use. Every student is on exactly one Plan at a time;
-at launch every student is on the Free Plan.
+What a student may open and how many Live answers they get. Every student is on exactly one Plan at a
+time: Free (the Free chapter of every Course), Single course (every Chapter of one Course) or All
+courses (every Chapter of every Course), the paid two until the Term end. No Plan limits Session time
+(ADR 0007).
 _Avoid_: tier, subscription, package, خطة
 
 **Price** (السعر):
@@ -108,16 +117,18 @@ A Plan shown on the pricing pages (the landing Pricing section, `/plans` and `/c
 Listed; an unlisted Plan has no card and no checkout.
 _Avoid_: public, visible, active
 
-**Allowance** (حدود الاستخدام):
-What a Plan lets a student use in one Period: how many Sessions they may start, how many minutes
-of Session time, and how many Courses they may hold an Enrollment in at once.
+**Allowance** (ما تفتحه باقتك):
+What the student's Plan opens: its scope (the Free chapter only, one Course, all Courses), the Course
+a Single course Plan names, the Term end, and the Live answer cap. It carries no Sessions, minutes or
+Course slots. The web reads it as `GET /me/allowance`.
 _Avoid_: quota, credits, balance, الحصة (that is a Session)
 
-**Usage** (الاستخدام):
-How much of the Allowance the student has used in the current Period.
+**Usage**:
+Retired as a web term: no Plan counts minutes, Sessions or Courses, so the web shows no usage. The
+Live answer count is the only number a Plan limits, and its screen belongs to its own ticket.
 _Avoid_: consumption, spend
 
 **Period** (دورة الاستخدام):
-The 30-day window an Allowance applies to. When one Period ends the next begins and Usage starts
-again from zero.
+The 30-day window the Free Plan's Live answer cap applies to; a paid Plan runs until its Term end
+instead. When one Period ends the next begins.
 _Avoid_: month, billing cycle, cycle (alone)

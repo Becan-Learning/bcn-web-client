@@ -16,12 +16,12 @@ describe("timeoutSignal", () => {
   });
 });
 
-describe("the allowance read after a refusal", () => {
+describe("a step with its own limit", () => {
   it("has its own limit here with the rest, one that fake timers drive (AbortSignal.timeout is not driven by them)", async () => {
-    expect(TIMEOUTS_MS.allowanceRead).toBe(5_000);
-    const signal = timeoutSignal("allowanceRead");
-    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.allowanceRead);
-    expect(signal.reason).toMatchObject({ name: "StepTimeoutError", step: "allowanceRead" });
+    expect(TIMEOUTS_MS.sessionTime).toBe(10_000);
+    const signal = timeoutSignal("sessionTime");
+    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.sessionTime);
+    expect(signal.reason).toMatchObject({ name: "StepTimeoutError", step: "sessionTime" });
   });
 });
 

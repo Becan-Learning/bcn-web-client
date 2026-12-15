@@ -25,7 +25,7 @@ export type Messages = typeof messages;
 
 export const SEGMENT_NAMESPACES = {
   "[locale]": ["Brand", "Error", "LanguageSwitcher", "NotFound", "OfflineBar", "SiteFooter", "SiteHeader", "SupportButton"],
-  "[locale]/c/[code]": ["Course", "Quota"],
+  "[locale]/c/[code]": ["Course"],
   "[locale]/checkout": ["Checkout"],
   "[locale]/contact": ["Contact"],
   "[locale]/courses": ["Courses"],
@@ -34,7 +34,7 @@ export const SEGMENT_NAMESPACES = {
   "[locale]/join": ["Auth", "Join"],
   "[locale]/request": ["Request"],
   "[locale]/reset-password": ["Auth", "ResetPassword"],
-  "[locale]/session/[code]/[n]": ["Quota", "Session"],
+  "[locale]/session/[code]/[n]": ["Session"],
   "[locale]/settings": ["Auth", "Settings"],
   "[locale]/sign-in": ["Auth", "SignIn"],
   "[locale]/two-factor": ["Auth", "TwoFactor"],

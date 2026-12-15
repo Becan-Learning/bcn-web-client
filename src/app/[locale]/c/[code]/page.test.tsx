@@ -30,205 +30,177 @@ vi.mock("@/components/becan/kit", () => ({
 const course: Course = {
   id: "math-101", code: "MATH 101", name: { ar: "الرياضيات", en: "Mathematics" },
   institution: { id: "university", name: { ar: "الجامعة", en: "University" } },
-  icon: "blocks", tone: "lilac", chapterCount: 2, publishedChapterCount: 1,
+  icon: "blocks", tone: "lilac", chapterCount: 3, publishedChapterCount: 2,
   chapters: [
-    { number: 1, title: { ar: "الأول", en: "First" }, minutes: 30, lessonCount: 3, published: true, availability: { Arabic: ["standard", "revision"] } },
-    { number: 2, title: { ar: "الثاني", en: "Second" }, minutes: 30, lessonCount: 3, published: false, availability: {} },
+    { number: 1, title: { ar: "الأول", en: "First" }, minutes: 30, lessonCount: 3, published: true, free: true, availability: { Arabic: ["standard", "revision"] } },
+    { number: 2, title: { ar: "الثاني", en: "Second" }, minutes: 30, lessonCount: 3, published: true, free: false, availability: { Arabic: ["standard"] } },
+    { number: 3, title: { ar: "الثالث", en: "Third" }, minutes: 30, lessonCount: 3, published: false, free: false, availability: {} },
   ],
 };
-const held = { enrolledAt: "2026-10-01T00:00:00Z", course: { ...course, id: "acct-101", name: { ar: "المحاسبة", en: "Accounting" } } };
-const allowance: Allowance = {
+const held = { enrolledAt: "2026-10-01T00:00:00Z", course };
+const freePlan: Allowance = {
   unlimited: false,
-  plan: { id: "free", name: { ar: "مجانية", en: "Free" } },
+  plan: { id: "free", name: { ar: "مجانية", en: "Free" }, scope: "free-chapter", courseId: null, termEndsOn: null },
   period: { start: "2026-10-01T00:00:00Z", end: "2026-10-31T00:00:00Z" },
-  limits: { sessions: 6, seconds: 3600, enrollments: 1, sessionSeconds: 1800, minStartSeconds: 180 },
-  usage: { sessions: 4, seconds: 2280, enrollments: 1 },
+  limits: { liveAnswersPerSession: 10 },
 };
+const singlePlan = (courseId: string): Allowance => ({ ...freePlan, plan: { ...freePlan.plan, id: "single-course", scope: "one-course", courseId, termEndsOn: "2027-01-20" } });
+const allPlan: Allowance = { ...freePlan, plan: { ...freePlan.plan, id: "all-courses", scope: "all-courses", termEndsOn: "2027-01-20" } };
 
 beforeEach(() => {
   vi.clearAllMocks();
   backend.course.mockResolvedValue({ ok: true, data: course });
   backend.account.mockResolvedValue({ id: "student" });
   backend.cookie.mockResolvedValue(true);
-  backend.enrollments.mockResolvedValue({ ok: true, data: [held] });
-  backend.allowance.mockResolvedValue({ ok: true, data: allowance });
+  backend.enrollments.mockResolvedValue({ ok: true, data: [] });
+  backend.allowance.mockResolvedValue({ ok: true, data: freePlan });
 });
 async function render(locale: "ar" | "en" = "ar", searchParams: Record<string, string | string[] | undefined> = {}) {
   const page = await CoursePage({ params: Promise.resolve({ locale, code: course.id }), searchParams: Promise.resolve(searchParams) });
   return renderToStaticMarkup(<NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="Asia/Riyadh">{page}</NextIntlClientProvider>);
 }
-function expectEnrollButtons(html: string, locale: "ar" | "en" = "ar") {
-  const label = (locale === "ar" ? ar : en).Course.enroll;
-  expect(html.match(new RegExp(`>${label}</button>`, "g"))).toHaveLength(2);
-  expect(html).not.toContain('href="/c/acct-101"');
-}
+const card = (html: string, n: number) => html.match(new RegExp(`<li id="ch-${n}"[\\s\\S]*?</li>`))![0];
+const PLANS_LINK = 'href="/plans?course=math-101"';
 
-describe("Course page slot limit", () => {
-  it.each(["ar", "en"] as const)("shows one quota block and a quiet link from published chapters in %s", async (locale) => {
+describe("Course page chapters follow the Plan", () => {
+  it.each(["ar", "en"] as const)("shows a Free student one free, startable Chapter and the others locked, with no enroll step, in %s", async (locale) => {
+    const messages = locale === "ar" ? ar : en;
     const html = await render(locale);
-    expect(html.match(/href="\/c\/acct-101"/g)).toHaveLength(1);
-    expect(html.match(/id="quota"/g)).toHaveLength(1);
-    expect(html.match(/bg-tint-amber/g)).toHaveLength(1);
-    expect(html.match(/href="#quota"/g)).toHaveLength(1);
-    expect(html).toContain((locale === "ar" ? ar : en).Course.slotsFullHint);
-    expect(html).toContain(held.course.name[locale]);
-    expect(html).not.toContain(`>${(locale === "ar" ? ar : en).Course.enroll}</button>`);
+    expect(card(html, 1)).toContain(messages.Course.free);
+    expect(card(html, 1)).toContain('href="/session/math-101/1"');
+    expect(card(html, 1)).toContain(messages.Course.start);
+    expect(card(html, 2)).not.toContain(messages.Course.free);
+    expect(card(html, 2)).toContain(PLANS_LINK);
+    expect(card(html, 2)).toContain(messages.Course.unlock);
+    expect(card(html, 2)).not.toContain("/session/");
+    expect(html.match(new RegExp(`>${messages.Course.free}<`, "g"))).toHaveLength(1);
+    expect(html).not.toMatch(/<button(?![^>]*role="tab")/);
+  });
+  it("lands a locked Chapter's button on the plans page with the Course carried in the URL", async () => {
+    expect(card(await render(), 2)).toContain('href="/plans?course=math-101"');
+  });
+  it("keeps an unpublished Chapter «قريبًا» with no action", async () => {
+    const html = card(await render(), 3);
+    expect(html).toContain(ar.Course.soon);
+    expect(html).not.toMatch(/<a |<button/);
+    expect(html).toContain("opacity-45");
+  });
+  it("opens every published Chapter of the Course a Single course Plan names", async () => {
+    backend.allowance.mockResolvedValue({ ok: true, data: singlePlan("math-101") });
+    const html = await render();
+    for (const n of [1, 2]) expect(card(html, n)).toContain(`href="/session/math-101/${n}"`);
     expect(html).not.toContain("/plans");
-    expect(html.match(/<li[^>]*data-theme="dark"/g)).toHaveLength(2);
+    expect(card(html, 3)).not.toMatch(/<a /);
+  });
+  it("locks another Course's non-free Chapters for a Single course student, and keeps its Free chapter open", async () => {
+    backend.allowance.mockResolvedValue({ ok: true, data: singlePlan("another-course") });
+    const html = await render();
+    expect(card(html, 1)).toContain('href="/session/math-101/1"');
+    expect(card(html, 2)).toContain(PLANS_LINK);
+  });
+  it("locks nothing for an All courses student", async () => {
+    backend.allowance.mockResolvedValue({ ok: true, data: allPlan });
+    const html = await render();
+    expect(html).not.toContain("/plans");
+    for (const n of [1, 2]) expect(card(html, n)).toContain(`href="/session/math-101/${n}"`);
+  });
+  it.each(["network", "http", "invalid"])("leaves the refusal to the server after a %s allowance failure: published Chapters start", async (kind) => {
+    backend.allowance.mockResolvedValue({ ok: false, kind });
+    const html = await render();
+    for (const n of [1, 2]) expect(card(html, n)).toContain(`href="/session/math-101/${n}"`);
+    expect(card(html, 3)).not.toMatch(/<a /);
+  });
+  it("renders no Arabic-Indic digits, no usage block and the two dark cards plus the third", async () => {
+    const html = await render();
+    expect(html).not.toMatch(/[٠-٩]/);
+    expect(html).not.toContain('id="quota"');
+    expect(html.match(/<li[^>]*data-theme="dark"/g)).toHaveLength(3);
     expect(html).not.toMatch(/<h2/);
-    const unpublished = html.match(/<li id="ch-2"[\s\S]*?<\/li>/)![0];
-    expect(unpublished).toContain("opacity-45");
-    expect(unpublished).not.toMatch(/<a |<button/);
   });
-  it("shows the allowance limit even when it differs from the number of held courses", async () => {
-    backend.allowance.mockResolvedValue({ ok: true, data: { ...allowance, limits: { ...allowance.limits, enrollments: 3 }, usage: { ...allowance.usage, enrollments: 3 } } });
-    expect(await render("en")).toContain("Your usage limits allow 3 courses at a time");
-  });
+});
 
-  it.each(["guest", "new", "enrolled"])("renders no interactive action in an unpublished chapter for %s", async (state) => {
-    if (state === "guest") backend.account.mockResolvedValue(null);
-    if (state === "new") backend.allowance.mockResolvedValue({ ok: false, kind: "network" });
-    if (state === "enrolled") backend.enrollments.mockResolvedValue({ ok: true, data: [{ ...held, course }] });
-    const html = await render();
-    const unpublished = html.match(/<li id="ch-2"[\s\S]*?<\/li>/)![0];
-    expect(unpublished).toContain(ar.Course.soon);
-    expect(unpublished).not.toContain(ar.Course.unpublished);
-    expect(unpublished).not.toMatch(/<a |<button/);
-  });
-
-  it("keeps the held course's own page enrolled", async () => {
-    backend.enrollments.mockResolvedValue({ ok: true, data: [{ ...held, course }] });
-    const html = await render();
-    expect(html).toContain(ar.Course.unenroll);
-    expect(html).toContain('href="/session/math-101/1"');
-    expect(html).not.toContain(ar.Quota.slotsFull.release);
-  });
-  it("does not read student data for a guest", async () => {
+describe("Course page for a guest", () => {
+  beforeEach(() => {
     backend.account.mockResolvedValue(null);
     backend.cookie.mockResolvedValue(false);
-    const html = await render();
-    expect(html).toContain("/join?course=");
+  });
+  it.each(["ar", "en"] as const)("marks the Free chapter and sends every published Chapter to sign-up, returning here, in %s", async (locale) => {
+    const messages = locale === "ar" ? ar : en;
+    const html = await render(locale);
+    expect(card(html, 1)).toContain(messages.Course.free);
+    for (const n of [1, 2]) {
+      expect(card(html, n)).toContain("/join?course=");
+      expect(card(html, n)).toContain(encodeURIComponent("/c/math-101"));
+      expect(card(html, n)).toContain(messages.Course.joinToStart);
+      expect(card(html, n)).not.toContain("/session/");
+    }
+    expect(card(html, 3)).not.toMatch(/<a |<button/);
+    expect(html).not.toContain("/plans");
+  });
+  it("reads no student data", async () => {
+    await render();
     expect(backend.enrollments).not.toHaveBeenCalled();
     expect(backend.allowance).not.toHaveBeenCalled();
   });
   it("shows the guest view, ignoring the student reads, when the cookie is stale", async () => {
-    backend.account.mockResolvedValue(null);
+    backend.cookie.mockResolvedValue(true);
     const html = await render();
     expect(html).toContain("/join?course=");
     expect(html).not.toContain(ar.Course.unenroll);
+    expect(html).not.toContain("/plans");
   });
-  it.each(["network", "http", "invalid"])("keeps enrollment available after a %s allowance failure", async (kind) => {
-    backend.allowance.mockResolvedValue({ ok: false, kind });
-    expectEnrollButtons(await render());
+});
+
+describe("Course page: holding the Course", () => {
+  it.each(["ar", "en"] as const)("offers no enroll button and no slot block to a student who does not hold the Course in %s", async (locale) => {
+    const html = await render(locale);
+    const messages = locale === "ar" ? ar : en;
+    expect(html).not.toContain(messages.Course.unenroll);
+    expect(html).not.toMatch(/<button(?![^>]*role="tab")/);
   });
-  it("keeps enrollment available with an unlimited slot allowance", async () => {
-    backend.allowance.mockResolvedValue({ ok: true, data: { ...allowance, limits: { ...allowance.limits, enrollments: null } } });
-    expectEnrollButtons(await render());
+  it.each(["ar", "en"] as const)("lets a student who holds the Course remove it from their courses in %s", async (locale) => {
+    backend.enrollments.mockResolvedValue({ ok: true, data: [held] });
+    const html = await render(locale);
+    expect(html).toContain(`>${(locale === "ar" ? ar : en).Course.unenroll}</button>`);
+    expect(html).not.toMatch(/<button[^>]*>[^<]*(سجّل|Enroll)/);
   });
-  it("restores enrollment when fresh reads show that the held course was un-enrolled", async () => {
-    expect(await render()).toContain('href="/c/acct-101"');
-    backend.enrollments.mockResolvedValue({ ok: true, data: [] });
-    backend.allowance.mockResolvedValue({ ok: true, data: { ...allowance, usage: { ...allowance.usage, enrollments: 0 } } });
-    expectEnrollButtons(await render());
-    expect(backend.enrollments).toHaveBeenCalledTimes(2);
-    expect(backend.allowance).toHaveBeenCalledTimes(2);
-  });
-  it("preserves the disabled enrollment error state when enrollment reads fail", async () => {
+  it("shows no remove button when the enrollments cannot be read, and the chapters still follow the Plan", async () => {
     backend.enrollments.mockResolvedValue({ ok: false, kind: "network" });
     const html = await render();
-    expect(html).toContain(ar.Course.enrollmentLoadError);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>/);
-    expect(html).not.toContain('href="/c/acct-101"');
+    expect(html).not.toContain(ar.Course.unenroll);
+    expect(card(html, 1)).toContain('href="/session/math-101/1"');
+  });
+  it("reads the held courses again each time", async () => {
+    backend.enrollments.mockResolvedValue({ ok: true, data: [held] });
+    expect(await render()).toContain(ar.Course.unenroll);
+    backend.enrollments.mockResolvedValue({ ok: true, data: [] });
+    expect(await render()).not.toContain(ar.Course.unenroll);
+    expect(backend.enrollments).toHaveBeenCalledTimes(2);
   });
 });
 
 describe("Course page for an unlimited account", () => {
   beforeEach(() => {
-    backend.enrollments.mockResolvedValue({ ok: true, data: [] });
-    backend.allowance.mockResolvedValue({ ok: true, data: { ...allowance, unlimited: true } });
+    backend.allowance.mockResolvedValue({ ok: true, data: { ...freePlan, unlimited: true } });
   });
-  it.each(["ar", "en"] as const)("lets a published chapter start without enrolling and shows no enroll or quota UI in %s", async (locale) => {
-    const html = await render(locale);
-    const messages = locale === "ar" ? ar : en;
-    expect(html).toContain('href="/session/math-101/1"');
-    expect(html).not.toContain(`>${messages.Course.enroll}<`);
-    expect(html).not.toContain('id="quota"');
-    expect(html).not.toContain(messages.Course.slotsFullHint);
-    expect(html).not.toContain(messages.Course.unenroll);
-  });
-  it("starts a chapter even when the held courses fill every slot", async () => {
-    backend.enrollments.mockResolvedValue({ ok: true, data: [held] });
+  it("starts every published Chapter and shows no lock", async () => {
     const html = await render();
-    expect(html).toContain('href="/session/math-101/1"');
-    expect(html).not.toContain('id="quota"');
+    for (const n of [1, 2]) expect(card(html, n)).toContain(`href="/session/math-101/${n}"`);
+    expect(html).not.toContain("/plans");
   });
-  it.each(["ar", "en"] as const)("links the unpublished chapter to its session with an unpublished label in %s", async (locale) => {
+  it.each(["ar", "en"] as const)("links the unpublished Chapter to its session with an unpublished label in %s", async (locale) => {
     const messages = locale === "ar" ? ar : en;
-    const unpublished = (await render(locale)).match(/<li id="ch-2"[\s\S]*?<\/li>/)![0];
-    expect(unpublished).toContain('href="/session/math-101/2"');
+    const unpublished = card(await render(locale), 3);
+    expect(unpublished).toContain('href="/session/math-101/3"');
     expect(unpublished).toContain(messages.Course.unpublished);
     expect(unpublished).not.toContain(messages.Course.soon);
     expect(unpublished).not.toContain("opacity-45");
   });
-  it("links the unpublished chapter for an unlimited account that is also enrolled", async () => {
-    backend.enrollments.mockResolvedValue({ ok: true, data: [{ ...held, course }] });
-    const html = await render();
-    expect(html).toContain(ar.Course.unenroll);
-    expect(html).toContain('href="/session/math-101/2"');
-    expect(html).toContain(ar.Course.unpublished);
-  });
-  it("keeps the unpublished chapter inert when the allowance read fails", async () => {
+  it("keeps the unpublished Chapter inert when the allowance read fails", async () => {
     backend.allowance.mockResolvedValue({ ok: false, kind: "network" });
-    const unpublished = (await render()).match(/<li id="ch-2"[\s\S]*?<\/li>/)![0];
+    const unpublished = card(await render(), 3);
     expect(unpublished).toContain(ar.Course.soon);
     expect(unpublished).not.toMatch(/<a |<button/);
-  });
-  it("leaves a student who is not enrolled with the enroll buttons and no start link", async () => {
-    backend.enrollments.mockResolvedValue({ ok: true, data: [] });
-    backend.allowance.mockResolvedValue({ ok: true, data: { ...allowance, usage: { ...allowance.usage, enrollments: 0 } } });
-    const html = await render();
-    expect(html).not.toContain('href="/session/math-101/1"');
-    expect(html.match(new RegExp(`>${ar.Course.enroll}</button>`, "g"))).toHaveLength(2);
-  });
-});
-
-describe("Course page when the usage limits are used up", () => {
-  const enrolled = () => backend.enrollments.mockResolvedValue({ ok: true, data: [{ ...held, course }] });
-  const usedUp = { ...allowance, usage: { ...allowance.usage, seconds: 3600 } };
-
-  beforeEach(enrolled);
-
-  it.each(["ar", "en"] as const)("shows the used-up usage block for an enrolled student who has used everything in %s", async (locale) => {
-    backend.allowance.mockResolvedValue({ ok: true, data: usedUp });
-    const label = (locale === "ar" ? ar : en).Quota.usedUp.limit;
-    const html = (await render(locale)).replace(/&#x27;/g, "'");
-    expect(html).toContain(label);
-    expect(html).toContain("60");
-    const msgs = (locale === "ar" ? ar : en).Quota.usedUp;
-    expect(html).toContain(`href="/plans"`);
-    expect(html).toContain(msgs.compare);
-    expect(html).toContain(`href="https://wa.me/966501473370?text=${encodeURIComponent(msgs.whatsappMessage)}"`);
-    expect(html).toContain('target="_blank" rel="noopener noreferrer"');
-  });
-  it.each(["network", "http", "invalid"])("adds nothing after a %s allowance read failure", async (kind) => {
-    backend.allowance.mockResolvedValue({ ok: false, kind });
-    expect(await render("ar")).not.toContain(ar.Quota.usedUp.limit);
-  });
-  it("shows no used-up block to a student who is not enrolled", async () => {
-    backend.enrollments.mockResolvedValue({ ok: true, data: [] });
-    backend.allowance.mockResolvedValue({ ok: true, data: { ...usedUp, usage: { ...usedUp.usage, enrollments: 0 } } });
-    expect(await render("ar")).not.toContain(ar.Quota.usedUp.limit);
-  });
-  it("shows no used-up block for an unlimited account", async () => {
-    backend.enrollments.mockResolvedValue({ ok: true, data: [] });
-    backend.allowance.mockResolvedValue({ ok: true, data: { ...usedUp, unlimited: true } });
-    expect(await render("ar")).not.toContain(ar.Quota.usedUp.limit);
-  });
-  it("renders no Arabic-Indic digits and no dark theme outside the chapter cards", async () => {
-    backend.allowance.mockResolvedValue({ ok: true, data: usedUp });
-    const html = await render("ar");
-    expect(html).not.toMatch(/[٠-٩]/);
-    expect(html.match(/data-theme="dark"/g)).toHaveLength(2);
   });
 });
 

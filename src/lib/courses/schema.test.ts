@@ -6,7 +6,7 @@ const summary = {
   institution: { id: "ksu", name: { ar: "جامعة", en: "University" } },
   icon: "atom", tone: "deep", chapterCount: 2, publishedChapterCount: 1,
 };
-const chapter = { number: 1, title: { ar: "فصل", en: "Chapter" }, minutes: 20, lessonCount: 2, published: true, availability: { Arabic: ["standard", "revision"] } };
+const chapter = { number: 1, title: { ar: "فصل", en: "Chapter" }, minutes: 20, lessonCount: 2, published: true, free: true, availability: { Arabic: ["standard", "revision"] } };
 
 describe("courses backend contract", () => {
   it("parses catalog, detail and timestamped active enrollments", () => {
@@ -27,7 +27,7 @@ describe("courses backend contract", () => {
   ])("rejects malformed catalog fields %j", (fields) => {
     expect(coursesSchema.safeParse([{ ...summary, ...fields }]).success).toBe(false);
   });
-  it.each([{ number: 0 }, { minutes: 0 }, { lessonCount: -1 }, { published: "true" }])("rejects malformed chapter fields %j", (fields) => {
+  it.each([{ number: 0 }, { minutes: 0 }, { lessonCount: -1 }, { published: "true" }, { free: "yes" }, { free: undefined }])("rejects malformed chapter fields %j", (fields) => {
     expect(chapterSchema.safeParse({ ...chapter, ...fields }).success).toBe(false);
   });
   it("reads a Chapter's availability: each language's Paces, a language that is not offered has no key", () => {

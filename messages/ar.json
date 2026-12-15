@@ -192,17 +192,9 @@
     "Subscription": {
       "metadataTitle": "الباقة — بيكان",
       "title": "الباقة",
-      "minutesLeft": "دقائقك الباقية حتى التجديد",
-      "unlimited": "بلا حد",
-      "sessions": "الحصص",
-      "minutesUsed": "الدقائق المستخدمة",
-      "courses": "المقررات",
-      "usage": "{used} من {limit}",
-      "renewal": "تتجدد حدود استخدامك في {date}",
       "errorTitle": "ما قدرنا نعرض باقتك",
-      "errorBody": "ما قدرنا نجيب حدودك واستخدامك الحين. حاول مرة ثانية.",
-      "lede": "حدود استخدامك في دورة الاستخدام هذي وما استخدمته منها",
-      "usedUp": "وصلت لحدود استخدامك في دورة الاستخدام هذي؛ ما تقدر تبدأ حصة جديدة قبل {date}",
+      "errorBody": "ما قدرنا نجيب باقتك الحين. حاول مرة ثانية.",
+      "lede": "اللي تفتحه باقتك من الفصول",
       "retry": "حاول مرة ثانية",
       "upgrade": "ترقية الباقة",
       "compare": "قارن الباقات",
@@ -221,24 +213,13 @@
       "confirmTitle": "بالإلغاء ترجع للباقة المجانية",
       "activeUntil": "{plan} تبقى شغّالة حتى {date}.",
       "confirm": "أكّد الإلغاء",
-      "keep": "خلّني على باقتي"
-    }
-  },
-  "Quota": {
-    "usedUp": {
-      "progress": "ذاكرت {minutes, plural, zero {{minutesLabel} دقيقة} one {دقيقة واحدة} two {دقيقتين} few {{minutesLabel} دقائق} many {{minutesLabel} دقيقةً} other {{minutesLabel} دقيقة}} في {sessions, plural, zero {{sessionsLabel} حصة} one {حصة واحدة} two {حصتين} few {{sessionsLabel} حصص} many {{sessionsLabel} حصةً} other {{sessionsLabel} حصة}}",
-      "renewal": "تتجدد حدود استخدامك في {date}",
-      "limit": "وصلت لحدود استخدامك في دورة الاستخدام هذي",
-      "nextSession": "تقدر تبدأ حصتك الجاية في {date}",
-      "upgrade": "تبي تكمّل مذاكرتك من الحين؟ باقة أكبر تعطيك دقائق وحصص أكثر.",
-      "compare": "قارن الباقات",
-      "whatsapp": "كلّمنا على واتساب",
-      "whatsappMessage": "السلام عليكم، استهلكت حدود باقتي وأبي أنتقل لباقة أكبر"
-    },
-    "slotsFull": {
-      "enrolled": "مسجّل في <courses></courses>",
-      "release": "{count, plural, one {ألغِ تسجيلك فيه لتسجّل هنا} two {ألغِ تسجيلك في أحد المقررَين لتسجّل هنا} other {ألغِ تسجيلك في أحد هذه المقررات لتسجّل هنا}}",
-      "rule": "حدود استخدامك تسمح {count, plural, zero {بـ{countLabel} مقرر} one {بمقرر واحد} two {بمقررَين} few {بـ{countLabel} مقررات} many {بـ{countLabel} مقررًا} other {بـ{countLabel} مقرر}} في وقت واحد"
+      "keep": "خلّني على باقتي",
+      "until": "باقتك شغّالة حتى {date}",
+      "scope": {
+        "free-chapter": "تفتح لك فصلًا مجانيًا من كل مقرر.",
+        "one-course": "تفتح لك كل فصول مقرر واحد، وفصلًا مجانيًا من كل مقرر ثاني.",
+        "all-courses": "تفتح لك كل فصول كل المقررات."
+      }
     }
   },
   "Error": {
@@ -598,19 +579,17 @@
     "metadataDescription": "{university} · {count, plural, zero {لا فصول جاهزة} one {فصل واحد جاهز} two {فصلان جاهزان} few {{countLabel} فصول جاهزة} many {{countLabel} فصلًا جاهزًا} other {{countLabel} فصل جاهز}}.",
     "courseSummary": "{university} · {count, plural, zero {{countLabel} فصل} one {فصل واحد} two {فصلان} few {{countLabel} فصول} many {{countLabel} فصلًا} other {{countLabel} فصل}}",
     "minutes": "{count, plural, zero {{countLabel} دقيقة} one {دقيقة واحدة} two {دقيقتان} few {{countLabel} دقائق} many {{countLabel} دقيقة} other {{countLabel} دقيقة}}",
-    "slotsFullHint": "حدّ التسجيل مكتمل",
-    "enroll": "سجّل في المقرر",
-    "unenroll": "ألغِ التسجيل في المقرر",
-    "unenrollTitle": "تلغي تسجيلك في المقرر؟",
-    "unenrollBody": "إذا ألغيت تسجيلك في «{course}»، لن تتمكّن من فتح حصصه. تقدر تسجّل فيه مرة ثانية.",
-    "unenrollConfirm": "ألغِ التسجيل",
-    "unenrollCancel": "احتفظ بتسجيلي",
-    "enrolling": "جارٍ التسجيل…",
-    "unenrolling": "جارٍ إلغاء التسجيل…",
-    "enrollError": "ما قدرنا نسجّلك في المقرر. حاول مرة ثانية.",
-    "unenrollError": "ما قدرنا نلغي تسجيلك. حاول مرة ثانية.",
-    "enrollmentLoadError": "ما قدرنا نتحقّق من تسجيلك في المقرر. أعد تحميل الصفحة للمحاولة.",
-    "lessons": "{count, plural, zero {{countLabel} دروس} one {{countLabel} درس} two {{countLabel} درسان} few {{countLabel} دروس} many {{countLabel} درسًا} other {{countLabel} درس}}"
+    "unenroll": "أزل من مقرراتي",
+    "unenrollTitle": "تزيل المقرر من مقرراتك؟",
+    "unenrollBody": "«{course}» يختفي من صفحة مقرراتك. ما تتغيّر باقتك، وتقدر تفتح فصوله متى ما حبيت.",
+    "unenrollConfirm": "أزل المقرر",
+    "unenrollCancel": "خلّه في مقرراتي",
+    "unenrolling": "جارٍ الإزالة…",
+    "unenrollError": "ما قدرنا نزيل المقرر. حاول مرة ثانية.",
+    "lessons": "{count, plural, zero {{countLabel} دروس} one {{countLabel} درس} two {{countLabel} درسان} few {{countLabel} دروس} many {{countLabel} درسًا} other {{countLabel} درس}}",
+    "free": "مجاني",
+    "unlock": "افتح الفصل",
+    "joinToStart": "سجّل لتبدأ"
   },
   "Home": {
     "metadataTitle": "مقرراتك — بيكان",
@@ -619,7 +598,7 @@
     "title": "مقرراتك",
     "add": "أضف مقررًا",
     "soon": "قريبًا",
-    "empty": "ما سجّلت في أي مقرر بعد.",
+    "empty": "ما فتحت أي مقرر بعد.",
     "browseCourses": "تصفّح المقررات",
     "loadError": "ما قدرنا نحمّل مقرراتك. أعد تحميل الصفحة للمحاولة."
   },
@@ -695,7 +674,6 @@
       "ar": "عربي",
       "en": "English"
     },
-    "minutesRemaining": "باقي لك {count, plural, zero {{countLabel} دقيقة} one {دقيقة واحدة} two {دقيقتين} few {{countLabel} دقائق} many {{countLabel} دقيقةً} other {{countLabel} دقيقة}} في دورة الاستخدام هذي",
     "retry": "جرّب مرة ثانية",
     "backCourse": "ارجع للمقرر",
     "preparingExplanation": "يجهّز الشرح…",
@@ -738,10 +716,6 @@
     "comingSoonTitle": "شرح هذا الفصل لم يجهز بعد",
     "comingSoonHint": "ما فتحنا لك حصة، فما انخصم من وقتك شيء. ارجع للمقرر وجرّب فصلًا ثانيًا.",
     "ended": {
-      "time_up": {
-        "title": "انتهى وقت الحصة",
-        "hint": "حفظنا مكانك في الفصل، وتكمّل منه متى ما توفّر لك وقت."
-      },
       "idle": {
         "title": "أوقفنا الحصة لأنك ما تفاعلت",
         "hint": "مرّت ساعة بلا نشاط فأنهينا الحصة وحفظنا مكانك. افتحها من المقرر وكمّل."
@@ -918,7 +892,6 @@
       "ar": "الشرح بالعربي",
       "en": "الشرح بالإنجليزي"
     },
-    "timeLeftBar": "باقي في هذي الحصة <n>{count, plural, zero {{countLabel} دقيقة} one {دقيقة واحدة} two {دقيقتين} few {{countLabel} دقائق} many {{countLabel} دقيقةً} other {{countLabel} دقيقة}}</n>",
     "lessonN": "الدرس {number}",
     "lessonTopicOf": "الدرس {lesson} · الموضوع {number} من {total}",
     "stageHint": "اضغط على أي جزء في السبورة لتسأل عنه",
@@ -929,7 +902,6 @@
     "outlineSummary": "الفصل {number} · {lessons, plural, zero {{lessonsLabel} درس} one {درس واحد} two {درسان} few {{lessonsLabel} دروس} many {{lessonsLabel} درسًا} other {{lessonsLabel} درس}} · {topics, plural, zero {{topicsLabel} موضوع} one {موضوع واحد} two {موضوعان} few {{topicsLabel} مواضيع} many {{topicsLabel} موضوعًا} other {{topicsLabel} موضوع}}",
     "goHere": "انتقل هنا",
     "showChat": "اعرض المحادثة",
-    "timeLeftChip": "باقي <n>{count, plural, zero {{countLabel} دقيقة} one {دقيقة واحدة} two {دقيقتين} few {{countLabel} دقائق} many {{countLabel} دقيقةً} other {{countLabel} دقيقة}}</n>",
     "stageHintShort": "اضغط على السبورة لتسأل عنها",
     "fullBoard": "اعرض السبورة بملء الشاشة",
     "exitFullBoard": "اخرج من ملء الشاشة",

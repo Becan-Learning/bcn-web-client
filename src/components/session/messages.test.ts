@@ -12,9 +12,6 @@ describe("session messages", () => {
     expect(t.markup("duration", { count: 25, countLabel: "25", estimate })).toContain("<bdi>~25</bdi>");
     expect(t("nextLesson", { lesson: "Control السيطرة" })).toContain("Control السيطرة");
     expect(t("lessonTopicOf", { lesson: "1", number: "2", total: "5" })).toMatch(/1.*2.*5/);
-    const n = (chunks: string) => `<b>${chunks}</b>`;
-    expect(t.markup("timeLeftBar", { count: 12, countLabel: "12", n })).toContain("<b>");
-    expect(t.markup("timeLeftChip", { count: 12, countLabel: "12", n })).toContain("12");
   });
 
   it("keeps the Session keys the same in both languages, with no key left from the two-button bar", () => {
@@ -28,6 +25,7 @@ describe("session messages", () => {
     /* What the new session design removed: the two-sided bar, the screen-heart alert, and the old outline headings */
     const gone = [
       "typeQuestion", "chatShort", "ask.voice.short",
+      "minutesRemaining", "timeLeftBar", "timeLeftChip", "ended.time_up.title", "ended.time_up.hint",
       "rotate", "rotateHint", "okay", "close", "topicOf", "openOutline", "lessonsShort", "sessionTimeLeft",
       "lessonAccessible", "lessonTitle", "lessonState.none", "lessonState.now", "lessonState.done",
     ];

@@ -7,10 +7,9 @@ vi.mock("next/headers", () => ({ headers: incoming }));
 
 const allowance = {
   unlimited: false,
-  plan: { id: "free", name: { ar: "الباقة المجانية", en: "Free plan" } },
+  plan: { id: "free", name: { ar: "الباقة المجانية", en: "Free plan" }, scope: "free-chapter", courseId: null, termEndsOn: null },
   period: { start: "2026-10-01T00:00:00Z", end: "2026-10-31T00:00:00Z" },
-  limits: { sessions: 6, seconds: 3600, enrollments: 1, sessionSeconds: 1800, minStartSeconds: 180 },
-  usage: { sessions: 4, seconds: 2280, enrollments: 1 },
+  limits: { liveAnswersPerSession: 10 },
 };
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); incoming.mockReset(); });

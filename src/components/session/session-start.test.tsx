@@ -4,9 +4,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../../messages/en.json";
-import { SessionComingSoon, SessionUsedUp } from "./session-start";
+import { SessionComingSoon } from "./session-start";
 
-/* The two pre-session screens (the cap and «قريبًا» (Coming soon)): the screen extends under the gesture bar (`viewport-fit=cover`), so its bottom margin is never less than its safe edge */
+/* The pre-session screen «قريبًا» (Coming soon): the screen extends under the gesture bar (`viewport-fit=cover`), so its bottom margin is never less than its safe edge */
 
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push: () => {} }), Link: (props: ComponentProps<"a">) => <a {...props} /> }));
 
@@ -24,15 +24,7 @@ const intl = (node: React.ReactNode) => (
   </NextIntlClientProvider>
 );
 
-describe("the screens before a Session", () => {
-  it("keeps the used-up screen's bottom padding at least the bottom safe-area inset", () => {
-    const quota = { kind: "used-up" as const, minutesStudied: 120, sessionsUsed: 4, renewalDate: new Date("2026-12-31") };
-    render(intl(<SessionUsedUp courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="Limits" quota={quota} />));
-    const main = screen.getByRole("main");
-    expect(main.className).toContain("pb-[max(2rem,env(safe-area-inset-bottom))]");
-    expect(main.className).not.toMatch(/(^|\s)py-8(\s|$)/);
-  });
-
+describe("the screen before a Session", () => {
   it("keeps the coming-soon screen's bottom padding at least the bottom safe-area inset", () => {
     render(intl(<SessionComingSoon courseName="Calculus" courseSlug="calc" chapterNo={3} chapterTitle="Limits" />));
     const main = screen.getByRole("main");

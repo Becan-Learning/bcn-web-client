@@ -20,15 +20,12 @@ export const TIMEOUTS_MS = {
   openSession: 20_000,
   /* Writing the resume point and the Pace: a one-line body */
   progressWrite: 10_000,
-  /* Reading the grant after a `used-up` rejection (`GET /me/allowance`): a small body, and a server that reads and does not lock. Uses the `timeoutSignal` signal, not `AbortSignal.timeout`: the latter's timer is inside Node,
-     so the tests' fake timers do not control it (docs/STATE.md, pitfall 12). It was 5 seconds in `session-view.tsx` */
-  allowanceRead: 5_000,
   /* The two session-time calls, the heartbeat and `end` (`session-time-client.ts`): their body is one line as well. Outside the opening path, they are gathered here with the other timeouts and
      nothing more; the value was 10 seconds */
   sessionTime: 10_000,
   /* Calling the tutor (`POST /sessions/:id/tutor`): the server checks the session, dispatches the agent and mints the room token. It was a constant of its own in `tutor-dispatch.ts` */
   tutorDispatch: 15_000,
-  /* Enrolling and un-enrolling (`PUT` and `DELETE /me/enrollments/:course`): a one-row write with no body. A request that hangs ends in the error state, not in a button pending for ever */
+  /* Removing a Course from the student's courses (`DELETE /me/enrollments/:course`): a one-row write with no body. A request that hangs ends in the error state, not in a button pending for ever */
   enrollmentWrite: 10_000,
 } as const;
 

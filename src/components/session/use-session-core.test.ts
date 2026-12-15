@@ -260,15 +260,6 @@ describe("useSessionCore", () => {
     expect(second.onStopping).toHaveBeenCalledTimes(1);
   });
 
-  it("gives the Resume point to write on leaving only while the core is ending the Session", () => {
-    const { result } = mount();
-    act(() => eventsOf(0)({ type: "resume-point", resume: { lesson: "l1", topic: "t4", finished: false } } as SessionEvent));
-    session.emit(inLesson({ secondsLeft: 30 }));
-    expect(result.current.resumeIfEnding()).toBeNull();
-    session.emit(inLesson({ secondsLeft: 0 }));
-    expect(result.current.resumeIfEnding()).toEqual({ lesson: "l1", topic: "t4", finished: false });
-  });
-
   it("tells the screen it is stopping, and drops the Session, when it unmounts", () => {
     const { result, unmount, onStopping } = mount();
     const live = result.current.session;

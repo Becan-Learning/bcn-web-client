@@ -1,7 +1,7 @@
 # State of the project
 
 What exists today, what a reviewer must not "fix", the pitfalls that still apply, and the decisions still open.
-Checked against the code on 2026-12-15 (after Next 16.5.1 and zod 4, the single backend client, the split files and the late-load failures).
+Checked against the code on 2026-12-15 (after Next 16.5.1 and zod 4, the single backend client, the split files, the late-load failures and bcn-stage 0.11.0).
 
 - Read it with `CLAUDE.md` (identity, direction, project map) and `AGENTS.md` (Next.js 16 docs).
 - This is the current state, not a change log: edit a section in place when behaviour changes. The dated notes up to 2026-12-09 are in
@@ -36,7 +36,7 @@ Checked against the code on 2026-12-15 (after Next 16.5.1 and zod 4, the single 
 
 - **Opening** (`session-view.tsx`, `lib/session/`): the open screen → `chapter-files.ts` (stage module, fonts, `chapter.json`) → `POST /api/v1/sessions` (`open-session.ts`) → `createSession` of `@becan/player` (`play-session.ts`) → greeting.
   `POST /sessions` starts the allowance counter, so it is sent only after the files are ready and the student has pressed. In idle time after mount (not with `saveData`) the screen warms the stage module, its fonts and `chapter.json`;
-  the warm-up and the press share one promise per resource, and a warmed `chapter.json` is reused for one minute (`CHAPTER_FRESH_MS`). Every timeout is in `timeouts.ts`.
+  the warm-up and the press share one promise per resource, and a warmed `chapter.json` is reused for one minute (`CHAPTER_FRESH_MS`). Every timeout of the open and write paths is in `timeouts.ts`; Base content's own loads are bounded by the player (bcn-stage 0.11.0: 15 s for a JSON file, 30 s for an audio file or a stall) and end in the connection-lost state with "try again".
   A `ChunkLoadError`, or a timeout of the stage module or its fonts twice in a row, makes the next press reload the page (`isPoisonedChunk`, `needsPageReload`). `409 LANGUAGE_NOT_AVAILABLE` shows the failure state and the next press reloads (the page's availability was stale).
 - **Core and screen:** `startSessionCore` (`lib/session/session-core.ts`, no React) builds the core and tears it down in reverse; `useSessionCore` binds it and rebuilds it in place on "try again" from the last point reached. `useSessionScreen` builds one `SessionScreen` (`session-screen.ts`) and `session-layout.tsx` only arranges it. `phaseOf`, `isSpeaking`, `sameScreen`: `lib/session/screen-snapshot.ts`. The bar's buttons, tones and actions: `situationOf` (`situation.ts`) read by `useSituation` (`session-controls.tsx`).
 - **Three arrangements, one tree** (`use-session-layout.ts`, `src/styles/session-layout.css`): `compact` (under 64rem, or any portrait screen), `wide` (from 64rem and landscape) and `board` (a phone on its side, or the full-screen button, `boardExpanded`).
@@ -48,9 +48,11 @@ Checked against the code on 2026-12-15 (after Next 16.5.1 and zod 4, the single 
   The Pace menu comes from `snapshot.paces` (`offersPaces`: two or more; with one Pace there is no button).
 - **Ask** (`ask-flow.ts`, `tutor-link.ts`, `tutor-room.ts`, `room-contract.ts`; UI `ask-chat.tsx`, `ask-composer.tsx`, `chat-panel.tsx`): the room opens only when the student shows intent (focus or send) and the tutor joins under the room contract (architecture §6.3).
   Typed and spoken questions, an acknowledgement clip (`ack-clip.ts`), messages delivered in the order their streams opened (`ordered-delivery.ts`), live answers drawn on the stage, and a cap (`AskState.blocked`: the box disables, the reason shows, "Continue" resumes).
-  The microphone is live only between `open` and `send`/`cancel`, captured anew for each question. Front-door commands (jump, repeat, continue, pause, pace) run in the core; this app shows a chat line for each, plus the end confirmation (`end-session-dialog.tsx`).
+  The microphone is live only between `open` and `send`/`cancel`, captured anew for each question. The box takes at most 1,000 characters (`QUESTION_MAX_CHARS`, counted in code points: `capQuestion`).
+  When the agent leaves or the room drops (`TutorLink.onGone`), the core's `tutorGone()` ends a playing answer as interrupted (Session time stops counting it) and a question still waiting for its first reply fails at once. Front-door commands (jump, repeat, continue, pause, pace) run in the core; this app shows a chat line for each, plus the end confirmation (`end-session-dialog.tsx`).
 - **Slides** (`slides-pane.tsx` → `slides-pdf.tsx` with `slides-strip`, `slides-panel`, `slides-card`, `slides-zoom`): the file is `{origin}/courses/{course}/ch_{n}/base/sources/{file}` from the page's own origin. "Explain slide" (`explainTarget`) appears on the student's own pick only.
 - **Time and progress:** the device counts the Session's seconds and sends a heartbeat every 30 seconds (`session-time.ts`, `session-time-client.ts`); leaving the page sends a `keepalive` heartbeat, never `end`.
+  Audio the platform stopped (a call, another app, headphones) shows paused with Play, as the student's own pause; audio that is not advancing shows the loading state, then the connection-lost bar after 30 s (the player's clock, read from the snapshot alone).
   `progress.ts` saves `PUT /me/progress/:course/:chapter` and `PUT /me/pace`. When the network returns the disconnection bar recovers by itself, except during a discussion (`use-recover-on-return.ts`).
 - **First-Session tour** (`session-tour.tsx`, `lib/session/tour.ts`): three cards, once per student per device (`localStorage`); it starts no audio and no discussion.
 - **Code that loads late and fails** (`lateImport`, `LateLoadError`, `LateLoadFailed`): the room contract schema at Session start, `livekit-client` at the first question, the slides viewer. The student sees `Session.connectionFailed` with a reload button (`Session.retry`).

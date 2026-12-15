@@ -7,6 +7,7 @@ import { MicError, type MicSource, type MicTrack, type PublishTopic, type RoomCo
    - `ensure()` on focusing the text box or sending: if the agent is in the room, nothing; otherwise call the dispatcher (the server guarantees
      a single running agent), then join with the token and wait for the agent to arrive. Messages sent before it arrives are lost, so sending waits for it.
    - The agent left (idle) or the connection dropped: the room is closed on our side too so we are not left connected with no agent, and the next call starts afresh.
+     Both tell `onGone`, so an answer still playing ends (the core's `tutorGone()`) and a question still waiting for its first reply fails at once.
    - The mic (W6): `prepareMic()` captures it (permission) and calls the tutor together, then publishes the track **muted**; `setMicLive()` opens and mutes it;
      `releaseMic()` withdraws it and stops the capture. No capture lingers outside a spoken question: the room dropping stops it and `onMicLost` reports it.
    - It does not know `livekit-client`: the room comes from the injected `RoomConnector` and the mic from the injected `MicSource`. */
@@ -57,6 +58,8 @@ export type TutorLink = {
   releaseMic(handle?: MicHandle): void;
   /** The room dropped while the track was published (the agent left, the connection dropped or the session ended): the capture was stopped. */
   onMicLost(listener: () => void): () => void;
+  /** The tutor is gone: the agent left the room or the room dropped. Not told for `close()`, nor for a room that was already replaced. */
+  onGone(listener: () => void): () => void;
   /** End of the session or leaving the screen: closes the room, and every `ensure()` after it is rejected. */
   close(): void;
 };
@@ -94,6 +97,7 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
   let arrival: { resolve(): void; reject(error: TutorLinkError): void } | null = null;
   const listeners = new Set<() => void>();
   const micListeners = new Set<() => void>();
+  const goneListeners = new Set<() => void>();
   /** The mic published now, and its room. `micGen` changes with every withdrawal and so invalidates a running `prepareMic()`. */
   let mic: { track: MicTrack; room: TutorRoom } | null = null;
   /** What was captured but not yet published (waiting for the tutor to arrive): recorded the moment it arrives so a withdrawal stops it at once */
@@ -137,6 +141,10 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
     setBlocked(false);
   };
 
+  const tellGone = () => {
+    for (const listener of [...goneListeners]) listener();
+  };
+
   const eventsFor = (gen: number) => ({
     onTutor: (raw: unknown) => {
       if (gen === generation) for (const listener of [...tutorListeners]) listener(raw);
@@ -151,6 +159,7 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
       if (gen !== generation) return;
       drop();
       if (!pending && !closed) set({ state: "idle" });
+      tellGone();
     },
     onAudioBlocked: (value: boolean) => {
       if (gen === generation) setBlocked(value);
@@ -162,6 +171,7 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
       room = null;
       arrival?.reject(new TutorLinkError("unavailable"));
       if (!pending && !closed) set({ state: "idle" });
+      tellGone();
     },
   });
 
@@ -306,6 +316,10 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
       micListeners.add(listener);
       return () => micListeners.delete(listener);
     },
+    onGone(listener) {
+      goneListeners.add(listener);
+      return () => goneListeners.delete(listener);
+    },
     async publish(topic, message) {
       if (!room) throw new TutorLinkError("unavailable");
       await room.publish(topic, JSON.stringify(message));
@@ -336,6 +350,7 @@ export function createTutorLink({ dispatch, connect, agentWaitMs = 30_000, prepa
       }
       listeners.clear();
       micListeners.clear();
+      goneListeners.clear();
     },
   };
 }

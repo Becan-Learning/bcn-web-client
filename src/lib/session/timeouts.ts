@@ -3,23 +3,21 @@
    A poor network makes a step hang with no error (a stalled connection, not a drop), so the «جارٍ التحضير» (Preparing) state stays forever. After the timeout the student drops to
    the existing failure state («حاول مرة ثانية») and the next attempt starts afresh.
 
-   What is cancelled by a signal (`fetch`) really cuts the request; what cannot be cancelled (`import()`, `FontFace.load()` and loading an audio element) is not stopped:
-   the timeout only stops waiting for it (`withDeadline`) and it keeps downloading in the background, so the next attempt may find it ready. */
+   What is cancelled by a signal (`fetch`) really cuts the request; what cannot be cancelled (`import()` and `FontFace.load()`) is not stopped:
+   the timeout only stops waiting for it (`withDeadline`) and it keeps downloading in the background, so the next attempt may find it ready.
+
+   Base content's own loads are not here: the player bounds them itself (bcn-stage 0.11.0: 15 s for a JSON file, request and body together, and 30 s for an audio file to become
+   playable or for a stall), and fails them with its `LoadTimeoutError`, which ends in the connection-lost state with «حاول مرة ثانية» (Try again). */
 
 export const TIMEOUTS_MS = {
-  /* The stage module (`import("@becan/stage")`): one chunk of about 2.1 MB raw and 700 KB compressed, the largest transfer at opening.
-     At 400 kbit/s it takes 15 seconds and at 150 kbit/s about 40 seconds; anything beyond a minute is not slow but stuck. It is not cancelled, only waited for */
+  /* The stage module (`import("@becan/stage")`): one chunk of about 1.7 MB raw and 600 KB compressed (bcn-stage 0.11.0), the largest transfer at opening.
+     At 400 kbit/s it takes 12 seconds and at 150 kbit/s about 32 seconds; anything beyond a minute is not slow but stuck. It is not cancelled, only waited for */
   engine: 60_000,
   /* The stage fonts: twelve woff2 files totalling 284 KB (the bundle loads all of them whatever the language). Not cancelled either */
   fonts: 30_000,
-  /* JSON files from the network (`chapter.json`, `lesson.json` and the topic file): up to 13 KB, and the time is round-trip time, not transfer time
-     (and the `/cdn` rewrite adds a hop to the network). Cancelled by a signal, and covers reading the body */
-  json: 15_000,
   /* `POST /sessions`: a small body, but the server locks the account's plan and computes the limits in a transaction that may start with a cold prefix. If the request is cut after
      the server carried it out, the next attempt "resumes the open one" (`issueStudySession`), so no second session is opened and nothing is counted twice */
   openSession: 20_000,
-  /* Audio readiness (`canplay`) for the topic file (1.5 to 2.5 MB): it need not be downloaded in full, only enough to start playing. Not cancelled */
-  audioReady: 30_000,
   /* Writing the resume point and the Pace: a one-line body */
   progressWrite: 10_000,
   /* Reading the grant after a `used-up` rejection (`GET /me/allowance`): a small body, and a server that reads and does not lock. Uses the `timeoutSignal` signal, not `AbortSignal.timeout`: the latter's timer is inside Node,
@@ -58,18 +56,14 @@ export function timeoutSignal(step: TimeoutStep): AbortSignal {
   return controller.signal;
 }
 
-/** A running deadline: `promise` rejects after the timeout or follows the work, and `cancel` only clears the timer (the promise follows the work afterwards and is not rejected by the timeout). */
-export type Deadline<T> = { promise: Promise<T>; cancel: () => void };
-
 /**
- * Waits for work that cannot be cancelled, with an upper bound: it rejects with `StepTimeoutError` after the timeout, and the work itself keeps running (its late rejection is swallowed here).
- * Whoever abandons the wait (its owner left or a newer piece of work replaced it) calls `cancel`, so no timer is left to reject after it is gone.
+ * Waits for work that cannot be cancelled, with an upper bound: it rejects with `StepTimeoutError` after the timeout, and the work itself keeps running (its late result is swallowed here).
+ * The timer is cleared as soon as the work settles, so none is left behind.
  */
-export function startDeadline<T>(step: TimeoutStep, work: Promise<T>): Deadline<T> {
+export function withDeadline<T>(step: TimeoutStep, work: Promise<T>): Promise<T> {
   const ms = TIMEOUTS_MS[step];
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const promise = new Promise<T>((resolve, reject) => {
-    timer = setTimeout(() => reject(new StepTimeoutError(step, ms)), ms);
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new StepTimeoutError(step, ms)), ms);
     work.then(
       (value) => {
         clearTimeout(timer);
@@ -81,9 +75,4 @@ export function startDeadline<T>(step: TimeoutStep, work: Promise<T>): Deadline<
       },
     );
   });
-  return { promise, cancel: () => clearTimeout(timer) };
-}
-
-export function withDeadline<T>(step: TimeoutStep, work: Promise<T>): Promise<T> {
-  return startDeadline(step, work).promise;
 }

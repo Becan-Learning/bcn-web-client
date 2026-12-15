@@ -20,7 +20,7 @@ const topic = (slug: string, title: string) => ({ slug, title: { ar: title, en: 
 
 /** A lesson with two topics, for snapshots inside the lesson */
 export const lessonOne = {
-  format: 3, lesson: "l1", release: "R1", title: { ar: "الأول", en: "First" }, voice_key: "v", stage: "0.3.0", images: [],
+  format: 3, lesson: "l1", release: "20261201-1200", title: { ar: "الأول", en: "First" }, voice_key: "v", stage: "0.3.0", images: [],
   topics: [topic("a", "Alpha"), topic("b", "Beta")],
 } as never;
 

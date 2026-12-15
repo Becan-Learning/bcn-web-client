@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
-import type { Session, SessionEvent, SessionSnapshot } from "@becan/player";
+import { DEFAULT_JSON_LOAD_TIMEOUT_MS, LoadTimeoutError, QUESTION_MAX_CHARS, type Session, type SessionEvent, type SessionSnapshot } from "@becan/player";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import ar from "../../../messages/ar.json";
 import en from "../../../messages/en.json";
@@ -73,7 +73,7 @@ const snapshot = (over: Partial<SessionSnapshot> = {}): SessionSnapshot => ({
 const askSend = (text?: string) => ({
   type: "send" as const, turn: 1, ...(text ? { text } : {}),
   moment: "base" as const,
-  position: { lesson: "l1", release: "r1", topic: "t1", pace: "standard" as const, sentence: 0 },
+  position: { lesson: "l1", release: "20261201-1200", topic: "t1", pace: "standard" as const, sentence: 0 },
   base: { elements: [], free: [[34, 26, 932, 508] as [number, number, number, number]], said: [] },
   history: { earlier: [], current: [] },
   left: 9,
@@ -107,6 +107,7 @@ function fakeSession() {
     removeChip: vi.fn(() => true),
     tutor: vi.fn(),
     liveOp: vi.fn(),
+    tutorGone: vi.fn(),
     onEvent: vi.fn((l: (e: SessionEvent) => void) => { eventListeners.add(l); return () => eventListeners.delete(l); }),
     snapshot: vi.fn(() => current),
     dispose: vi.fn(),
@@ -574,6 +575,26 @@ describe("asking by typing", () => {
     expect(within(screen.getByRole("log", { name: ar.Session.ask.transcript })).getByText(ar.Session.ask.interrupted)).toBeTruthy();
     expect(session.tutor).toHaveBeenCalledTimes(2);
     expect(session.liveOp).toHaveBeenCalledOnce();
+  });
+
+  it("refuses input past 1,000 characters (the room contract's limit, counted in code points), and sends what it holds", async () => {
+    const { session, box } = await openTopic();
+    const input = box as HTMLInputElement;
+    await userEvent.click(box);
+    /* 999 letters and one emoji: two UTF-16 units, one character */
+    const full = `${"ب".repeat(999)}😀`;
+    fireEvent.change(box, { target: { value: full } });
+    expect(input.value).toBe(full);
+    await userEvent.type(box, "ت");
+    expect(input.value).toBe(full);
+
+    /* A paste that overflows keeps what fits */
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.change(box, { target: { value: "ج".repeat(1_200) } });
+    expect(Array.from(input.value)).toHaveLength(QUESTION_MAX_CHARS);
+
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.ask.send }));
+    expect(session.send).toHaveBeenCalledExactlyOnceWith("ج".repeat(QUESTION_MAX_CHARS));
   });
 
   it("asks 'explain this' in the Session's language for a chip sent with no words", async () => {
@@ -1462,12 +1483,12 @@ describe("what the warm and the click share, with the real files", () => {
     const idle = stubIdle();
     mount();
     idle.run();
-    await tick(TIMEOUTS_MS.json - 1_000);
+    await tick(DEFAULT_JSON_LOAD_TIMEOUT_MS - 1_000);
     press();
     await tick(1_000);
     expect(r.fetchImpl).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("alert")).toBeNull();
-    await tick(TIMEOUTS_MS.json - 2_000);
+    await tick(DEFAULT_JSON_LOAD_TIMEOUT_MS - 2_000);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(posts(r.timeline)).toBe(0);
 
@@ -1555,7 +1576,7 @@ describe("when opening stalls or fails", () => {
   it.each(["json", "openSession"] as const)("lands in the failure state when the %s step times out, and the retry opens the Session", async (step) => {
     const { session } = fakeSession();
     vi.mocked(startPlayback).mockReturnValue(session);
-    if (step === "json") vi.mocked(loadChapterFiles).mockRejectedValueOnce(new StepTimeoutError("json", 15_000));
+    if (step === "json") vi.mocked(loadChapterFiles).mockRejectedValueOnce(new LoadTimeoutError("json", "/cdn/courses/calc/ch_3/base/chapter.json", DEFAULT_JSON_LOAD_TIMEOUT_MS));
     else vi.mocked(openSession).mockResolvedValueOnce({ kind: "failed" });
     mount();
     await open();

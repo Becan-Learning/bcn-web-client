@@ -1,4 +1,4 @@
-import type { Lang, Pace, Session, SessionSnapshot } from "@becan/player";
+import { QUESTION_MAX_CHARS, type Lang, type Pace, type Session, type SessionSnapshot } from "@becan/player";
 import type { Chip, Control, Refused } from "@becan/stage";
 import type { AckPlayer } from "./ack-clip";
 import type { RoomContract } from "./room-contract";
@@ -21,11 +21,22 @@ import { MicError, type MicFailure } from "./tutor-room";
      for a spoken question (the worker threw its recording away): the student presses «اسأل» again. The length cap is 110 seconds, after which it is sent on its own (the worker keeps 120).
    - Incoming: `tutor` goes to `session.tutor()` and `stage` to `session.liveOp()`, and what the core emits itself (cancelling a heard question, the layout
      report) is published on its topic.
+   - The tutor gone (the agent left or the room dropped, `link.onGone`): the core's `tutorGone()` ends a playing answer as interrupted (Session time stops counting it as
+     playing), its turn shows the interruption mark instead of «يشرح الآن…» (Explaining now…), and a question still waiting for its first reply fails at once with a retry
+     instead of running out its 20 seconds (the retry calls the tutor again).
    - The cap (W8): `blocked` in the state. From `liveAnswersLeft === 0` in the core snapshot (updated by `answer_started.left` and the
      `live_answers_used_up` rejection) or from a `grant_spent`/`session_closed` rejection (it stays to the end of the session). Then `focus`, `send` and `listen` do
      nothing, and a running spoken question is cancelled; the current conversation, the «كمّل» (Continue) button and the rest of the screen stay as they are.
    - The conversation the box shows (a question, the answer text, the interruption mark, the rejection) is kept by this unit for one discussion; when the discussion ends
      (continue, a jump, the end of the session) it is cleared and the agent's voice is muted. */
+
+/** The question box takes at most `QUESTION_MAX_CHARS` characters, the room contract's limit (the core refuses a longer question). Counted in code points, as the contract counts,
+    not UTF-16 units, so `maxLength` (which counts units) is not used. Typing at the limit is refused; a paste that overflows keeps what fits. */
+export function capQuestion(previous: string, next: string): string {
+  const chars = Array.from(next);
+  if (chars.length <= QUESTION_MAX_CHARS) return next;
+  return Array.from(previous).length >= QUESTION_MAX_CHARS ? previous : chars.slice(0, QUESTION_MAX_CHARS).join("");
+}
 
 export type TurnState = "waiting" | "answering" | "answered" | "handled" | "refused" | "failed";
 
@@ -458,6 +469,19 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
     if (cancel && sent) link.publish("ask", contract.ask(cancel)).catch(() => undefined);
   };
 
+  /* The tutor is gone: no `answer_ended`, `answer_started` or other reply will come from this room */
+  const offGone = link.onGone(() => {
+    session.tutorGone();
+    for (const [answer, turn] of answers) {
+      if (turns.find((t) => t.turn === turn)?.state === "answering") patch(turn, { state: "answered", interrupted: true });
+      answers.delete(answer);
+    }
+    for (const turn of [...replyTimers.keys()]) {
+      clearReply(turn);
+      patch(turn, { state: "failed", failure: "unavailable" });
+    }
+  });
+
   /* The room dropped while the mic was live (the agent left or the connection dropped): the capture was stopped in the link, and the student is told */
   const offMicLost = link.onMicLost(() => {
     if (voice.phase !== "listening") return;
@@ -500,7 +524,8 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       if (voice.phase === "failed") setVoice(IDLE);
       const words = text.trim();
       const question = words || (session.snapshot().chip ? explainThis[lang] : "");
-      if (!question) return false;
+      /* The core throws `QuestionTooLongError` past the limit; the box never holds more (`capQuestion`), so this only keeps a throw out of the press */
+      if (!question || Array.from(question).length > QUESTION_MAX_CHARS) return false;
       return ask(question);
     },
     listen,
@@ -512,6 +537,7 @@ export function createAskFlow({ session, link, contract, ack, lang, explainThis,
       clearTimeout(capTimer);
       link.releaseMic();
       offMicLost();
+      offGone();
       clearReplies();
       offTutor();
       offStage();

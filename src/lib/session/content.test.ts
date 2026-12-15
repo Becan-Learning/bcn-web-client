@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chapterBasePath, ContentNotFoundError, createContentLoader, hasBaseContent } from "./content";
-import { StepTimeoutError, TIMEOUTS_MS } from "./timeouts";
+import { createSession, DEFAULT_JSON_LOAD_TIMEOUT_MS, loadChapter, LoadTimeoutError } from "@becan/player";
+import { chapterFiles, createTestStage, liveClock } from "./live-rig.test-helper";
+import { phaseOf } from "./screen-snapshot";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -71,7 +73,7 @@ describe("createContentLoader", () => {
   });
 });
 
-describe("the JSON files' time limit", () => {
+describe("the JSON files' time limit (the player's own, through the app loader)", () => {
   afterEach(() => { vi.useRealTimers(); });
   const origins = { json: "/cdn", media: "https://cdn.example.com" };
   /** A pending connection: it does not reply until the signal is aborted, and then it rejects as `fetch` does */
@@ -85,15 +87,42 @@ describe("the JSON files' time limit", () => {
       vi.useFakeTimers();
       const loader = createContentLoader(origins, "demo-ifrs", 18, hanging());
       const caught = loader.json("chapter", path).catch((error: unknown) => error);
-      await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.json - 1);
+      await vi.advanceTimersByTimeAsync(DEFAULT_JSON_LOAD_TIMEOUT_MS - 1);
       let settled = false;
       void caught.then(() => { settled = true; });
       await vi.advanceTimersByTimeAsync(0);
       expect(settled).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
-      expect(await caught).toBeInstanceOf(StepTimeoutError);
+      expect(await caught).toBeInstanceOf(LoadTimeoutError);
     },
   );
+
+  it("ends the Session core in the connection-lost state when a Lesson's JSON never answers", async () => {
+    const files = chapterFiles().chapter;
+    const base = "/cdn/courses/acc_101/ch_3/base/";
+    const stalled = "lesson-one/20261201-1200/intro/ar.json";
+    const fetchImpl = vi.fn((input: unknown, init?: RequestInit) => {
+      const path = new URL(String(input), location.href).pathname.slice(base.length);
+      if (path === stalled) return hanging()(input, init);
+      return Promise.resolve(json(files[path]));
+    });
+    const loader = createContentLoader(origins, "acc_101", 3, fetchImpl);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const session = createSession({
+      stage: createTestStage(svg).stage, clock: liveClock(), loader, chapter: await loadChapter(loader), lang: "ar", pace: "standard", paces: ["standard"], resume: null,
+    });
+    await session.greet();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const starting = session.start().catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(DEFAULT_JSON_LOAD_TIMEOUT_MS - 1);
+    expect(session.snapshot()).toMatchObject({ loading: true, error: null });
+    await vi.advanceTimersByTimeAsync(1);
+    await starting;
+    expect(session.snapshot().error).toMatch(/JSON load timed out/);
+    expect(session.snapshot().loading).toBe(false);
+    expect(phaseOf(session.snapshot())).toBe("cut");
+    session.dispose();
+  });
 
   it("keeps the limit running while the player reads the body, which is where a half-sent file stalls", async () => {
     vi.useFakeTimers();
@@ -107,7 +136,7 @@ describe("the JSON files' time limit", () => {
     });
     const loader = createContentLoader(origins, "demo-ifrs", 18, fetchImpl);
     const caught = loader.json("chapter", "chapter.json").catch((error: unknown) => error);
-    await vi.advanceTimersByTimeAsync(TIMEOUTS_MS.json);
-    expect(await caught).toBeInstanceOf(StepTimeoutError);
+    await vi.advanceTimersByTimeAsync(DEFAULT_JSON_LOAD_TIMEOUT_MS);
+    expect(await caught).toBeInstanceOf(LoadTimeoutError);
   });
 });

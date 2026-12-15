@@ -146,3 +146,16 @@ describe("situationOf: each input flag", () => {
     expect(r.askPrimary).toBe(false);
   });
 });
+
+/* bcn-stage 0.11.0 tells the core when the platform stopped the audio (a call, another app, headphones) and when it is not advancing; the screen draws both from the snapshot alone */
+describe("audio the student did not stop", () => {
+  it("the platform's pause reads as the student's own: paused, with Play", () => {
+    const paused = inLesson({ playback: playback({ playing: false, positionMs: 4_000 }) });
+    expect(situationOf(paused, INPUT)).toMatchObject({ showPause: true, speaking: false });
+  });
+
+  it("a stall shows the loading state as any load does: the Becan face, not the Pause button", () => {
+    const stalled = inLesson({ loading: true, playback: playback({ playing: true, loading: true, positionMs: 4_000 }) });
+    expect(situationOf(stalled, INPUT)).toMatchObject({ showPause: false, speaking: true });
+  });
+});

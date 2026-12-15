@@ -1,17 +1,17 @@
 import type { Localized } from "@/i18n/localized";
 
-/* H1 — أسئلة الطالب الشائعة.
+/* H1: the student's frequently asked questions.
 
-   **الأول إلزامًا: «وش الفرق بينك وبين ChatGPT؟»** — أكثر سؤال سيصل،
-   وجوابه يجب أن يكون في مكان يجده. لهذا هو أول سؤال في أول قسم، لا
-   مدفونًا في قسم «عن بيكان».
+   **First, by requirement: "وش الفرق بينك وبين ChatGPT؟" (what is the difference between you and ChatGPT?)**: the question that will arrive most,
+   and its answer must be somewhere it can be found. That is why it is the first question in the first section, not
+   buried in the "About Becan" section.
 
-   الجواب يقارن بما يفعله المنتج فعلًا — مصدر المحتوى، السبورة،
-   السؤال بعد الشرح — لا بادّعاء تفوّق عام. */
+   The answer compares what the product actually does (the source of the content, the board,
+   the question after the explanation), not a claim of general superiority. */
 
 export type Question = {
   q: Localized;
-  /** أسطر الجواب — كل سطر فقرة */
+  /** The answer lines: each line is a paragraph */
   a: Localized[];
 };
 

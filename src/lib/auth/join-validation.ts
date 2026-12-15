@@ -8,7 +8,7 @@ export function validateJoinStepOne(values: {
   password: string;
 }) {
   if (!values.name.trim()) return { field: "name", key: "nameRequired" } as const;
-  if (!z.string().email().safeParse(values.email.trim()).success)
+  if (!z.email().safeParse(values.email.trim()).success)
     return { field: "email", key: "invalidEmail" } as const;
   if (values.password.length < 8)
     return { field: "password", key: "passwordTooShort" } as const;

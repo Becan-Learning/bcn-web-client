@@ -27,7 +27,7 @@ export function ForgotPasswordForm({ next }: { next: string }) {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (pending) return;
-    if (!z.string().email().safeParse(email.trim()).success) {
+    if (!z.email().safeParse(email.trim()).success) {
       setError(errors("invalidEmail"));
       document.getElementById("forgot-password-email")?.focus();
       return;

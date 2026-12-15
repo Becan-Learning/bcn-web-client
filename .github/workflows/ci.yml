@@ -29,6 +29,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # Fails the build on a high or critical advisory in production dependencies.
+      - run: pnpm audit --prod --audit-level=high
+
       - run: pnpm lint
 
       # نسخة عمل جديدة بلا `.next/types`: `type-check` يفشل قبل توليدها (docs/STATE.md).

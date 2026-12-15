@@ -74,7 +74,7 @@ export function SignInForm({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (pending) return;
-    if (!z.string().email().safeParse(email.trim()).success) {
+    if (!z.email().safeParse(email.trim()).success) {
       setIssue({ field: "email", message: errors("invalidEmail") });
       return;
     }

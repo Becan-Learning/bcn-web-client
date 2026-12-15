@@ -28,7 +28,7 @@ export async function generateMetadata(
    refund window (7 days) and the usage cap (20% of the session) are
    reasonable proposals, and need to be fixed by the founder and reviewed
    by the legal advisor before publishing. Recorded in
-   docs/STATE.md. */
+   docs/STATE.md (section 9). */
 
 export default async function RefundsPage(props: PageProps<"/[locale]/refunds">) {
   const { locale } = await props.params;

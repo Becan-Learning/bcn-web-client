@@ -29,7 +29,7 @@
    erases its transform. Only the shell stays in the group, because it is not moved,
    it only fades.
 
-   The animation is CSS, not Motion — a cycle that runs by itself with no event (Pitfall 12).
+   The animation is CSS, not Motion — a cycle that runs by itself with no event (docs/STATE.md, pitfall 14).
    And `prefers-reduced-motion` pins it to the last keyframe: the complete logo. */
 
 /** The transform origin of each animated part — the chord of its arc or the center of its box, in box units. */

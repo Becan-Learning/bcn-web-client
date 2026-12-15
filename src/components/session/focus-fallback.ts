@@ -1,5 +1,5 @@
 /* Where focus goes when what held it disappears and no other place claims it, so it does not fall to `body`. The mechanism is one (the first existing element of a list), and the two
-   orders differ on purpose (`docs/STATE.md`):
+   orders differ on purpose (`docs/STATE.md`, pitfall 24):
 
    - **After a panel** (`AFTER_PANEL`): the chat panel folds (with «كمّل» (Continue) in it, or it was opened alone and then closed), or the zoom closes and the slides under it are gone:
      to «اسأل» (Ask) first, since it is the panel's door and the student returns to it from there; otherwise (disabled) «وقّف» (Pause).

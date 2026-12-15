@@ -21,8 +21,8 @@ export async function generateMetadata(
 
    ⚠️ A provisional text in plain language, written to be reviewed, not
    published as it is: the final wording needs the legal advisor. The items
-   that need a founder decision (age, usage limits) are marked in
-   docs/STATE.md. */
+   that need a founder decision (age, usage limits) are listed in
+   docs/STATE.md (section 9). */
 
 export default async function TermsPage(props: PageProps<"/[locale]/terms">) {
   const { locale } = await props.params;

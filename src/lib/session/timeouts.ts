@@ -23,7 +23,7 @@ export const TIMEOUTS_MS = {
   /* Writing the resume point and the Pace: a one-line body */
   progressWrite: 10_000,
   /* Reading the grant after a `used-up` rejection (`GET /me/allowance`): a small body, and a server that reads and does not lock. Uses the `timeoutSignal` signal, not `AbortSignal.timeout`: the latter's timer is inside Node,
-     so the tests' fake timers do not control it (the pitfall is in STATE). It was 5 seconds in `session-view.tsx` */
+     so the tests' fake timers do not control it (docs/STATE.md, pitfall 12). It was 5 seconds in `session-view.tsx` */
   allowanceRead: 5_000,
   /* The two session-time calls, the heartbeat and `end` (`session-time-client.ts`): their body is one line as well. Outside the opening path, they are gathered here with the other timeouts and
      nothing more; the value was 10 seconds */

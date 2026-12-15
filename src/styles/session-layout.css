@@ -38,7 +38,7 @@
   @variant wide {
     padding: --spacing(6);
   }
-  /* The safe-area insets are physical (pitfall 27): the sides take the larger of the two insets so the board stays in the middle, and the bottom has a minimum */
+  /* The safe-area insets are physical (docs/STATE.md, pitfall 19): the sides take the larger of the two insets so the board stays in the middle, and the bottom has a minimum */
   @variant board {
     @media (orientation: landscape) {
       padding-top: --spacing(3);

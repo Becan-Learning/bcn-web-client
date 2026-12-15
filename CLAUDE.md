@@ -2,6 +2,7 @@
 
 > **Start from [docs/STATE.md](docs/STATE.md)**: the state of the project, what is built and what is left,
 > the deliberate deviations from this document, and the technical pitfalls found so far.
+> The dated change notes of 2026-08 to 2026-12-09 are in [docs/archive/](docs/archive/README.md).
 
 # Becan (بيكان)
 
@@ -67,7 +68,7 @@ is the source of every look, and **`old-sanad`** is the source of the session en
   There is no room during the explanation itself: a LiveKit room (`ss_<sessionId>`) opens when the student shows the intent to ask (focusing the input box or sending, W4), and the tutor joins it under the room contract in
   [architecture §6.3](https://github.com/Becan-Learning/becan-workspace/blob/dev/docs/architecture.md). The contract with the backend:
   [backend hand-off](https://github.com/Becan-Learning/becan-workspace/blob/dev/docs/specs/backend-hand-off.md).
-- **Pinned versions.** `react-pdf` (`10.5.0`) and `pdfjs-dist` (`5.4.296`) are exact on purpose: `react-pdf` 10.5.0 depends on exactly that `pdfjs-dist`, and the slide viewer resolves the PDF worker from it, so the two move together and only by a deliberate upgrade (`docs/STATE.md`, "السلايدات"). `@vercel/analytics` had no recorded reason and uses a caret range.
+- **Pinned versions.** `react-pdf` (`10.5.0`) and `pdfjs-dist` (`5.4.296`) are exact on purpose: `react-pdf` 10.5.0 depends on exactly that `pdfjs-dist`, and the slide viewer resolves the PDF worker from it, so the two move together and only by a deliberate upgrade (`docs/STATE.md`, section 2, "Slides"). `@vercel/analytics` had no recorded reason and uses a caret range.
 - **bcn-stage is consumed from `vendor/` only** (no local path and no `pnpm link`). To upgrade: `pnpm update-stage <version>`, then `pnpm lint && pnpm type-check && pnpm test && pnpm build`.
 - **Base content** comes from `CONTENT_CDN_URL` (next to `BACKEND_URL`): JSON files go through the `/cdn/courses/*` rewrite (every Chapter file starts with `courses/`; anything else under `/cdn` is not proxied) in `next.config.ts` because the zone does not send CORS headers for them, and audio and images are fetched directly. A published chapter with no `base/chapter.json` shows "coming soon" and no session can be opened for it.
 - **Radix for behaviour only** (focus trap · Escape · portals), coloured with the tokens. No shadcn look.
@@ -75,7 +76,7 @@ is the source of every look, and **`old-sanad`** is the source of the session en
 - **Session tools the system does not support yet do not appear in the session bar**: no "coming soon" buttons and no faking.
 - **The student's voice reaches the agent only through a "Student question"** (the "Ask" button): the mic is muted for the whole session
   and there is no open-mic mode. See [ADR 0003](docs/adr/0003-student-voice-only-through-student-questions.md)
-  and [the old contract](docs/agent-contract-student-question.md) (historical reference: the room contract of W6 replaced it, see [STATE](docs/STATE.md)).
+  and [the old contract](docs/agent-contract-student-question.md) (historical reference: the room contract of W6 replaced it, see [STATE](docs/STATE.md), section 2, "Ask").
 - **The account comes from Better Auth on the backend** and the web is a client only ([ADR 0004](docs/adr/0004-auth-lives-in-backend-behind-same-origin-proxy.md)); the catalog and enrollment in courses come from the backend ([the spec](docs/specs/courses-enrollment.md)), and the web keeps only display rules.
 - Verification: `pnpm lint`, then `pnpm type-check`, then `pnpm build`, then `pnpm check:static` (it fails if a static page became dynamic or the other way round) and `pnpm check:identity` (no explicit colours and no physical-direction utilities in `src/`; CI runs both).
 

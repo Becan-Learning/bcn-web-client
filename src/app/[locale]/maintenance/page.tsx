@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/maintena
 
    The hour is fixed, not computed from `new Date()`: computing it at
    render time differs between the server and the browser, which breaks
-   hydration (a pitfall recorded in STATE). In production it comes from the
+   hydration (docs/STATE.md, pitfall 14). In production it comes from the
    maintenance panel itself. */
 
 export default async function MaintenancePage(props: PageProps<"/[locale]/maintenance">) {

@@ -34,7 +34,7 @@ jobs:
 
       - run: pnpm lint
 
-      # A fresh checkout has no `.next/types`: `type-check` fails until they are generated (docs/STATE.md).
+      # A fresh checkout has no `.next/types`: `type-check` fails until they are generated (docs/STATE.md, pitfall 3).
       # `next.config.ts` throws without `BACKEND_URL` and `CONTENT_CDN_URL` in production commands, and `next typegen` is one of them
       # (it exits with 0 when it throws, so the failure shows up in `type-check`).
       - run: pnpm exec next typegen

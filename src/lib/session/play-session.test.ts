@@ -65,6 +65,23 @@ describe("the page's audio clock", () => {
     releasePlayback(playback);
   });
 
+  it("ends a load still in flight quietly when the session is left, so nothing rejects at its deadline afterwards", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const playback = createPlayback();
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const loader = createMemoryLoader(chapterFiles());
+    const session = createSession({
+      stage: createTestStage(svg).stage, clock: playback.clock, loader, chapter: await loadChapter(loader), lang: "ar", pace: "standard", paces: ["standard"], resume: null,
+    });
+    const outcome = vi.fn();
+    session.greet().then(() => outcome("resolved"), (error: unknown) => outcome(error));
+    await vi.advanceTimersByTimeAsync(10_000);
+    session.dispose();
+    releasePlayback(playback);
+    await vi.advanceTimersByTimeAsync(DEFAULT_AUDIO_LOAD_TIMEOUT_MS * 2);
+    expect(outcome).toHaveBeenCalledExactlyOnceWith("resolved");
+  });
+
   it("detaches the source when the session is left", () => {
     const playback = createPlayback();
     playback.audio.src = "https://cdn.example.com/a.mp3";

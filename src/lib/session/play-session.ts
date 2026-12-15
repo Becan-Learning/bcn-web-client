@@ -91,7 +91,10 @@ export function createPlayback(): Playback {
 }
 
 /** Stops the audio and detaches the source when the session is left. */
-export function releasePlayback({ audio }: Playback) {
+export function releasePlayback({ audio, clock }: Playback) {
+  /* A load still in flight would reject at the clock's deadline thirty seconds after the student left, into a command nobody waits on (an error log with no owner).
+     A newer load ends it at once and quietly (`LoadSupersededError`, which the core treats as ended, not failed); that newer load is dropped with the source */
+  clock.load(SILENT_WAV).catch(() => undefined);
   audio.pause();
   audio.removeAttribute("src");
   audio.load();

@@ -13,7 +13,7 @@ const BANNED: [string, RegExp][] = [
   ["gateway", /gateway|بوابة/i],
   ["renewal", /renew|تجديد|تتجدد|يتجدد/i],
   ["cancel anytime", /cancel\s*(any\s*time|renewal)|تلغي في أي وقت|ألغِ التجديد/i],
-  ["a billing cycle", /every 30 days.*(pay|charge)|per month|monthly|شهري/i],
+  ["a billing cycle", /every 30 days.*(pay|charge)|per month|monthly|اشتراك شهري|سعر شهري|رسوم شهرية|دفعة شهرية|كل شهر|في الشهر/i],
 ];
 
 function strings(value: unknown, path: string[], out: [string, string][]) {

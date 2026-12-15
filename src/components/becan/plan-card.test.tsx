@@ -107,22 +107,22 @@ describe.each(["ar", "en"] as const)("PlanCard content in %s", (locale) => {
     expect(render({ plan: { ...viewSingle, comparePrice: null } }, locale)).not.toContain("<del");
   });
 
-  it("shows the Free cap per 30 days, never per month, and no finals line or VAT note", () => {
+  it("shows the Free cap as monthly use in Arabic and per 30 days in English, and no finals line or VAT note", () => {
     const text = textOf(render({ plan: viewFree }, locale));
-    expect(text).toContain(locale === "ar" ? "10 إجابات حيّة كل 30 يومًا" : "10 live answers every 30 days");
+    expect(text).toContain(locale === "ar" ? "10 أسئلة شهريًا" : "10 live answers every 30 days");
     expect(text).toContain(messages.scope["free-chapter"].main);
     expect(text).not.toContain(messages.untilFinals);
     expect(text).not.toContain(messages.vatIncluded);
-    expect(text).not.toMatch(/شهر|month/i);
+    expect(text).not.toMatch(/month/i);
   });
 
   it("never shows a paid Plan's Live answer cap", () => {
     for (const plan of [viewSingle, viewAll]) {
       const text = textOf(render({ plan }, locale));
       expect(text).not.toMatch(/\b(100|150)\b/);
-      expect(text).not.toMatch(/إجاب|live answer/i);
+      expect(text).not.toMatch(/أسئلة|سؤال|live answer/i);
     }
-    expect(textOf(render({ plan: { ...viewSingle, liveAnswerCap: null } }, locale))).not.toMatch(/إجاب|live answer/i);
+    expect(textOf(render({ plan: { ...viewSingle, liveAnswerCap: null } }, locale))).not.toMatch(/أسئلة|سؤال|live answer/i);
   });
 
   it("titles All courses in full and the others with the name the backend sends", () => {

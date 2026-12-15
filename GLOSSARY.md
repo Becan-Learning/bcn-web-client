@@ -129,12 +129,21 @@ a Single course Plan names, the Term end, and the Live answer cap. It carries no
 Course slots. The web reads it as `GET /me/allowance`.
 _Avoid_: quota, credits, balance, الحصة (that is a Session)
 
+**Live answer** (الأسئلة):
+The tutor's reply to a Student question, drawn and spoken on the Stage. It is the one thing a Plan counts:
+Free gets 10 per Period, a paid Plan has a fair-use cap that no pricing page shows. Arabic copy names the
+count «الأسئلة» (singular «سؤال»; 3 to 10 take the feminine form: «ثلاثة أسئلة», «10 أسئلة»), by the owner's
+decision of 2026-12-15. English copy keeps "Live answers".
+_Avoid_: in Arabic «إجابات حيّة», «الإجابات الحيّة», «إجابات مباشرة»; in English, answer (alone)
+
 **Usage**:
 Retired as a web term: no Plan counts minutes, Sessions or Courses, so the web shows no usage. The
 Live answer count is the only number a Plan limits, and its screen belongs to its own ticket.
 _Avoid_: consumption, spend
 
-**Period** (دورة الاستخدام):
+**Period** (الاستخدام الشهري):
 The 30-day window the Free Plan's Live answer cap applies to; a paid Plan runs until its Term end
-instead. When one Period ends the next begins.
-_Avoid_: month, billing cycle, cycle (alone)
+instead. When one Period ends the next begins. Arabic copy says «الاستخدام الشهري» (or «شهريًا» where an
+adverb reads better, "10 أسئلة شهريًا"), by the owner's decision of 2026-12-15, which replaced the
+earlier rule never to say month in Arabic. English copy still says "Period" or "every 30 days".
+_Avoid_: month (in English copy), billing cycle, cycle (alone); in Arabic «الدورة», «دورة الاستخدام», «الفترة»

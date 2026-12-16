@@ -20,15 +20,15 @@ const asked = (count = 0, voice: "idle" | "listening" | "getting-ready" = "idle"
 const chip = { page: 3 } as never;
 const discussing = (over: Partial<SessionSnapshot> = {}) => inLesson({ discussion: { open: true } as never, ...over });
 
-type ChatProps = { ask: AskState; snap: SessionSnapshot };
+type ChatProps = { ask: AskState; snap: SessionSnapshot; alert: string | null };
 
 /** The screen as `Playing` assembles it: «اسأل» (Ask) and «وقّف» (Pause) in the bar, and the panel (with the typing box in it) while it is open */
 function chatHarness({ inputDisabled = false } = {}) {
   const flow = { removeChip: vi.fn(() => true), cancelVoice: vi.fn() };
   const handle: { chat: ReturnType<typeof useChatPanel> } = {} as never;
-  function Harness({ ask, snap }: ChatProps) {
+  function Harness({ ask, snap, alert }: ChatProps) {
     const panel = useRef<HTMLElement>(null);
-    const chat = useChatPanel(flow as unknown as AskFlow, ask, snap, panel);
+    const chat = useChatPanel(flow as unknown as AskFlow, ask, snap, panel, alert);
     handle.chat = chat;
     return (
       <>
@@ -43,11 +43,11 @@ function chatHarness({ inputDisabled = false } = {}) {
       </>
     );
   }
-  const view = render(<Harness ask={asked()} snap={snapshot()} />);
+  const view = render(<Harness ask={asked()} snap={snapshot()} alert={null} />);
   return {
     flow,
     handle,
-    update: (props: Partial<ChatProps>) => view.rerender(<Harness ask={props.ask ?? asked()} snap={props.snap ?? snapshot()} />),
+    update: (props: Partial<ChatProps>) => view.rerender(<Harness ask={props.ask ?? asked()} snap={props.snap ?? snapshot()} alert={props.alert ?? null} />),
     ask: () => view.container.querySelector<HTMLElement>('[data-tool="ask"]')!,
     pause: () => view.container.querySelector<HTMLElement>("[data-session-pause]")!,
     panel: () => screen.queryByRole("region", { name: "chat" }),
@@ -98,19 +98,17 @@ describe("useChatPanel: what opens and closes the panel", () => {
     expect(h.panel()).toBeNull();
   });
 
-  it("asks for the slides over the chat (wide) until the next opening, and not while a spoken question is on", () => {
+  it("opens for a failure or an answer waiting to be heard that arrives while it is closed, once for each", () => {
     const h = chatHarness();
-    h.update({ ask: asked(1) });
-    act(() => h.handle.chat.showSlides());
-    expect(h.handle.chat.slidesFirst).toBe(true);
-    act(() => h.handle.chat.expand());
-    expect(h.handle.chat.slidesFirst).toBe(false);
-    act(() => h.handle.chat.showSlides());
-    h.update({ ask: asked(2) });
-    expect(h.handle.chat.slidesFirst).toBe(false);
-    act(() => h.handle.chat.showSlides());
-    h.update({ ask: asked(2, "listening") });
-    expect(h.handle.chat.slidesFirst).toBe(false);
+    h.update({ alert: "failed" });
+    expect(h.panel()).not.toBeNull();
+    act(() => h.handle.chat.close());
+    h.update({ alert: "failed" });
+    expect(h.panel()).toBeNull();
+    h.update({ alert: null });
+    expect(h.panel()).toBeNull();
+    h.update({ alert: "audio" });
+    expect(h.panel()).not.toBeNull();
   });
 
   it("drops the removable chip and cancels an open spoken question when the student closes the panel by hand", () => {
@@ -306,12 +304,11 @@ const source = { jsonOrigin: "/cdn", courseSlug: "calc", chapterNo: 2 };
 const onPage = (page: number, extra: Partial<SessionSnapshot> = {}) => inLesson({ slide: { file: "deck.pdf", page }, ...extra });
 
 describe("useSlidesState", () => {
-  it("starts open with the source page the core reports, at the chapter's source folder", () => {
+  it("takes the source page the core reports, at the chapter's source folder, with Following on", () => {
     const { result } = renderHook(() => useSlidesState(onPage(3), source, false));
-    expect(result.current.open).toBe(true);
-    expect(result.current.shown).toBe(true);
     expect(result.current.slide).toEqual({ file: "deck.pdf", page: 3 });
     expect(result.current.url).toBe("/cdn/courses/calc/ch_2/base/sources/deck.pdf");
+    expect(result.current.view).toMatchObject({ following: true, large: null, open: false });
   });
 
   it("has no URL before the core reports a page", () => {
@@ -328,34 +325,27 @@ describe("useSlidesState", () => {
     expect(view.result.current.slide).toBeNull();
   });
 
-  it("is open but not shown where there is no room for it, and shows again when there is", () => {
-    const view = renderHook(({ hidden }) => useSlidesState(onPage(1), source, hidden), { initialProps: { hidden: true } });
-    expect(view.result.current.open).toBe(true);
-    expect(view.result.current.shown).toBe(false);
-    view.rerender({ hidden: false });
-    expect(view.result.current.shown).toBe(true);
+  it("keeps Following off when a topic brings another file, and closes the large slide of the file that went", () => {
+    const view = renderHook(({ snap }: { snap: SessionSnapshot }) => useSlidesState(snap, source, false), { initialProps: { snap: onPage(3) } });
+    act(() => {
+      view.result.current.view.setFollowing(false);
+      view.result.current.view.setLarge(5);
+    });
+    view.rerender({ snap: onPage(4) });
+    expect(view.result.current.view).toMatchObject({ following: false, large: 5 });
+    view.rerender({ snap: inLesson({ slide: { file: "other.pdf", page: 1 } }) });
+    expect(view.result.current.view).toMatchObject({ following: false, large: null });
   });
 
-  it("toggles from the bar and hides from the pane, and stays hidden", () => {
-    const { result } = renderHook(() => useSlidesState(onPage(1), source, false));
-    act(() => result.current.toggle());
-    expect(result.current.shown).toBe(false);
-    act(() => result.current.toggle());
-    expect(result.current.shown).toBe(true);
-    act(() => result.current.hide());
-    expect(result.current.shown).toBe(false);
-  });
-
-  it("moves focus to the bar's Slides button when the pane's own hide button unmounts, and not for the bar's own toggle", () => {
-    const tool = document.body.appendChild(document.createElement("button"));
-    tool.dataset.tool = "slides";
-    const { result } = renderHook(() => useSlidesState(onPage(1), source, false));
-    act(() => result.current.toggle());
-    expect(document.activeElement).toBe(document.body);
-    act(() => result.current.toggle());
-    act(() => result.current.hide());
-    expect(document.activeElement).toBe(tool);
-    tool.remove();
+  it("closes what was open over the page when the slides are covered, and does not open it again after", () => {
+    const view = renderHook(({ covered }) => useSlidesState(onPage(1), source, covered), { initialProps: { covered: false } });
+    act(() => {
+      view.result.current.view.setOpen(true);
+      view.result.current.view.setLarge(2);
+    });
+    view.rerender({ covered: true });
+    view.rerender({ covered: false });
+    expect(view.result.current.view).toMatchObject({ following: true, large: null, open: false });
   });
 });
 
@@ -365,8 +355,8 @@ const outlineActions = (jump: SessionActions["jump"] = vi.fn(async () => true)) 
 const sessionAt = (lesson: string, topic: string) => ({ current: { snapshot: () => ({ lesson, topic }) } }) as never;
 
 describe("useOutlineState", () => {
-  const props = (over: Partial<{ shape: "compact" | "wide" | "board"; snap: SessionSnapshot | null; navigable: boolean }> = {}) => ({
-    shape: "compact" as const, snap: inLesson(), navigable: true, ...over,
+  const props = (over: Partial<{ shape: "phone" | "wide" | "board"; snap: SessionSnapshot | null; navigable: boolean }> = {}) => ({
+    shape: "phone" as const, snap: inLesson(), navigable: true, ...over,
   });
   const render_ = (initial = props(), actions = outlineActions(), session = sessionAt("l1", "a")) =>
     renderHook((p: ReturnType<typeof props>) => useOutlineState(p.shape, p.snap, p.navigable, actions, session), { initialProps: initial });

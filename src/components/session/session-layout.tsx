@@ -8,25 +8,26 @@ import { ControlsBar } from "./controls-bar";
 import { SessionEnded } from "./session-ended";
 import { Outline } from "./session-outline";
 import type { LayoutProps } from "./session-screen";
-import { SlidesPane, slidesShape } from "./slides-pane";
+import { SlidesPane, largeSlideIn, slidesPlace, slidesSheetOpen } from "./slides-pane";
 import { Caption, StageFrame, StageHeading } from "./stage-frame";
-import { TopBar } from "./top-bar";
+import { ExitButton, TopBar } from "./top-bar";
 import { useFullBoard } from "./use-full-board";
+import { isPortrait } from "./use-session-layout";
+import { useSize } from "./use-size";
 
-/* The running session's screen: one tree that places each part once, and a CSS grid arranges it by arrangement (`src/styles/session-layout.css`: `session-*`
-   classes with the `compact`, `wide` and `board` variants, and the full-screen board horizontal or vertical). The parts are in the same place in the tree in every
-   arrangement, so the stage frame and the slides viewer are not remounted when the arrangement changes (device flip, window enlarge, full screen). Here is what is drawn
-   in each arrangement and who takes what; the positions and sizes are in the styles file.
+/* The running session's screen: one tree that places each part once, and a CSS grid arranges it by layout (`src/styles/session-layout.css`: the `session-*` classes with the variants of the five
+   layout classes and of the full-screen board). The parts are in the same place in the tree in every layout, so the Stage's frame and the slides' document are not remounted when the layout changes
+   (a rotation, a window resize, full screen) or when the chat opens. Here is what is drawn in each and who takes what; the positions and sizes are in the styles file.
 
-   - `compact`: the top bar for orientation (exit, the student's position and the topic title, and the rest of the session), the board at the column's width at the engine's ratio
-     with the full-screen button in its corner, the spoken text under it in a reserved space, then the slides card with its bar, and the bottom bar. The chat is a sheet that stands
-     directly under the board, covering what is below it while the drawn live answer stays visible, and the outline is a sheet from the bottom. On a portrait tablet the same column
-     is in the middle of the screen and its width does not exceed `--container-session-column`, and the board does not take from the height what the parts below it need.
-   - `wide`: the top bar with its information, the fixed outline column (72px) with its floating panel, the stage column (the title above it, and the spoken text and the surface
-     under it) at the stage's own width, and the slides or chat column; no side column centers the stage with what remains.
-   - `board` the full-screen board: horizontally the start column (exit for whoever entered with the button, the topic title, and the spoken text), the board at the full
-     height, and the buttons column; the chat takes the place of the two columns. Vertically (the device was not flipped and the browser did not accept the orientation lock) the board is at the screen's width
-     in its middle and the buttons are under it. */
+   - `wide`: the top bar, the outline column (72px) with its floating panel, the Stage column (the Stage at the size the height gives it, the spoken text and the dock), and the slides rail. The chat
+     takes the rail's place at the same width.
+   - `tablet`: the top bar, the Stage at the page's width, the spoken text, the slides strip and the dock.
+   - `phone` and `short-phone`: the top bar, the Stage at the page's width, the slides strip (or its one-line bar) and the bottom bar. No spoken text on a phone.
+   - On these three the chat is a sheet over everything under the Stage.
+   - `phone-landscape`: no top bar; the start column (exit, position and title, the Slides button), the Stage at the full height, and the controls column. The chat takes the place of the two columns.
+   - `board` the full-screen board, only from its button on the Stage: horizontally the start column (the way out, the topic title, and the spoken text), the board at the full height, and the buttons
+     column; the chat takes the place of the two columns. Vertically (the device was not flipped and the browser did not accept the orientation lock) the board is at the screen's width
+     in its middle and the buttons are under it. The slides are not drawn. */
 
 export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
   const t = useTranslations("Session");
@@ -35,41 +36,39 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
   const enterButton = useRef<HTMLButtonElement>(null);
   const exitButton = useRef<HTMLButtonElement>(null);
   const fullBoard = useFullBoard(board, enterButton, exitButton);
-  const compact = arrangement === "compact";
-  const wide = arrangement === "wide";
-  const boardChat = arrangement === "board" && chat.shown;
-  const heading = <StageHeading kicker={screen.heading.kicker} title={screen.heading.title} lang={screen.lang} />;
-  /* The «اسأل» (Ask) status in one place: above the stage on `wide`, in the chat panel when it covers the bar, otherwise in the bar */
-  const statusInChat = !wide && chat.shown;
-  /* On `compact` the chat sheet covers what is under the board: out of focus and out of the accessibility tree while it is open */
-  const covered = compact && chat.shown;
+  const portrait = isPortrait(arrangement);
+  const beside = arrangement === "phone-landscape";
+  const full = arrangement === "board";
+  /* The height left for the slides between the Stage and the controls: enough for the strip, or the one-line bar */
+  const [slidesRoom, room] = useSize();
+  const place = slidesPlace(arrangement, room.height);
+  const largeIn = largeSlideIn(arrangement, place);
+  const sheet = !slides.covered && slidesSheetOpen(place, largeIn, slides.view);
+  /* What a sheet covers is out of focus and out of the accessibility tree while it is open: everything under the Stage on an upright page, and the start column on a phone on its side */
+  const covered = portrait && (chat.shown || sheet);
+  /* The chat takes the place of the columns beside the Stage: their buttons are gone, and the title (the screen's `h1`) stays for the screen reader */
+  const columns = !chat.shown;
+  const exit = screen.over ? "leave" : "end";
 
   return (
     <>
-      {arrangement === "board" ? null : (
+      {portrait || arrangement === "wide" ? (
         <TopBar
           phase={screen.phase}
           courseName={screen.courseName}
           chapterNo={screen.chapterNo}
           supportHint={screen.supportHint}
-          exit={screen.over ? "leave" : "end"}
+          exit={exit}
           onExit={screen.requestExit}
-          session={{
-            heading: compact ? heading : null,
-            language: screen.lang,
-            chatPhase: chat.shown ? screen.phase : null,
-          }}
+          session={{ arrangement, kicker: screen.heading.kicker, title: screen.heading.title, lang: screen.lang }}
         />
-      )}
-      <main
-        ref={view}
-        className="session-main min-h-0 flex-1 [container-type:size]"
-      >
-        {/* The panels' state for the grid: a side column on `wide`, and the chat takes the place of the two columns in the full-screen board */}
+      ) : null}
+      {/* `relative`: the slides' sheets are placed in it */}
+      <main ref={view} className="session-main relative min-h-0 flex-1 [container-type:size]">
         <div
           className="session-grid grid h-full"
-          data-aside={slides.shown || chat.shown ? "" : undefined}
           data-chat={chat.shown ? "" : undefined}
+          data-answer={slides.hidden ? "" : undefined}
         >
           {snapshot && outline ? (
             <Outline
@@ -82,11 +81,10 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
             />
           ) : null}
 
-          {compact ? null : (
-            /* `wide`: the student's position and the topic title above the stage, and at the end of the line the question state or the hint to tap the board. `board`: exit
-               from full screen (for whoever entered with the button) and the title; the chat takes the column's place horizontally, so the title (the screen's `h1`) stays for the screen reader */
-            <div className="session-head flex gap-2.5 [grid-area:head]">
-              {board.expanded && arrangement === "board" ? (
+          {beside || full ? (
+            <div inert={beside && sheet} className="session-head flex gap-2.5 [grid-area:head]">
+              {beside && columns ? <ExitButton exit={exit} onExit={screen.requestExit} className="-ms-2" /> : null}
+              {full ? (
                 <button
                   ref={exitButton}
                   type="button"
@@ -97,23 +95,15 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
                   {t("exitFullBoard")}
                 </button>
               ) : null}
-              {heading}
-              {wide ? (
-                <div className="group/hint flex max-w-[45%] flex-col items-end gap-1 text-end text-[0.8125rem] leading-snug text-ink-2">
-                  {screen.askStatus}
-                  {screen.stageHint ? <p className="group-has-[[role=status]:not(:empty)]/hint:hidden">{t("stageHint")}</p> : null}
-                </div>
-              ) : null}
+              <StageHeading kicker={screen.heading.kicker} title={screen.heading.title} lang={screen.lang} beside />
             </div>
-          )}
+          ) : null}
 
-          {/* The stage and its spoken text. On `wide` one cell: the frame is the largest that fits after the text under it (it is contained by its size so it is not cropped if what is
-              above or below it grows) and the text is attached to it. Otherwise the wrapper dissolves (`contents`) so each has its own cell: on `compact` the frame is at the column's width and does not take
-              from the height what is under it, and the chat covers the text; and in horizontal full screen the frame is at its column's width (from the height) in its middle and the text is in
-              the start column */}
+          {/* The Stage and its spoken text. On `wide` one cell: the frame is the largest that fits with the text under it (it is contained by its size, so it shrinks and is not cropped if the dock
+              grows). Otherwise the wrapper dissolves (`contents`) so each has its own cell */}
           <div className="session-stage-column contents">
             <StageFrame stage={screen.stage} className="session-stage shrink-0 [aspect-ratio:var(--stage-ratio,4/3)]">
-              {arrangement === "board" ? null : (
+              {full ? null : (
                 <button
                   ref={enterButton}
                   type="button"
@@ -128,58 +118,37 @@ export function SessionLayout({ screen, view, chatPanel }: LayoutProps) {
                 </button>
               )}
             </StageFrame>
-            {/* Two reserved lines under the stage; and in horizontal full screen it takes what remains of the start column at its full length and scrolls if it grows beyond it */}
-            <Caption
-              text={screen.caption}
-              lang={screen.lang}
-              className="session-caption h-[calc(2*0.875rem*1.75)] text-sm"
-              inert={covered}
-            />
+            {screen.captioned ? (
+              <Caption text={screen.caption} lang={screen.lang} className="session-caption h-[calc(2*0.875rem*1.75)] text-sm" inert={covered} />
+            ) : null}
           </div>
 
-          {boardChat ? null : (
-            <div
-              inert={covered}
-              className="session-controls min-w-0 [grid-area:controls]"
-            >
+          {(beside || full) && !columns ? null : (
+            <div inert={covered} className="session-controls min-w-0 [grid-area:controls]">
               {snapshot?.ended ? (
-                <SessionEnded reason={snapshot.ended} onBack={screen.leave} />
+                <SessionEnded reason={snapshot.ended} arrangement={arrangement} onBack={screen.leave} />
               ) : controls ? (
-                <ControlsBar
-                  {...controls}
-                  arrangement={arrangement}
-                  progress={screen.progress}
-                  stageHint={screen.stageHint}
-                  askStatus={wide || statusInChat ? null : screen.askStatus}
-                />
+                <ControlsBar {...controls} arrangement={arrangement} progress={screen.progress} />
               ) : null}
             </div>
           )}
 
-          {/* The panels: a side column on `wide`; otherwise the wrapper dissolves (`contents`) so each takes its cell */}
-          <aside className="session-aside contents">
-            {chat.shown ? (
-              <ChatPanel
-                chat={chat}
-                arrangement={arrangement}
-                panel={chatPanel}
-                status={statusInChat ? screen.askStatus : null}
-                className="session-chat"
+          <aside className="contents">
+            {chat.shown ? <ChatPanel chat={chat} arrangement={arrangement} panel={chatPanel} /> : null}
+            {/* Always in the tree: where they have no place, or are under the chat, they are not drawn or not reachable, and the document and the feed's scroll stay */}
+            <div ref={slidesRoom} inert={slides.covered} data-hidden={slides.hidden ? "" : undefined} className="session-slides">
+              <SlidesPane
+                slide={slides.slide}
+                url={slides.url}
+                explain={slides.explain}
+                place={place}
+                large={largeIn}
+                pages={slides.pages}
+                live={screen.phase === "live"}
+                view={slides.view}
+                covered={slides.covered}
               />
-            ) : null}
-            {slides.shown ? (
-              <div inert={covered} className="session-slides">
-                <SlidesPane
-                  slide={slides.slide}
-                  url={slides.url}
-                  explain={slides.explain}
-                  shape={slidesShape(arrangement, slides.card)}
-                  pages={slides.pages}
-                  onHide={slides.hide}
-                  onShowAll={slides.showAll}
-                />
-              </div>
-            ) : null}
+            </div>
           </aside>
         </div>
       </main>

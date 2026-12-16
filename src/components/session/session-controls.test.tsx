@@ -37,12 +37,12 @@ const actions = (): SessionActions & { [K in keyof SessionActions]: ReturnType<t
   }) as never;
 
 const tools = (over: Partial<SessionTools> = {}) =>
-  ({ chat: false, onChat: vi.fn(), slides: false, onSlides: vi.fn(), onOutline: vi.fn(), ...over }) as SessionTools & {
+  ({ chat: false, onChat: vi.fn(), onOutline: vi.fn(), ...over }) as SessionTools & {
     onChat: ReturnType<typeof vi.fn>;
     onOutline: ReturnType<typeof vi.fn>;
   };
 
-const ASK = { blocked: false, recording: false, status: null } as const;
+const ASK = { blocked: false, recording: false } as const;
 
 function providers(locale: "ar" | "en" = "en") {
   const Wrapper = ({ children }: { children: ReactNode }) => (
@@ -298,18 +298,18 @@ describe("useSituation: Ask, pause and the live flag", () => {
 describe("PlayPause", () => {
   it("says Pause while speaking and Play otherwise, and toggles", async () => {
     const onToggle = vi.fn();
-    const view = render(<PlayPause speaking onToggle={onToggle} />, { wrapper: providers() });
+    const view = render(<PlayPause className="h-12 w-12" speaking onToggle={onToggle} />, { wrapper: providers() });
     const pause = screen.getByRole("button", { name: en.Session.pause });
     expect(pause.getAttribute("title")).toBe(en.Session.pause);
     expect(pause.hasAttribute("aria-pressed")).toBe(false);
     await userEvent.click(pause);
     expect(onToggle).toHaveBeenCalledOnce();
-    view.rerender(<PlayPause speaking={false} onToggle={onToggle} />);
+    view.rerender(<PlayPause className="h-12 w-12" speaking={false} onToggle={onToggle} />);
     expect(screen.getByRole("button", { name: en.Session.play })).toBeTruthy();
   });
 
   it("is the tour's anchor for the pause step and the focus target for transient buttons", () => {
-    render(<PlayPause speaking onToggle={() => {}} />, { wrapper: providers() });
+    render(<PlayPause className="h-12 w-12" speaking onToggle={() => {}} />, { wrapper: providers() });
     const button = screen.getByRole("button");
     expect(button.getAttribute("data-tour")).toBe("pause");
     expect(button.hasAttribute("data-session-pause")).toBe(true);

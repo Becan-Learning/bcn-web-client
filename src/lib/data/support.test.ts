@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { BANK_DETAILS, groupIban, whatsappHref } from "./support";
 
 describe("bank details", () => {
-  /* The shipped values are placeholders; these shapes hold for the real account the owner pastes in. */
   it("keeps the IBAN ungrouped as SA plus 22 digits and the account number as digits", () => {
     expect(BANK_DETAILS.iban).toMatch(/^SA\d{22}$/);
     expect(BANK_DETAILS.accountNumber).toMatch(/^\d{6,20}$/);
@@ -15,10 +14,11 @@ describe("bank details", () => {
     }
   });
 
-  it("marks the shipped values as placeholders until the owner replaces them", () => {
-    expect(BANK_DETAILS.bankName.en).toContain("PLACEHOLDER");
-    expect(BANK_DETAILS.accountHolder.en).toContain("PLACEHOLDER");
-    expect(BANK_DETAILS.iban).toMatch(/^SA0+$/);
+  it("has a valid IBAN that holds the account number", () => {
+    const { iban, accountNumber } = BANK_DETAILS;
+    /* ISO 13616: the country and check digits move to the end, letters become numbers (S 28, A 10), and the remainder by 97 is 1 */
+    expect(BigInt(`${iban.slice(4)}2810${iban.slice(2, 4)}`) % BigInt(97)).toBe(BigInt(1));
+    expect(iban.endsWith(accountNumber)).toBe(true);
   });
 });
 

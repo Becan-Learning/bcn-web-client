@@ -2,16 +2,25 @@
 
 import { useTranslations } from "next-intl";
 import type { SessionEndReason } from "@becan/player";
+import type { Arrangement } from "./use-session-layout";
 
 /* The end of a session without the student leaving it: an hour of silence (`idle`), or a session was opened on another device
    (`superseded`), or the server closed it (`closed`). It replaces the control bar under the stage, and the stage stays as it is;
-   one amber button takes the student back to the course (pattern 8). Its surface is the bar's surface in every arrangement: the bottom sheet on `compact`, the surface at the stage's width on
-   `wide`, and the full-screen board column. */
+   one amber button takes the student back to the course (pattern 8). Its surface is the bar's surface in every arrangement: the bottom bar of an upright phone, the dock on `wide` and `tablet`, and
+   the column beside the Stage. */
 
-const SKIN =
-  "flex gap-3 compact:shrink-0 compact:flex-col compact:rounded-t-[1.375rem] compact:bg-surface-2 compact:px-5 compact:pt-5 compact:pb-[max(1.25rem,env(safe-area-inset-bottom))] wide:flex-wrap wide:items-center wide:rounded-xl wide:border wide:border-line wide:bg-panel wide:py-4 wide:pe-3 wide:ps-5 board:flex-col";
+const DOCK = "flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel py-2 pe-3 ps-5";
+const BOTTOM = "flex shrink-0 flex-col gap-3 rounded-t-[1.375rem] bg-surface-2 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4";
+const SKIN: Record<Arrangement, string> = {
+  wide: DOCK,
+  tablet: DOCK,
+  phone: BOTTOM,
+  "short-phone": BOTTOM,
+  "phone-landscape": "flex min-h-0 flex-col gap-3 overflow-y-auto",
+  board: "flex flex-col gap-3",
+};
 
-export function SessionEnded({ reason, onBack }: { reason: SessionEndReason; onBack: () => void }) {
+export function SessionEnded({ reason, arrangement, onBack }: { reason: SessionEndReason; arrangement: Arrangement; onBack: () => void }) {
   const t = useTranslations("Session");
   /* A written map: a missing or extra key in the messages stops the type check */
   const copy: Record<SessionEndReason, { title: string; hint: string }> = {
@@ -21,7 +30,7 @@ export function SessionEnded({ reason, onBack }: { reason: SessionEndReason; onB
   };
   const { title, hint } = copy[reason];
   return (
-    <div className={SKIN}>
+    <div className={SKIN[arrangement]}>
       {/* `alert`: the component mounts at the moment of the end, and a `status` region that mounts with its content is not announced reliably */}
       <div role="alert" className="min-w-0 flex-1">
         <p className="font-bold text-ink">{title}</p>

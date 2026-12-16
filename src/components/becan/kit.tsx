@@ -227,7 +227,7 @@ function SiteFooter() {
                   <dt className="inline">{t("emailLabel")}</dt>
                   <dd className="inline" dir="ltr">
                     <a
-                      href="mailto:support@chapter14.net"
+                      href={`mailto:${t("email")}`}
                       className="underline underline-offset-4"
                     >
                       {t("email")}
@@ -238,7 +238,7 @@ function SiteFooter() {
                   <dt className="inline">{t("phoneLabel")}</dt>
                   <dd className="inline" dir="ltr">
                     <a
-                      href="tel:+966508337658"
+                      href={`tel:${t("phone")}`}
                       className="underline underline-offset-4"
                     >
                       {t("phone")}

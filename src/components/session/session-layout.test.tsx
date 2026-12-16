@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRef, useState } from "react";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,10 +10,10 @@ import en from "../../../messages/en.json";
 import { createProgressFeed } from "@/lib/session/screen-snapshot";
 import { SessionLayout } from "./session-layout";
 import type { SessionScreen } from "./session-screen";
-import type { Arrangement } from "./use-session-layout";
+import { isPhone, type LayoutClass } from "./use-session-layout";
 
 /* The running session's tree by arrangement, and `useFullBoard` (full screen for the board) as the buttons and the browser drive it. The model is made by hand with no snapshot,
-   so there is no outline, no bar and no slides; what is under test here is the tree and the enter and exit buttons. */
+   so there is no outline, no bar and no slide to show; what is under test here is the tree and the enter and exit buttons. */
 
 const t = en.Session;
 
@@ -31,11 +31,13 @@ afterEach(() => {
 });
 
 /** What is shown: the screen's arrangement from the size, and the full-screen board with the test's own state (as `Playing` does) */
-function Harness({ media = "compact", chat = false, onExpanded }: { media?: Arrangement; chat?: boolean; onExpanded?: (value: boolean) => void }) {
+function Harness({ media = "phone", chat = false, hidden = false, onExpanded }: { media?: LayoutClass; chat?: boolean; hidden?: boolean; onExpanded?: (value: boolean) => void }) {
   const [expanded, setExpanded] = useState(false);
+  const [svg] = useState(() => document.createElementNS("http://www.w3.org/2000/svg", "svg"));
   const arrangement = expanded ? "board" : media;
   const screenModel: SessionScreen = {
     arrangement,
+    captioned: !isPhone(media),
     courseName: "Calculus",
     chapterNo: 3,
     snapshot: null,
@@ -43,33 +45,33 @@ function Harness({ media = "compact", chat = false, onExpanded }: { media?: Arra
     phase: "live",
     heading: { kicker: "Lesson 1 · Topic 2 of 3", title: "Accrual basis" },
     caption: "A sentence.",
-    stage: { svg: document.createElementNS("http://www.w3.org/2000/svg", "svg"), handlers: {} },
+    stage: { svg, handlers: {} },
     progress: createProgressFeed(),
     over: false,
     supportHint: false,
     requestExit: () => {},
     leave: () => {},
     controls: null,
-    stageHint: false,
-    askStatus: null,
     chat: {
-      shown: chat, notice: null, close: () => {}, continueHere: false, recording: false, onContinue: () => {}, collapsed: false, expand: () => {},
+      shown: chat, status: <p>status</p>, notice: null, close: () => {}, continueHere: false, recording: false, onContinue: () => {},
       transcript: () => <p>transcript</p>, composer: <input aria-label="composer" />,
     },
-    slides: { shown: false, slide: null, url: null, explain: undefined, pages: [], hide: () => {}, showAll: () => {}, card: false },
+    slides: {
+      hidden, covered: hidden || chat || expanded, slide: null, url: null, explain: undefined, pages: [],
+      view: { following: true, setFollowing: () => {}, large: null, setLarge: () => {}, open: false, setOpen: () => {} },
+    },
     outline: null,
     board: { expanded, setExpanded: (value) => { setExpanded(value); onExpanded?.(value); } },
   };
   return <SessionLayout screen={screenModel} view={createRef()} chatPanel={createRef()} />;
 }
 
-function mount(props: Parameters<typeof Harness>[0] = {}) {
-  return render(
-    <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-      <Harness {...props} />
-    </NextIntlClientProvider>,
-  );
-}
+const wrapped = (props: Parameters<typeof Harness>[0] = {}) => (
+  <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+    <Harness {...props} />
+  </NextIntlClientProvider>
+);
+const mount = (props: Parameters<typeof Harness>[0] = {}) => render(wrapped(props));
 
 const enter = () => screen.getByRole("button", { name: t.fullBoard });
 
@@ -103,21 +105,26 @@ function rule(selector: string, ...wrappers: string[]): string {
 }
 const exitButton = () => screen.queryByRole("button", { name: t.exitFullBoard });
 
-describe("the tree in each arrangement", () => {
-  it.each(["compact", "wide"] as const)("draws the top bar with the course and one h1 for the Topic in %s", (media) => {
+const LAYOUTS = ["wide", "tablet", "phone", "short-phone", "phone-landscape"] as const satisfies readonly LayoutClass[];
+const stage = () => document.querySelector('main [data-tour="stage"]')!;
+
+describe("the tree in each layout", () => {
+  it.each(LAYOUTS)("has one h1 for the Topic, the full-board button on the Stage, and the slides in %s", (media) => {
     mount({ media });
-    expect(screen.getByRole("banner")).toBeTruthy();
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Accrual basis");
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual(["Accrual basis"]);
+    expect(enter().closest('[data-tour="stage"]')).toBe(stage());
+    expect(screen.getByRole("region", { name: t.slides })).toBeTruthy();
+    expect(screen.getByRole("button", { name: t.end })).toBeTruthy();
   });
 
-  it("puts the Topic heading in the top bar on a compact screen and above the Stage on a wide one", () => {
-    mount({ media: "compact" });
-    expect(within(screen.getByRole("banner")).getByRole("heading", { level: 1 })).toBeTruthy();
-    cleanup();
-    mount({ media: "wide" });
-    expect(within(screen.getByRole("banner")).queryByRole("heading", { level: 1 })).toBeNull();
-    expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
+  it("has the top bar everywhere but on a phone on its side, where the exit and the title are beside the Stage", () => {
+    for (const media of LAYOUTS) {
+      mount({ media });
+      expect(screen.queryAllByRole("banner"), media).toHaveLength(media === "phone-landscape" ? 0 : 1);
+      cleanup();
+    }
+    mount({ media: "phone-landscape" });
+    expect(screen.getByRole("button", { name: t.end }).closest(".session-head")).not.toBeNull();
   });
 
   it("draws no top bar on the full-screen board, and still has the one h1", async () => {
@@ -125,41 +132,110 @@ describe("the tree in each arrangement", () => {
     await userEvent.click(enter());
     expect(screen.queryByRole("banner")).toBeNull();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-  });
-
-  it("keeps the same Stage frame element when the arrangement changes, so the Stage is not re-created", async () => {
-    mount();
-    const frame = document.querySelector('main [data-tour="stage"]');
-    await userEvent.click(enter());
-    expect(document.querySelector('main [data-tour="stage"]')).toBe(frame);
-  });
-
-  it("offers the full-board button on the Stage in the compact and wide arrangements, and not in the board itself", async () => {
-    mount({ media: "wide" });
-    expect(enter()).toBeTruthy();
-    expect(enter().closest('[data-tour="stage"]')).not.toBeNull();
-    await userEvent.click(enter());
     expect(screen.queryByRole("button", { name: t.fullBoard })).toBeNull();
   });
 
-  it("shows the spoken sentence under the Stage, and hides it behind the chat in the full-screen board", async () => {
-    mount({ chat: true });
+  it("keeps the same Stage, frame and slides elements through every layout, the chat and the full-screen board", async () => {
+    const view = render(wrapped({ media: "wide" }));
+    const before = [stage(), stage().querySelector("svg"), document.querySelector(".session-slides")];
+    const same = () => expect([stage(), stage().querySelector("svg"), document.querySelector(".session-slides")]).toEqual(before);
+    for (const media of LAYOUTS) {
+      for (const chat of [false, true]) {
+        view.rerender(wrapped({ media, chat }));
+        same();
+      }
+    }
+    view.rerender(wrapped({ media: "phone", hidden: true }));
+    same();
     await userEvent.click(enter());
-    const caption = screen.getByText("A sentence.");
-    expect(caption.classList).toContain("session-caption");
-    expect(caption.closest(".session-grid")?.hasAttribute("data-chat")).toBe(true);
-    expect(rule(".session-grid[data-chat] .session-caption", "@variant board", "@media (orientation: landscape)")).toContain("display: none;");
+    same();
   });
 
-  it("marks the grid with the panels it lays out: an aside for slides or chat, and the chat itself", () => {
-    mount({ media: "wide" });
-    const grid = () => document.querySelector(".session-grid")!;
-    expect(grid().hasAttribute("data-aside")).toBe(false);
-    expect(grid().hasAttribute("data-chat")).toBe(false);
-    cleanup();
+  it("has the spoken text on a wide screen and a tablet, and on no phone, on the full-screen board either", async () => {
+    for (const media of LAYOUTS) {
+      mount({ media });
+      const captioned = media === "wide" || media === "tablet";
+      expect(screen.queryAllByText("A sentence."), media).toHaveLength(captioned ? 1 : 0);
+      await userEvent.click(enter());
+      expect(screen.queryAllByText("A sentence."), `${media}, full screen`).toHaveLength(captioned ? 1 : 0);
+      cleanup();
+    }
+  });
+
+  it("hides the spoken text behind the chat on the full-screen board", async () => {
     mount({ media: "wide", chat: true });
-    expect(grid().hasAttribute("data-aside")).toBe(true);
-    expect(grid().hasAttribute("data-chat")).toBe(true);
+    await userEvent.click(enter());
+    expect(screen.getByText("A sentence.").classList).toContain("session-caption");
+    expect(rule(".session-grid[data-chat] .session-caption", "@variant board", "@media (orientation: landscape)")).toContain("display: none;");
+  });
+});
+
+describe("the chat in each layout", () => {
+  const chat = () => document.querySelector(".session-chat")!;
+
+  it("takes the slides' own place on a wide screen, with the slides kept under it, out of reach and at their scroll", () => {
+    mount({ media: "wide", chat: true });
+    const slides = document.querySelector(".session-slides")!;
+    expect(slides.hasAttribute("inert")).toBe(true);
+    expect(rule(".session-chat", "@variant wide")).toContain("grid-area: slides;");
+    /* `visibility`, not `display`: an element that is not displayed forgets its scroll */
+    expect(rule(".session-grid[data-chat] .session-slides", "@variant wide")).toContain("visibility: hidden;");
+    expect(document.querySelector(".session-controls")!.hasAttribute("inert")).toBe(false);
+  });
+
+  it.each(["tablet", "phone", "short-phone"] as const)("covers everything under the Stage in %s, and puts what it covers out of reach", (media) => {
+    mount({ media, chat: true });
+    expect(chat().className).toContain("bcn-sheet");
+    expect(document.querySelector(".session-controls")!.hasAttribute("inert")).toBe(true);
+    expect(stage().closest("[inert]")).toBeNull();
+    expect(rule(".session-chat", "@variant upright")).toContain("grid-row-start: 2;");
+  });
+
+  it("takes the place of the two columns on a phone on its side", () => {
+    mount({ media: "phone-landscape", chat: true });
+    expect(document.querySelector(".session-controls")).toBeNull();
+    expect(screen.queryByRole("button", { name: t.end })).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(rule(".session-grid[data-chat]", "@variant phone-landscape")).toContain('grid-template-areas: "stage chat";');
+  });
+
+  it.each(LAYOUTS)("says the Ask status inside the chat in %s", (media) => {
+    mount({ media });
+    expect(screen.queryByText("status")).toBeNull();
+    cleanup();
+    mount({ media, chat: true });
+    expect(chat().contains(screen.getByText("status"))).toBe(true);
+  });
+
+  it("gives the message box and the Stage the place while the keyboard is up: the shell follows what is visible, and the history hides", () => {
+    const viewport = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 });
+    vi.stubGlobal("visualViewport", viewport);
+    const shell = document.body.appendChild(document.createElement("div"));
+    shell.dataset.surface = "session";
+    const view = render(wrapped({ media: "phone", chat: true }), { container: shell });
+    const keyboard = (height: number) => act(() => { viewport.height = height; viewport.dispatchEvent(new Event("resize")); });
+    expect(shell.hasAttribute("data-keyboard")).toBe(false);
+    /* The browser's own bar is not a keyboard */
+    keyboard(window.innerHeight - 60);
+    expect(shell.hasAttribute("data-keyboard")).toBe(false);
+    keyboard(window.innerHeight - 300);
+    expect(shell.hasAttribute("data-keyboard")).toBe(true);
+    expect(shell.style.getPropertyValue("--visible-height")).toBe(`${window.innerHeight - 300}px`);
+    view.rerender(wrapped({ media: "phone" }));
+    expect(shell.hasAttribute("data-keyboard")).toBe(false);
+    expect(shell.style.getPropertyValue("--visible-height")).toBe("");
+    shell.remove();
+  });
+});
+
+describe("the page's height and the Stage's size", () => {
+  it("is the small viewport height, so the browser hiding its bar does not resize the Stage", () => {
+    expect(rule(".session-shell")).toContain("--view-h: 100svh;");
+    expect(layoutCss).not.toMatch(/\d(vh|dvh)\b/);
+  });
+
+  it("keeps the slides rail at a quarter of the width or less", () => {
+    expect(rule(".session-shell")).toContain("--slides-col: min(22.5rem, 25vw);");
   });
 });
 
@@ -370,20 +446,13 @@ describe("focus when entering and leaving the full-screen board", () => {
     field.remove();
   });
 
-  it("does not move focus when the phone is rotated into the automatic board", () => {
-    const view = render(
-      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-        <Harness media="compact" />
-      </NextIntlClientProvider>,
-    );
+  it("gives the phone's own layout when it is turned on its side, not the full-screen board, and leaves focus alone", () => {
+    const view = render(wrapped({ media: "phone" }));
     const field = document.body.appendChild(document.createElement("input"));
     field.focus();
-    view.rerender(
-      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
-        <Harness media="board" />
-      </NextIntlClientProvider>,
-    );
-    expect(screen.queryByRole("button", { name: t.fullBoard })).toBeNull();
+    view.rerender(wrapped({ media: "phone-landscape" }));
+    expect(exitButton()).toBeNull();
+    expect(enter()).toBeTruthy();
     expect(document.activeElement).toBe(field);
     field.remove();
   });

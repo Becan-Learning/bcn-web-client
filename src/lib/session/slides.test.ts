@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SLIDE_RATIO,
   centerDelta,
-  currentSlide,
-  isWithin,
+  clampPage,
+  feedPages,
   slideMark,
   slideFileUrl,
   shownSlide,
   slideRatio,
   explainTarget,
-  slideStrip,
+  topicCount,
   zoomKeyTarget,
   type LessonTopicsEntry,
 } from "./slides";
@@ -30,59 +30,30 @@ describe("slideRatio", () => {
   });
 });
 
-describe("currentSlide", () => {
-  const base = { numPages: 10 };
-
-  it("follows the tutor and defaults to slide 1", () => {
-    expect(currentSlide({ ...base, picked: null, agentPage: 4 })).toEqual({
-      page: 4, tutorPage: 4, pickedActive: false,
-    });
-    expect(currentSlide({ ...base, picked: null, agentPage: null })).toEqual({
-      page: 1, tutorPage: null, pickedActive: false,
-    });
+describe("the feed", () => {
+  it("is every page of the file in file order, and nothing before the file's length is known", () => {
+    expect(feedPages(4)).toEqual([1, 2, 3, 4]);
+    expect(feedPages(0)).toEqual([]);
   });
 
-  it("keeps the student's pick until the tutor asks for another slide", () => {
-    const picked = { page: 7, agentPage: 4 };
-    expect(currentSlide({ ...base, picked, agentPage: 4 })).toEqual({
-      page: 7, tutorPage: 4, pickedActive: true,
-    });
-    expect(currentSlide({ ...base, picked, agentPage: 5 })).toEqual({
-      page: 5, tutorPage: 5, pickedActive: false,
-    });
+  it("marks the slide the explanation is on, then the topic's other slides, and leaves the rest alone", () => {
+    const marks = (now: number | null, topicPages: number[]) => feedPages(5).map((page) => slideMark(page, { now, topicPages }));
+    expect(marks(3, [2, 3, 4])).toEqual(["other", "topic", "now", "topic", "other"]);
+    /* The current slide need not be one the topic lists, and before a topic there is none */
+    expect(marks(5, [2])).toEqual(["other", "topic", "other", "other", "now"]);
+    expect(marks(null, [])).toEqual(["other", "other", "other", "other", "other"]);
   });
 
-  it("clamps to the document", () => {
-    expect(currentSlide({ ...base, picked: null, agentPage: 99 }).page).toBe(10);
-    expect(currentSlide({ ...base, picked: null, agentPage: 0 }).tutorPage).toBe(1);
-  });
-});
-
-describe("slideMark", () => {
-  it("marks only the tutor's slide as now", () => {
-    const cur = currentSlide({ numPages: 5, picked: null, agentPage: 3 });
-    expect([1, 2, 3, 4, 5].map((p) => slideMark(p, cur))).toEqual([
-      "other", "other", "now", "other", "other",
-    ]);
+  it("counts the topic's slides once each and within the file", () => {
+    expect(topicCount([2, 3, 3, 5], 20)).toBe(3);
+    expect(topicCount([0, 2, 25], 20)).toBe(1);
+    expect(topicCount([], 20)).toBe(0);
   });
 
-  it("keeps now on the tutor's slide and marks the student's pick apart from it", () => {
-    const cur = currentSlide({ numPages: 5, picked: { page: 5, agentPage: 3 }, agentPage: 3 });
-    expect([1, 2, 3, 4, 5].map((p) => slideMark(p, cur))).toEqual([
-      "other", "other", "now", "other", "picked",
-    ]);
-  });
-
-  it("is simply now when the student picks the tutor's own slide", () => {
-    const cur = currentSlide({ numPages: 5, picked: { page: 3, agentPage: 3 }, agentPage: 3 });
-    expect([1, 2, 3].map((p) => slideMark(p, cur))).toEqual(["other", "other", "now"]);
-  });
-
-  it("starts on slide 1 without a now tag before the tutor scrolls", () => {
-    const cur = currentSlide({ numPages: 5, picked: null, agentPage: null });
-    expect([1, 2].map((p) => slideMark(p, cur))).toEqual(["start", "other"]);
-    const pickedEarly = currentSlide({ numPages: 5, picked: { page: 2, agentPage: null }, agentPage: null });
-    expect([1, 2].map((p) => slideMark(p, pickedEarly))).toEqual(["other", "picked"]);
+  it("keeps a page inside the file, with no upper bound before its length is known", () => {
+    expect(clampPage(99, 10)).toBe(10);
+    expect(clampPage(0, 10)).toBe(1);
+    expect(clampPage(99, 0)).toBe(99);
   });
 });
 
@@ -91,12 +62,6 @@ describe("centering", () => {
     expect(centerDelta(0, 400, 500, 100)).toBe(350);
     expect(centerDelta(100, 400, 0, 100)).toBe(-250);
     expect(centerDelta(0, 400, 150, 100)).toBe(0);
-  });
-
-  it("detects an item fully inside the container", () => {
-    expect(isWithin(0, 400, 100, 200)).toBe(true);
-    expect(isWithin(0, 400, 300, 200)).toBe(false);
-    expect(isWithin(0, 400, -10, 100)).toBe(false);
   });
 });
 
@@ -171,31 +136,7 @@ describe("explainTarget", () => {
   });
 });
 
-describe("slideStrip: the thumbnails under the slide on show", () => {
-  const at = (agentPage: number | null, numPages = 20, picked: number | null = null) =>
-    currentSlide({ picked: picked === null ? null : { page: picked, agentPage }, agentPage, numPages });
-
-  it("lists the Topic's other pages, headed by the Topic, and says where the slide on show sits among them", () => {
-    expect(slideStrip({ current: at(3), topicPages: [2, 3, 5], numPages: 20 })).toEqual({ pages: [2, 5], from: "topic", inTopic: { number: 2, total: 3 } });
-  });
-
-  it("keeps the tutor's page in the strip when the student picked another one", () => {
-    expect(slideStrip({ current: at(3, 20, 9), topicPages: [2, 3, 5], numPages: 20 })).toEqual({ pages: [2, 3, 5], from: "topic", inTopic: null });
-  });
-
-  it("drops the Topic's pages outside the file, and does not bound them before the file's length is known", () => {
-    expect(slideStrip({ current: at(3), topicPages: [0, 2, 25], numPages: 20 }).pages).toEqual([2]);
-    expect(slideStrip({ current: at(3), topicPages: [2, 25], numPages: 0 }).pages).toEqual([2, 25]);
-  });
-
-  it("lists the pages after the one on show, up to eight and within the file, when the Topic has none of its own left", () => {
-    expect(slideStrip({ current: at(3), topicPages: [], numPages: 20 })).toEqual({ pages: [4, 5, 6, 7, 8, 9, 10, 11], from: "next", inTopic: null });
-    expect(slideStrip({ current: at(18), topicPages: [18], numPages: 20 })).toEqual({ pages: [19, 20], from: "next", inTopic: { number: 1, total: 1 } });
-    expect(slideStrip({ current: at(3), topicPages: [], numPages: 0 }).pages).toEqual([]);
-  });
-});
-
-describe("zoomKeyTarget: the keys of the enlarged slide", () => {
+describe("zoomKeyTarget: the keys of the large view of a slide", () => {
   it("steps with the arrows in the interface's direction: left is next in Arabic, right is next in English", () => {
     expect(zoomKeyTarget("ArrowLeft", "ar", 4, 10)).toBe(5);
     expect(zoomKeyTarget("ArrowRight", "ar", 4, 10)).toBe(3);

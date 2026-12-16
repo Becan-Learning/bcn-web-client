@@ -10,6 +10,7 @@ import { sessionLang, type ExplanationLanguage } from "@/lib/session/explanation
 import type { OpenedSession } from "@/lib/session/open-session";
 import type { LoadedChapter, Playback } from "@/lib/session/play-session";
 import { AskTranscript } from "./ask-chat";
+import { AskStatusAnnouncer } from "./ask-composer";
 import { EndSessionDialog } from "./end-session-dialog";
 import { LateLoadFailed } from "./late-load-failed";
 import type { SessionActions } from "./session-controls";
@@ -21,12 +22,12 @@ import { createStageSvg } from "./stage-frame";
 import { useRecoverOnReturn } from "./use-recover-on-return";
 import { useReducedMotion } from "./use-reduced-motion";
 import { useSessionCore } from "./use-session-core";
-import { useArrangement } from "./use-session-layout";
+import { useLayoutClass, type Arrangement } from "./use-session-layout";
 import { useSessionScreen } from "./use-session-screen";
 import { useSessionTime } from "./use-session-time";
 
 /** The open lesson: the core (`useSessionCore`), the stage and the whole screen state in one model (`useSessionScreen`), then `SessionLayout`
-    arranges it according to the screen (`useArrangement`). The core is created at mount and destroyed at exit, and changing the arrangement does not recreate it. */
+    arranges it according to the screen (`useLayoutClass`). The core is created at mount and destroyed at exit, and changing the arrangement does not recreate it. */
 export function Playing({
   accountId,
   courseName,
@@ -51,10 +52,10 @@ export function Playing({
 }) {
   const t = useTranslations("Session");
   const reduce = useReducedMotion();
-  /* The full-screen board: a phone flipped to landscape, or with its button in any arrangement (`useFullBoard` in `use-full-board.ts`) */
+  /* The full-screen board: only with its button, from any layout (`useFullBoard` in `use-full-board.ts`). The layout class under it goes on changing with the viewport */
   const [boardExpanded, setBoardExpanded] = useState(false);
-  const media = useArrangement();
-  const arrangement = boardExpanded ? "board" : media;
+  const layout = useLayoutClass();
+  const arrangement: Arrangement = boardExpanded ? "board" : layout;
   /* The stage element is created once per lesson and placed in its frame (`StageFrame`) */
   const [svg] = useState(createStageSvg);
   /* The clip's position for the progress line: it follows every frame outside React */
@@ -156,6 +157,7 @@ export function Playing({
     liveAnswersResetsAt,
     lang,
     supportHint,
+    layout,
     arrangement,
     board: { expanded: boardExpanded, setExpanded: setBoardExpanded },
     svg,
@@ -171,10 +173,12 @@ export function Playing({
   });
 
   return (
-    <Shell reduce={reduce} style={stageRatio} board={arrangement === "board"}>
+    <Shell reduce={reduce} style={stageRatio} board={boardExpanded}>
       <SessionLayout screen={screen} view={view} chatPanel={chatPanel} />
       {/* The permanent announcement region: drawn throughout the lesson outside the panel, so every new line is announced even if the panel opened with it or was folded */}
       <AskTranscript turns={core.askState.turns} lang={lang} announce />
+      {/* The same for the «اسأل» (Ask) status, which is seen in the panel alone */}
+      {core.ask ? <AskStatusAnnouncer flow={core.ask.flow} link={core.ask.link} /> : null}
       {/* The room contract did not load: «اسأل» (Ask) stays off for the lesson, so the existing connection-failed message and a reload button sit below the top bar (the reload is the student's click) */}
       {core.askLoadFailed ? (
         <div className="absolute inset-x-3 top-16 z-30 mx-auto w-fit max-w-full rounded-lg border border-line bg-surface-3 p-3 text-sm shadow-lift">

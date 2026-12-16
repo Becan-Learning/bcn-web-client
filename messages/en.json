@@ -64,8 +64,8 @@
     "addressLabel": "Address: ",
     "address": "Abdulrahman Al Nasser, Al Nahdah, Al Kharj 16439",
     "businessLabel": "Unified establishment number: ",
-    "email": "support@chapter14.net",
-    "phone": "+966508337658",
+    "email": "support@becan.app",
+    "phone": "+966501473370",
     "businessNumber": "7051848427",
     "siteLinks": "Site links",
     "policies": "Policies"
@@ -805,7 +805,6 @@
       "slide": "Slide {number}",
       "enlargeSlide": "Enlarge slide {number}",
       "now": "Now",
-      "enlarge": "Enlarge",
       "explain": "Explain slide",
       "explainFrom": "Explain slide — starts at: {topic}",
       "slideOf": "Slide {number} of {total}",
@@ -813,14 +812,16 @@
       "previous": "Previous slide",
       "next": "Next slide",
       "pageOf": "{number} of {total}",
-      "hide": "Hide the slides",
-      "forTopic": "{count, plural, one {{countLabel} slide} other {{countLabel} slides}} for this topic · from the chapter slides",
-      "fromChapter": "From the chapter slides",
-      "inTopic": "More in this topic",
-      "upNext": "Next slides",
-      "showAll": "All slides",
-      "compactHint": "The slides come back when you close the chat.",
-      "ofTopic": "{number} of {total} in this topic"
+      "total": "{count, plural, one {{countLabel} slide} other {{countLabel} slides}}",
+      "topicCount": "{count} in this topic",
+      "ofTopic": "In this topic",
+      "explainShort": "Explain",
+      "following": "Following",
+      "followingHint": "The slides move with the explanation",
+      "nowSlide": "Now slide {number}",
+      "open": "Open the slides",
+      "close": "Close the slides",
+      "backToFeed": "All slides"
     },
     "short": {
       "begin": "Start",
@@ -839,21 +840,19 @@
       "en": "Explained in English"
     },
     "lessonN": "Lesson {number}",
-    "lessonTopicOf": "Lesson {lesson} · Topic {number} of {total}",
-    "stageHint": "Tap the board to ask about any part",
     "paceNow": "Explanation pace: {pace}",
     "topicsShort": "topics",
     "chapterTopicOf": "Topic {number} of {total} in this chapter",
     "chapterTopics": "{count, plural, one {{countLabel} topic} other {{countLabel} topics}} in this chapter",
     "outlineSummary": "Chapter {number} · {lessons, plural, one {{lessonsLabel} lesson} other {{lessonsLabel} lessons}} · {topics, plural, one {{topicsLabel} topic} other {{topicsLabel} topics}}",
     "goHere": "Go here",
-    "showChat": "Show the chat",
-    "stageHintShort": "Tap the board to ask about it",
     "fullBoard": "Show the board full screen",
     "exitFullBoard": "Exit full screen",
     "chooseAnswer": "Choose your answer",
     "orTapBoard": "or tap it on the board",
-    "yourAnswer": "Your answer"
+    "yourAnswer": "Your answer",
+    "chapterShort": "Ch. {number}",
+    "topicPosition": "Topic {number} of {total}"
   },
   "Legal": {
     "Privacy": {

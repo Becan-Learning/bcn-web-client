@@ -24,7 +24,7 @@ export function ChoiceButtons({
       aria-label={checkpoint.question}
       lang={lang}
       dir={directionOf(lang)}
-      className={badges ? "flex flex-col gap-2" : "flex flex-wrap gap-2"}
+      className={badges ? "flex flex-col gap-2 short-phone:gap-1.5" : "flex flex-wrap gap-2"}
     >
       {checkpoint.choices.map((choice) => (
         <button
@@ -34,7 +34,7 @@ export function ChoiceButtons({
           onClick={() => onChoose(choice.key)}
           className={
             badges
-              ? "flex min-h-[3.25rem] w-full items-center gap-3 rounded-[0.875rem] border border-line bg-panel py-1.5 pe-3.5 ps-2 text-start text-[0.9375rem] leading-snug text-ink transition-colors hover:bg-surface disabled:opacity-50"
+              ? "flex min-h-[3.25rem] short-phone:min-h-11 w-full items-center gap-3 rounded-[0.875rem] border border-line bg-panel py-1.5 pe-3.5 ps-2 text-start text-[0.9375rem] leading-snug text-ink transition-colors hover:bg-surface disabled:opacity-50"
               : `${SECONDARY} text-start disabled:opacity-50`
           }
         >

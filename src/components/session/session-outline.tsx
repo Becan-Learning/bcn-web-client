@@ -26,9 +26,9 @@ import { useSheetDrag } from "./use-sheet-drag";
      is a panel that floats beside it above the stage, so nothing moves and no size changes. It opens when a precise pointer dwells on the button (150ms) or by click and Enter,
      and closes by itself 400ms after the pointer leaves both the button and the panel, and immediately on a jump, and with Escape, × and a click outside it. One opened from the keyboard
      moves focus into it, and closing returns it to the button.
-   - `sheet` (`compact` and the full-screen board) **the sheet**: from the bottom over the screen (a Radix dialog: focus trap, Escape and a click outside it,
+   - `sheet` (a phone, a portrait tablet and the full-screen board) **the sheet**: from the bottom over the screen (a Radix dialog: focus trap, Escape and a click outside it,
      and focus returns to whoever opened it), and nothing moves under it. Its handle and header are dragged down to close it, and a jump to a topic closes it. At
-     its bottom are the Explanation language and help (they have no place in the top bar on `compact`).
+     its bottom are the Explanation language and help (the top bar has no place for them on a phone).
 
    The pace is in the control bar, not in the outline. Lesson and topic titles are content in the Explanation language (`lang`) and everything else is in the interface language; the direction is inherited
    by everything from the page (logical properties only). */
@@ -36,7 +36,7 @@ import { useSheetDrag } from "./use-sheet-drag";
 /** The outline's shape: `rail` the column and its floating panel, and `sheet` the sheet */
 export type OutlineShape = "rail" | "sheet";
 
-/** The outline's shape in every arrangement: the column on `wide` alone, and the sheet on `compact` and the full-screen board */
+/** The outline's shape in every arrangement: the column on `wide` alone, and the sheet everywhere else */
 export function outlineShape(arrangement: Arrangement): OutlineShape {
   return arrangement === "wide" ? "rail" : "sheet";
 }
@@ -298,7 +298,7 @@ export function Outline({
             {/* On a portrait tablet at the screen column's width in its middle */}
             <motion.div
               {...drag.sheet}
-              className="bcn-sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] w-full max-w-session-column flex-col rounded-t-[1.5rem] bg-surface-3 text-ink shadow-lift"
+              className="bcn-sheet fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85svh] w-full max-w-session-column flex-col rounded-t-[1.5rem] bg-surface-3 text-ink shadow-lift"
             >
               <SheetGrab drag={drag}>
                 <div className="flex min-w-0 flex-1 flex-col leading-snug">
@@ -334,6 +334,7 @@ export function Outline({
     );
   }
 
+  const gap = total > 20 ? "gap-1" : "gap-2";
   return (
     /* Escape folds it from the button too, not from the panel alone: opening by click keeps focus on the button */
     <div
@@ -360,13 +361,14 @@ export function Outline({
           {t("outline")}
         </button>
 
-        {/* The Chapter's topic chips: lesson by lesson with a separator between them. A picture, no interaction; its text is for the screen reader and the count is written under it */}
-        <div role="img" aria-label={position} className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-hidden">
+        {/* The Chapter's topic chips: lesson by lesson with a separator between them. A picture, no interaction; its text is for the screen reader and the count is written under it.
+            The chips shrink to the column's height, and a long Chapter has smaller gaps too, so a short laptop window does not cut off the last ones */}
+        <div role="img" aria-label={position} className={`flex min-h-0 flex-1 flex-col items-center overflow-hidden ${gap}`}>
           {outline.chapter.lessons.map((lesson, i) => {
             const mine = flat.filter((topic) => topic.lesson === lesson.slug);
             if (mine.length === 0) return null;
             return (
-              <div key={lesson.slug} className="flex min-h-0 flex-col items-center gap-2">
+              <div key={lesson.slug} className={`flex min-h-0 flex-col items-center ${gap}`}>
                 {i > 0 ? <span className="my-0.5 h-px w-[1.125rem] shrink-0 bg-line" /> : null}
                 {mine.map((topic) => (
                   <span key={topic.slug} className="relative flex h-[1.375rem] min-h-1 w-2 shrink">

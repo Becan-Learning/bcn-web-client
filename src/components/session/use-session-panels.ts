@@ -10,40 +10,42 @@ import { isVoiceBusy } from "./ask-composer";
 import { focusAskOrPause } from "./focus-fallback";
 import type { SessionActions } from "./session-controls";
 import type { OutlineActions } from "./session-outline";
+import type { SlidesView } from "./slides-pane";
 import type { StageHandle } from "./stage-frame";
 import type { Arrangement } from "./use-session-layout";
 
 /* The state of the running lesson's panels (chat, slides, index) and the stage handlers, assembled by `useSessionScreen` (`use-session-screen.tsx`) into the screen model. */
 
 /**
- * The chat panel (opened from «اسأل» (Ask)): it opens on its own when the student taps a part of the stage or a new line reaches the chat, and it folds on its own when
- * the discussion ends. It does not cover the stage: the live answer is drawn on it (W5). The spoken question lives in the panel (its recorder takes the place of the typing row):
- * while it is open the panel is not folded from under it.
+ * The chat panel (opened from «اسأل» (Ask)): it opens on its own when the student taps a part of the stage, when a new line reaches the chat, and when the «اسأل» (Ask) status has something the
+ * student must see or press (`alert`: a failure, or the answer waiting for a tap to be heard), and it folds on its own when the discussion ends. It does not cover the stage: the live answer is
+ * drawn on it (W5). The spoken question lives in the panel (its recorder takes the place of the typing row): while it is open the panel is not folded from under it.
  *
  * `panel` is the chat panel in the current arrangement: it takes focus when opened from «اسأل» (Ask) while the typing box is disabled.
  */
-export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot: SessionSnapshot | null, panel: RefObject<HTMLElement | null>) {
+export function useChatPanel(
+  flow: AskFlow | null,
+  askState: AskState,
+  snapshot: SessionSnapshot | null,
+  panel: RefObject<HTMLElement | null>,
+  alert: string | null = null,
+) {
   const [open, setOpen] = useState(false);
   const chip = snapshot?.chip ?? null;
   const discussing = (snapshot?.discussion ?? null) !== null;
-  const [seen, setSeen] = useState({ turns: 0, chip: null as typeof chip, discussing: false });
-  /* `wide`: «كل السلايدات» (All slides) in the small card puts the board back above the chat (it folds to its header). Every opening of the chat resets it: a new line,
-     a tap on the stage, and «اسأل» (Ask); and closing it forgets the request so it does not come back folded on the next opening */
-  const [slidesFirst, setSlidesFirst] = useState(false);
-  if (askState.turns.length !== seen.turns || chip !== seen.chip || discussing !== seen.discussing) {
-    if (askState.turns.length > seen.turns || (chip !== null && chip !== seen.chip)) {
-      setOpen(true);
-      setSlidesFirst(false);
-    } else if ((seen.discussing && !discussing) || (askState.turns.length === 0 && seen.turns > 0)) setOpen(false);
-    setSeen({ turns: askState.turns.length, chip, discussing });
+  const [seen, setSeen] = useState({ turns: 0, chip: null as typeof chip, discussing: false, alert: null as typeof alert });
+  if (askState.turns.length !== seen.turns || chip !== seen.chip || discussing !== seen.discussing || alert !== seen.alert) {
+    if (askState.turns.length > seen.turns || (chip !== null && chip !== seen.chip) || (alert !== null && alert !== seen.alert)) setOpen(true);
+    else if ((seen.discussing && !discussing) || (askState.turns.length === 0 && seen.turns > 0)) setOpen(false);
+    setSeen({ turns: askState.turns.length, chip, discussing, alert });
   }
   const voiceBusy = isVoiceBusy(askState);
   const shown = open || voiceBusy;
 
   const opener = useRef<HTMLElement | null>(null);
   const focusInput = useRef(false);
-  /* Where focus returns when the panel closes: whoever opened it, or `steady` («اسأل» (Ask) then «وقّف» (Pause)). It is resolved after the paint: on `compact` the bar below
-     the sheet is out of focus (`inert`) until it closes, and in full screen «اسأل» is only drawn once the panel is gone. A new opening forgets what came before */
+  /* Where focus returns when the panel closes: whoever opened it, or `steady` («اسأل» (Ask) then «وقّف» (Pause)). It is resolved after the paint: on an upright screen the bar below
+     the sheet is out of focus (`inert`) until it closes, and beside the board «اسأل» is only drawn once the panel is gone. A new opening forgets what came before */
   const refocus = useRef<HTMLElement | "steady" | null>(null);
   const heldRef = useHeldInside(panel);
   useEffect(() => {
@@ -79,7 +81,6 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
     if (snapshot?.chip) flow?.removeChip();
     if (voiceBusy) flow?.cancelVoice();
     setOpen(false);
-    setSlidesFirst(false);
     refocus.current = opener.current ?? "steady";
     opener.current = null;
   };
@@ -88,8 +89,6 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
     shown,
     /** A spoken question is in progress */
     voiceBusy,
-    /** `wide`: the student asked for the slides above the chat. A spoken question in progress keeps the chat open above them */
-    slidesFirst: slidesFirst && !voiceBusy,
     draft,
     setDraft,
     close,
@@ -101,15 +100,12 @@ export function useChatPanel(flow: AskFlow | null, askState: AskState, snapshot:
       }
       opener.current = from;
       focusInput.current = true;
-      setSlidesFirst(false);
       setOpen(true);
     },
     /** «كمّل» (Continue) in the panel: the discussion ends and the panel folds with it, so focus goes to «اسأل» (Ask), not `body`. The panel stays (a spoken question, or no discussion), so nothing happens */
     continued: () => {
       if (discussing && !voiceBusy) refocus.current = "steady";
     },
-    showSlides: () => setSlidesFirst(true),
-    expand: () => setSlidesFirst(false),
   };
 }
 
@@ -151,25 +147,32 @@ function lostWith(element: HTMLElement): boolean {
 }
 
 /**
- * The slides are open at the start of the lesson: the source page from the core, and the previous one stays during a fetch so «لا سلايدات» (No slides) does not flash. `hidden` when there is no room for them
- * in the arrangement (on `compact` the comprehension question takes their place, and there is no room for them beside the full-screen board).
+ * The slides: the source page from the core (the previous one stays during a fetch so «لا سلايدات» (No slides) does not flash), and what the student chose in them (`SlidesView`): Following, the open
+ * sheet and the large slide. They are here and not in the viewer, because Following stays off when a topic brings another file.
+ *
+ * `covered`: the slides have no place now (the full-screen board, or an upright phone's Checkpoint) or the chat is over them. What was open over the page (a sheet, the large slide) closes with
+ * it, so it does not come back by itself later.
  */
-export function useSlidesState(snapshot: SessionSnapshot | null, source: { jsonOrigin: string; courseSlug: string; chapterNo: number }, hidden: boolean) {
-  const [open, setOpen] = useState(true);
+export function useSlidesState(snapshot: SessionSnapshot | null, source: { jsonOrigin: string; courseSlug: string; chapterNo: number }, covered: boolean) {
   const [slide, setSlide] = useState<SlidePage | null>(null);
+  const [following, setFollowing] = useState(true);
+  const [large, setLarge] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
   const next = shownSlide(slide, snapshot);
-  if (next?.file !== slide?.file || next?.page !== slide?.page) setSlide(next);
+  if (next?.file !== slide?.file || next?.page !== slide?.page) {
+    setSlide(next);
+    /* The large slide is a page of the file that went */
+    if (next?.file !== slide?.file) setLarge(null);
+  }
+  if (covered && (large !== null || open)) {
+    setLarge(null);
+    setOpen(false);
+  }
+  const view = useMemo<SlidesView>(() => ({ following, setFollowing, large, setLarge, open, setOpen }), [following, large, open]);
   return {
-    open,
-    shown: open && !hidden,
     slide,
     url: slide ? slideFileUrl(source.jsonOrigin, source.courseSlug, source.chapterNo, slide.file) : null,
-    toggle: () => setOpen((value) => !value),
-    /** The hide button in the board header disappears when pressed: focus goes to the «السلايدات» (Slides) button in the bar */
-    hide: () => {
-      setOpen(false);
-      document.querySelector<HTMLElement>('[data-tool="slides"]:not(:disabled)')?.focus();
-    },
+    view,
   };
 }
 

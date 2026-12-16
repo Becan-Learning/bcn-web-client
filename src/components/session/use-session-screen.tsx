@@ -1,15 +1,15 @@
 "use client";
 
-import { useMemo, useState, type RefObject } from "react";
+import { Fragment, useMemo, useState, type ReactNode, type RefObject } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { Lang } from "@becan/player";
 import { isNavigable, isOver, phaseOf, tourReady, type ProgressFeed } from "@/lib/session/screen-snapshot";
 import { explainTarget } from "@/lib/session/slides";
-import { AskComposer, AskStatus } from "./ask-composer";
+import { AskComposer, AskStatus, useAskAlert } from "./ask-composer";
 import { AskTranscript } from "./ask-chat";
 import type { LoadedChapter } from "@/lib/session/play-session";
 import type { SessionActions, SessionTools } from "./session-controls";
-import { chatPlacement, offersStageHint, screenPlace, topicPagesIn, type BoardModel, type SessionScreen } from "./session-screen";
+import { answersInPanel, continuesInChat, positionParts, screenPlace, topicPagesIn, type BoardModel, type PositionPart, type SessionScreen } from "./session-screen";
 import type { SlidesExplain } from "./slides-pane";
 import { useLessonTopics, type OutlineSource } from "./use-lesson-topics";
 import { liveAnswerNotice } from "@/lib/session/live-answer-notice";
@@ -17,7 +17,7 @@ import type { OpenedSession } from "@/lib/session/open-session";
 import { LiveAnswerNotice } from "./live-answer-notice";
 import type { SessionCore } from "./use-session-core";
 import { useChatPanel, useOutlineState, useSlidesState, useStageHandlers } from "./use-session-panels";
-import type { Arrangement } from "./use-session-layout";
+import { isPhone, type Arrangement, type LayoutClass } from "./use-session-layout";
 
 /**
  * The screen model (`SessionScreen`) from the core and the panels' state: everything the running lesson's logic decides, so `SessionLayout` only arranges it and decides nothing.
@@ -31,6 +31,7 @@ export function useSessionScreen({
   liveAnswersResetsAt,
   lang,
   supportHint,
+  layout,
   arrangement,
   board,
   svg,
@@ -47,10 +48,11 @@ export function useSessionScreen({
   opened: Pick<OpenedSession, "liveAnswers">;
   /** When a Free count starts again, from the Allowance the page read; null when it could not be read or the Plan has no reset */
   liveAnswersResetsAt: string | null;
-  /** The time left in the lesson as it was opened, before the first heartbeat */
   /** The explanation language */
   lang: Lang;
   supportHint: boolean;
+  /** The layout class of the viewport, with the full-screen board or without it */
+  layout: LayoutClass;
   arrangement: Arrangement;
   board: BoardModel;
   svg: SVGSVGElement;
@@ -89,22 +91,18 @@ export function useSessionScreen({
   const navigable = isNavigable(snapshot);
   const over = isOver(snapshot);
 
-  const chat = useChatPanel(ask?.flow ?? null, askState, snapshot, chatPanel);
+  const chat = useChatPanel(ask?.flow ?? null, askState, snapshot, chatPanel, useAskAlert(ask));
 
-  /* There is no room for the slides beside the full-screen board, and on `compact` the answer panel takes their place */
-  const slides = useSlidesState(
-    snapshot,
-    { jsonOrigin: course.jsonOrigin, courseSlug: course.slug, chapterNo: course.chapterNo },
-    arrangement === "board" || (arrangement === "compact" && awaiting),
-  );
+  /* There is no room for the slides beside the full-screen board, and on an upright phone the answer panel takes their place */
+  const slidesHidden = answersInPanel(arrangement, awaiting);
+  const slidesCovered = slidesHidden || arrangement === "board" || chat.shown;
+  const slides = useSlidesState(snapshot, { jsonOrigin: course.jsonOrigin, courseSlug: course.slug, chapterNo: course.chapterNo }, slidesCovered);
 
   const outline = useOutlineState(arrangement, snapshot, navigable, actions, session);
 
   const tools: SessionTools = {
     chat: chat.shown,
     onChat: chat.toggle,
-    slides: slides.open,
-    onSlides: slides.toggle,
     onOutline: navigable ? outline.toggle : undefined,
   };
 
@@ -117,9 +115,9 @@ export function useSessionScreen({
   const stage = useStageHandlers(svg, engine, session, !(askState.blocked && !awaiting));
 
   /* The chapter lessons' topics once for the index and the slides («اشرح السلايد» (Explain the slide) searches them for the first topic that explains the slide): fetched when the index opens
-     or a slide is shown, and on `wide` with the lesson (the index column's slices) */
+     or there is a slide to show, and on `wide` with the lesson (the index column's slices) */
   const slide = slides.slide;
-  const topics = useLessonTopics(outlineSource, outline.open || (slides.shown && slide !== null) || (wide && navigable), snapshot?.manifest ?? null);
+  const topics = useLessonTopics(outlineSource, outline.open || slide !== null || (wide && navigable), snapshot?.manifest ?? null);
   const playingLesson = snapshot?.lesson ?? null;
   const playingTopic = snapshot?.topic ?? null;
   const jump = outline.actions.jump;
@@ -142,27 +140,27 @@ export function useSessionScreen({
     [slide, outlineSource, topics.topicsOf, playingLesson, playingTopic, lang, jump],
   );
 
-  /* The student's position and the topic title (the screen's only `h1`) from the snapshot; and the topic's pages from the displayed file for the thumbnail strip */
+  /* The student's position and the topic title (the screen's only `h1`) from the snapshot; and the topic's pages from the displayed file for the feed's marks */
   const place = screenPlace(snapshot, loaded.chapter.lessons, lang);
-  const kicker =
-    place.lesson === null
-      ? t("chapter", { number: number(course.chapterNo) })
-      : place.topic
-        ? t("lessonTopicOf", { lesson: number(place.lesson), number: number(place.topic.number), total: number(place.topic.total) })
-        : t("lessonN", { number: number(place.lesson) });
+  const partText: Record<PositionPart, () => ReactNode> = {
+    course: () => <bdi>{course.name}</bdi>,
+    chapter: () => t(wide || arrangement === "tablet" ? "chapterShort" : "chapter", { number: number(course.chapterNo) }),
+    lesson: () => (place.lesson === null ? null : t("lessonN", { number: number(place.lesson) })),
+    topic: () => (place.topic ? t("topicPosition", { number: number(place.topic.number), total: number(place.topic.total) }) : null),
+  };
+  const kicker = positionParts(arrangement, place).map((part, i) => (
+    <Fragment key={part}>
+      {i > 0 ? " · " : null}
+      {partText[part]()}
+    </Fragment>
+  ));
   const { topicEntry } = place;
   const topicPages = useMemo(() => topicPagesIn(topicEntry, slide?.file ?? null), [slide, topicEntry]);
-  const { collapsed: chatCollapsed, continueHere: continueInChat } = chatPlacement({
-    arrangement,
-    chatShown: chat.shown,
-    slidesShown: slides.shown,
-    slidesFirst: chat.slidesFirst,
-    snapshot,
-  });
-  const askStatus = ask ? <AskStatus flow={ask.flow} link={ask.link} /> : null;
+  const continueInChat = continuesInChat(snapshot, chat.shown);
 
   const screen: SessionScreen = {
     arrangement,
+    captioned: !isPhone(layout),
     courseName: course.name,
     chapterNo: course.chapterNo,
     snapshot,
@@ -185,13 +183,12 @@ export function useSessionScreen({
           phase,
           continueInChat,
           jumpFailed: outline.jumpFailed,
-          ask: ask ? { blocked: askState.blocked !== null, recording: chat.voiceBusy, status: askStatus } : undefined,
+          ask: ask ? { blocked: askState.blocked !== null, recording: chat.voiceBusy } : undefined,
         }
       : null,
-    stageHint: offersStageHint({ askReady: ask !== null, askBlocked: askState.blocked !== null, chatShown: chat.shown, snapshot }),
-    askStatus,
     chat: {
       shown: chat.shown,
+      status: ask ? <AskStatus flow={ask.flow} link={ask.link} /> : null,
       notice: <LiveAnswerNotice notice={notice} courseId={course.slug} resetsAt={liveAnswersResetsAt} onDismiss={() => setWarningDismissed(true)} />,
       close: chat.close,
       continueHere: continueInChat,
@@ -200,8 +197,6 @@ export function useSessionScreen({
         chat.continued();
         actions.continue();
       },
-      collapsed: chatCollapsed,
-      expand: chat.expand,
       transcript: (className) => <AskTranscript turns={askState.turns} lang={lang} onRetry={(turn) => ask?.flow.retry(turn)} className={className} />,
       composer:
         ask && snapshot && !snapshot.ended ? (
@@ -209,14 +204,13 @@ export function useSessionScreen({
         ) : null,
     },
     slides: {
-      shown: slides.shown,
+      hidden: slidesHidden,
+      covered: slidesCovered,
       slide,
       url: slides.url,
       explain: slidesExplain,
       pages: topicPages,
-      hide: slides.hide,
-      showAll: chat.showSlides,
-      card: chat.shown && !chat.slidesFirst,
+      view: slides.view,
     },
     outline:
       snapshot && navigable

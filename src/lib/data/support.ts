@@ -22,10 +22,10 @@ export const BANK_DETAILS: {
   iban: string;
   accountNumber: string;
 } = {
-  bankName: { ar: "PLACEHOLDER — اسم البنك", en: "PLACEHOLDER — bank name" },
-  accountHolder: { ar: "PLACEHOLDER — اسم صاحب الحساب", en: "PLACEHOLDER — account holder" },
-  iban: "SA0000000000000000000000",
-  accountNumber: "000000000000",
+  bankName: { ar: "البنك الاهلي السعودي", en: "SNB" },
+  accountHolder: { ar: "شركة التقنية والذكاء الاصطناعي في التعليم والتدريب", en: "شركة التقنية والذكاء الاصطناعي في التعليم والتدريب" },
+  iban: "SA5310000059200000217603",
+  accountNumber: "59200000217603",
 };
 
 /** An IBAN in groups of four for reading (`SA03 8000 …`); the copy button still copies the ungrouped string. */

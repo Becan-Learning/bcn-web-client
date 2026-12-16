@@ -11,11 +11,9 @@ export const whatsappHref = (context?: string) =>
   `https://wa.me/${WHATSAPP}` +
   (context ? `?text=${encodeURIComponent(context)}` : "");
 
-/* ⚠️ PLACEHOLDERS — NOT REAL BANK DETAILS. The payment page (`/checkout`) renders its four bank rows from this object and from nothing else.
-   The owner replaces every value here with Becan's real account before launch; no other change is needed. Until then each value says
-   "PLACEHOLDER" or is all zeros, so nobody can mistake it for an account that exists.
+/* Becan's bank account, which students transfer to. The payment page (`/checkout`) renders its four bank rows from this object and from nothing else.
    The IBAN is stored as the bank prints it, with no spaces (`SA` + 22 digits, 24 characters): the page shows it grouped in fours and copies this exact string.
-   `support.test.ts` checks the IBAN and account-number shapes, so a real value pasted in wrongly fails the tests. */
+   `support.test.ts` checks the IBAN's check digits and that it holds the account number, so a mistyped digit fails the tests. */
 export const BANK_DETAILS: {
   bankName: Localized;
   accountHolder: Localized;

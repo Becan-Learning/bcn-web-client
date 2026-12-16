@@ -1,30 +1,62 @@
 "use client";
 
 import { useEffect, useState, type ComponentProps } from "react";
-import { useFormatter, useTranslations } from "next-intl";
-import { PanelHideIcon } from "@/components/becan/icons";
+import { useTranslations } from "next-intl";
 import { lateImport } from "@/lib/session/late-load";
 import type { ExplainTarget, SlidePage } from "@/lib/session/slides";
 import { LateLoadFailed } from "./late-load-failed";
 import type { Arrangement } from "./use-session-layout";
 
-/* Slides beside or below the stage: the source page the lesson is explaining right now (`snapshot().slide`). The viewer (pdf.js) is heavy and does not run
+/* The slides beside or under the Stage: every page of the source file the lesson is explaining from right now (`snapshot().slide`). The viewer (pdf.js) is heavy and does not run
    on the server, so it is loaded lazily when there is a page to show; with no source for the topic or its lesson, a quiet message takes its place.
 
-   Its shape follows the screen arrangement (`slidesShape`): on `compact`, a card with a horizontal strip (`strip`). On `wide`, a board with a header («السلايدات», how many of them belong to this
-   topic, and the hide button), the current slide large and a thumbnail strip below it (`panel`), or a small card when the chat opens over it (`card`). The viewer
-   stays in the same place in the tree in every shape, so the file is not reloaded and the student's selection is not lost when the chat opens and closes or the arrangement changes. */
+   Where it is follows the screen's layout (`slidesPlace`), and the viewer stays in the same place in the tree everywhere, so the file is not loaded again and the feed keeps its scroll when the chat
+   opens and closes or the layout changes. */
 
-/** The slides board shape: `panel` the current slide large with the topic's thumbnails below it; `card` a small card for the current slide when the chat takes
-    the column (both on `wide`); `strip` the `compact` card: the current slide first in a horizontal strip followed by the topic's slides. Enlarging and selection
-    are the same in all three. */
-export type SlidesShape = "panel" | "card" | "strip";
+/** `rail` a column beside the Stage (`wide`); `strip` a line of slides under it (upright, when there is room); `bar` one line that opens the feed in a sheet (upright, with no room for the
+    strip); `button` the Slides button of a phone on its side, which opens the feed in a side sheet. */
+export type SlidesPlace = "rail" | "strip" | "bar" | "button";
 
-/** The slides shape in each arrangement: `strip` on `compact`, and on `wide` a board unless the chat is open over it (`chatOver`), then a card. There are no slides in the
-    full-screen board (`useSlidesState` hides them), so their shape is not drawn there. */
-export function slidesShape(arrangement: Arrangement, chatOver: boolean): SlidesShape {
-  if (arrangement === "compact") return "strip";
-  return chatOver ? "card" : "panel";
+/** The strip is a quarter of the page's height and no shorter than this: under it nothing can be read in a slide, so the one-line bar takes its place (pixels) */
+export const STRIP_MIN = 150;
+
+/** Where the slides are, from the layout and the height left between the Stage and the controls (`room`; zero before it is measured). On the full-screen board they are not drawn. */
+export function slidesPlace(arrangement: Arrangement, room: number): SlidesPlace {
+  switch (arrangement) {
+    case "phone-landscape":
+      return "button";
+    case "short-phone":
+      return "bar";
+    case "phone":
+    case "tablet":
+      return room > 0 && room < STRIP_MIN ? "bar" : "strip";
+    case "wide":
+    case "board":
+      return "rail";
+  }
+}
+
+/** Where a slide opens large: over the whole screen from the rail and from a tablet's strip, and in a sheet on a phone (and in the feed's own sheet wherever the feed is in one) */
+export function largeSlideIn(arrangement: Arrangement, place: SlidesPlace): "screen" | "sheet" {
+  return place === "rail" || (place === "strip" && arrangement === "tablet") ? "screen" : "sheet";
+}
+
+/** What the student chose in the slides: it is kept in the screen (`useSlidesState`), so it outlives a change of file and of layout */
+export type SlidesView = {
+  /** The feed goes with the explanation */
+  following: boolean;
+  setFollowing: (following: boolean) => void;
+  /** The slide shown large, or null */
+  large: number | null;
+  setLarge: (page: number | null) => void;
+  /** The feed's sheet is open (`bar` and `button`) */
+  open: boolean;
+  setOpen: (open: boolean) => void;
+};
+
+/** A sheet of slides is over the page: the feed's own, or a large slide over a phone's strip */
+export function slidesSheetOpen(place: SlidesPlace, largeIn: "screen" | "sheet", view: Pick<SlidesView, "open" | "large">): boolean {
+  return place === "bar" || place === "button" ? view.open || view.large !== null : largeIn === "sheet" && view.large !== null;
 }
 
 /** "اشرح السلايد" (Explain the slide): the jump target for a page (the first topic that explains it), or null for no button; the jump itself is like the index jump. */
@@ -59,93 +91,48 @@ function useSlidesPdf(): { viewer: PdfViewer | null; failed: boolean } {
   return state;
 }
 
-function LoadingSlides() {
-  const t = useTranslations("Session");
-  return <SlidesMessage text={t("loadingSlides")} />;
-}
-
-/** The viewer, or the loading message while its chunk loads, or the failure with its reload action. It stays in the same place in the tree (`SlidesPane`'s comment). */
+/** The viewer, or the loading message while its chunk loads, or the failure with its reload action. It stays in the same place in the tree (the comment above). */
 function LazySlidesPdf(props: ComponentProps<PdfViewer>) {
+  const t = useTranslations("Session");
   const { viewer: Viewer, failed } = useSlidesPdf();
   if (Viewer) return <Viewer {...props} />;
+  const compact = props.place !== "rail";
   if (failed) {
     return (
-      <div className={`flex items-center justify-center rounded-lg border border-line bg-panel p-4 text-sm ${props.shape === "strip" ? "shrink-0" : "min-h-24 flex-1"}`}>
+      <div className={`flex items-center justify-center rounded-lg border border-line bg-panel p-4 text-sm ${compact ? "shrink-0" : "min-h-24 flex-1"}`}>
         <LateLoadFailed className="justify-center text-center" />
       </div>
     );
   }
-  return <LoadingSlides />;
+  return <SlidesMessage text={t("loadingSlides")} compact={compact} />;
 }
 
 export function SlidesPane({
   slide,
   url,
-  explain,
-  shape,
-  pages,
-  onHide,
-  onShowAll,
+  ...viewer
 }: {
   slide: SlidePage | null;
   url: string | null;
-  explain?: SlidesExplain;
-  shape: SlidesShape;
-  /** The file pages the current topic explains (`LessonTopic.slides`); empty means the pages after the current one */
-  pages: readonly number[];
-  /** The hide button in the board header (`panel`) */
-  onHide: () => void;
-  /** "كل السلايدات" (All slides) in the small card (`card`) */
-  onShowAll: () => void;
-}) {
+} & Omit<ComponentProps<PdfViewer>, "url" | "tutorPage">) {
   const t = useTranslations("Session");
-  const format = useFormatter();
-  const count = pages.length;
-  const panel = shape === "panel";
-  /* The same wrapper in every shape (the card with its strip flattens itself on `compact`), so the viewer keeps its place in the tree */
   return (
-    <section
-      aria-label={t("slides")}
-      className={`flex min-h-0 flex-col ${
-        shape === "strip" ? "flex-1" : `rounded-lg border border-line bg-panel ${panel ? "flex-1 gap-3.5 p-4" : "shrink-0 p-3"}`
-      }`}
-    >
-      {panel ? (
-        <div className="flex shrink-0 items-center gap-3">
-          <div className="flex min-w-0 flex-1 flex-col leading-snug">
-            <h2 className="text-base font-semibold text-ink">{t("slides")}</h2>
-            <p className="truncate text-sm text-ink-2">
-              {count > 0
-                ? t("Slides.forTopic", { count, countLabel: format.number(count, { numberingSystem: "latn" }) })
-                : t("Slides.fromChapter")}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onHide}
-            aria-label={t("Slides.hide")}
-            title={t("Slides.hide")}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-surface"
-          >
-            <PanelHideIcon className="h-5 w-5" />
-          </button>
-        </div>
-      ) : null}
+    <section aria-label={t("slides")} className="flex min-h-0 flex-1 flex-col">
       {!slide || !url ? (
-        <SlidesMessage text={t("Slides.none")} compact={shape === "strip"} />
+        <SlidesMessage text={t("Slides.none")} compact={viewer.place !== "rail"} />
       ) : (
-        /* Another file is a new board: it does not inherit the previous file's page count or the student's selection in it */
-        <LazySlidesPdf key={url} url={url} tutorPage={slide.page} explain={explain} shape={shape} pages={pages} onShowAll={onShowAll} />
+        /* Another file is another feed: it does not inherit the previous file's page count or its scroll */
+        <LazySlidesPdf key={url} url={url} tutorPage={slide.page} {...viewer} />
       )}
     </section>
   );
 }
 
-/** The slides board state before the viewer loads, when it fails, or with no source. `compact`: as tall as its text, it does not fill the board's place (mobile) */
+/** What the slides say before the viewer loads, when it fails, or with no source. `compact`: as tall as its text, it does not fill the place (everywhere but the rail) */
 export function SlidesMessage({ text, compact = false }: { text: string; compact?: boolean }) {
   return (
     <div
-      className={`flex items-center justify-center rounded-lg border border-line bg-panel p-4 text-center text-sm leading-base text-ink-2 ${compact ? "shrink-0" : "min-h-24 flex-1"}`}
+      className={`flex items-center justify-center rounded-lg border border-line bg-panel text-center text-sm leading-base text-ink-2 ${compact ? "min-h-14 shrink-0 px-3 py-1.5" : "min-h-24 flex-1 p-4"}`}
     >
       {text}
     </div>

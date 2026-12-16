@@ -206,16 +206,6 @@ export function GlobeIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
-/** A side panel that folds toward the end of the line — it follows the reading direction. */
-export function PanelHideIcon({ className = "h-5 w-5" }: P) {
-  return (
-    <svg {...base} viewBox="0 0 24 24" className={`rtl:-scale-x-100 ${className}`}>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M15 4v16M8 10l2 2-2 2" />
-    </svg>
-  );
-}
-
 export function CloseIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>

@@ -5,21 +5,48 @@
 /* Dark mode by an explicit attribute, not by the system preference: the site is light, the session is dark. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* The layouts of the session screen: `compact` (phone and portrait tablet), `wide` (from 64rem in landscape), and `board` (the full-screen board). The first two
-   are media queries, not an attribute, so the screen rendered on the server (before "open the session") arrives in its correct layout with no flash; `board` is an attribute set by
-   `Playing` on the root (`data-board`) because it also comes from a button and not from the size alone, so it silences the two layouts beneath it. `compact` is the negation of `wide` written
-   in the Level 3 syntax (a comma, not `not (… and …)`): the variable does not enter the media query, and a nested negation is translated into a condition with nested parentheses
-   that is not guaranteed in every target browser. The query itself is in `MEDIA` (`use-session-layout.ts`), and a test matches the three at every size around
-   the boundary: they change together. */
+/* The layouts of the session screen: five classes from the viewport's shape and height (`wide`, `tablet`, `phone`, `short-phone`, `phone-landscape`), `upright` for the three portrait ones together,
+   and `board` (the full-screen board). The classes are media queries, not an attribute, so the screen rendered on the server (before "open the session") and the loading skeleton arrive in their
+   correct layout with no flash; `board` is an attribute set by `Playing` on the root (`data-board`) because it comes from a button, so it silences the layouts beneath it.
+   Every viewport is in exactly one class. The queries themselves are `LAYOUT_MEDIA` (`use-session-layout.ts`), and a test matches the two at every size around the breakpoints: they change together.
+   Tailwind's own `landscape:` and `portrait:` stay what they are (the orientation alone). */
 @custom-variant wide {
-  @media (width >= 64rem) and (orientation: landscape) {
+  @media (orientation: landscape) and (height >= 35rem) {
     &:where(:not([data-board], [data-board] *)) {
       @slot;
     }
   }
 }
-@custom-variant compact {
-  @media (width < 64rem), (orientation: portrait) {
+@custom-variant tablet {
+  @media (orientation: portrait) and (width >= 37.5rem) {
+    &:where(:not([data-board], [data-board] *)) {
+      @slot;
+    }
+  }
+}
+@custom-variant phone {
+  @media (orientation: portrait) and (width < 37.5rem) and (height >= 37.5rem) {
+    &:where(:not([data-board], [data-board] *)) {
+      @slot;
+    }
+  }
+}
+@custom-variant short-phone {
+  @media (orientation: portrait) and (width < 37.5rem) and (height < 37.5rem) {
+    &:where(:not([data-board], [data-board] *)) {
+      @slot;
+    }
+  }
+}
+@custom-variant phone-landscape {
+  @media (orientation: landscape) and (height < 35rem) {
+    &:where(:not([data-board], [data-board] *)) {
+      @slot;
+    }
+  }
+}
+@custom-variant upright {
+  @media (orientation: portrait) {
     &:where(:not([data-board], [data-board] *)) {
       @slot;
     }
@@ -162,7 +189,7 @@
   /* Breakpoints: 390 first, then 768, then 1120 */
   --breakpoint-xl: 70rem; /* 1120px: in rem so the order of the breakpoints stays correct */
   --container-page: 70rem; /* 1120px */
-  /* The session screen column on `compact`: centred on a portrait tablet and no wider than twice a large phone (the grid, the top bar and the outline sheet) */
+  /* The outline sheet of the session screen: centred on a portrait tablet and no wider than twice a large phone */
   --container-session-column: 44rem;
   --container-measure: var(--bcn-measure);
 }

@@ -3,33 +3,56 @@
 import type { ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { Lang } from "@becan/player";
-import { Chevron, GlobeIcon, WhatsappIcon } from "@/components/becan/icons";
+import { Chevron, WhatsappIcon } from "@/components/becan/icons";
 import { whatsappHref } from "@/lib/data/support";
 import type { Phase } from "@/lib/session/screen-snapshot";
+import { directionOf } from "@/i18n/direction";
 import { PulseDot } from "./pulse-dot";
+import { StageHeading } from "./stage-frame";
+import type { Arrangement } from "./use-session-layout";
 
-/* The top bar of the session screen in every arrangement: before a lesson opens (the screen is rendered on the server, so its arrangement uses CSS variables, not JS), and during the running
-   lesson. It is not interactive except for exit and support. The exit button comes in two kinds: it returns to the course immediately (before a lesson opens, or after it has ended), and
+/* The top bar of the session screen: before a lesson opens (the screen is rendered on the server, so its layout uses the CSS variants, not JS), and during the running lesson. It is not
+   interactive except for exit and support. The exit button comes in two kinds: it returns to the course immediately (before a lesson opens, or after it has ended), and
    "إنهاء الحصة" (End the lesson) (`exit="end"`), which goes through the confirmation dialog in a running lesson.
 
-   - `compact`: for orientation only. Exit is a back chevron at the start, then the student's position and the topic title (`heading`, in the lesson), and at the end
-     the time left in the lesson; when the chat covers the bottom bar, the explanation status takes its place. Before the lesson: the course, the chapter, the preparation status and support; in the lesson:
-     support and the explanation language are in the index sheet.
-   - `wide`: a wider row. Exit is a capsule with its text, then the course prominent and the chapter dimmed; at the end the time left in the lesson (neutral ink, not
-     `--error`), the explanation language as a label rather than a button (locked once the lesson opens), and support as a "مساعدة" (Help) capsule. The explanation status is in the control bar below the stage. */
+   - `wide`: one line aligned to the group under it (`.session-bar`): exit as a capsule with its text, the course, the student's position («الفصل 18 · الدرس 1 · الموضوع 2 من 3»), and support as a
+     "مساعدة" (Help) capsule at the end. The topic title is not drawn (the Stage writes it): it stays as the screen's `h1` for the screen reader.
+   - a portrait tablet and a phone: exit is a back chevron, then the position with the topic title under it; the tablet has support as an icon, and on a phone support is in the index sheet.
+   - Before the lesson, in every layout: the course, the Chapter, the preparation status and support.
+
+   A phone on its side and the full-screen board have no top bar in the lesson: the exit and the title are in the column beside the Stage (`SessionLayout`). */
 
 /** What the exit button does: `leave` leaves the screen immediately, and `end` asks to end a running lesson */
 type ExitKind = "leave" | "end";
 
 /** The running lesson in the bar */
 type InSession = {
-  /** The student's position and the topic title (`StageHeading`) on `compact`; on `wide` it is above the stage, not here */
-  heading: ReactNode;
-  /** The explanation language locked for the lesson */
-  language: Lang;
-  /** The chat covers the bottom bar on `compact`: the explanation status is here */
-  chatPhase: Phase | null;
+  arrangement: Arrangement;
+  /** The student's position, as much of it as this layout has room for */
+  kicker: ReactNode;
+  /** The topic title, the screen's only `h1` */
+  title: string;
+  /** The explanation language: the title is content in it */
+  lang: Lang;
 };
+
+/** The exit button as a back chevron: in the top bar, and alone in the column beside the Stage on a phone on its side */
+export function ExitButton({ exit, onExit, className = "" }: { exit: ExitKind; onExit: (opener: HTMLElement) => void; className?: string }) {
+  const t = useTranslations("Session");
+  const label = exit === "end" ? t("end") : t("exit");
+  return (
+    <button
+      type="button"
+      data-tool="exit"
+      onClick={(event) => onExit(event.currentTarget)}
+      title={label}
+      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-panel wide:w-auto wide:gap-2 wide:rounded-pill wide:border wide:border-line wide:pe-4 wide:ps-3 wide:text-sm wide:font-medium ${className}`}
+    >
+      <Chevron className="h-5 w-5 ltr:rotate-90 rtl:-rotate-90 wide:h-[18px] wide:w-[18px]" />
+      <span className="sr-only wide:not-sr-only">{label}</span>
+    </button>
+  );
+}
 
 /* A bubble pointing at the support icon — decorative (aria-hidden), it disappears after 3 seconds, and the entry itself has a permanent name
    for the screen reader. It sits below the icon with its end on the icon's end so it does not leave the screen, and the arrow alone
@@ -50,8 +73,6 @@ function SupportHint() {
     </>
   );
 }
-
-const CHIP = "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-pill bg-panel px-2.5 text-[0.8125rem] text-ink-2";
 
 export function TopBar({
   phase,
@@ -77,68 +98,47 @@ export function TopBar({
   const t = useTranslations("Session");
   const format = useFormatter();
   const number = (value: number) => format.number(value, { numberingSystem: "latn" });
-  const exitLabel = exit === "end" ? t("end") : t("exit");
+  const inWide = session?.arrangement === "wide";
 
   return (
-    <header className="flex shrink-0 items-center gap-1.5 pb-2 pe-3 ps-1.5 pt-[max(0.625rem,env(safe-area-inset-top))] compact:mx-auto compact:w-full compact:max-w-session-column wide:h-[4.25rem] wide:gap-4 wide:border-b wide:border-line wide:px-6 wide:py-0">
-      <button
-        type="button"
-        data-tool="exit"
-        onClick={(event) => onExit(event.currentTarget)}
-        title={exitLabel}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-panel wide:w-auto wide:gap-2 wide:rounded-pill wide:border wide:border-line wide:pe-4 wide:ps-3 wide:text-sm wide:font-medium"
-      >
-        <Chevron className="h-5 w-5 ltr:rotate-90 rtl:-rotate-90 wide:h-[18px] wide:w-[18px]" />
-        <span className="sr-only wide:not-sr-only">{exitLabel}</span>
-      </button>
+    <header className="session-bar flex shrink-0 items-center gap-1.5 wide:gap-4 wide:border-b wide:border-line tablet:gap-2.5">
+      <ExitButton exit={exit} onExit={onExit} />
 
-      {session?.heading}
-      {/* The course and chapter: before the lesson in every arrangement, and in the lesson on `wide` only (the topic title takes their place on `compact`) */}
-      <p className={`min-w-0 flex-1 items-baseline gap-1.5 wide:flex-none wide:gap-2.5 ${session ? "hidden wide:flex" : "flex"}`}>
-        <span className="truncate text-xs text-ink-2 wide:text-[0.9375rem] wide:font-semibold wide:text-ink">{courseName}</span>
-        <span className="shrink-0 text-xs text-ink-2 wide:text-sm">· {t("chapter", { number: number(chapterNo) })}</span>
-      </p>
+      {session && !inWide ? <StageHeading kicker={session.kicker} title={session.title} lang={session.lang} beside={false} /> : null}
+      {session && inWide ? (
+        <h1 lang={session.lang} dir={directionOf(session.lang)} className="sr-only">{session.title}</h1>
+      ) : null}
+      {/* The course and the Chapter before the lesson, and on `wide` the course with the student's position in the lesson */}
+      {session && !inWide ? null : (
+        <p className="flex min-w-0 flex-1 items-baseline gap-1.5 wide:gap-2.5">
+          <span className="truncate text-xs text-ink-2 wide:text-[0.9375rem] wide:font-semibold wide:text-ink">{courseName}</span>
+          <span className="shrink-0 text-xs text-ink-2 wide:text-sm">{session ? session.kicker : <>· {t("chapter", { number: number(chapterNo) })}</>}</span>
+        </p>
+      )}
       {/* Before the lesson: "يجهّز الشرح…" (Preparing the explanation…) is a permanent live region */}
       {session ? null : (
         <p role="status" className="contents">
           {phase === "idle" ? null : (
-            <span className={`${CHIP} wide:bg-transparent wide:px-0 wide:text-sm`}>
+            <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-pill bg-panel px-2.5 text-[0.8125rem] text-ink-2 wide:bg-transparent wide:px-0 wide:text-sm">
               <PulseDot live={false} pulse={phase === "connecting"} className="h-2 w-2" />
               {t(`phase.${phase}`)}
             </span>
           )}
         </p>
       )}
-      <span aria-hidden="true" className="hidden flex-1 wide:block" />
-
-      {session ? (
-        <>
-          {session.chatPhase !== null && session.chatPhase !== "idle" ? (
-            /* Decoration on `compact`: the status is announced in the chat board (`AskStatus`) and in the bar when it returns */
-            <p aria-hidden="true" className={`${CHIP} wide:hidden`}>
-              <span className={`h-2 w-2 shrink-0 rounded-pill ${session.chatPhase === "live" ? "bg-live" : "bg-ink-2"}`} />
-              {t(`phase.${session.chatPhase}`)}
-            </p>
-          ) : null}
-          <p className="hidden shrink-0 items-center gap-2 text-sm text-ink-2 wide:inline-flex">
-            <GlobeIcon className="h-[18px] w-[18px]" />
-            {t(`explainedIn.${session.language}`)}
-          </p>
-        </>
-      ) : null}
 
       {/* Support is a link, not a floating disc (pattern 10: session controls in the bottom third), and it opens in a new tab so the lesson continues. In the lesson on
-          `compact` it is in the index sheet, not here */}
-      <span className={`relative shrink-0 ${session ? "hidden wide:flex" : "flex"}`}>
+          a phone it is in the index sheet, not here */}
+      <span className={`relative shrink-0 ${session ? "hidden wide:flex tablet:flex" : "flex"}`}>
         <a
           href={whatsappHref(t("supportContext", { course: courseName, number: number(chapterNo) }))}
           target="_blank"
           rel="noopener noreferrer"
           title={t("supportLabel")}
-          className="flex h-11 w-11 items-center justify-center rounded-pill text-ink-2 transition-colors hover:bg-panel wide:w-auto wide:gap-2 wide:border wide:border-line wide:px-4 wide:text-sm wide:font-medium wide:text-ink"
+          className="flex h-11 w-11 items-center justify-center rounded-pill text-ink-2 transition-colors hover:bg-panel wide:w-auto wide:gap-2 wide:border wide:border-line wide:px-4 wide:text-sm wide:font-medium wide:text-ink tablet:border tablet:border-line tablet:text-ink"
         >
           <WhatsappIcon className="h-[18px] w-[18px]" />
-          {/* The full name for the screen reader on `compact`, and "مساعدة" (Help) visible on `wide` (the name matches what is seen) */}
+          {/* The full name for the screen reader where only the icon is drawn, and "مساعدة" (Help) visible on `wide` (the name matches what is seen) */}
           <span className="sr-only wide:hidden">{t("supportLabel")}</span>
           <span className="hidden wide:inline">{t("help")}</span>
         </a>

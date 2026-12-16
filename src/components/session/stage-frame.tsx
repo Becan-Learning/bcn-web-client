@@ -25,7 +25,7 @@ export function createStageSvg(): SVGSVGElement {
 
 /**
  * The stage frame: holds the live stage element (`StageHandle.svg`) while mounted. The frame is the same one in the same place in the tree in every arrangement
- * (`SessionLayout`), so changing the arrangement (flipping the phone, the full-screen board, crossing 64rem) does not mount a new frame; and if one is mounted (the start of the lesson,
+ * (`SessionLayout`), so changing the arrangement (flipping the phone, the full-screen board, resizing the window) does not mount a new frame; and if one is mounted (the start of the lesson,
  * or another frame some day) the same element moves into it in the same commit before painting, so the greeting is not replayed and what was drawn is not lost.
  *
  * The size is on the frame, not on the svg: the engine writes `class="bcn-stage"` on it, which wipes any class. The svg is styled with child selectors and its background is the
@@ -55,7 +55,7 @@ export function StageFrame({ stage, className, children }: { stage: StageHandle;
   );
 }
 
-/** The spoken text below the stage: no line before it is spoken (pattern 2). Two lines are reserved (its height comes from the arrangement) and a longer sentence scrolls inside its place, so
+/** The spoken text below the stage (on `wide`, on a tablet, and on the full-screen board of either; a phone has none): no line before it is spoken (pattern 2). Two lines are reserved (its height comes from the arrangement) and a longer sentence scrolls inside its place, so
     nothing jumps when it arrives or leaves. */
 export function Caption({ text, lang, className, inert }: { text: string; lang: Lang; className: string; inert: boolean }) {
   return (
@@ -65,17 +65,17 @@ export function Caption({ text, lang, className, inert }: { text: string; lang: 
   );
 }
 
-/** The student's position and the topic title: the screen's only `h1`. The title is content in the explanation language, and the line above it is in the UI language. Its size comes from the arrangement: large above
-    the stage (`wide`), medium in the top bar (`compact`), and small beside the full-screen board (`board`). */
-export function StageHeading({ kicker, title, lang }: { kicker: string; title: string; lang: Lang }) {
+/** The student's position and the topic title: the screen's only `h1` (on `wide` it is for the screen reader alone, in `TopBar`). The title is content in the explanation language, and the line
+    above it is in the UI language. In the top bar of an upright screen it is one line (`beside` false); in the column beside the Stage it is smaller and wraps. */
+export function StageHeading({ kicker, title, lang, beside }: { kicker: ReactNode; title: string; lang: Lang; beside: boolean }) {
   return (
-    <div className="min-w-0 flex-1">
-      <p className="truncate text-xs leading-snug text-ink-2 wide:text-[0.8125rem] wide:leading-base">{kicker}</p>
+    <div className="min-w-0 max-w-full flex-1">
+      <p className="truncate text-xs leading-snug text-ink-2">{kicker}</p>
       <h1
         lang={lang}
         dir={directionOf(lang)}
         title={title}
-        className="truncate text-lg font-bold leading-snug tracking-tight text-ink wide:text-[1.75rem] wide:leading-tight board:text-[0.9375rem]"
+        className={`font-bold leading-snug tracking-tight text-ink ${beside ? "line-clamp-3 text-[0.9375rem]" : "truncate text-base tablet:text-lg"}`}
       >
         {title}
       </h1>

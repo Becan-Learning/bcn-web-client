@@ -5,7 +5,8 @@ import { useTranslations } from "next-intl";
 import type { SessionSnapshot } from "@becan/player";
 import { CloseIcon, MicIcon } from "@/components/becan/icons";
 import { capQuestion, type AskFlow, type AskState, type VoiceFailure } from "@/lib/session/ask-flow";
-import type { LinkFailure, TutorLink } from "@/lib/session/tutor-link";
+import type { LinkFailure, LinkState, TutorLink } from "@/lib/session/tutor-link";
+import type { CoreAsk } from "@/lib/session/session-core";
 import { LateLoadFailed } from "./late-load-failed";
 import { useAskState } from "./use-ask-state";
 
@@ -16,7 +17,7 @@ import { useAskState } from "./use-ask-state";
 
    The spoken question (W6): the mic button pauses the explanation and readies the tutor and the permission («نجهّز…», "Getting ready…"), then the recorder («ألغِ» (Cancel), the pulse, «أرسل سؤالك» (Send your question)
    with the mic live) takes the place of the input row inside the panel, not the capsule; «أرسل سؤالك» is then the only amber button on the screen. Mic errors (permission,
-   no device) are said in the status line above the capsule, and typing is always the alternative.
+   no device) are said in the status line at the bottom of the panel, and typing is always the alternative.
 
    The cap (W8): when the live answers run out (or the session is closed, `AskState.blocked`) the box, both mic buttons and «أرسل» are disabled and the
    reason is said in the status region. The Live answer cap's own reason, and the count under the box, belong to `LiveAnswerNotice`. «كمّل» (Continue) and the bar's other
@@ -103,14 +104,73 @@ function AskRecorder({ flow }: { flow: AskFlow }) {
   );
 }
 
-/** The «اسأل» (Ask) status line above the capsule (`role="status"`, always drawn and hidden when empty with `sr-only`, so it stays in the accessibility tree), and the
-    «اضغط لتسمع الإجابة» (Tap to hear the answer) button when the browser blocks playback. Plus the focus move when the panel row switches with the spoken question. */
-export function AskStatus({ flow, link }: { flow: AskFlow; link: TutorLink }) {
+/** What the «اسأل» (Ask) status says now, from the question and the tutor's link */
+type AskStatusState = {
+  /** The line; null when there is nothing to say */
+  text: string | null;
+  /** `livekit-client` did not load: only a reload recovers, so the line gives way to the message with its reload button (`LateLoadFailed`) */
+  loadFailed: boolean;
+  /** The browser blocks playback until the student presses */
+  audioBlocked: boolean;
+};
+
+function useAskStatus(flow: AskFlow, link: TutorLink): AskStatusState {
   const t = useTranslations("Session.ask");
   const linkState = useSyncExternalStore(link.subscribe, link.state, link.state);
   const audioBlocked = useSyncExternalStore(link.subscribe, link.audioBlocked, () => false);
   const { voice, blocked } = useAskState(flow);
-  const region = useRef<HTMLParagraphElement>(null);
+  const failure = failureOf({ voice, blocked }, linkState);
+  const text = () => {
+    if (failure === "load") return null;
+    if (voice.phase === "getting-ready") return t("voice.gettingReady");
+    if (voice.phase === "listening") return t("voice.listening");
+    if (blocked && blocked !== "live_answers_used_up") return t(`blocked.${blocked}`);
+    if (failure) return failureText(t, failure);
+    return linkState.state === "getting-ready" ? t("gettingReady") : null;
+  };
+  return { text: text(), loadFailed: failure === "load", audioBlocked };
+}
+
+/** Why a question failed, or null: a spoken question's own reason, else the link's. Nothing while a spoken question is in progress, or where questions are closed (that reason is said instead) */
+function failureOf({ voice, blocked }: Pick<AskState, "voice" | "blocked">, link: LinkState): VoiceFailure | LinkFailure | null {
+  if (voice.phase === "getting-ready" || voice.phase === "listening") return null;
+  if (blocked && blocked !== "live_answers_used_up") return null;
+  if (voice.phase === "failed") return blocked && voice.failure === "load" ? null : (voice.failure ?? null);
+  if (link.state !== "failed") return null;
+  return blocked && link.failure === "load" ? null : link.failure;
+}
+
+const noAsk = { subscribe: () => () => {}, state: (): LinkState => IDLE, audioBlocked: () => false };
+const IDLE: LinkState = { state: "idle" };
+
+/** What the student must see or press, as a key that changes with it; null when there is nothing. The chat panel opens for a new one (`useChatPanel`), so a failure or an answer waiting to be heard
+    that arrives while the panel is closed is not missed. "Getting ready" is not one: nothing is asked of the student. */
+export function useAskAlert(ask: CoreAsk | null): string | null {
+  const link = ask?.link ?? noAsk;
+  const linkState = useSyncExternalStore(link.subscribe, link.state, link.state);
+  const audioBlocked = useSyncExternalStore(link.subscribe, link.audioBlocked, () => false);
+  const failure = failureOf(useAskState(ask?.flow ?? null), linkState);
+  return audioBlocked ? "audio" : failure;
+}
+
+/** The permanent live region of the «اسأل» (Ask) status, outside the panel and visually hidden: it is in the page before its text is, so every message is announced, the one that opens the panel
+    included (a region that mounts with its text is not read reliably). The line in the panel is not live, so nothing is announced twice. */
+export function AskStatusAnnouncer({ flow, link }: { flow: AskFlow; link: TutorLink }) {
+  const t = useTranslations("Session.ask");
+  const { text, audioBlocked } = useAskStatus(flow, link);
+  return (
+    <p role="status" data-ask-status="" className="sr-only">
+      {audioBlocked ? t("hearAnswer") : text}
+    </p>
+  );
+}
+
+/** The «اسأل» (Ask) status in the chat panel: its line, the reload when the code did not load, and the «اضغط لتسمع الإجابة» (Tap to hear the answer) button when the browser blocks playback. Plus
+    the focus move when the panel row switches with the spoken question. */
+export function AskStatus({ flow, link }: { flow: AskFlow; link: TutorLink }) {
+  const t = useTranslations("Session.ask");
+  const { text, loadFailed, audioBlocked } = useAskStatus(flow, link);
+  const { voice } = useAskState(flow);
   /* The spoken question swaps the panel row (typing and mic ↔ the recorder), so what held focus disappears: focus moves to the button that succeeds it (it does not fall to
      `body`), and on return to idle to the mic button in the panel, or to the box if the mic is disabled */
   const was = useRef(voice.phase);
@@ -127,32 +187,10 @@ export function AskStatus({ flow, link }: { flow: AskFlow; link: TutorLink }) {
     else (find("mic") ?? find("input"))?.focus();
   }, [voice.phase]);
 
-  /* `livekit-client` did not load: only a reload recovers, so the status line gives way to the message with its reload button (`LateLoadFailed`) */
-  const loadFailed =
-    !blocked &&
-    (voice.phase === "failed"
-      ? voice.failure === "load"
-      : voice.phase !== "getting-ready" && voice.phase !== "listening" && linkState.state === "failed" && linkState.failure === "load");
-
+  if (!text && !loadFailed && !audioBlocked) return null;
   return (
-    <>
-      <p ref={region} role="status" className="min-h-0 empty:sr-only">
-        {loadFailed
-          ? null
-          : voice.phase === "getting-ready"
-          ? t("voice.gettingReady")
-          : voice.phase === "listening"
-            ? t("voice.listening")
-            : blocked && blocked !== "live_answers_used_up"
-              ? t(`blocked.${blocked}`)
-              : voice.phase === "failed"
-              ? failureText(t, voice.failure as Exclude<VoiceFailure, "load">)
-              : linkState.state === "getting-ready"
-                ? t("gettingReady")
-                : linkState.state === "failed"
-                  ? t(`failed.${linkState.failure as Exclude<LinkFailure, "load">}`)
-                  : null}
-      </p>
+    <div className="flex shrink-0 flex-col items-center gap-2 text-center text-[0.8125rem] leading-snug text-ink-2">
+      {text ? <p>{text}</p> : null}
       {loadFailed ? <LateLoadFailed /> : null}
       {audioBlocked ? (
         <button
@@ -163,7 +201,7 @@ export function AskStatus({ flow, link }: { flow: AskFlow; link: TutorLink }) {
           {t("hearAnswer")}
         </button>
       ) : null}
-    </>
+    </div>
   );
 }
 

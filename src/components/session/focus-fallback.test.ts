@@ -16,7 +16,7 @@ const focused = () => (document.activeElement as HTMLElement | null)?.dataset.na
 
 describe("focusFirst", () => {
   it("focuses the first selector that matches, in the list's order not the page's", () => {
-    bar('<div><button data-name="slides" data-tool="slides"></button><button data-name="pause" data-session-pause></button></div>');
+    bar('<div><button data-name="ask" data-tool="ask"></button><button data-name="pause" data-session-pause></button></div>');
     expect(focusFirst(AFTER_TRANSIENT)).toBe(true);
     expect(focused()).toBe("pause");
   });
@@ -28,7 +28,7 @@ describe("focusFirst", () => {
   });
 
   it("looks only inside its root, and does nothing without one", () => {
-    document.body.innerHTML = '<div id="a"><button data-name="outside" data-session-pause></button></div><div id="b"><button data-name="inside" data-tool="slides"></button></div>';
+    document.body.innerHTML = '<div id="a"><button data-name="outside" data-session-pause></button></div><div id="b"><button data-name="inside" data-tool="ask"></button></div>';
     focusFirst(AFTER_TRANSIENT, document.getElementById("b"));
     expect(focused()).toBe("inside");
     expect(focusFirst(AFTER_TRANSIENT, null)).toBe(false);
@@ -36,7 +36,7 @@ describe("focusFirst", () => {
 });
 
 describe("the two orders", () => {
-  const all = '<div><button data-name="pause" data-session-pause></button><button data-name="ask" data-tool="ask"></button><button data-name="slides" data-tool="slides"></button></div>';
+  const all = '<div><button data-name="pause" data-session-pause></button><button data-name="ask" data-tool="ask"></button></div>';
 
   it("goes back to Ask first after a panel closes (Ask is the panel's door), then Pause", () => {
     bar(all);
@@ -47,12 +47,12 @@ describe("the two orders", () => {
     expect(focused()).toBe("pause");
   });
 
-  it("goes to the steady button nearest in the bar after a transient one goes: Pause, then Ask, then Slides", () => {
+  it("goes to the steady button nearest in the bar after a transient one goes: Pause, then Ask", () => {
     bar(all);
     focusFirst(AFTER_TRANSIENT);
     expect(focused()).toBe("pause");
-    bar('<div><button data-name="ask" data-tool="ask" disabled></button><button data-name="slides" data-tool="slides"></button></div>');
+    bar('<div><button data-name="ask" data-tool="ask"></button></div>');
     focusFirst(AFTER_TRANSIENT);
-    expect(focused()).toBe("slides");
+    expect(focused()).toBe("ask");
   });
 });

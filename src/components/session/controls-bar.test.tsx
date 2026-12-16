@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import type { ReactNode } from "react";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
@@ -13,7 +12,7 @@ import { ControlsBar } from "./controls-bar";
 import type { SessionActions, SessionTools } from "./session-controls";
 import type { Arrangement } from "./use-session-layout";
 
-/* The bar in every arrangement: the `compact` bottom one, `wide` the surface under the stage, and `board` the full-screen board column. Its model (`useSituation`) is in
+/* The bar in every arrangement: the bottom bar of an upright phone, the dock on `wide` and `tablet`, and the column beside the Stage on `phone-landscape` and the full-screen `board`. Its model (`useSituation`) is in
    `session-controls.test.tsx`; here is what the student sees and presses in each. */
 
 beforeEach(() => {
@@ -24,7 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const ARRANGEMENTS: Arrangement[] = ["compact", "wide", "board"];
+const ARRANGEMENTS: Arrangement[] = ["phone", "short-phone", "tablet", "wide", "phone-landscape", "board"];
 
 const actions = (): SessionActions & { [K in keyof SessionActions]: ReturnType<typeof vi.fn> } =>
   ({
@@ -33,9 +32,8 @@ const actions = (): SessionActions & { [K in keyof SessionActions]: ReturnType<t
   }) as never;
 
 const tools = (over: Partial<SessionTools> = {}) =>
-  ({ chat: false, onChat: vi.fn(), slides: false, onSlides: vi.fn(), onOutline: vi.fn(), ...over }) as SessionTools & {
+  ({ chat: false, onChat: vi.fn(), onOutline: vi.fn(), ...over }) as SessionTools & {
     onChat: ReturnType<typeof vi.fn>;
-    onSlides: ReturnType<typeof vi.fn>;
     onOutline: ReturnType<typeof vi.fn>;
   };
 
@@ -45,23 +43,21 @@ type Options = {
   lang?: "ar" | "en";
   a?: ReturnType<typeof actions>;
   tl?: ReturnType<typeof tools>;
-  ask?: { blocked: boolean; recording: boolean; status: ReactNode } | undefined;
+  ask?: { blocked: boolean; recording: boolean } | undefined;
   jumpFailed?: boolean;
-  stageHint?: boolean;
-  askStatus?: ReactNode;
   continueInChat?: boolean;
 };
 
 function mount(snap: SessionSnapshot, options: Options = {}) {
-  const { arrangement = "compact", locale = "en", lang = locale, a = actions(), tl = tools(), jumpFailed = false, stageHint = false, askStatus = null, continueInChat } = options;
-  const ask = "ask" in options ? options.ask : { blocked: false, recording: false, status: null };
+  const { arrangement = "phone", locale = "en", lang = locale, a = actions(), tl = tools(), jumpFailed = false, continueInChat } = options;
+  const ask = "ask" in options ? options.ask : { blocked: false, recording: false };
   const messages = locale === "ar" ? ar : en;
   const progress = createProgressFeed();
   const tree = (current: SessionSnapshot, failed = jumpFailed, shape = arrangement) => (
     <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
       <div dir={locale === "ar" ? "rtl" : "ltr"}>
         <ControlsBar snapshot={current} lang={lang} actions={a} tools={tl} ask={ask} phase="idle" jumpFailed={failed} arrangement={shape}
-          progress={progress} stageHint={stageHint} askStatus={askStatus} continueInChat={continueInChat} />
+          progress={progress} continueInChat={continueInChat} />
       </div>
     </NextIntlClientProvider>
   );
@@ -172,7 +168,7 @@ describe.each(ARRANGEMENTS)("the %s bar: what the student can press", (arrangeme
 
   it("opens Ask from the button itself, says whether its panel is open, and is dimmed but live where answers are blocked", async () => {
     const tl = tools({ chat: true });
-    const view = mount(playing(), { arrangement, tl, ask: { blocked: true, recording: false, status: null } });
+    const view = mount(playing(), { arrangement, tl, ask: { blocked: true, recording: false } });
     const ask = screen.getByRole("button", { name: en.Session.ask.open }) as HTMLButtonElement;
     expect(ask.getAttribute("aria-pressed")).toBe("true");
     expect(ask.disabled).toBe(false);
@@ -196,7 +192,7 @@ describe.each(ARRANGEMENTS)("the %s bar: what the student can press", (arrangeme
   });
 
   it("drops every amber button while a spoken question is open, since Send your question in the panel is the one", () => {
-    const view = mount(snapshot(), { arrangement, ask: { blocked: false, recording: true, status: null } });
+    const view = mount(snapshot(), { arrangement, ask: { blocked: false, recording: true } });
     expect(amber()).toHaveLength(0);
     expect(screen.getByRole("button", { name: en.Session.begin })).toBeTruthy();
     view.rerender(playing());
@@ -234,19 +230,6 @@ describe.each(ARRANGEMENTS)("the %s bar: what the student can press", (arrangeme
     expect(bar().getAttribute("data-tour")).toBe("controls");
   });
 
-});
-
-/* On `wide` the «اسأل» (Ask) status is above the stage, not in the bar (`SessionLayout`), so the bar does not draw it */
-describe.each(["compact", "board"] as const)("the %s bar: the Ask status", (arrangement) => {
-  it("shows the status the screen passes", () => {
-    mount(playing(), { arrangement, askStatus: <p role="status">listening</p> });
-    expect(within(bar()).getAllByRole("status").some((s) => s.textContent === "listening")).toBe(true);
-  });
-
-  it("shows no status for a session that cannot be asked", () => {
-    mount(playing({ ended: "closed" }), { arrangement, askStatus: <p role="status">listening</p> });
-    expect(within(bar()).queryByText("listening")).toBeNull();
-  });
 });
 
 describe.each(ARRANGEMENTS)("the %s bar: the Checkpoint", (arrangement) => {
@@ -326,18 +309,18 @@ describe("focus when a transient button goes away", () => {
 
   it("leaves focus alone when it was elsewhere", () => {
     const view = mount(paused({ back }));
-    screen.getByRole("button", { name: en.Session.slides }).focus();
+    screen.getByRole("button", { name: en.Session.outline }).focus();
     view.rerender(paused({ back: null }));
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.slides }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.Session.outline }));
   });
 });
 
-describe("the compact bar", () => {
+describe("the bottom bar of a phone", () => {
   const names = (root: HTMLElement) => within(root).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
 
-  it("puts the five slots in one order: Outline, Pace, Pause in the middle, Slides, Ask", () => {
+  it("puts the four slots in one order: Outline, Pace, Pause, Ask", () => {
     mount(playing());
-    expect(names(bar())).toEqual([en.Session.outline, "Explanation pace: Standard", en.Session.pause, en.Session.slides, en.Session.ask.open]);
+    expect(names(bar())).toEqual([en.Session.outline, "Explanation pace: Standard", en.Session.pause, en.Session.ask.open]);
   });
 
   it("lays the slots in the same logical order in Arabic and English, with no fixed direction on the bar", () => {
@@ -350,7 +333,6 @@ describe("the compact bar", () => {
         messages.Session.outline,
         messages.Session.paceNow.replace("{pace}", messages.Session.paceOptions.standard),
         messages.Session.pause,
-        messages.Session.slides,
         messages.Session.ask.open,
       ]);
       expect(group.closest("[dir]")?.getAttribute("dir")).toBe(locale === "ar" ? "rtl" : "ltr");
@@ -366,22 +348,22 @@ describe("the compact bar", () => {
     expect(items.map((i) => i.textContent)).toEqual(["Standard", "Revision"]);
   });
 
-  it("has four equal slots and no Pace slot or gap when the Session has one Pace, Pause still between Outline and Slides", () => {
+  it("has three equal slots and no Pace slot or gap when the Session has one Pace", () => {
     mount(playing({ pace: "standard", paces: ["standard"] }));
-    expect(names(bar())).toEqual([en.Session.outline, en.Session.pause, en.Session.slides, en.Session.ask.open]);
+    expect(names(bar())).toEqual([en.Session.outline, en.Session.pause, en.Session.ask.open]);
     expect(screen.queryByRole("button", { name: /Explanation pace/ })).toBeNull();
     const slots = bar().querySelector<HTMLElement>(".grid")!;
-    expect(slots.className).toContain("grid-cols-4");
-    expect(slots.className).not.toContain("grid-cols-5");
-    expect(slots.children).toHaveLength(4);
+    expect(slots.className).toContain("grid-cols-3");
+    expect(slots.className).not.toContain("grid-cols-4");
+    expect(slots.children).toHaveLength(3);
     expect(slots.querySelector("[aria-hidden='true']:empty")).toBeNull();
   });
 
   it("keeps the placeholder that holds the grid when a Session of several Paces is over", () => {
     mount(inLesson({ ended: "closed" }));
     const slots = bar().querySelector<HTMLElement>(".grid")!;
-    expect(slots.className).toContain("grid-cols-5");
-    expect(slots.children).toHaveLength(5);
+    expect(slots.className).toContain("grid-cols-4");
+    expect(slots.children).toHaveLength(4);
   });
 
   it("opens the outline from the Outline button itself, and disables it when there is no outline", async () => {
@@ -396,15 +378,6 @@ describe("the compact bar", () => {
     expect((screen.getByRole("button", { name: en.Session.outline }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("presses the tools: Slides says whether its panel is open", async () => {
-    const tl = tools({ slides: true });
-    mount(playing(), { tl });
-    const slides = screen.getByRole("button", { name: en.Session.slides });
-    expect(slides.getAttribute("aria-pressed")).toBe("true");
-    await userEvent.click(slides);
-    expect(tl.onSlides).toHaveBeenCalledOnce();
-  });
-
   it("changes the Pace from the Pace slot, and has none once the session is over", async () => {
     const view = mount(playing());
     await userEvent.click(screen.getByRole("button", { name: /Explanation pace/ }));
@@ -415,22 +388,14 @@ describe("the compact bar", () => {
     expect(screen.queryByRole("button", { name: /Explanation pace/ })).toBeNull();
   });
 
-  it("shows the Ask status line above the buttons and the short tap hint, and the status takes the hint's place", () => {
-    const view = mount(playing(), { stageHint: true });
-    expect(screen.getByText(en.Session.stageHintShort)).toBeTruthy();
-    expect(within(bar()).getByRole("status").textContent).toBe("");
-    view.rerender(playing());
-  });
-
-  it("shows the explanation status (Explaining now) in the status line", () => {
-    const messages = en;
+  it("says the explanation status to the screen reader alone, since the marked slide and Pause show it", () => {
     render(
-      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-        <ControlsBar snapshot={playing()} lang="en" actions={actions()} tools={tools()} ask={{ blocked: false, recording: false, status: null }}
-          phase="live" jumpFailed={false} arrangement="compact" progress={createProgressFeed()} stageHint={false} askStatus={null} />
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <ControlsBar snapshot={playing()} lang="en" actions={actions()} tools={tools()} ask={{ blocked: false, recording: false }}
+          phase="live" jumpFailed={false} arrangement="phone" progress={createProgressFeed()} />
       </NextIntlClientProvider>,
     );
-    expect(within(bar()).getByText(messages.Session.phase.live)).toBeTruthy();
+    expect(within(bar()).getByText(en.Session.phase.live).closest(".sr-only")).not.toBeNull();
   });
 
   it("shows short labels, with the full wording as the accessible name and title", () => {
@@ -460,7 +425,7 @@ describe("the compact bar", () => {
     mount(playing());
     const ask = screen.getByRole("button", { name: en.Session.ask.open });
     expect(ask.className).toContain("bg-pressable");
-    expect(screen.getByRole("button", { name: en.Session.slides }).className).not.toContain("bg-pressable");
+    expect(amber()).toEqual([ask]);
   });
 
   describe("the answer panel", () => {
@@ -468,7 +433,6 @@ describe("the compact bar", () => {
       mount(waiting());
       expect(screen.getByText(en.Session.chooseAnswer)).toBeTruthy();
       expect(screen.getByText(en.Session.orTapBoard)).toBeTruthy();
-      expect(screen.queryByRole("button", { name: en.Session.slides })).toBeNull();
       expect(screen.queryByRole("button", { name: en.Session.outline })).toBeNull();
       /* The full name, not the short one: there is room */
       expect(screen.getByRole("button", { name: en.Session.skip }).textContent).toBe(en.Session.skip);
@@ -487,25 +451,33 @@ describe("the compact bar", () => {
       const view = mount(waiting());
       view.rerender(snapshot({ phase: "checkpoint", playback: playback({ phase: "checkpoint", checkpoint: checkpointView({ awaiting: false }) }) }));
       expect(screen.queryByText(en.Session.chooseAnswer)).toBeNull();
-      expect(screen.getByRole("button", { name: en.Session.slides })).toBeTruthy();
+      expect(screen.getByRole("button", { name: en.Session.outline })).toBeTruthy();
     });
   });
 });
 
-describe("the wide bar", () => {
+describe("the dock of a wide screen and a tablet", () => {
   const grid = () => bar().querySelector<HTMLElement>("[data-stacked]")!;
 
-  it("puts Pace, Slides and Ask on the end, and Pause alone in the middle, with no Outline button (the rail has it)", () => {
+  it("puts Pace and Ask on the end, and Pause alone in the middle, with no Outline button (the rail has it)", () => {
     mount(playing(), { arrangement: "wide" });
     const names = within(bar()).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
-    expect(names).toEqual([en.Session.pause, "Explanation pace: Standard", en.Session.slides, en.Session.ask.open]);
+    expect(names).toEqual([en.Session.pause, "Explanation pace: Standard", en.Session.ask.open]);
     expect(screen.queryByRole("button", { name: en.Session.outline })).toBeNull();
+  });
+
+  it("has the Outline button on a tablet, which has no rail, and shows the status", () => {
+    const tl = tools();
+    mount(playing(), { arrangement: "tablet", tl });
+    const names = within(bar()).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
+    expect(names).toEqual([en.Session.pause, en.Session.outline, "Explanation pace: Standard", en.Session.ask.open]);
+    expect(bar().querySelector(".sr-only [role='status']")).toBeNull();
   });
 
   it("has no Pace button, and nothing in its place, when the Session has one Pace", () => {
     mount(playing({ paces: ["standard"] }), { arrangement: "wide" });
     const names = within(bar()).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
-    expect(names).toEqual([en.Session.pause, en.Session.slides, en.Session.ask.open]);
+    expect(names).toEqual([en.Session.pause, en.Session.ask.open]);
   });
 
   it("lists the Session's Paces in the menu, and only those", async () => {
@@ -581,11 +553,11 @@ describe("the wide bar", () => {
     }
   });
 
-  it("measures the buttons when the bar first mounts on compact and the arrangement later becomes wide", () => {
+  it("measures the buttons when the bar first mounts on a phone and the arrangement later becomes wide", () => {
     const side = { value: 150 };
     const env = browser(side);
     try {
-      const view = mount(two(), { arrangement: "compact" });
+      const view = mount(two(), { arrangement: "phone" });
       view.rerender(two(), false, "wide");
       expect(grid().getAttribute("data-stacked")).toBe("true");
       side.value = 1000;
@@ -609,12 +581,32 @@ describe("the wide bar", () => {
   });
 });
 
+describe("the column beside the Stage of a phone on its side", () => {
+  it("has the outline and the pace, then Pause and Ask, and no Slides button (it is in the other column)", () => {
+    mount(playing(), { arrangement: "phone-landscape" });
+    const names = within(bar()).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
+    expect(names).toEqual([en.Session.outline, "Explanation pace: Standard", en.Session.pause, en.Session.ask.open]);
+    expect(bar().querySelector(".sr-only [role='status']")).toBeNull();
+  });
+
+  it("says Tap your answer on the board for a choice", () => {
+    mount(waiting(), { arrangement: "phone-landscape" });
+    expect(screen.getByText(en.Session.tapAnswer)).toBeTruthy();
+  });
+});
+
+describe.each(ARRANGEMENTS)("the %s bar: what is never in it", (arrangement) => {
+  it("has no button that shows or hides the slides, and none that goes back 10 seconds", () => {
+    mount(playing(), { arrangement });
+    expect(within(bar()).queryByRole("button", { name: /slides|10/i })).toBeNull();
+  });
+});
+
 describe("the board bar", () => {
-  it("has the status, the situation buttons, Pause and Ask, and none of the outline, pace or slides", () => {
+  it("has the status, the situation buttons, Pause and Ask, and neither the outline nor the pace", () => {
     mount(playing({ back: { lesson: "l1", topic: "a" } }), { arrangement: "board" });
     const names = within(bar()).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
     expect(names).toEqual([en.Session.backToPlace, en.Session.pause, en.Session.ask.open]);
-    expect(screen.queryByRole("button", { name: en.Session.slides })).toBeNull();
     expect(screen.queryByRole("button", { name: en.Session.outline })).toBeNull();
     expect(screen.queryByRole("button", { name: /Explanation pace/ })).toBeNull();
   });

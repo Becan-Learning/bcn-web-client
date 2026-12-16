@@ -2,116 +2,88 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderToString } from "react-dom/server";
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useArrangement } from "./use-session-layout";
+import { LAYOUT_MEDIA, isPhone, isPortrait, useLayoutClass, type LayoutClass } from "./use-session-layout";
+import { VIEWPORTS, evaluateMedia, stubViewport, type Viewport } from "./viewport.test-helper";
 
-/* The screen arrangement (`compact` · `wide` · `board`) from its size alone, and its two queries are the same two CSS variables `wide:` and `compact:`. */
+/* The layout class of the lesson screen, from the viewport's shape and height alone, and its five conditions are the CSS variants of the same names. */
 
-type Query = { text: string; matches: boolean; listeners: Set<() => void> };
-
-/** `matchMedia` records what it was asked and what was subscribed to, and the test controls its answer */
-function stubMatchMedia(answer: (query: string) => boolean) {
-  const queries = new Map<string, Query>();
-  const added: [string, () => void][] = [];
-  const removed: [string, () => void][] = [];
-  let current = answer;
-  vi.stubGlobal("matchMedia", (text: string) => {
-    const query = queries.get(text) ?? { text, matches: false, listeners: new Set<() => void>() };
-    queries.set(text, query);
-    return {
-      get matches() { return current(text); },
-      media: text,
-      addEventListener: (type: string, listener: () => void) => { added.push([type, listener]); query.listeners.add(listener); },
-      removeEventListener: (type: string, listener: () => void) => { removed.push([type, listener]); query.listeners.delete(listener); },
-    };
-  });
-  return {
-    queries,
-    added,
-    removed,
-    /** The new answer, then every subscriber is notified as the browser does */
-    change: (next: (query: string) => boolean) => {
-      current = next;
-      act(() => { for (const query of queries.values()) for (const listener of [...query.listeners]) listener(); });
-    },
-  };
-}
-
-const WIDE = (query: string) => query.includes("width >= 64rem");
-const PHONE = (query: string) => query.includes("height < 30rem");
+const CLASSES = Object.keys(LAYOUT_MEDIA) as LayoutClass[];
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
-describe("useArrangement", () => {
-  it("is compact when no query matches", () => {
-    stubMatchMedia(() => false);
-    expect(renderHook(() => useArrangement()).result.current).toBe("compact");
+const at = (width: number, height: number) => {
+  stubViewport({ width, height });
+  return renderHook(() => useLayoutClass()).result.current;
+};
+
+describe("useLayoutClass", () => {
+  it.each([
+    /* The design's sizes */
+    [1440, 789, "wide"],
+    [1366, 633, "wide"],
+    [820, 1070, "tablet"],
+    [393, 659, "phone"],
+    [412, 785, "phone"],
+    [375, 553, "short-phone"],
+    [852, 342, "phone-landscape"],
+    /* Around 560px of height in landscape, however wide or narrow it is */
+    [1440, 560, "wide"],
+    [1440, 559, "phone-landscape"],
+    [561, 560, "wide"],
+    /* Around 600px of width in portrait: a square is portrait */
+    [600, 1000, "tablet"],
+    [599, 1000, "phone"],
+    [600, 600, "tablet"],
+    /* Around 600px of height in portrait */
+    [390, 600, "phone"],
+    [390, 599, "short-phone"],
+    /* A tablet on its side, and a large desktop window */
+    [1180, 820, "wide"],
+    [2560, 1300, "wide"],
+  ] as const)("at %d×%d is %s", (width, height, expected) => {
+    expect(at(width, height)).toBe(expected);
   });
 
-  it("is wide when the wide query matches", () => {
-    stubMatchMedia(WIDE);
-    expect(renderHook(() => useArrangement()).result.current).toBe("wide");
-  });
-
-  it("is board for a phone turned on its side", () => {
-    stubMatchMedia(PHONE);
-    expect(renderHook(() => useArrangement()).result.current).toBe("board");
-  });
-
-  it("is board even if the wide query matches too, since the phone query comes first", () => {
-    stubMatchMedia((query) => PHONE(query) || WIDE(query));
-    expect(renderHook(() => useArrangement()).result.current).toBe("board");
-  });
-
-  it("follows a change event from one arrangement to the next and back", () => {
-    const media = stubMatchMedia(() => false);
-    const { result } = renderHook(() => useArrangement());
-    expect(result.current).toBe("compact");
-    media.change(WIDE);
-    expect(result.current).toBe("wide");
-    media.change(PHONE);
-    expect(result.current).toBe("board");
-    media.change(() => false);
-    expect(result.current).toBe("compact");
-  });
-
-  it("listens to both queries, and stops listening to exactly the same ones when the screen unmounts", () => {
-    const media = stubMatchMedia(() => false);
-    const { unmount } = renderHook(() => useArrangement());
-    expect(media.added.map(([type]) => type)).toEqual(["change", "change"]);
-    expect(new Set(media.added.map(([, listener]) => listener)).size).toBe(1);
-    expect([...media.queries.values()].map((query) => query.listeners.size)).toEqual([1, 1]);
-    unmount();
-    expect(media.removed).toEqual(media.added);
-    expect([...media.queries.values()].every((query) => query.listeners.size === 0)).toBe(true);
-  });
-
-  it("does not react to a change after it unmounted", () => {
-    const media = stubMatchMedia(() => false);
-    const render = vi.fn();
-    const { unmount } = renderHook(() => { render(); return useArrangement(); });
-    const before = render.mock.calls.length;
-    unmount();
-    media.change(WIDE);
-    expect(render).toHaveBeenCalledTimes(before);
-  });
-
-  it("is compact on the server, wherever the screen would put it, since the design starts from compact", () => {
-    stubMatchMedia(WIDE);
-    function Probe() {
-      return <p>{useArrangement()}</p>;
+  it("follows the viewport from one class to the next and back", () => {
+    const viewport = stubViewport(VIEWPORTS.phone);
+    const { result } = renderHook(() => useLayoutClass());
+    for (const name of [...CLASSES, "phone"] as const) {
+      viewport.resize(VIEWPORTS[name]);
+      expect(result.current).toBe(name);
     }
-    expect(renderToString(<Probe />)).toContain("compact");
+  });
+
+  it("stops listening when the screen unmounts", () => {
+    const viewport = stubViewport(VIEWPORTS.phone);
+    const { unmount } = renderHook(() => useLayoutClass());
+    expect(viewport.listeners.size).toBeGreaterThan(0);
+    unmount();
+    expect(viewport.listeners.size).toBe(0);
+  });
+
+  it("is a phone on the server, wherever the screen would put it, since the design starts from it", () => {
+    stubViewport(VIEWPORTS.wide);
+    function Probe() {
+      return <p>{useLayoutClass()}</p>;
+    }
+    expect(renderToString(<Probe />)).toContain("phone");
+  });
+
+  it("calls a phone a phone in both of its orientations, and a tablet or a computer never", () => {
+    expect(CLASSES.filter(isPhone)).toEqual(["phone", "short-phone", "phone-landscape"]);
+    expect(CLASSES.filter(isPortrait)).toEqual(["tablet", "phone", "short-phone"]);
+    expect(isPortrait("board")).toBe(false);
   });
 });
 
 /* ———— Matching the CSS ————
-   The screen is drawn on the server before «افتح الحصة» (Open the lesson) with the two CSS variables `wide:` and `compact:`, and afterwards `useArrangement` decides in JS; if their two limits differed
-   the student would see one shape and then it would switch with a flash. The file is read as text and the two conditions are compared by evaluating them at sizes around the limit. */
+   The screen is drawn on the server before «افتح الحصة» (Open the lesson) with the CSS variants, and afterwards `useLayoutClass` decides in JS; if a limit differed between the two, the classes of one
+   layout would be drawn in the tree of another. The file is read as text and the conditions are compared by evaluating them at sizes around every limit. */
 
 const css = readFileSync(join(process.cwd(), "src/styles/globals.css"), "utf8");
 
@@ -122,72 +94,29 @@ function variantCondition(name: string): string {
   return match[1]!.trim();
 }
 
-type Viewport = { widthRem: number; heightRem: number; orientation: "landscape" | "portrait" };
+describe("the layout classes agree with the CSS variants", () => {
+  /* Fractions too: a zoomed browser has them, and a `max-width` a pixel under the limit would leave a gap there */
+  const widths = [320, 375, 559.5, 560, 599.5, 599.9, 600, 600.5, 820, 1024, 1440];
+  const heights = [300, 342, 559.5, 559.9, 560, 560.5, 599.5, 600, 600.5, 789, 1300];
+  const viewports: Viewport[] = widths.flatMap((width) => heights.map((height) => ({ width, height })));
 
-/** Evaluates enough of the media syntax: a comma-separated list (or), `and`, and the `width` features by range and `height` and `orientation` */
-function evaluate(condition: string, viewport: Viewport): boolean {
-  return condition.split(",").some((list) =>
-    list.split(/\band\b/).every((part) => {
-      const feature = part.trim().replace(/^\(|\)$/g, "").trim();
-      const orientation = feature.match(/^orientation\s*:\s*(landscape|portrait)$/);
-      if (orientation) return viewport.orientation === orientation[1];
-      const range = feature.match(/^(width|height)\s*(>=|<=|>|<)\s*([\d.]+)rem$/);
-      if (!range) throw new Error(`Unsupported media feature: ${feature}`);
-      const value = range[1] === "width" ? viewport.widthRem : viewport.heightRem;
-      const bound = Number(range[3]);
-      return { ">=": value >= bound, "<=": value <= bound, ">": value > bound, "<": value < bound }[range[2] as ">=" | "<=" | ">" | "<"];
-    }),
-  );
-}
-
-describe("the arrangement's breakpoints agree with the CSS variants", () => {
-  const widths = [0, 20, 40, 63.9, 63.99, 64, 64.01, 70, 90];
-  const heights = [20, 29.9, 30, 50];
-  const viewports: Viewport[] = widths.flatMap((widthRem) =>
-    heights.flatMap((heightRem) => (["landscape", "portrait"] as const).map((orientation) => ({ widthRem, heightRem, orientation }))),
-  );
-
-  /** What the hook actually asks, separated: the wide query (CSS cares about it) and the flipped-phone query (it does not: `board` is an attribute) */
-  function hookQueries() {
-    const media = stubMatchMedia(() => false);
-    renderHook(() => useArrangement()).unmount();
-    const texts = [...media.queries.keys()];
-    const wide = texts.find(WIDE);
-    const phone = texts.find(PHONE);
-    if (!wide || !phone) throw new Error(`useArrangement asked for ${JSON.stringify(texts)}`);
-    return { wide, phone, count: texts.length };
-  }
-
-  it("asks for exactly two queries, the wide one and the phone one", () => {
-    expect(hookQueries().count).toBe(2);
-  });
-
-  it("states the wide condition the same way in JS and in the `wide:` variant", () => {
-    const { wide } = hookQueries();
-    const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
-    expect(normalize(variantCondition("wide"))).toBe(normalize(wide));
-  });
-
-  it("agrees with the `wide:` variant at every size around the breakpoint, in both orientations", () => {
-    const { wide } = hookQueries();
-    const cssWide = variantCondition("wide");
-    for (const viewport of viewports) expect(evaluate(wide, viewport), JSON.stringify(viewport)).toBe(evaluate(cssWide, viewport));
-  });
-
-  it("makes the `compact:` variant exactly what is not wide, so every screen is one or the other and never both", () => {
-    const { wide } = hookQueries();
-    const cssCompact = variantCondition("compact");
+  it("puts every viewport in exactly one class", () => {
     for (const viewport of viewports) {
-      expect(evaluate(cssCompact, viewport), JSON.stringify(viewport)).toBe(!evaluate(wide, viewport));
+      expect(CLASSES.filter((name) => evaluateMedia(LAYOUT_MEDIA[name], viewport)), JSON.stringify(viewport)).toHaveLength(1);
     }
   });
 
-  it("limits the phone query to short landscape screens, so a laptop is never taken for a phone", () => {
-    /* A flipped phone is short (under 30rem) and under 70rem; and wide is from 64rem: they intersect between 64 and 70 at a short height, and there the board wins */
-    const { phone } = hookQueries();
-    const laptop: Viewport = { widthRem: 80, heightRem: 50, orientation: "landscape" };
-    expect(evaluate(phone, laptop)).toBe(false);
-    expect(evaluate(phone, { widthRem: 40, heightRem: 24, orientation: "landscape" })).toBe(true);
-    expect(evaluate(phone, { widthRem: 40, heightRem: 24, orientation: "portrait" })).toBe(false);
+  it.each(CLASSES)("draws `%s:` exactly where the class is chosen", (name) => {
+    const condition = variantCondition(name);
+    expect(condition.replace(/\s+/g, " ")).toBe(LAYOUT_MEDIA[name]);
+    for (const viewport of viewports) expect(evaluateMedia(condition, viewport), JSON.stringify(viewport)).toBe(evaluateMedia(LAYOUT_MEDIA[name], viewport));
+  });
+
+  it("draws `upright:` exactly where the Stage is over everything else in one column", () => {
+    const condition = variantCondition("upright");
+    for (const viewport of viewports) {
+      const chosen = CLASSES.find((name) => evaluateMedia(LAYOUT_MEDIA[name], viewport))!;
+      expect(evaluateMedia(condition, viewport), JSON.stringify(viewport)).toBe(isPortrait(chosen));
+    }
   });
 });

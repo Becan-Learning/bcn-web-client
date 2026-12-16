@@ -17,6 +17,8 @@ import { MicError } from "@/lib/session/tutor-room";
 import { markTourSeen } from "@/lib/session/tour";
 import { playback as playbackSnapshot } from "@/lib/session/snapshot.test-helper";
 import { SessionView } from "./session-view";
+import { LAYOUT_MEDIA, type LayoutClass } from "./use-session-layout";
+import { VIEWPORTS, stubViewport } from "./viewport.test-helper";
 import { createPlayback, loadChapterFiles, releasePlayback, startPlayback, warmChapterFiles } from "@/lib/session/play-session";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
@@ -131,19 +133,20 @@ function mount(locale: "ar" | "en" = "ar", languages?: Languages) {
 }
 
 const playback = { audio: {}, clock: {} } as never;
-/** The screen size as `useArrangement` reads it: `compact` (the default), `wide` and `board` (a phone flipped to landscape). It is switched during the test so the event arrives */
-function stubViewport(initial: "compact" | "wide" | "board") {
-  let current = initial;
-  const listeners = new Set<() => void>();
-  const matches = (query: string) => (query.includes("height < 30rem") ? current === "board" : query.includes("width >= 64rem") ? current === "wide" : false);
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    get matches() { return matches(query); },
-    addEventListener: (_: string, listener: () => void) => listeners.add(listener),
-    removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
-  }));
-  return { set: (next: typeof initial) => { current = next; act(() => { for (const listener of [...listeners]) listener(); }); } };
+/** The screen at a size of one layout class (`phone` is the default). It is switched during the test so the event arrives */
+function stubLayout(initial: LayoutClass) {
+  const viewport = stubViewport(VIEWPORTS[initial]);
+  return { set: (next: LayoutClass) => viewport.resize(VIEWPORTS[next]) };
 }
-/** The index button: in the bottom bar on `compact`, and in the index column on `wide` */
+/** The «اسأل» (Ask) status: the permanent live region outside the chat panel. What it says is also read in the open panel */
+const askStatus = () => {
+  const live = document.querySelector<HTMLElement>('[role="status"][data-ask-status]')!;
+  const panel = screen.queryByRole("region", { name: ar.Session.chat });
+  expect(panel?.contains(live) ?? false).toBe(false);
+  if (panel && live.textContent) expect(panel.textContent).toContain(live.textContent);
+  return live;
+};
+/** The index button: in the bottom bar on a phone, and in the index column on `wide` */
 const outlineButton = (locale: "ar" | "en" = "en") => screen.getByRole("button", { name: (locale === "ar" ? ar : en).Session.outline });
 const stageOf = (container: HTMLElement) => container.querySelector('svg[data-tour="stage"]') as SVGSVGElement;
 
@@ -171,7 +174,7 @@ const loaded = {
 beforeEach(() => {
   for (const key of Object.keys(taughtSlides)) delete taughtSlides[key];
   markTourSeen("acc1");
-  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+  stubLayout("phone");
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200 })));
   vi.mocked(loadChapterFiles).mockResolvedValue(loaded);
   vi.mocked(createPlayback).mockReturnValue(playback);
@@ -283,6 +286,7 @@ describe("opening a Session", () => {
   });
 
   it("frames the Stage with a wrapper that fills its area, not with a ratio on the svg, which the engine's own class would wipe", async () => {
+    stubLayout("wide");
     const { session, emit } = fakeSession();
     vi.mocked(startPlayback).mockReturnValue(session);
     const { container } = mount();
@@ -661,8 +665,8 @@ describe("asking by typing", () => {
     const chatBox = () => screen.getByRole("textbox", { name: ar.Session.ask.label }) as HTMLInputElement;
     const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask }) as HTMLButtonElement;
     const sendButton = () => screen.getByRole("button", { name: ar.Session.ask.send }) as HTMLButtonElement;
-    /* The «اسأل» (Ask) status in the chat panel while it is open (it covers the bar on `compact`); the Live answer line under the box is the panel's last status region */
-    const status = () => within(screen.getByRole("region", { name: ar.Session.chat })).getAllByRole("status")[0]!;
+    const status = askStatus;
+    /* The Live answer line under the box is the panel's last status region */
     const notice = () => within(screen.getByRole("region", { name: ar.Session.chat })).getAllByRole("status").at(-1)!;
     const awaitingCheckpoint = {
       phase: "checkpoint", topic: "a", playing: false, loading: false, clip: null, positionMs: 0, durationMs: 0, sentence: null, applied: 0,
@@ -850,6 +854,25 @@ describe("asking by typing", () => {
     expect(screen.queryByRole("button", { name: ar.Session.ask.hearAnswer })).toBeNull();
   });
 
+  it.each([
+    ["the answer waits for a tap to be heard", "audio", ar.Session.ask.hearAnswer],
+    ["the tutor cannot be reached", "failure", ar.Session.ask.failed.closed],
+  ])("opens the panel that was closed when %s, so it is not missed", async (_name, kind, message) => {
+    let answer!: (reply: unknown) => void;
+    if (kind === "failure") tutor.dispatch.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+    const { box } = await openTopic();
+    await userEvent.click(box);
+    await waitFor(() => (kind === "failure" ? expect(answer).toBeTruthy() : expect(made).toHaveLength(1)));
+    await userEvent.click(screen.getByRole("button", { name: ar.Session.closeChat }));
+    expect(screen.queryByRole("region", { name: ar.Session.chat })).toBeNull();
+    const live = askStatus();
+    await act(async () => (kind === "failure" ? answer({ kind: "closed" }) : made[0]!.events.onAudioBlocked(true)));
+    await waitFor(() => expect(screen.getByRole("region", { name: ar.Session.chat }).textContent).toContain(message));
+    /* The region was in the page before its text, so it is read */
+    expect(askStatus()).toBe(live);
+    expect(live.textContent).toBe(message);
+  });
+
   it("keeps the agent muted until the Acknowledgement ends, and always renders the transcript's live region", async () => {
     const { box } = await openTopic();
     const region = screen.getByRole("log", { name: ar.Session.ask.transcript });
@@ -884,8 +907,7 @@ describe("asking by typing", () => {
       rooms.mic.mockReset().mockImplementation(async () => { order.push("mic captured"); return track; });
     });
     const micButton = () => screen.getByRole("button", { name: ar.Session.ask.voice.ask });
-    /** The «اسأل» (Ask) status region in the chat panel (the bar and others have other status regions) */
-    const status = () => within(screen.getByRole("region", { name: ar.Session.chat })).getAllByRole("status")[0]!;
+    const status = askStatus;
 
     it("captures the mic and calls the tutor inside the press, shows getting ready, and opens the mic only after open", async () => {
       const { session } = await openTopic();
@@ -917,9 +939,9 @@ describe("asking by typing", () => {
       expect(bar().contains(send)).toBe(false);
       expect(bar().contains(cancel)).toBe(false);
       expect(within(panel()).queryByRole("textbox")).toBeNull();
-      /* The bar stays with its buttons (Ask, Slides) and the screen's only amber «أرسل سؤالك» (Send your question) */
+      /* The bar stays with its buttons (Ask, Outline) and the screen's only amber «أرسل سؤالك» (Send your question) */
       expect(within(bar()).getByRole("button", { name: ar.Session.ask.open })).toBeTruthy();
-      expect(within(bar()).getByRole("button", { name: ar.Session.slides })).toBeTruthy();
+      expect(within(bar()).getByRole("button", { name: ar.Session.outline })).toBeTruthy();
       expect(document.querySelectorAll(".bg-pressable")).toHaveLength(1);
       expect(send.className).toContain("bg-pressable");
       await userEvent.click(cancel);
@@ -1969,16 +1991,55 @@ describe("the classic layout around the Stage", () => {
     });
   });
 
-  it("hides and shows the slides from the bar", async () => {
+  it.each(Object.keys(LAYOUT_MEDIA) as LayoutClass[])("has the slides with no button to hide or show them in %s", async (layout) => {
+    stubLayout(layout);
     const { emit } = await playing();
-    emit(inTopic());
-    const slides = await screen.findByRole("button", { name: en.Session.slides });
-    expect(slides.getAttribute("aria-pressed")).toBe("true");
-    await userEvent.click(slides);
-    expect(screen.queryByText(en.Session.Slides.none)).toBeNull();
-    expect(slides.getAttribute("aria-pressed")).toBe("false");
-    await userEvent.click(slides);
-    expect(screen.getByText(en.Session.Slides.none)).toBeTruthy();
+    emit(inTopic({ slide: { file: "revenue.pdf", page: 3 } }));
+    expect((await screen.findByTestId("slides-pdf")).closest("[inert]")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(Show|Hide)? ?slides$/i })).toBeNull();
+  });
+
+  it("keeps the same Stage and the same slides viewer when the window changes layout, and turning a phone is not the full-screen board", async () => {
+    const viewport = stubLayout("phone");
+    const { emit, view, session } = await playing();
+    emit(inTopic({ slide: { file: "revenue.pdf", page: 3 } }));
+    const slides = await screen.findByTestId("slides-pdf");
+    const svg = stageOf(view.container);
+    for (const layout of ["phone-landscape", "short-phone", "tablet", "wide", "phone"] as const) {
+      viewport.set(layout);
+      expect(screen.getByTestId("slides-pdf")).toBe(slides);
+      expect(stageOf(view.container)).toBe(svg);
+      expect(screen.queryByRole("button", { name: en.Session.exitFullBoard })).toBeNull();
+    }
+    expect(session.dispose).not.toHaveBeenCalled();
+  });
+
+  it("has no spoken text on a phone, in full screen either, where entering it turns the phone on its side; a tablet keeps it", async () => {
+    const said = inTopic({ playback: playbackSnapshot({ playing: true, positionMs: 2_000, sentence: { index: 0, text: "Cash is received in July." } as never }) });
+    const viewport = stubLayout("phone");
+    const { emit } = await playing();
+    emit(said);
+    await screen.findByRole("button", { name: en.Session.ask.open });
+    expect(screen.queryByText("Cash is received in July.")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: en.Session.fullBoard }));
+    viewport.set("phone-landscape");
+    expect(screen.getByRole("button", { name: en.Session.exitFullBoard })).toBeTruthy();
+    expect(screen.queryByText("Cash is received in July.")).toBeNull();
+    viewport.set("wide");
+    expect(screen.getByText("Cash is received in July.")).toBeTruthy();
+  });
+
+  it("gives the slides' place to the answers of a Checkpoint on an upright phone alone", async () => {
+    const viewport = stubLayout("phone");
+    const { emit } = await playing();
+    const checkpoint = { type: "choice", attempt: 1, awaiting: true, disabled: [], field: null, typed: [], question: "?", choices: [{ key: "a", text: "A" }] };
+    emit(inTopic({ phase: "checkpoint", slide: { file: "revenue.pdf", page: 3 }, playback: playbackSnapshot({ phase: "checkpoint", checkpoint } as never) }));
+    expect((await screen.findByTestId("slides-pdf")).closest("[inert]")).not.toBeNull();
+    expect(screen.getByText(en.Session.chooseAnswer)).toBeTruthy();
+    for (const layout of ["tablet", "wide", "phone-landscape"] as const) {
+      viewport.set(layout);
+      expect(screen.getByTestId("slides-pdf").closest("[inert]")).toBeNull();
+    }
   });
 
   it("opens the chat beside the Stage from the one Ask button and focuses the text box (the intent to ask), and Escape closes it back to the button", async () => {
@@ -2082,7 +2143,7 @@ describe("the classic layout around the Stage", () => {
     expect(screen.getByRole("log", { name: en.Session.ask.transcript })).toBe(log);
   });
 
-  it("covers the slides and the bar with the chat sheet on a compact screen while it is open, and brings them back after", async () => {
+  it("covers the slides and the bar with the chat sheet on an upright screen while it is open, and brings them back after", async () => {
     const { emit } = await playing();
     emit(inTopic());
     expect(screen.getByText(en.Session.Slides.none).closest("[inert]")).toBeNull();
@@ -2096,18 +2157,23 @@ describe("the classic layout around the Stage", () => {
     expect(screen.getByRole("group", { name: en.Session.controls }).closest("[inert]")).toBeNull();
   });
 
-  it("keeps the slides beside the chat on a wide screen, as a card under it, and the bar still reachable", async () => {
-    stubViewport("wide");
+  it("puts the chat over the slides on a wide screen, keeping the same viewer under it, and the bar still reachable", async () => {
+    stubLayout("wide");
     const { emit } = await playing();
     emit(inTopic({ slide: { file: "revenue.pdf", page: 3 } }));
+    const slides = await screen.findByTestId("slides-pdf");
     await userEvent.click(await screen.findByRole("button", { name: en.Session.ask.open }));
     expect(screen.getByRole("region", { name: en.Session.chat })).toBeTruthy();
-    expect(screen.getByTestId("slides-pdf")).toBeTruthy();
+    expect(screen.getByTestId("slides-pdf")).toBe(slides);
+    expect(slides.closest("[inert]")).not.toBeNull();
     expect(screen.getByRole("group", { name: en.Session.controls }).closest("[inert]")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: en.Session.closeChat }));
+    expect(screen.getByTestId("slides-pdf")).toBe(slides);
+    expect(slides.closest("[inert]")).toBeNull();
   });
 
   it("closes the outline when the arrangement changes instead of reopening it in the other shape", async () => {
-    const viewport = stubViewport("compact");
+    const viewport = stubLayout("phone");
     const { emit } = await playing();
     emit(inTopic());
     await userEvent.click(await screen.findByRole("button", { name: en.Session.outline }));
@@ -2118,7 +2184,7 @@ describe("the classic layout around the Stage", () => {
     expect(outlineButton().getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("opens the outline as a sheet from the bar's Outline button on a compact screen, giving focus back to it on close", async () => {
+  it("opens the outline as a sheet from the bar's Outline button on a phone, giving focus back to it on close", async () => {
     const { emit } = await playing();
     emit(inTopic());
     const button = await screen.findByRole("button", { name: en.Session.outline });
@@ -2132,7 +2198,7 @@ describe("the classic layout around the Stage", () => {
   });
 
   it("has no outline button in the bar on a wide screen, and opens the outline from the rail's own button, folding back to it", async () => {
-    stubViewport("wide");
+    stubLayout("wide");
     const { emit } = await playing();
     emit(inTopic());
     const bar = await screen.findByRole("group", { name: en.Session.controls });
@@ -2146,7 +2212,7 @@ describe("the classic layout around the Stage", () => {
   });
 
   it("folds the floating outline on Escape and gives focus back to the rail's button", async () => {
-    stubViewport("wide");
+    stubLayout("wide");
     const { emit } = await playing();
     emit(inTopic());
     const rail = await screen.findByRole("button", { name: en.Session.outline });
@@ -2249,7 +2315,7 @@ describe("the classic layout around the Stage", () => {
   });
 
   it.each(["ar", "en"] as const)("lays the rail, the Stage and the slides in the page's direction in %s, with no fixed direction on the layout", async (locale) => {
-    stubViewport("wide");
+    stubLayout("wide");
     const { emit, view } = await playing(locale);
     emit(inTopic());
     const t = (locale === "ar" ? ar : en).Session;
@@ -2264,9 +2330,9 @@ describe("the classic layout around the Stage", () => {
   });
 });
 
-describe.each(["compact", "wide", "board"] as const)("the %s arrangement of a playing Session", (arrangement) => {
+describe.each(Object.keys(LAYOUT_MEDIA) as LayoutClass[])("the %s layout of a playing Session", (arrangement) => {
   beforeEach(() => {
-    stubViewport(arrangement);
+    stubLayout(arrangement);
   });
 
   async function playing() {

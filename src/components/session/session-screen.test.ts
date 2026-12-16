@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ChapterLesson } from "@becan/player";
 import { inLesson, snapshot } from "@/lib/session/snapshot.test-helper";
-import { chatPlacement, offersStageHint, screenPlace, topicPagesIn } from "./session-screen";
+import { answersInPanel, continuesInChat, positionParts, screenPlace, topicPagesIn } from "./session-screen";
 
-/* What the screen model derives without React: the student's position, the topic's pages, where the chat and «كمّل» (Continue) are, and the board hint. */
+/* What the screen model derives without React: the student's position, the topic's pages, where «كمّل» (Continue) is, and what each layout says of the position. */
 
 const lessons = [
   { slug: "l0", release: "R0", title: { ar: "صفر", en: "Zero" } },
@@ -43,38 +43,42 @@ describe("topicPagesIn: the pages of the file on show that the Topic teaches", (
   });
 });
 
-describe("chatPlacement: where the chat and Continue go", () => {
+describe("continuesInChat: where Continue goes", () => {
   const discussing = inLesson({ discussion: { open: true } as never });
-  const base = { arrangement: "wide" as const, chatShown: true, slidesShown: true, slidesFirst: false, snapshot: discussing };
-
-  it("folds the chat to its header on a wide screen when the student asks for the slides over it", () => {
-    expect(chatPlacement({ ...base, slidesFirst: true }).collapsed).toBe(true);
-    expect(chatPlacement(base).collapsed).toBe(false);
-    expect(chatPlacement({ ...base, slidesFirst: true, slidesShown: false }).collapsed).toBe(false);
-    expect(chatPlacement({ ...base, slidesFirst: true, arrangement: "compact" }).collapsed).toBe(false);
-  });
-
-  it("puts Continue in the open panel during a Discussion, and back in the bar when the panel is folded, closed or the Session ended", () => {
-    expect(chatPlacement(base).continueHere).toBe(true);
-    expect(chatPlacement({ ...base, slidesFirst: true }).continueHere).toBe(false);
-    expect(chatPlacement({ ...base, chatShown: false }).continueHere).toBe(false);
-    expect(chatPlacement({ ...base, snapshot: inLesson({ discussion: { open: true } as never, ended: "idle" }) }).continueHere).toBe(false);
-    expect(chatPlacement({ ...base, snapshot: inLesson() }).continueHere).toBe(false);
-    expect(chatPlacement({ ...base, snapshot: null }).continueHere).toBe(false);
+  it("is in the open panel during a Discussion, and in the bar when the panel is closed or the Session ended", () => {
+    expect(continuesInChat(discussing, true)).toBe(true);
+    expect(continuesInChat(discussing, false)).toBe(false);
+    expect(continuesInChat(inLesson({ discussion: { open: true } as never, ended: "idle" }), true)).toBe(false);
+    expect(continuesInChat(inLesson(), true)).toBe(false);
+    expect(continuesInChat(null, true)).toBe(false);
   });
 });
 
-describe("offersStageHint", () => {
-  const ready = { askReady: true, askBlocked: false, chatShown: false };
-  it("hints a tap on the Stage in a Topic or an intro, while Ask is ready, open to questions, and the panel closed", () => {
-    expect(offersStageHint({ ...ready, snapshot: inLesson() })).toBe(true);
-    expect(offersStageHint({ ...ready, snapshot: inLesson({ phase: "intro" }) })).toBe(true);
+describe("positionParts: how much of the student's position each layout says", () => {
+  const inTopic = { lesson: 1, topic: { number: 2, total: 3 } };
+  it.each([
+    ["wide", ["chapter", "lesson", "topic"]],
+    ["tablet", ["course", "chapter", "topic"]],
+    ["phone", ["lesson", "topic"]],
+    ["short-phone", ["lesson", "topic"]],
+    ["phone-landscape", ["topic"]],
+    ["board", ["lesson", "topic"]],
+  ] as const)("in %s", (arrangement, parts) => {
+    expect(positionParts(arrangement, inTopic)).toEqual(parts);
   });
-  it("says nothing otherwise", () => {
-    expect(offersStageHint({ ...ready, snapshot: snapshot({ phase: "greeting" }) })).toBe(false);
-    expect(offersStageHint({ ...ready, snapshot: null })).toBe(false);
-    expect(offersStageHint({ ...ready, askReady: false, snapshot: inLesson() })).toBe(false);
-    expect(offersStageHint({ ...ready, askBlocked: true, snapshot: inLesson() })).toBe(false);
-    expect(offersStageHint({ ...ready, chatShown: true, snapshot: inLesson() })).toBe(false);
+
+  it("says the Lesson when no Topic plays, and the Chapter before the Lesson is known", () => {
+    for (const arrangement of ["wide", "tablet", "phone", "short-phone", "phone-landscape", "board"] as const) {
+      expect(positionParts(arrangement, { lesson: 1, topic: null }).at(-1)).toBe("lesson");
+      expect(positionParts(arrangement, { lesson: null, topic: null }).at(-1)).toBe("chapter");
+    }
+  });
+});
+
+describe("answersInPanel", () => {
+  it("gives the slides' place to the answers on an upright phone alone, while a Checkpoint waits", () => {
+    const all = ["wide", "tablet", "phone", "short-phone", "phone-landscape", "board"] as const;
+    expect(all.filter((arrangement) => answersInPanel(arrangement, true))).toEqual(["phone", "short-phone"]);
+    expect(all.filter((arrangement) => answersInPanel(arrangement, false))).toEqual([]);
   });
 });

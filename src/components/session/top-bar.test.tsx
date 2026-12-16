@@ -87,3 +87,40 @@ describe("TopBar before a session opens", () => {
     expect(screen.getByRole("status").textContent).toBe(en.Session.phase.cut);
   });
 });
+
+describe("TopBar in the lesson", () => {
+  const inLesson = (arrangement: "wide" | "tablet" | "phone", supportHint = false) =>
+    render(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <TopBar
+          phase="live" courseName="Calculus" chapterNo={3} exit="end" onExit={() => {}} supportHint={supportHint}
+          session={{ arrangement, kicker: "Ch. 3 · Lesson 1 · Topic 2 of 3", title: "Accrual basis", lang: "en" }}
+        />
+      </NextIntlClientProvider>,
+    );
+
+  it("says the course and the position on a wide screen, and keeps the topic title for the screen reader", () => {
+    inLesson("wide");
+    const bar = screen.getByRole("banner");
+    expect(bar.textContent).toContain("CalculusCh. 3 · Lesson 1 · Topic 2 of 3");
+    expect(screen.getByRole("heading", { level: 1, name: "Accrual basis" }).className).toBe("sr-only");
+  });
+
+  it.each(["tablet", "phone"] as const)("shows the topic title under the position on a %s", (arrangement) => {
+    inLesson(arrangement);
+    expect(screen.getByRole("heading", { level: 1, name: "Accrual basis" }).className).not.toContain("sr-only");
+    expect(screen.getByRole("banner").textContent).not.toContain("Calculus");
+  });
+
+  it("has no explanation status and no explanation language in it: the bar and the outline have them", () => {
+    inLesson("wide");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("banner").textContent).not.toContain(en.Session.explainedIn.en);
+  });
+
+  it("leaves support to the outline's sheet on a phone", () => {
+    inLesson("phone");
+    expect(supportLink().parentElement!.className).toContain("hidden");
+    expect(supportLink().parentElement!.className).toMatch(/wide:flex tablet:flex/);
+  });
+});

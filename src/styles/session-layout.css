@@ -1,44 +1,83 @@
 /* -------------------------------------------------------------
    The running session screen: how its parts are arranged per layout (`session-layout.tsx`).
 
-   The tree is the same in every layout, and these rules arrange it: a grid with named areas (`rail` the outline, `head` the title, `stage` the Stage and its spoken
-   text on `wide`, `caption` the spoken text, `controls` the bar, `slides`, `aside` and `chat` the panels), and the position and size of each part in it.
-   The layouts use the same variables (`compact`, `wide` and `board` in `globals.css`), and the full-screen board runs horizontally or vertically depending on orientation. What
-   does not change with the layout stays as classes on the element.
+   The tree is the same in every layout, and these rules arrange it: a grid with named areas (`rail` the outline, `head` the title and the exit where there is no top bar, `stage` the Stage,
+   `caption` the spoken text, `slides` the slides, `controls` the bar, `chat` the chat), and the position and size of each part in it. The layouts are the variants of `globals.css`: the five
+   classes (`wide`, `tablet`, `phone`, `short-phone`, `phone-landscape`), `upright` for the three portrait ones, and `board` for the full-screen board, which runs horizontally or vertically
+   depending on orientation. What does not change with the layout stays as classes on the element.
 
-   The state of the panels is attributes on the grid that `SessionLayout` sets: `data-aside` (a side column on `wide`: slides or chat), and `data-chat`
-   (the chat is open: on the full-screen board it takes the place of the two columns).
+   **The Stage's size** is one rule in every class: the width its column gives it, and no more than the height left after what must stay under it, at the engine's aspect ratio
+   (`--stage-aspect`). So it is always 4:3, and it does not depend on what is open beside or under it. The page is `100svh` high, so Safari hiding its bar does not resize the Stage.
 
-   Outside any layer (like `.bcn-sheet`): Tailwind utilities win on the same element, just as their variables used to win over its utilities without a variable. So no
-   utility with a layout variable for the same property stays on an element here.
+   The state of the panels is attributes on the grid that `SessionLayout` sets: `data-chat` (the chat is open) and `data-answer` (on an upright phone the answer panel of a Checkpoint has
+   taken the slides' place). `data-keyboard` on the shell is the on-screen keyboard (`use-keyboard-inset.ts`).
+
+   Outside any layer (like `.bcn-sheet`): these rules win over Tailwind's utilities on the same element. So no utility with a layout variant for the same property stays on an element here.
    ------------------------------------------------------------- */
 
-/* ————— Sizes ————— */
+/* ————— The page, and the sizes of `wide` ————— */
 
-.session-grid {
-  /* The Stage column on `wide` alone centres what is left: the largest the height allows at the engine's aspect ratio (minus the title, the spoken text, the surface
-     and their gaps, about 15rem), and no more than what remains after the outline column (4.5rem) and the three gaps (8.25rem with it) */
-  --stage-col: min(calc(100cqw - 8.25rem), calc((100cqh - 15rem) * var(--stage-aspect, 1.3333)));
-  /* The full-screen board horizontally: the whole height at the engine's aspect ratio, leaving the two columns beside it at least 20rem or a quarter of the width on
-     large screens (so the exit button does not wrap in a narrow column) */
-  --board-w: min(calc(100cqh * var(--stage-aspect, 1.3333)), calc(100cqw - max(20rem, 25cqw)));
+.session-shell {
+  /* The height of the page: the smallest the browser's bars leave. With the keyboard up it is what is visible above it, and the shell follows the part of the page the browser shows */
+  --view-h: 100svh;
+  height: var(--view-h);
+  /* The floor goes on below the page when the browser hides its bars and shows more than `100svh` */
+  box-shadow: 0 50svh 0 var(--bcn-ground);
+
+  /* `wide`: the group (the outline column, the Stage column and the slides rail, 1rem between them) sits in the middle of the page, and the top bar's content is aligned to it. The Stage
+     column is the width the height allows after the top bar, the spoken text (two lines), the dock (3.875rem) and the gaps around them (2.25rem), and no more than what the two columns leave. */
+  --session-header: 3.5rem;
+  --session-side: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  --session-caption: calc(2 * 0.875rem * 1.75);
+  --slides-col: min(22.5rem, 25vw);
+  --stage-col: max(
+    12rem,
+    min(
+      calc(100vw - 2 * var(--session-side) - 4.5rem - 2rem - var(--slides-col)),
+      calc(
+        (var(--view-h) - var(--session-header) - env(safe-area-inset-top) - var(--session-caption) - 3.875rem - 1.5rem - max(0.75rem, env(safe-area-inset-bottom))) *
+          var(--stage-aspect, 1.3333)
+      )
+    )
+  );
+  --session-group: calc(4.5rem + 1rem + var(--stage-col) + 1rem + var(--slides-col));
+
+  @media (height < 44rem) {
+    --session-header: 3rem;
+  }
 }
-.session-grid[data-aside] {
-  /* With the side column: what remains after the outline column, the two gaps and the minimum width of the side column (20rem): 27rem */
-  --stage-col: min(calc(100cqw - 27rem), calc((100cqh - 15rem) * var(--stage-aspect, 1.3333)));
-}
-.session-grid[data-chat] {
-  /* and 2rem extra for the chat column (the board column is wider with it by the margin at its start) */
-  --board-w: min(calc(100cqh * var(--stage-aspect, 1.3333)), calc(100cqw - max(22rem, 25cqw + 2rem)));
+.session-shell[data-keyboard] {
+  --view-h: var(--visible-height);
+  top: var(--visible-top, 0);
 }
 
-/* ————— The shell and the grid ————— */
+/* The top bar, before the lesson, in it and in the loading skeleton: one line whose content is aligned to the group on `wide` */
+.session-bar {
+  padding-top: env(safe-area-inset-top);
+  padding-inline: max(0.375rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  min-height: calc(3rem + env(safe-area-inset-top));
+  @variant wide {
+    min-height: calc(var(--session-header) + env(safe-area-inset-top));
+    padding-inline: max(var(--session-side), calc((100% - var(--session-group)) / 2));
+  }
+  @variant tablet {
+    min-height: calc(3.5rem + env(safe-area-inset-top));
+    padding-inline: 0.625rem;
+  }
+}
 
+/* ————— The grid ————— */
+
+/* The safe-area insets are physical (docs/STATE.md, pitfall 19): the two sides take the larger of the two insets, so the Stage stays in the middle in either direction */
 .session-main {
   @variant wide {
-    padding: --spacing(6);
+    padding: 0.75rem var(--session-side) max(0.75rem, env(safe-area-inset-bottom));
   }
-  /* The safe-area insets are physical (docs/STATE.md, pitfall 19): the sides take the larger of the two insets so the board stays in the middle, and the bottom has a minimum */
+  @variant phone-landscape {
+    padding-top: 0.625rem;
+    padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+    padding-inline: max(0.5rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
   @variant board {
     @media (orientation: landscape) {
       padding-top: --spacing(3);
@@ -53,21 +92,41 @@
 }
 
 .session-grid {
-  /* A single column no wider than a large phone, centred on a portrait tablet */
-  @variant compact {
-    margin-inline: auto;
-    max-width: --theme(--container-session-column);
+  /* Upright: what must fit under the Stage — the gaps, the one-line slides bar (3.5rem, the least the slides need) and the controls; the tablet adds the spoken text */
+  --below: 8.75rem;
+  /* The Stage between two columns: the whole height at the engine's aspect ratio, leaving the two columns at least 9rem each */
+  --side-stage: min(calc(100cqh * var(--stage-aspect, 1.3333)), calc(100cqw - 18rem));
+  /* The full-screen board horizontally: the whole height at the engine's aspect ratio, leaving the two columns beside it at least 20rem or a quarter of the width on
+     large screens (so the exit button does not wrap in a narrow column) */
+  --board-w: min(calc(100cqh * var(--stage-aspect, 1.3333)), calc(100cqw - max(20rem, 25cqw)));
+
+  /* Outline column | Stage column | slides rail, in the middle of the page. The chat takes the rail's own cell, so opening it moves nothing */
+  @variant wide {
+    justify-content: center;
+    grid-template-columns: 4.5rem var(--stage-col) var(--slides-col);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "rail stage slides" "rail controls slides";
+    column-gap: 1rem;
+    row-gap: 0.375rem;
+  }
+  /* One column: the slides take what is left between the Stage and the controls */
+  @variant upright {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr) auto;
     grid-template-areas: "stage" "caption" "slides" "controls";
   }
-  /* Outline column | Stage column | side column; without a side column the Stage column centres what is left */
-  @variant wide {
-    grid-template-columns: 4.5rem minmax(0, 1fr) var(--stage-col) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-areas: "rail . head ." "rail . stage ." "rail . controls .";
-    column-gap: --spacing(5);
-    row-gap: --spacing(3);
+  @variant short-phone {
+    --below: 8rem;
+  }
+  @variant tablet {
+    --below: 14rem;
+  }
+  /* The start column (exit, position, title, and the Slides button at its bottom) | the Stage at the full height | the controls column */
+  @variant phone-landscape {
+    grid-template-columns: minmax(0, 1fr) var(--side-stage) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "head stage controls" "slides stage controls";
+    column-gap: 0.5rem;
   }
   /* Horizontally: the start column (exit, title and spoken text) | the board at full height | the bar column. Vertically: the board at screen width in
      the middle with the bar below it */
@@ -83,14 +142,21 @@
     }
   }
 }
-.session-grid[data-aside] {
-  @variant wide {
-    grid-template-columns: 4.5rem var(--stage-col) minmax(0, 1fr);
-    grid-template-areas: "rail head aside" "rail stage aside" "rail controls aside";
+/* The answer panel can be taller than what the Stage leaves: it takes the rest and scrolls inside, rather than pushing the Stage */
+.session-grid[data-answer] {
+  @variant upright {
+    grid-template-rows: auto auto 0 minmax(0, 1fr);
   }
 }
-/* The chat on the full-screen board: it takes the place of the two columns horizontally, and the place of the bar vertically */
+/* The chat beside the Stage on its side: it takes the place of the two columns horizontally, and the place of the bar vertically on the full-screen board */
 .session-grid[data-chat] {
+  /* and 2rem extra for the chat column (the board column is wider with it by the margin at its start) */
+  --board-w: min(calc(100cqh * var(--stage-aspect, 1.3333)), calc(100cqw - max(22rem, 25cqw + 2rem)));
+  @variant phone-landscape {
+    grid-template-columns: var(--side-stage) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "stage chat";
+  }
   @variant board {
     @media (orientation: landscape) {
       grid-template-columns: calc(var(--board-w) + 0.75rem) minmax(0, 1fr);
@@ -103,15 +169,22 @@
     }
   }
 }
+/* The keyboard over a portrait page: the message box keeps its height and the Stage takes the rest, smaller only if it does not fit */
+.session-shell[data-keyboard] .session-grid[data-chat] {
+  @variant upright {
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "stage" "chat";
+  }
+}
 
 /* ————— The parts ————— */
 
-/* The title: above the Stage on `wide`, with the question state or the tap hint at the end of its line; on the full-screen board, the exit and the title */
+/* Where there is no top bar: the exit, the position and the title */
 .session-head {
-  @variant wide {
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: --spacing(4);
+  @variant phone-landscape {
+    flex-direction: column;
+    gap: 0.25rem;
+    min-height: 0;
   }
   @variant board {
     @media (orientation: landscape) {
@@ -127,8 +200,11 @@
     }
   }
 }
-/* And the chat takes the place of the column horizontally, so the title (the screen's `h1`) stays for the screen reader */
+/* The chat takes the column's place, so the title (the screen's `h1`) stays for the screen reader */
 .session-grid[data-chat] .session-head {
+  @variant phone-landscape {
+    @apply sr-only;
+  }
   @variant board {
     @media (orientation: landscape) {
       @apply sr-only;
@@ -136,31 +212,48 @@
   }
 }
 
-/* The Stage and its spoken text: on `wide` a single area (a container with its own size, so the frame is contained by it and not clipped if what is above or below it grows); otherwise
-   the wrapper dissolves (`contents`) and each part has its own area */
+/* The Stage and its spoken text: on `wide` a single area (a container with its own size, so the frame shrinks instead of being clipped if the dock below it grows), with both in its middle;
+   otherwise the wrapper dissolves (`contents`) and each part has its own area */
 .session-stage-column {
   @variant wide {
     display: flex;
     min-width: 0;
     min-height: 0;
     flex-direction: column;
-    gap: --spacing(3);
+    justify-content: center;
+    gap: 0.375rem;
+    container-type: size;
+    grid-area: stage;
+  }
+}
+.session-shell[data-keyboard] .session-grid[data-chat] .session-stage-column {
+  @variant upright {
+    display: flex;
+    min-height: 0;
+    justify-content: center;
+    align-items: flex-start;
     container-type: size;
     grid-area: stage;
   }
 }
 
-/* The Stage frame at the engine's aspect ratio. `compact`: the column's width, and it does not take from the height what is needed by what is below it (16rem). `wide`: the largest its area allows
-   after the text below it (4.25rem). The full-screen board: the width of its column (from the height) horizontally, and the screen width vertically */
 .session-stage {
-  @variant compact {
-    width: min(calc(100% - 1rem), calc((100cqh - 16rem) * var(--stage-aspect, 1.3333)));
+  @variant wide {
+    width: min(100cqw, calc((100cqh - var(--session-caption) - 0.375rem) * var(--stage-aspect, 1.3333)));
+    margin-inline: auto;
+  }
+  @variant upright {
+    width: min(calc(100% - 1rem), calc((100cqh - var(--below)) * var(--stage-aspect, 1.3333)));
     justify-self: center;
     grid-area: stage;
   }
-  @variant wide {
-    width: min(100cqw, calc((100cqh - 4.25rem) * var(--stage-aspect, 1.3333)));
-    margin-inline: auto;
+  @variant tablet {
+    width: min(calc(100% - 2rem), calc((100cqh - var(--below)) * var(--stage-aspect, 1.3333)));
+  }
+  @variant phone-landscape {
+    width: 100%;
+    align-self: center;
+    grid-area: stage;
   }
   @variant board {
     grid-area: stage;
@@ -182,20 +275,24 @@
     }
   }
 }
-
-/* The spoken text: two lines reserved under the Stage (line height 1.75); on the full-screen board horizontally it takes what is left of the start column at its length and scrolls if
-   it grows beyond that */
-.session-caption {
-  @variant compact {
-    margin-inline: --spacing(5);
-    margin-block: --spacing(1.5);
-    grid-area: caption;
+.session-shell[data-keyboard] .session-grid[data-chat] .session-stage {
+  @variant upright {
+    width: min(calc(100cqw - 1rem), calc(100cqh * var(--stage-aspect, 1.3333)));
   }
+}
+
+/* The spoken text (not drawn on phones): two lines reserved under the Stage (line height 1.75); on the full-screen board horizontally it takes what is left of the start column at its
+   length and scrolls if it grows beyond that */
+.session-caption {
   @variant wide {
+    height: var(--session-caption);
+  }
+  @variant tablet {
     height: calc(2 * 1rem * 1.75);
-    padding-inline: --spacing(2);
+    margin-inline: --spacing(5);
+    margin-block: --spacing(2);
     font-size: var(--text-base);
-    line-height: var(--tw-leading, var(--text-base--line-height));
+    grid-area: caption;
   }
   @variant board {
     grid-area: caption;
@@ -215,7 +312,7 @@
     }
   }
 }
-/* The chat covers it on the full-screen board horizontally */
+/* The chat covers it on the full-screen board horizontally, and the keyboard needs its place on a tablet */
 .session-grid[data-chat] .session-caption {
   @variant board {
     @media (orientation: landscape) {
@@ -223,9 +320,22 @@
     }
   }
 }
+.session-shell[data-keyboard] .session-grid[data-chat] .session-caption {
+  @variant upright {
+    display: none;
+  }
+}
 
-/* The bar: a column beside the board on the full-screen board horizontally, and a row below it vertically */
+/* The bar: at the bottom edge of a phone, a dock on a tablet, and a column beside the Stage on its side */
 .session-controls {
+  @variant tablet {
+    margin: 0.5rem 1rem max(1.25rem, env(safe-area-inset-bottom));
+  }
+  @variant phone-landscape {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+  }
   @variant board {
     @media (orientation: landscape) {
       display: flex;
@@ -240,26 +350,75 @@
     }
   }
 }
-
-/* The panels: a side column on `wide`; otherwise the wrapper dissolves (`contents`) and each takes its own area */
-.session-aside {
-  @variant wide {
+.session-grid[data-answer] .session-controls {
+  @variant upright {
     display: flex;
-    min-width: 0;
     min-height: 0;
     flex-direction: column;
-    gap: --spacing(3);
-    grid-area: aside;
+    justify-content: flex-end;
+    padding-top: 0.5rem;
+  }
+}
+/* Nothing is left for the bar under the message box while the keyboard is up */
+.session-shell[data-keyboard] .session-grid[data-chat] :is(.session-controls, .session-slides) {
+  @variant upright {
+    display: none;
   }
 }
 
-/* The chat panel: on `compact` a sheet that stands below the board and covers what is under it (from the spoken text area to the bar), and on the full-screen board
-   its `chat` area */
+/* The slides: the rail on `wide`, the strip or its one-line bar in what is left under the Stage, and the Slides button at the bottom of the start column. On the full-screen board and under the
+   answer panel there is no place for them: they stay in the tree (the document is not loaded again) and are not drawn. */
+.session-slides {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  @variant wide {
+    grid-area: slides;
+  }
+  @variant upright {
+    grid-area: slides;
+    margin-top: 0.5rem;
+    margin-inline: 0.5rem;
+  }
+  @variant tablet {
+    margin-top: 0;
+    margin-inline: 1rem;
+  }
+  @variant phone-landscape {
+    grid-area: slides;
+  }
+  @variant board {
+    display: none;
+  }
+}
+.session-slides[data-hidden] {
+  display: none;
+}
+/* The chat over the rail: the slides keep their place and their scroll position under it */
+.session-grid[data-chat] .session-slides {
+  @variant wide {
+    visibility: hidden;
+  }
+  @variant phone-landscape {
+    display: none;
+  }
+}
+
+/* The chat: the rail's cell on `wide`; upright a sheet from the bottom of the Stage to the end of the page, so it covers everything under the Stage and never the Stage; on its side, and on the
+   full-screen board, its own column */
 .session-chat {
-  @variant compact {
+  @variant wide {
+    grid-area: slides;
+  }
+  @variant upright {
     grid-column-start: 1;
     grid-row-start: 2;
     grid-row-end: 5;
+    margin-top: 0.5rem;
+  }
+  @variant phone-landscape {
+    grid-area: chat;
   }
   @variant board {
     grid-area: chat;
@@ -272,18 +431,38 @@
     }
   }
 }
-
-/* The slides: a card with its strip in its area on `compact`; on `wide` the wrapper dissolves into the side column */
-.session-slides {
-  @variant compact {
-    display: flex;
-    min-height: 0;
-    flex-direction: column;
-    padding-inline: --spacing(2);
-    padding-bottom: --spacing(2);
-    grid-area: slides;
+.session-shell[data-keyboard] .session-chat {
+  @variant upright {
+    grid-area: chat;
   }
-  @variant wide {
-    display: contents;
+}
+/* The keyboard is up: the history gives its place to the message box and the Stage. It stays in the tree at no height, so it is at the same line when the keyboard goes */
+.session-shell[data-keyboard] .session-chat-history {
+  @media (orientation: portrait), (height < 35rem) {
+    visibility: hidden;
+    flex: 0 0 0px;
+    min-height: 0;
+    padding-block: 0;
+    border-width: 0;
+  }
+}
+
+/* A sheet of slides over the lower part of an upright page, and over the start side of a phone on its side: the page's `main` is what it is placed in */
+.session-slides-sheet {
+  position: absolute;
+  z-index: 20;
+  @variant upright {
+    inset-inline: 0;
+    bottom: 0;
+    height: min(85svh, 26rem);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  @variant phone-landscape {
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: min(26rem, 60vw);
+    padding-top: 0.25rem;
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-inline-start: max(env(safe-area-inset-left), env(safe-area-inset-right));
   }
 }

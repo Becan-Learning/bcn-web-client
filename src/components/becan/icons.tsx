@@ -159,15 +159,6 @@ export function ChatIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
-export function SlidesIcon({ className = "h-5 w-5" }: P) {
-  return (
-    <svg {...base} viewBox="0 0 24 24" className={className}>
-      <rect x="3" y="4" width="18" height="12" rx="2" />
-      <path d="M8 20h8" />
-    </svg>
-  );
-}
-
 export function ListIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>
@@ -202,16 +193,6 @@ export function GlobeIcon({ className = "h-5 w-5" }: P) {
     <svg {...base} viewBox="0 0 24 24" className={className}>
       <circle cx="12" cy="12" r="9" />
       <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z" />
-    </svg>
-  );
-}
-
-/** A side panel that folds toward the end of the line — it follows the reading direction. */
-export function PanelHideIcon({ className = "h-5 w-5" }: P) {
-  return (
-    <svg {...base} viewBox="0 0 24 24" className={`rtl:-scale-x-100 ${className}`}>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M15 4v16M8 10l2 2-2 2" />
     </svg>
   );
 }

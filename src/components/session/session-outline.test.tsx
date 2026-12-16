@@ -12,7 +12,7 @@ import { Outline, outlineShape, type OutlineActions } from "./session-outline";
 import type { OutlineModel } from "./session-screen";
 import { useLessonTopics, type OutlineSource } from "./use-lesson-topics";
 
-/* The Chapter outline in its two shapes: the fixed column (`wide`) with its floating panel, and the sheet (`sheet`) on `compact` and in the full-screen board. The pace is in the control bar,
+/* The Chapter outline in its two shapes: the fixed column (`wide`) with its floating panel, and the sheet (`sheet`) everywhere else. The pace is in the control bar,
    not here (`session-controls.test.tsx`). */
 
 afterEach(cleanup);
@@ -53,7 +53,7 @@ function Screen({
   live = false,
   locale,
 }: {
-  arrangement: "wide" | "compact";
+  arrangement: "wide" | "phone";
   snap: SessionSnapshot;
   source: OutlineSource;
   a: OutlineActions;
@@ -77,7 +77,7 @@ function Screen({
   );
 }
 
-function mount(arrangement: "wide" | "compact", { locale = "en", snap = snapshot(), source = outline(), a = actions(), lang = locale, live = false }: {
+function mount(arrangement: "wide" | "phone", { locale = "en", snap = snapshot(), source = outline(), a = actions(), lang = locale, live = false }: {
   locale?: "ar" | "en";
   snap?: SessionSnapshot;
   source?: OutlineSource;
@@ -252,7 +252,7 @@ describe("the floating panel", () => {
 
 describe("the sheet", () => {
   it("renders nothing until it is opened, and then is a dialog with the course, the chapter, the explanation language and the support link", async () => {
-    mount("compact");
+    mount("phone");
     expect(screen.queryByRole("dialog")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Open from the bar" }));
     const dialog = screen.getByRole("dialog", { name: en.Session.outlineTitle });
@@ -265,7 +265,7 @@ describe("the sheet", () => {
 
   it("fetches the other Lessons only once it opens", async () => {
     const loadLesson = vi.fn(async () => lessonTwo);
-    mount("compact", { source: outline(loadLesson) });
+    mount("phone", { source: outline(loadLesson) });
     expect(loadLesson).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Open from the bar" }));
     expect(await screen.findByRole("button", { name: "Gamma" })).toBeTruthy();
@@ -273,7 +273,7 @@ describe("the sheet", () => {
   });
 
   it("traps focus, closes on a jump to a Topic and gives focus back to what opened it", async () => {
-    const { a } = mount("compact");
+    const { a } = mount("phone");
     const opener = screen.getByRole("button", { name: "Open from the bar" });
     await userEvent.click(opener);
     const dialog = screen.getByRole("dialog", { name: en.Session.outlineTitle });
@@ -289,7 +289,7 @@ describe("the sheet", () => {
   });
 
   it("closes on Escape and on its close button, returning focus to the opener each time", async () => {
-    mount("compact");
+    mount("phone");
     const opener = screen.getByRole("button", { name: "Open from the bar" });
     await userEvent.click(opener);
     await userEvent.keyboard("{Escape}");
@@ -302,7 +302,7 @@ describe("the sheet", () => {
   });
 
   it("shows the Chapter's progress and the Lessons with Topics, the playing Topic marked", async () => {
-    mount("compact", { live: true });
+    mount("phone", { live: true });
     await userEvent.click(screen.getByRole("button", { name: "Open from the bar" }));
     const dialog = screen.getByRole("dialog");
     expect(await within(dialog).findByText("Topic 1 of 3 in this chapter")).toBeTruthy();
@@ -352,7 +352,7 @@ describe("where each Topic stands in the outline (before, now, after)", () => {
   };
   const places = async (snap: SessionSnapshot) => {
     /* Each lesson is fetched with its own topics, and the current one takes them from the snapshot */
-    mount("compact", { snap, source: outline(vi.fn(async (lesson: { slug: string }) => (lesson.slug === "l1" ? lessonOne : lessonTwo)) as never) });
+    mount("phone", { snap, source: outline(vi.fn(async (lesson: { slug: string }) => (lesson.slug === "l1" ? lessonOne : lessonTwo)) as never) });
     await userEvent.click(screen.getByRole("button", { name: "Open from the bar" }));
     for (const name of ["Alpha", "Beta", "Gamma"]) await within(screen.getByRole("dialog")).findByRole("button", { name: new RegExp(name) });
     return { alpha: place("Alpha"), beta: place("Beta"), gamma: place("Gamma") };
@@ -401,9 +401,9 @@ describe("canRestartAtNewPace", () => {
 });
 
 describe("outlineShape: the outline's shape in each arrangement", () => {
-  it("is the rail with its floating panel on a wide screen, and the sheet on a compact one and the full-screen board", () => {
+  it("is the rail with its floating panel on a wide screen, and the sheet everywhere else", () => {
     expect(outlineShape("wide")).toBe("rail");
-    expect(outlineShape("compact")).toBe("sheet");
+    expect(outlineShape("phone")).toBe("sheet");
     expect(outlineShape("board")).toBe("sheet");
   });
 });

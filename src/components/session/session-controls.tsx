@@ -38,25 +38,21 @@ export type SessionActions = {
   restartTopic: () => void;
 };
 
-/** The bar's tools: the chat panel («اسأل» (Ask)), the slides and the outline. `opener` gets focus back on close. */
+/** The bar's tools: the chat panel («اسأل» (Ask)) and the outline. `opener` gets focus back on close. */
 export type SessionTools = {
   /** The chat panel is open */
   chat: boolean;
   onChat: (opener: HTMLElement) => void;
-  slides: boolean;
-  onSlides: () => void;
-  /** Opens the outline (its button on mobile, and «اختر درسًا» (Choose a lesson) at the end of the Chapter); with no outline there is no button */
+  /** Opens the outline (its button in the bar where there is no outline column, and «اختر درسًا» (Choose a lesson) at the end of the Chapter); with no outline there is no button */
   onOutline?: (opener: HTMLElement) => void;
 };
 
-/** «اسأل» (Ask) in the bar (W4, W6): what the button needs from the question state, and its status line. Typing and voice are inside the panel, not here. */
+/** «اسأل» (Ask) in the bar (W4, W6): what the button needs from the question state. Typing, voice and the status line are inside the panel, not here. */
 type AskSlot = {
   /** No live answers (W8): the button dims, and still opens the panel so the reason and the conversation can be seen */
   blocked: boolean;
   /** A spoken question is being prepared or listened to: «أرسل سؤالك» (Send your question) in the panel is the only amber button, so what is in the bar is outlined */
   recording: boolean;
-  /** The status region (`role="status"`) and the «اضغط لتسمع الإجابة» (Tap to hear the answer) button */
-  status: ReactNode;
 };
 
 /** What all the session's bars take */
@@ -146,7 +142,7 @@ export function ControlsGroup({ className, children }: { className: string; chil
   );
 }
 
-/** A transient button that disappeared while it held focus: focus goes to a permanent button in the same bar («وقّف» (Pause), then «اسأل» (Ask), then «السلايدات» (Slides)), not to `body` */
+/** A transient button that disappeared while it held focus: focus goes to a permanent button in the same bar («وقّف» (Pause), then «اسأل» (Ask)), not to `body` */
 function focusSteady(from: HTMLElement) {
   focusFirst(AFTER_TRANSIENT, from.closest("[data-controls]"));
 }
@@ -200,10 +196,10 @@ export function SituationPill({ button }: { button: SituationButton }) {
   );
 }
 
-/** «وقّف/شغّل» (Pause/Play): an outlined circle, 64px on the bottom bar's surface and beside the board, and 56px on the `wide` surface */
-export function PlayPause({ speaking, onToggle }: { speaking: boolean; onToggle: () => void }) {
+/** «وقّف/شغّل» (Pause/Play): an outlined circle; its size (`className`) comes from the arrangement */
+export function PlayPause({ speaking, onToggle, className }: { speaking: boolean; onToggle: () => void; className: string }) {
   const t = useTranslations("Session");
-  const icon = "h-6 w-6 wide:h-[22px] wide:w-[22px]";
+  const icon = "h-[22px] w-[22px]";
   const name = speaking ? t("pause") : t("play");
   return (
     <button
@@ -213,7 +209,7 @@ export function PlayPause({ speaking, onToggle }: { speaking: boolean; onToggle:
       onClick={onToggle}
       aria-label={name}
       title={name}
-      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-pill border-[1.5px] border-ink bg-panel text-ink transition-[transform,background-color] hover:bg-surface motion-safe:active:scale-95 wide:h-14 wide:w-14 wide:bg-transparent"
+      className={`flex shrink-0 items-center justify-center rounded-pill border-[1.5px] border-ink bg-panel text-ink transition-[transform,background-color] hover:bg-surface motion-safe:active:scale-95 ${className}`}
     >
       {speaking ? <PauseIcon className={icon} /> : <PlayIcon className={icon} />}
     </button>
@@ -221,10 +217,10 @@ export function PlayPause({ speaking, onToggle }: { speaking: boolean; onToggle:
 }
 
 /** Nothing can be paused: the Becan face in place of «وقّف» (Pause) and at its size, it speaks while a clip is heard */
-export function TutorGlyph({ speaking }: { speaking: boolean }) {
+export function TutorGlyph({ speaking, className }: { speaking: boolean; className: string }) {
   return (
-    <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center text-ink-2 wide:h-14 wide:w-14">
-      <BecanGlyph speaking={speaking} className="h-8 w-10 wide:h-7 wide:w-9" />
+    <span aria-hidden="true" className={`flex shrink-0 items-center justify-center text-ink-2 ${className}`}>
+      <BecanGlyph speaking={speaking} className="h-7 w-9" />
     </span>
   );
 }

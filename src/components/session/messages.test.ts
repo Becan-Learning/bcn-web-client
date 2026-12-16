@@ -11,7 +11,8 @@ describe("session messages", () => {
     const estimate = (chunks: string) => `<bdi>${chunks}</bdi>`;
     expect(t.markup("duration", { count: 25, countLabel: "25", estimate })).toContain("<bdi>~25</bdi>");
     expect(t("nextLesson", { lesson: "Control السيطرة" })).toContain("Control السيطرة");
-    expect(t("lessonTopicOf", { lesson: "1", number: "2", total: "5" })).toMatch(/1.*2.*5/);
+    expect(t("topicPosition", { number: "2", total: "5" })).toMatch(/2.*5/);
+    expect(t("Slides.total", { count: 52, countLabel: "52" })).toContain("52");
   });
 
   it("keeps the Session keys the same in both languages, with no key left from the two-button bar", () => {
@@ -28,6 +29,9 @@ describe("session messages", () => {
       "minutesRemaining", "timeLeftBar", "timeLeftChip", "ended.time_up.title", "ended.time_up.hint", "ask.blocked.grant_spent", "ask.refused.grant_spent",
       "rotate", "rotateHint", "okay", "close", "topicOf", "openOutline", "lessonsShort", "sessionTimeLeft",
       "lessonAccessible", "lessonTitle", "lessonState.none", "lessonState.now", "lessonState.done",
+      /* and what the screen with the slides always on it removed: hiding them, the slide picked apart from the feed, and the tap hint */
+      "lessonTopicOf", "stageHint", "stageHintShort", "showChat",
+      "Slides.enlarge", "Slides.hide", "Slides.forTopic", "Slides.fromChapter", "Slides.inTopic", "Slides.upNext", "Slides.showAll", "Slides.compactHint",
     ];
     for (const key of gone) expect(arKeys).not.toContain(key);
     expect(arKeys).toContain("ask.open");

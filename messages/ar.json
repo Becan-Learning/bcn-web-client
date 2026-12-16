@@ -64,8 +64,8 @@
     "addressLabel": "العنوان: ",
     "address": "الخرج، حي النهضة، عبد الرحمن الناصر 16439",
     "businessLabel": "رقم المنشأة الموحد: ",
-    "email": "support@chapter14.net",
-    "phone": "+966508337658",
+    "email": "support@becan.app",
+    "phone": "+966501473370",
     "businessNumber": "7051848427",
     "siteLinks": "روابط الموقع",
     "policies": "السياسات"
@@ -805,7 +805,6 @@
       "slide": "السلايد {number}",
       "enlargeSlide": "كبّر السلايد {number}",
       "now": "الآن",
-      "enlarge": "تكبير",
       "explain": "اشرح السلايد",
       "explainFrom": "اشرح السلايد — يبدأ من: {topic}",
       "slideOf": "السلايد {number} من {total}",
@@ -813,14 +812,16 @@
       "previous": "السلايد السابق",
       "next": "السلايد التالي",
       "pageOf": "{number} من {total}",
-      "hide": "أخفِ السلايدات",
-      "forTopic": "{count, plural, zero {{countLabel} سلايد} one {سلايد واحد} two {سلايدان} few {{countLabel} سلايدات} many {{countLabel} سلايدًا} other {{countLabel} سلايد}} لهذا الموضوع · من سلايدات الفصل",
-      "fromChapter": "من سلايدات الفصل",
-      "inTopic": "المزيد في هذا الموضوع",
-      "upNext": "السلايدات التالية",
-      "showAll": "كل السلايدات",
-      "compactHint": "ترجع السلايدات لما تغلق المحادثة.",
-      "ofTopic": "{number} من {total} في هذا الموضوع"
+      "total": "{count, plural, zero {{countLabel} سلايد} one {سلايد واحد} two {سلايدان} few {{countLabel} سلايدات} many {{countLabel} سلايدًا} other {{countLabel} سلايد}}",
+      "topicCount": "{count} في هذا الموضوع",
+      "ofTopic": "من هذا الموضوع",
+      "explainShort": "اشرح",
+      "following": "متابعة الشرح",
+      "followingHint": "تتحرّك السلايدات مع الشرح",
+      "nowSlide": "الآن السلايد {number}",
+      "open": "افتح السلايدات",
+      "close": "أغلق السلايدات",
+      "backToFeed": "كل السلايدات"
     },
     "short": {
       "begin": "ابدأ",
@@ -839,21 +840,19 @@
       "en": "الشرح بالإنجليزي"
     },
     "lessonN": "الدرس {number}",
-    "lessonTopicOf": "الدرس {lesson} · الموضوع {number} من {total}",
-    "stageHint": "اضغط على أي جزء في السبورة لتسأل عنه",
     "paceNow": "وتيرة الشرح: {pace}",
     "topicsShort": "مواضيع",
     "chapterTopicOf": "الموضوع {number} من {total} في هذا الفصل",
     "chapterTopics": "{count, plural, zero {{countLabel} موضوع} one {موضوع واحد} two {موضوعان} few {{countLabel} مواضيع} many {{countLabel} موضوعًا} other {{countLabel} موضوع}} في هذا الفصل",
     "outlineSummary": "الفصل {number} · {lessons, plural, zero {{lessonsLabel} درس} one {درس واحد} two {درسان} few {{lessonsLabel} دروس} many {{lessonsLabel} درسًا} other {{lessonsLabel} درس}} · {topics, plural, zero {{topicsLabel} موضوع} one {موضوع واحد} two {موضوعان} few {{topicsLabel} مواضيع} many {{topicsLabel} موضوعًا} other {{topicsLabel} موضوع}}",
     "goHere": "انتقل هنا",
-    "showChat": "اعرض المحادثة",
-    "stageHintShort": "اضغط على السبورة لتسأل عنها",
     "fullBoard": "اعرض السبورة بملء الشاشة",
     "exitFullBoard": "اخرج من ملء الشاشة",
     "chooseAnswer": "اختر إجابتك",
     "orTapBoard": "أو اضغطها على السبورة",
-    "yourAnswer": "إجابتك"
+    "yourAnswer": "إجابتك",
+    "chapterShort": "الفصل {number}",
+    "topicPosition": "الموضوع {number} من {total}"
   },
   "Legal": {
     "Privacy": {

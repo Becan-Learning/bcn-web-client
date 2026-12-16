@@ -4,14 +4,14 @@ import { offersContinue, type Phase, type ProgressFeed } from "@/lib/session/scr
 import type { SlidePage } from "@/lib/session/slides";
 import type { ControlsProps } from "./session-controls";
 import type { OutlineActions } from "./session-outline";
-import type { SlidesExplain } from "./slides-pane";
+import type { SlidesExplain, SlidesView } from "./slides-pane";
 import type { StageHandle } from "./stage-frame";
 import type { LessonTopicsState, OutlineSource } from "./use-lesson-topics";
 import type { Arrangement } from "./use-session-layout";
 
 /* What the running session's screen shows, derived once (`useSessionScreen` in `use-session-screen.ts`): the state and the actions are all here,
    and `SessionLayout` arranges them and decides nothing of the session's logic. References to page elements are outside the model (`LayoutProps`): the model is read
-   while rendering and refs are not read in it. What is derived without React (the student's position, where «كمّل» (Continue) and the chat are, and the board hint) are pure functions here. */
+   while rendering and refs are not read in it. What is derived without React (the student's position, and where «كمّل» (Continue) is) are pure functions here. */
 
 export type LayoutProps = {
   screen: SessionScreen;
@@ -22,8 +22,10 @@ export type LayoutProps = {
 };
 
 export type SessionScreen = {
-  /** The screen's arrangement now (`useArrangement`, and the board with its button) */
+  /** The screen's arrangement now (`useLayoutClass`, and the full-screen board with its button) */
   arrangement: Arrangement;
+  /** The spoken text under the Stage: not on a phone, on the full-screen board either */
+  captioned: boolean;
   courseName: string;
   chapterNo: number;
   /** null before the first snapshot */
@@ -31,8 +33,8 @@ export type SessionScreen = {
   /** The Explanation language: the stage, the titles and the spoken text are content in its language */
   lang: Lang;
   phase: Phase;
-  /** The student's position («الدرس 1 · الموضوع 2 من 3» (Lesson 1 · Topic 2 of 3)) and the topic title, the screen's `h1` */
-  heading: { kicker: string; title: string };
+  /** The student's position, as much of it as the layout has room for («الدرس 1 · الموضوع 2 من 3» (Lesson 1 · Topic 2 of 3)), and the topic title, the screen's `h1` */
+  heading: { kicker: ReactNode; title: string };
   /** The sentence being spoken now */
   caption: string;
   stage: StageHandle;
@@ -47,10 +49,6 @@ export type SessionScreen = {
   leave: () => void;
   /** The session's buttons; null before the first snapshot */
   controls: ControlsProps | null;
-  /** «اضغط على السبورة لتسأل» (Tap the board to ask) when a tap is understood and nothing else is being said */
-  stageHint: boolean;
-  /** The «اسأل» (Ask) status (`role="status"`) and the «اضغط لتسمع الإجابة» (Tap to hear the answer) button; null before the tutor's link is ready. It is drawn in one place in every arrangement */
-  askStatus: ReactNode;
   chat: ChatModel;
   slides: SlidesModel;
   /** null when there is no navigation: before the first snapshot, over the disconnection, and after the session ends */
@@ -61,6 +59,9 @@ export type SessionScreen = {
 
 export type ChatModel = {
   shown: boolean;
+  /** The «اسأل» (Ask) status and the «اضغط لتسمع الإجابة» (Tap to hear the answer) button; null before the tutor's link is ready. It is said here in every arrangement, and the permanent region
+      outside the panel (`AskStatusAnnouncer`) says it to a screen reader */
+  status: ReactNode;
   /** The Live answer line under the input box: the Free count, the paid warning or the reason at the cap (`LiveAnswerNotice`) */
   notice: ReactNode;
   close: () => void;
@@ -69,27 +70,22 @@ export type ChatModel = {
   /** A spoken question in progress: «أرسل سؤالك» (Send your question) is the only amber button */
   recording: boolean;
   onContinue: () => void;
-  /** `wide`: the slides above the panel, which is folded to its header */
-  collapsed: boolean;
-  expand: () => void;
   transcript: (className: string) => ReactNode;
   /** The input box. null after the session ends */
   composer: ReactNode;
 };
 
 type SlidesModel = {
-  /** Shown in this arrangement now (open, no comprehension question on `compact`, and no full-screen board) */
-  shown: boolean;
+  /** There is no place for them now: an upright phone whose Checkpoint took it. They stay in the tree and are not drawn */
+  hidden: boolean;
+  /** The chat is over them, or they are hidden: nothing of them is drawn */
+  covered: boolean;
   slide: SlidePage | null;
   url: string | null;
   explain: SlidesExplain | undefined;
   /** The file's pages that the current topic explains */
   pages: readonly number[];
-  hide: () => void;
-  /** `wide`: «كل السلايدات» (All the slides) brings the panel back above the chat */
-  showAll: () => void;
-  /** `wide`: the chat is open and the slides are a small card under it */
-  card: boolean;
+  view: SlidesView;
 };
 
 export type OutlineModel = {
@@ -144,31 +140,30 @@ export function topicPagesIn(topic: LessonTopic | null, file: string | null): nu
   return (topic.slides ?? []).filter((range) => range.file === file).flatMap((range) => range.pages);
 }
 
-/** Where the chat and «كمّل» (Continue) are: on `wide` the chat is folded to its header when the student asks for the slides above it; and «كمّل» for the discussion is in the open panel (the amber button is not
-    repeated in the bar), except when folded, when it stays in the bar. */
-export function chatPlacement({
-  arrangement,
-  chatShown,
-  slidesShown,
-  slidesFirst,
-  snapshot,
-}: {
-  arrangement: Arrangement;
-  chatShown: boolean;
-  slidesShown: boolean;
-  slidesFirst: boolean;
-  snapshot: SessionSnapshot | null;
-}): { collapsed: boolean; continueHere: boolean } {
-  const collapsed = arrangement === "wide" && chatShown && slidesShown && slidesFirst;
-  return { collapsed, continueHere: !collapsed && chatShown && snapshot !== null && offersContinue(snapshot) && !snapshot.ended };
+/** «كمّل» (Continue) for the discussion is in the open chat panel, so the amber button is not repeated in the bar; with the panel closed it is in the bar */
+export function continuesInChat(snapshot: SessionSnapshot | null, chatShown: boolean): boolean {
+  return chatShown && snapshot !== null && offersContinue(snapshot) && !snapshot.ended;
 }
 
-/** «اضغط على السبورة لتسأل» (Tap the board to ask) when a tap is understood and nothing else is being said: «اسأل» (Ask) is ready and not locked, the panel is closed, and the explanation is in a topic or an intro */
-export function offersStageHint({ askReady, askBlocked, chatShown, snapshot }: {
-  askReady: boolean;
-  askBlocked: boolean;
-  chatShown: boolean;
-  snapshot: SessionSnapshot | null;
-}): boolean {
-  return askReady && !askBlocked && !chatShown && snapshot !== null && (snapshot.phase === "topic" || snapshot.phase === "intro");
+/** Which parts of the student's position the line above the topic title has room for, in order: the course and the Chapter where there is no other place that says them. With no topic (the intro,
+    the end of a lesson) it is the lesson, and before the lesson is known the Chapter. */
+export type PositionPart = "course" | "chapter" | "lesson" | "topic";
+export function positionParts(arrangement: Arrangement, place: Pick<ScreenPlace, "lesson" | "topic">): PositionPart[] {
+  const { lesson, topic } = place;
+  switch (arrangement) {
+    /* The course is beside the line, in its own weight */
+    case "wide":
+      return ["chapter", ...(lesson === null ? [] : (["lesson"] as const)), ...(topic ? (["topic"] as const) : [])];
+    case "tablet":
+      return ["course", "chapter", ...(topic ? (["topic"] as const) : lesson === null ? [] : (["lesson"] as const))];
+    case "phone-landscape":
+      return topic ? ["topic"] : lesson === null ? ["chapter"] : ["lesson"];
+    default:
+      return lesson === null ? ["chapter"] : topic ? ["lesson", "topic"] : ["lesson"];
+  }
+}
+
+/** On an upright phone the answer panel of a waiting Checkpoint takes the place of the slides and the bar; elsewhere the answer is a tap on the Stage */
+export function answersInPanel(arrangement: Arrangement, awaiting: boolean): boolean {
+  return awaiting && (arrangement === "phone" || arrangement === "short-phone");
 }

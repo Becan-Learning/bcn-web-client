@@ -7,7 +7,7 @@ import { TopBar } from "./top-bar";
 import { useReducedMotion } from "./use-reduced-motion";
 
 /* The shell — the dark session surface, and the entrance is a 250ms fade. `style` carries the CSS variables the whole screen needs (the stage ratio), and `board` is the full-screen
-   board (`data-board`, the `board:` variant in CSS, which silences `compact:` and `wide:` beneath it) */
+   board (`data-board`, the `board:` variant in CSS, which silences the layout classes beneath it). Its height is `100svh` (`.session-shell`), so a browser bar that hides does not resize the Stage. */
 export function SessionShell({
   children,
   reduce,
@@ -28,7 +28,7 @@ export function SessionShell({
       initial={reduce ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.25 }}
-      className="relative flex h-dvh flex-col bg-ground text-ink"
+      className="session-shell relative flex flex-col bg-ground text-ink"
     >
       {children}
     </motion.div>

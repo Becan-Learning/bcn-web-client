@@ -47,7 +47,7 @@ describe("with the Course chosen", () => {
   it("shows four bank rows, each with its own copy button, and the IBAN grouped in fours", () => {
     setup();
     expect(screen.getAllByRole("button", { name: /^Copy / })).toHaveLength(4);
-    expect(screen.getByText("SA00 0000 0000 0000 0000 0000").getAttribute("dir")).toBe("ltr");
+    expect(screen.getByText("SA53 1000 0059 2000 0021 7603").getAttribute("dir")).toBe("ltr");
     expect(screen.getByText(BANK_DETAILS.accountNumber).getAttribute("dir")).toBe("ltr");
     for (const label of [en.Checkout.bankName, en.Checkout.accountHolder, en.Checkout.iban, en.Checkout.accountNumber]) expect(screen.getByText(label)).toBeTruthy();
   });

@@ -11,7 +11,7 @@
    Every viewport is in exactly one class. The queries themselves are `LAYOUT_MEDIA` (`use-session-layout.ts`), and a test matches the two at every size around the breakpoints: they change together.
    Tailwind's own `landscape:` and `portrait:` stay what they are (the orientation alone). */
 @custom-variant wide {
-  @media (orientation: landscape) and (height >= 35rem) {
+  @media (orientation: landscape) and (height >= 35rem), (orientation: landscape) and (width >= 70rem) {
     &:where(:not([data-board], [data-board] *)) {
       @slot;
     }
@@ -39,7 +39,7 @@
   }
 }
 @custom-variant phone-landscape {
-  @media (orientation: landscape) and (height < 35rem) {
+  @media (orientation: landscape) and (height < 35rem) and (width < 70rem) {
     &:where(:not([data-board], [data-board] *)) {
       @slot;
     }

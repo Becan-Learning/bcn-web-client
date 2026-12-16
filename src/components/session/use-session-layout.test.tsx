@@ -31,10 +31,18 @@ describe("useLayoutClass", () => {
     [412, 785, "phone"],
     [375, 553, "short-phone"],
     [852, 342, "phone-landscape"],
-    /* Around 560px of height in landscape, however wide or narrow it is */
-    [1440, 560, "wide"],
-    [1440, 559, "phone-landscape"],
+    /* Around 560px of height in landscape, narrower than 1120px */
+    [1119, 560, "wide"],
+    [1119, 559, "phone-landscape"],
     [561, 560, "wide"],
+    /* Around 1120px of width in a short landscape window: a laptop at 150% scaling stays wide, at any height */
+    [1120, 559, "wide"],
+    [1280, 550, "wide"],
+    [1280, 500, "wide"],
+    [1440, 300, "wide"],
+    /* The widest phones on their side */
+    [956, 440, "phone-landscape"],
+    [1000, 400, "phone-landscape"],
     /* Around 600px of width in portrait: a square is portrait */
     [600, 1000, "tablet"],
     [599, 1000, "phone"],
@@ -96,8 +104,8 @@ function variantCondition(name: string): string {
 
 describe("the layout classes agree with the CSS variants", () => {
   /* Fractions too: a zoomed browser has them, and a `max-width` a pixel under the limit would leave a gap there */
-  const widths = [320, 375, 559.5, 560, 599.5, 599.9, 600, 600.5, 820, 1024, 1440];
-  const heights = [300, 342, 559.5, 559.9, 560, 560.5, 599.5, 600, 600.5, 789, 1300];
+  const widths = [320, 375, 559.5, 560, 599.5, 599.9, 600, 600.5, 820, 1024, 1119.5, 1119.9, 1120, 1120.5, 1280, 1440];
+  const heights = [300, 342, 500, 550, 559.5, 559.9, 560, 560.5, 599.5, 600, 600.5, 789, 1300];
   const viewports: Viewport[] = widths.flatMap((width) => heights.map((height) => ({ width, height })));
 
   it("puts every viewport in exactly one class", () => {

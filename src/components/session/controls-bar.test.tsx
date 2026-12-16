@@ -470,7 +470,11 @@ describe("the dock of a wide screen and a tablet", () => {
     const tl = tools();
     mount(playing(), { arrangement: "tablet", tl });
     const names = within(bar()).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
-    expect(names).toEqual([en.Session.pause, en.Session.outline, "Explanation pace: Standard", en.Session.ask.open]);
+    expect(names).toEqual([en.Session.outline, en.Session.pause, "Explanation pace: Standard", en.Session.ask.open]);
+    /* At the start, before the status, with its label under the icon */
+    const outline = screen.getByRole("button", { name: en.Session.outline });
+    expect(outline.textContent).toBe(en.Session.outline);
+    expect(outline.compareDocumentPosition(within(bar()).getByRole("status")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(bar().querySelector(".sr-only [role='status']")).toBeNull();
   });
 
@@ -509,7 +513,8 @@ describe("the dock of a wide screen and a tablet", () => {
       return pill && this.isConnected ? 90 : 0;
     });
     const client = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
-      return this.parentElement?.hasAttribute("data-stacked") && this === this.parentElement.firstElementChild ? sideWidth.value : 0;
+      /* The box of the status and the situation buttons */
+      return this.closest("[data-stacked]") && this.firstElementChild?.getAttribute("role") === "status" ? sideWidth.value : 0;
     });
     return {
       /** Reports to every live observer, as the browser reports on an element it observed whose size changed or that was detached */
@@ -587,6 +592,15 @@ describe("the column beside the Stage of a phone on its side", () => {
     const names = within(bar()).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent);
     expect(names).toEqual([en.Session.outline, "Explanation pace: Standard", en.Session.pause, en.Session.ask.open]);
     expect(bar().querySelector(".sr-only [role='status']")).toBeNull();
+  });
+
+  it("says what the outline and the pace are under their icons, with the current Pace's name", () => {
+    const view = mount(playing(), { arrangement: "phone-landscape" });
+    const label = (name: string | RegExp) => screen.getByRole("button", { name }).textContent;
+    expect(label(en.Session.outline)).toBe(en.Session.outline);
+    expect(label(/Explanation pace/)).toBe("Standard");
+    view.rerender(playing({ pace: "revision" }));
+    expect(label(/Explanation pace/)).toBe("Revision");
   });
 
   it("says Tap your answer on the board for a choice", () => {

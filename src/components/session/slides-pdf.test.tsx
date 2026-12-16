@@ -411,17 +411,21 @@ describe("the sheets of a phone", () => {
   const opener = () => document.querySelector<HTMLElement>('button[data-tool="slides"]')!;
   const sheet = () => document.querySelector<HTMLElement>('section[role="dialog"]')!;
 
-  it("is a one-line bar that says the current slide and the topic's count, and opens the feed in a sheet", async () => {
-    mount(3, { place: "bar", pages: [2, 3, 5] });
+  it("is a one-line bar with the current slide's picture, that says its number and the topic's count, and opens the feed in a sheet", async () => {
+    const view = mount(3, { place: "bar", pages: [2, 3, 5] });
+    expect(within(opener()).getByTestId("page-3")).toBeTruthy();
+    view.update({ now: 5 });
+    expect(within(opener()).getByTestId("page-5")).toBeTruthy();
+    view.update({ now: 3 });
     expect(opener().textContent).toBe("Slides · Now slide 33 in this topic");
     expect(opener().getAttribute("aria-expanded")).toBe("false");
     /* Closed, it is out of focus and reading, and draws no page; but it is in the page, so it opens at the place it was left */
     expect(sheet().hasAttribute("inert")).toBe(true);
-    expect(screen.queryAllByTestId(/^page-/)).toHaveLength(0);
+    expect(within(sheet()).queryAllByTestId(/^page-/)).toHaveLength(0);
     await userEvent.click(opener());
     expect(sheet().hasAttribute("inert")).toBe(false);
     expect(document.activeElement).toBe(sheet());
-    expect(screen.getAllByTestId(/^page-/).length).toBeGreaterThan(0);
+    expect(within(sheet()).getAllByTestId(/^page-/).length).toBeGreaterThan(0);
     await userEvent.click(within(sheet()).getByRole("button", { name: en.Session.Slides.close }));
     expect(sheet().hasAttribute("inert")).toBe(true);
     expect(document.activeElement).toBe(opener());

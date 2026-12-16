@@ -159,15 +159,6 @@ export function ChatIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
-export function SlidesIcon({ className = "h-5 w-5" }: P) {
-  return (
-    <svg {...base} viewBox="0 0 24 24" className={className}>
-      <rect x="3" y="4" width="18" height="12" rx="2" />
-      <path d="M8 20h8" />
-    </svg>
-  );
-}
-
 export function ListIcon({ className = "h-5 w-5" }: P) {
   return (
     <svg {...base} viewBox="0 0 24 24" className={className}>

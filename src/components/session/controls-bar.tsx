@@ -32,12 +32,12 @@ import { useStacked } from "./use-stacked";
      (Continue), «الدرس التالي» (Next lesson)…), then the slots: the outline, the pace (when there is more than one), «وقّف/شغّل» (Pause/Play) and «اسأل» (Ask). Every control is in the bottom third
      (pattern 10). The explanation status is for the screen reader alone here: the slide marked «الآن» (Now) and the pause button say it to the eye. The **answer panel** replaces the bar while a
      comprehension question is waiting: the choices as large buttons the width of the line (or the number field), then «تخطَّ السؤال» (Skip the question) and «اسأل» (Ask) outlined.
-   - on `wide` and `tablet` **the dock** under the Stage: the progress line on its edge, the explanation status at the start and the situation buttons beside it toward the middle, «وقّف/شغّل»
-     (Pause/Play) in the middle, and at the end the outline (`tablet` only: `wide` has its column), the pace (a menu) and «اسأل» (Ask). When the start side cannot fit the situation buttons (a long
+   - on `wide` and `tablet` **the dock** under the Stage: the progress line on its edge, at the start the outline (`tablet` only: `wide` has its column), the explanation status and the situation buttons beside it toward the middle, «وقّف/شغّل»
+     (Pause/Play) in the middle, and at the end the pace (a menu) and «اسأل» (Ask). When the start side cannot fit the situation buttons (a long
      pair such as «الدرس التالي» (Next lesson) and «المقرر» (Course)) they drop to a second line in the middle, and the first line stays in place. The buttons' natural width is measured against
      what remains (`useStacked`), so it does not depend on the screen width but on what is actually shown. The situation buttons come and go with motion (`layout` from Motion).
    - on `phone-landscape` and on the full-screen `board` **the column** beside the Stage (and on a `board` held upright, the row under it): the status, the situation buttons, then «وقّف/شغّل»
-     (Pause/Play) and «اسأل» (Ask) at its bottom; a phone on its side has the outline and the pace above those two. In a comprehension question the answer is a tap on the board itself, so «اسأل»
+     (Pause/Play) and «اسأل» (Ask) at its bottom; a phone on its side has the outline and the pace, each with its label under its icon, above those two. In a comprehension question the answer is a tap on the board itself, so «اسأل»
      is outlined.
 
    The state of a question («اسأل» (Ask)) is said in the chat panel, not here. */
@@ -50,8 +50,8 @@ type ControlsBarProps = ControlsProps & {
 /** The surface of the bottom bar and the answer panel on an upright phone. It shrinks to the room under the Stage, so a long answer panel scrolls and never covers it */
 const PANEL = "relative flex min-h-0 flex-col overflow-hidden rounded-t-[1.375rem] bg-surface-2";
 /** The dock on `wide` and `tablet` */
-const DOCK = "relative flex shrink-0 flex-col items-stretch gap-1.5 overflow-hidden rounded-xl border border-line bg-panel py-1.5 pe-2 ps-4";
-/** One slot of the bottom bar; its height comes from the bar's */
+const DOCK = "relative flex shrink-0 flex-col items-stretch gap-1.5 overflow-hidden rounded-xl border border-line bg-panel py-1.5 pe-2";
+/** An icon over its label: a slot of the bottom bar, and the outline (and the pace) in the column of a phone on its side and in the tablet's dock. Its height comes from where it is */
 const SLOT =
   "flex w-full max-w-[5.5rem] flex-col items-center justify-center gap-0.5 rounded-[0.875rem] text-[0.6875rem] font-medium leading-tight text-ink transition-colors hover:bg-surface disabled:opacity-45 data-[state=open]:bg-surface";
 const ASK_AMBER = "bg-pressable text-on-pressable hover:bg-pressable/90";
@@ -74,7 +74,7 @@ export function ControlsBar(props: ControlsBarProps) {
 
   if (snapshot.error) {
     return dock ? (
-      <ConnectionFailed actions={actions} group={DOCK} className="flex max-w-full flex-wrap items-center justify-center gap-2" />
+      <ConnectionFailed actions={actions} group={`${DOCK} ps-4`} className="flex max-w-full flex-wrap items-center justify-center gap-2" />
     ) : bottom ? (
       <ConnectionFailed actions={actions} group={`${PANEL} px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4`} center className="flex flex-wrap items-center justify-center gap-2" />
     ) : (
@@ -193,7 +193,7 @@ export function ControlsBar(props: ControlsBarProps) {
   }
 
   if (arrangement === "phone-landscape") {
-    const icon = "flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg bg-panel text-ink transition-colors hover:bg-surface disabled:opacity-45 data-[state=open]:bg-surface";
+    const slot = `${SLOT} h-12 min-w-0 flex-1`;
     return (
       <ControlsGroup className="flex h-full min-h-0 flex-col gap-2">
         <div className="flex min-h-6 shrink-0 justify-end">
@@ -207,11 +207,16 @@ export function ControlsBar(props: ControlsBarProps) {
           ))}
           {jumpFailed ? <JumpFailed /> : null}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {outline(icon, null)}
+        <div className="flex shrink-0 items-center justify-center gap-2">
+          {outline(slot, t("outline"))}
           {situation.live && paces ? (
-            <PaceMenu pace={snapshot.pace} paces={snapshot.paces} onPace={actions.setPace} className={icon}>
-              {() => <GaugeIcon className="h-[22px] w-[22px]" />}
+            <PaceMenu pace={snapshot.pace} paces={snapshot.paces} onPace={actions.setPace} className={slot}>
+              {(name) => (
+                <>
+                  <GaugeIcon className="h-[22px] w-[22px] shrink-0" />
+                  <span className="max-w-full truncate">{name}</span>
+                </>
+              )}
             </PaceMenu>
           ) : null}
         </div>
@@ -278,25 +283,25 @@ export function ControlsBar(props: ControlsBarProps) {
     </Lay>
   );
   return (
-    <ControlsGroup className={DOCK}>
+    <ControlsGroup className={`${DOCK} ${arrangement === "tablet" ? "ps-2" : "ps-4"}`}>
       <ProgressLine feed={props.progress} />
       <CheckpointRow situation={situation} props={props} hint={null} />
       <div ref={setGrid} data-stacked={stacked} className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(auto,1fr)] items-center gap-x-3 gap-y-1.5">
-        {/* The start: the status, then the situation buttons stuck to the middle */}
-        <div className="col-start-1 row-start-1 flex min-w-0 items-center justify-between gap-3">
-          <PhaseStatus ref={setStatus} phase={phase} sub={checkpoint && !asksNumber(checkpoint) ? t("tapAnswer") : null} />
-          {buttons.length > 0 && !stacked ? situationButtons : null}
+        {/* The start: the outline where there is no column for it, the status, then the situation buttons stuck to the middle. The last two have their own box, the room `useStacked` measures */}
+        <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2">
+          {arrangement === "tablet" ? outline(`${SLOT} h-12 min-w-12 shrink-0 basis-12`, t("outline")) : null}
+          <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+            <PhaseStatus ref={setStatus} phase={phase} sub={checkpoint && !asksNumber(checkpoint) ? t("tapAnswer") : null} />
+            {buttons.length > 0 && !stacked ? situationButtons : null}
+          </div>
         </div>
 
         <div className="col-start-2 row-start-1 flex items-center justify-center">
           {pause("h-12 w-12")}
         </div>
 
-        {/* The end: the permanent ones — the outline where there is no column for it, the pace, then «اسأل» (Ask) farthest from the middle */}
+        {/* The end: the permanent ones — the pace, then «اسأل» (Ask) farthest from the middle */}
         <div className="col-start-3 row-start-1 flex items-center justify-end gap-1.5">
-          {arrangement === "tablet"
-            ? outline("flex h-11 w-11 shrink-0 items-center justify-center rounded-pill border border-line text-ink transition-colors hover:bg-surface disabled:opacity-45", null)
-            : null}
           {situation.live && paces ? (
             <PaceMenu
               pace={snapshot.pace}

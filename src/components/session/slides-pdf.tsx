@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { motion } from "motion/react";
 import { Document, Page, pdfjs } from "react-pdf";
-import { Chevron, SlidesIcon } from "@/components/becan/icons";
+import { Chevron } from "@/components/becan/icons";
 import { DEFAULT_SLIDE_RATIO, clampPage, feedPages, slideMark, slideRatio, topicCount, type ExplainTarget } from "@/lib/session/slides";
 import { FRAME_WIDTH, Thumb } from "./slide-thumb";
 import { LargeSlideSheet, SheetHeader } from "./slides-sheet";
@@ -18,8 +18,8 @@ import { useSize } from "./use-size";
 /* The slides feed — the real source file (PDF) through react-pdf: every page in file order, one list everywhere. It is loaded lazily from `slides-pane.tsx` so pdf.js does not enter the screen's
    bundle, nor what it imports from here (the large view and the sheet).
 
-   Where it is (`SlidesPlace`): `rail` a column beside the Stage, `strip` a line under it, and `bar` / `button` a closed sheet with what opens it (a one-line bar on an upright phone with no room
-   for the strip, and a button with the current slide on a phone on its side). The document (`Document`) and the list stay in their place in the tree in all of them, so a rotation does not load the
+   Where it is (`SlidesPlace`): `rail` a column beside the Stage, `strip` a line under it, and `bar` / `button` a closed sheet with what opens it, the current slide in it (a one-line bar on an upright
+   phone with no room for the strip, and a button on a phone on its side). The document (`Document`) and the list stay in their place in the tree in all of them, so a rotation does not load the
    file again. The closed sheet stays laid out and hidden, so it opens at the place it was left.
 
    The slide the explanation is on (`snapshot().slide.page` from the core) carries the «الآن» (Now) mark and the topic's other slides a quieter one; the feed follows the first while Following is on
@@ -34,8 +34,8 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
 const CARD_LINE = 32;
 /* The narrowest card: its line holds «Slide 12» and a button */
 const CARD_MIN = 120;
-/** The current slide's drawing in the `button` (pixels) */
-const BUTTON_THUMB = 60;
+/** The current slide's drawing in the `bar` and the `button` (pixels): as wide as this, and narrower for a file of tall pages, which would not fit the bar's height */
+const THUMB = { width: 60, height: 45 };
 const cardButton = (page: number) => `[data-page="${page}"] button[data-slide-card]`;
 
 export function SlidesPdf({
@@ -177,6 +177,7 @@ export function SlidesPdf({
   );
 
   const shown = !sheet || open;
+  const thumbWidth = Math.min(THUMB.width, Math.round(THUMB.height * ratio));
   /* A large slide in its own sheet over the strip */
   const over = !sheet && largeIn === "sheet" && large !== null;
   return (
@@ -204,15 +205,11 @@ export function SlidesPdf({
           aria-expanded={open}
           title={t("Slides.open")}
           onClick={() => view.setOpen(true)}
-          className={`flex w-full shrink-0 items-center rounded-lg bg-panel text-start transition-colors hover:bg-surface ${side ? "min-h-14 gap-2 p-1.5" : "h-14 gap-3 px-3.5"}`}
+          className={`flex w-full shrink-0 items-center rounded-lg bg-panel text-start transition-colors hover:bg-surface ${side ? "min-h-14 gap-2 p-1.5" : "h-14 gap-3 pe-3.5 ps-1.5"}`}
         >
-          {side ? (
-            <span dir="ltr" aria-hidden="true" style={{ width: BUTTON_THUMB, aspectRatio: ratio }} className="block shrink-0 overflow-hidden rounded-md border-2 border-live bg-surface">
-              {now !== null && numPages > 0 ? <Page pageNumber={now} width={BUTTON_THUMB - FRAME_WIDTH} renderTextLayer={false} renderAnnotationLayer={false} loading={null} /> : null}
-            </span>
-          ) : (
-            <SlidesIcon className="h-[22px] w-[22px] shrink-0 text-ink" />
-          )}
+          <span dir="ltr" aria-hidden="true" data-slide-thumb="" style={{ width: thumbWidth, aspectRatio: ratio }} className="block shrink-0 overflow-hidden rounded-md border-2 border-live bg-surface">
+            {now !== null && numPages > 0 ? <Page pageNumber={now} width={thumbWidth - FRAME_WIDTH} renderTextLayer={false} renderAnnotationLayer={false} loading={null} /> : null}
+          </span>
           <span className="flex min-w-0 flex-1 flex-col leading-snug">
             <span className="truncate text-sm font-semibold text-ink">
               {side || now === null ? t("slides") : `${t("slides")} · ${t("Slides.nowSlide", { number: number(now) })}`}

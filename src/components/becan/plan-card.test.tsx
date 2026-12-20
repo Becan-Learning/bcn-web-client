@@ -82,6 +82,87 @@ describe("PlanCard paid action", () => {
   });
 });
 
+describe.each(["ar", "en"] as const)("PlanCard for a student who holds a Plan, in %s", (locale) => {
+  const messages = (locale === "ar" ? ar : en).PlanCard;
+
+  describe("on Single course", () => {
+    const held = { held: "one-course", viewer: "student", current: false } as const;
+
+    it("turns the All courses card into an Upgrade: the quoted difference, the carry-over line and one button to the payment page with no Course", () => {
+      const html = render({ plan: viewAll, ...held, upgrade: { priceHalalas: 7000 }, courseId: "cs101" }, locale);
+      const text = textOf(html);
+      expect(text).toContain(messages.upgrade.label);
+      expect(text).toContain("70");
+      expect(text).not.toMatch(/\b99\b|\b299\b/);
+      expect(html).not.toContain("<del");
+      expect(text).toContain(messages.upgrade.carryOver);
+      expect(text).not.toContain(messages.scope["all-courses"].detail);
+      expect(text).toContain(messages.untilFinals);
+      expect(text).toContain(messages.vatIncluded);
+      expect(html).toContain(`<a href="/checkout?plan=all-courses" data-primary="true">${messages.upgrade.action}</a>`);
+      expect(html).not.toContain("cs101");
+    });
+
+    it("takes the difference from the quote alone: another quote, another number", () => {
+      expect(textOf(render({ plan: viewAll, ...held, upgrade: { priceHalalas: 4950 } }, locale))).toContain("49.50");
+    });
+
+    it("says the price is on the payment page, and still leads there, when no quote could be read", () => {
+      const html = render({ plan: viewAll, ...held, upgrade: null }, locale);
+      expect(textOf(html)).toContain(messages.upgrade.priceOnPaymentPage);
+      expect(textOf(html)).not.toMatch(/\b99\b|\b299\b/);
+      expect(html).toContain('href="/checkout?plan=all-courses"');
+    });
+
+    it("keeps the Single course card as their Plan, with no button, and leaves Free alone", () => {
+      const single = render({ plan: viewSingle, held: "one-course", viewer: "student", current: true }, locale);
+      expect(textOf(single)).toContain(messages.current);
+      expect(single).not.toContain("<a");
+      expect(single).not.toContain(messages.upgrade.label);
+      expect(render({ plan: viewFree, ...held }, locale)).toContain('href="/home"');
+    });
+  });
+
+  describe("on All courses", () => {
+    const held = { held: "all-courses", viewer: "student" } as const;
+
+    it("tells the Single course card they already have everything and offers nothing to buy", () => {
+      const html = render({ plan: viewSingle, ...held, current: false }, locale);
+      const text = textOf(html);
+      expect(text).toContain(messages.covered.main);
+      expect(text).toContain(messages.covered.detail);
+      expect(html).not.toContain("<a");
+      expect(text).not.toMatch(/\b79\b|\b149\b/);
+      expect(text).not.toContain(messages.untilFinals);
+    });
+
+    it("says it on their own All courses card too, which keeps its current-plan label and no button", () => {
+      const html = render({ plan: viewAll, ...held, current: true }, locale);
+      const text = textOf(html);
+      expect(text).toContain(messages.covered.main);
+      expect(text).toContain(messages.current);
+      expect(html).not.toContain("<a");
+      expect(text).not.toMatch(/\b99\b|\b299\b/);
+    });
+
+    it("leaves the Free card as it is", () => {
+      const html = render({ plan: viewFree, ...held, current: false }, locale);
+      expect(html).toContain('href="/home"');
+      expect(textOf(html)).not.toContain(messages.covered.main);
+    });
+  });
+
+  it("changes nothing for a visitor, for a Free student or where the page does not know the student's Plan", () => {
+    for (const plan of [viewSingle, viewAll]) {
+      const unknown = render({ plan }, locale);
+      expect(render({ plan, held: null, viewer: "student" }, locale)).toBe(render({ plan, viewer: "student" }, locale));
+      expect(render({ plan, held: "free-chapter", viewer: "student" }, locale)).toBe(render({ plan, viewer: "student" }, locale));
+      expect(unknown).not.toContain(messages.upgrade.label);
+      expect(unknown).not.toContain(messages.covered.main);
+    }
+  });
+});
+
 describe.each(["ar", "en"] as const)("PlanCard content in %s", (locale) => {
   const messages = (locale === "ar" ? ar : en).PlanCard;
 

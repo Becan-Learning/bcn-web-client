@@ -79,6 +79,16 @@ describe("the form's mounting", () => {
     expect(screen.getByText(t("en").secureNote)).toBeTruthy();
   });
 
+  it.each(["ar", "en"] as const)("says an Upgrade opens every course on payment, and builds the form from its quote, in %s", async (locale) => {
+    const upgrade: CheckoutQuote = { ...quote, kind: "upgrade", plan: { id: "all-courses", name: { ar: "كل المواد", en: "All courses" }, scope: "all-courses" }, course: null, priceHalalas: 7000, totalHalalas: 7000 };
+    setup(locale, upgrade);
+    await waitFor(() => expect(mocks.init).toHaveBeenCalledTimes(1));
+    expect(options()).toMatchObject({ amount: 7000, description: "Becan: Upgrade to All courses" });
+    const amount = locale === "ar" ? "70 ريال" : "SAR 70";
+    expect(screen.getByText(t(locale).payHintUpgrade.replace("{amount}", amount))).toBeTruthy();
+    expect(screen.queryByText(t(locale).payHint.replace("{amount}", amount))).toBeNull();
+  });
+
   it("does not build the form until the document is known to be a payment page", () => {
     mocks.document = "checking";
     setup();

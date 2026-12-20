@@ -59,19 +59,19 @@ describe("getPlans", () => {
 describe("getViewer", () => {
   it("does not call the backend for a visitor without a session cookie", async () => {
     incoming.mockResolvedValue(new Headers({ cookie: "theme=dark" }));
-    expect(await getViewer()).toEqual({ signedIn: false, planId: null });
+    expect(await getViewer()).toEqual({ signedIn: false, planId: null, scope: null });
     incoming.mockResolvedValue(new Headers());
-    expect(await getViewer()).toEqual({ signedIn: false, planId: null });
+    expect(await getViewer()).toEqual({ signedIn: false, planId: null, scope: null });
     expect(allowance).not.toHaveBeenCalled();
   });
-  it("reads the current Plan id from the allowance for a signed-in student", async () => {
+  it("reads the current Plan id and what it opens from the allowance for a signed-in student", async () => {
     incoming.mockResolvedValue(new Headers({ cookie: "better-auth.session_token=abc" }));
-    allowance.mockResolvedValue({ ok: true, data: { plan: { id: "lite", name: { ar: "x", en: "x" } } } });
-    expect(await getViewer()).toEqual({ signedIn: true, planId: "lite" });
+    allowance.mockResolvedValue({ ok: true, data: { plan: { id: "single-course", name: { ar: "x", en: "x" }, scope: "one-course" } } });
+    expect(await getViewer()).toEqual({ signedIn: true, planId: "single-course", scope: "one-course" });
   });
   it("stays signed in without a current Plan when the allowance cannot be read", async () => {
     incoming.mockResolvedValue(new Headers({ cookie: "better-auth.session_token=abc" }));
     allowance.mockResolvedValue({ ok: false, kind: "network" });
-    expect(await getViewer()).toEqual({ signedIn: true, planId: null });
+    expect(await getViewer()).toEqual({ signedIn: true, planId: null, scope: null });
   });
 });

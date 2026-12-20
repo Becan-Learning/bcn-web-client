@@ -20,3 +20,6 @@ export function checkoutHref(planId: string, courseId?: string | null): string {
 export function signUpThenCheckoutHref(planId: string, courseId?: string | null): string {
   return `/join?${new URLSearchParams({ next: checkoutHref(planId, courseId) })}`;
 }
+
+/* The All courses Plan's id, as the backend seeds it. A Single course student's Upgrade is `plan=all-courses` with no Course (the backend reads that as an Upgrade), and the settings Plan page links to it without the plan list. */
+export const ALL_COURSES_PLAN_ID = "all-courses";

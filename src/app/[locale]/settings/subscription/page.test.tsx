@@ -99,9 +99,25 @@ describe("Plan page", () => {
     expect(text).toContain(course.name[locale]);
     expect(text).toContain(locale === "ar" ? "صالحة حتى نهاية الفاينل: 20 يناير 2027" : "Valid until the end of finals: January 20, 2027");
     expect(backend.course).toHaveBeenCalledExactlyOnceWith("math-101");
-    expect(html).not.toContain("<a");
-    expect(text).not.toMatch(/[0-9٠-٩]+ (of|من)|Live answers|أسئلة|سؤال|100/);
+    expect(text).not.toMatch(/[0-9٠-٩]+ (of|من)|Live answers left|100/);
     expect(text).not.toMatch(/[٠-٩]/);
+  });
+
+  it.each(["ar", "en"] as const)("links a Single course student to the Upgrade: one button to the payment page for All courses, with no price worked out here, in %s", async (locale) => {
+    backend.course.mockResolvedValue({ ok: true, data: course });
+    const messages = (locale === "ar" ? ar : en).Settings.Subscription;
+    const html = await render(locale, { ok: true, data: single });
+    expect(html.match(/<a /g)).toHaveLength(1);
+    expect(html).toContain('href="/checkout?plan=all-courses"');
+    expect(textOf(html)).toContain(messages.upgrade);
+    expect(textOf(html)).toContain(messages.upgradeHint);
+    expect(textOf(html)).not.toMatch(/\b\d+ (ريال|SAR)|SAR \d+/);
+  });
+
+  it("offers no Upgrade to a Free or an All courses student", async () => {
+    expect(await render("en", { ok: true, data: free })).not.toContain("/checkout");
+    expect(await render("en", { ok: true, data: all })).not.toContain("/checkout");
+    expect(textOf(await render("en", { ok: true, data: all }))).not.toContain(en.Settings.Subscription.upgrade);
   });
 
   it("leaves the Course line out when the catalog cannot be read, and the Plan page still renders", async () => {
@@ -125,7 +141,7 @@ describe("Plan page", () => {
   it.each(["ar", "en"] as const)("has no minutes, Sessions, Courses rows, renewal date, payment method or cancel control in %s", async (locale) => {
     const messages = (locale === "ar" ? ar : en).Settings.Subscription;
     expect(Object.keys(messages).sort()).toEqual(
-      ["course", "errorBody", "errorTitle", "lede", "liveLeft", "metadataTitle", "plans", "resetsOn", "retry", "title", "validUntil"],
+      ["course", "errorBody", "errorTitle", "lede", "liveLeft", "metadataTitle", "plans", "resetsOn", "retry", "title", "upgrade", "upgradeHint", "validUntil"],
     );
     for (const data of [free, all]) {
       expect(textOf(await render(locale, { ok: true, data }))).not.toMatch(/دقيق|minute|حص[ةص]|session|تجديد|renew|إلغاء|cancel|payment|الدفع/i);

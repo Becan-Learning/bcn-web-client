@@ -44,7 +44,6 @@ vi.mock("./course-picker", () => ({
   CoursePicker: (props: Record<string, unknown>) => <div data-picker={JSON.stringify(props)} />,
 }));
 vi.mock("./covered-notice", () => ({ CoveredNotice: () => <p>COVERED</p> }));
-vi.mock("./upgrade-notice", () => ({ UpgradeNotice: () => <p>UPGRADE</p> }));
 vi.mock("@/components/becan/retry-button", () => ({ RetryButton: ({ label }: { label: string }) => <button>{label}</button> }));
 
 const plans: PlanView[] = [
@@ -150,19 +149,62 @@ describe("checkout page", () => {
     expect(html).not.toContain("<del");
   });
 
-  it("never shows an Upgrade quote as a purchase: it says the Upgrade is not available here, with no price and no form", async () => {
-    mocks.quote.mockResolvedValue(quoteFor({
+  describe("an Upgrade (a Single course student opening All courses)", () => {
+    const upgradeQuote = (over: Record<string, unknown> = {}) => quoteFor({
       kind: "upgrade",
       plan: { id: "all-courses", name: { ar: "كل المواد", en: "All courses" }, scope: "all-courses" },
       course: null,
       from: { plan: { id: "lite", name: { ar: "باقة لايت", en: "Lite plan" }, scope: "one-course" }, course: { id: "math101", code: "MATH101", name: { ar: "حساب", en: "Calculus" } } },
       priceHalalas: 7000, totalHalalas: 7000, comparePriceHalalas: null,
-    }));
-    const html = await render("en", { plan: "all-courses" });
-    expect(textOf(html)).toContain("UPGRADE");
-    expect(html).not.toContain("data-form");
-    expect(html).not.toContain("<del");
-    expect(textOf(html)).not.toContain("70");
+      ...over,
+    });
+
+    it.each(["ar", "en"] as const)("shows what the student holds, the difference from the quote as the total, and that the questions carry over, in %s", async (locale) => {
+      mocks.quote.mockResolvedValue(upgradeQuote());
+      const messages = locale === "ar" ? ar : en;
+      const html = await render(locale, { plan: "all-courses" });
+      const text = textOf(html);
+      expect(mocks.quote).toHaveBeenCalledWith("all-courses", null);
+      expect(text).toContain(messages.Checkout.upgrade.label);
+      expect(text).toContain(locale === "ar" ? "كل المواد" : "All courses");
+      expect(text).toContain(locale === "ar" ? "عندك الحين: باقة لايت، والمادة: حساب" : "You have now: Lite plan, course: Calculus");
+      expect(text).toContain(locale === "ar" ? "70 ريال" : "SAR 70");
+      expect(text).toContain(messages.Checkout.upgrade.carryOver);
+      expect(text).toContain(messages.PlanCard.untilFinals);
+      expect(text).toContain(messages.PlanCard.vatIncluded);
+    });
+
+    it("takes the price from the quote alone, with no struck-through price and no Plan price in sight", async () => {
+      mocks.quote.mockResolvedValue(upgradeQuote({ priceHalalas: 7050, totalHalalas: 7050 }));
+      const html = await render("en", { plan: "all-courses" });
+      expect(textOf(html)).toContain("SAR 70.50");
+      expect(html).not.toContain("<del");
+      /* All courses' own price in the Plan list (99) is not on the page. */
+      expect(textOf(html)).not.toContain("99");
+    });
+
+    it("builds the payment form from the quote, with no Course picker, so the form starts the Upgrade with the quote's Plan and no Course", async () => {
+      mocks.quote.mockResolvedValue(upgradeQuote());
+      const html = await render("ar", { plan: "all-courses", course: "cs101" });
+      expect(html).not.toContain("data-picker");
+      expect(mocks.courses).not.toHaveBeenCalled();
+      const form = formOf(html) as { quote: { kind: string; plan: { id: string }; course: unknown; totalHalalas: number }; language: string };
+      expect(form.quote).toMatchObject({ kind: "upgrade", plan: { id: "all-courses" }, course: null, totalHalalas: 7000 });
+    });
+
+    it("leaves a purchase's summary alone: no 'holds' line, no carry-over line", async () => {
+      mocks.quote.mockResolvedValue(quoteFor());
+      const text = textOf(await render("ar", { plan: "lite", course: "math101" }));
+      expect(text).not.toContain(ar.Checkout.upgrade.carryOver);
+      expect(text).not.toContain("عندك الحين");
+    });
+
+    it("shows nothing to buy for a student the backend says is covered (a second Upgrade, or the difference under 1 SAR)", async () => {
+      mocks.quote.mockResolvedValue(refused(409, "NOTHING_TO_BUY"));
+      const html = await render("en", { plan: "all-courses" });
+      expect(textOf(html)).toContain("COVERED");
+      expect(html).not.toContain("data-form");
+    });
   });
 
   it.each([["PLAN_NOT_AVAILABLE", 409], ["PLAN_NOT_FOUND", 404], ["PLAN_NOT_PAID", 409]])("returns not found when the backend says %s", async (code, status) => {

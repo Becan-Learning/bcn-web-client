@@ -19,7 +19,6 @@ import { CoursePicker, type CourseOption } from "./course-picker";
 import { CoveredNotice } from "./covered-notice";
 import { Notice } from "./notice";
 import { PaymentForm } from "./payment-form";
-import { UpgradeNotice } from "./upgrade-notice";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/checkout">): Promise<Metadata> {
   const { locale } = await params;
@@ -37,7 +36,10 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/checkout
    - **The quote** (`GET /me/checkout/quote`) is what the page shows (the Plan, the Course, the price and the total, VAT included) and what the form is built from, down to the publishable key. The page never sends an amount.
      Starting a Payment recomputes it on the server, and the form refuses to go on if the total differs from the one shown (`lib/checkout/form-options.ts`).
    - **A student who already has what the page sells** is told so, with nothing to pay.
-   Room is left under the summary for a code field (web ticket 157). The backend also quotes an Upgrade; until web ticket 156 the page says it is not available here and sells nothing.
+   - **An Upgrade** (web ticket 156): a student on Single course who opens All courses (`plan=all-courses`, no Course) gets a quote with `kind: "upgrade"`. The page shows what they hold now and the difference the backend quoted as the
+     total, says the questions already used carry over and the Course they hold stays open, and builds the same form from the quote (`initiatePayment` starts it with the quote's Plan and no Course, which is what the backend
+     reads as an Upgrade). The price is the quote's alone, never two Plan prices subtracted here.
+   Room is left under the summary for a code field (web ticket 157). **No code field goes on an Upgrade**: no Coupon ever applies to one.
 
    The URL is `/checkout?plan=<plan id>&course=<course id>` (`checkoutHref`).
 
@@ -125,15 +127,8 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
     return failure();
   }
   const quote = quoteResult?.data ?? null;
-  /* An Upgrade is never shown as a purchase: its price is a difference and its Plan is not the one the student asked for. The form is not built for it. */
-  if (quote?.kind === "upgrade") {
-    return shell(
-      <>
-        <h1 className="font-display text-4xl leading-tight font-bold text-ink md:text-5xl">{t("title")}</h1>
-        <div className="mt-8"><UpgradeNotice /></div>
-      </>,
-    );
-  }
+  /* An Upgrade is told apart by the backend's quote, never guessed from the Plans: its price is a difference, and what the student holds is part of what they read. */
+  const upgradeFrom = quote?.kind === "upgrade" ? quote.from : null;
 
   /* The summary comes from the quote when there is one (what the student will pay), otherwise from the Plan list. */
   const priceHalalas = quote?.totalHalalas ?? Math.round(plan.price * 100);
@@ -147,10 +142,18 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
 
       {/* The Plan and the amount: the page's one prominent number. Prices include VAT. */}
       <section aria-labelledby="plan-name" className="mt-8 rounded-xl bg-tint-walnut p-5 md:p-6">
-        <p className="text-sm font-semibold text-ink-2">{t("planLabel")}</p>
+        <p className="text-sm font-semibold text-ink-2">{upgradeFrom ? t("upgrade.label") : t("planLabel")}</p>
         <h2 id="plan-name" className="mt-1 text-lg font-bold text-ink">{planName}</h2>
         <p className="mt-1 text-ink-2">{card(`scope.${plan.scope}.main`)}</p>
         {courseName ? <p className="mt-1 font-semibold text-ink">{t("courseOf", { course: courseName })}</p> : null}
+        {upgradeFrom ? (
+          /* What the student holds now, and that it is kept. */
+          <p className="mt-3 leading-base text-ink-2">
+            {upgradeFrom.course
+              ? t("upgrade.holdsCourse", { plan: localize(upgradeFrom.plan.name, locale), course: localize(upgradeFrom.course.name, locale) })
+              : t("upgrade.holds", { plan: localize(upgradeFrom.plan.name, locale) })}
+          </p>
+        ) : null}
 
         <p className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           {card.rich("price", {
@@ -167,7 +170,8 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
         </p>
         <p className="mt-2 font-semibold text-ink">{card("untilFinals")}</p>
         <p className="mt-1 text-sm text-ink-2">{card("vatIncluded")}</p>
-        {/* The code field goes here (web ticket 157). */}
+        {upgradeFrom ? <p className="mt-4 font-semibold text-ink">{t("upgrade.carryOver")}</p> : null}
+        {/* The code field goes here (web ticket 157), for a purchase only: no Coupon applies to an Upgrade. */}
       </section>
 
       {needsCourse ? (

@@ -44,6 +44,11 @@ describe("formOptions", () => {
     expect(CARD_NETWORKS).toEqual(["mada", "visa", "mastercard"]);
   });
 
+  it("describes an Upgrade as one, with no Course", () => {
+    const upgrade = { ...quote, kind: "upgrade" as const, plan: { id: "all-courses", name: { ar: "كل المواد", en: "All courses" }, scope: "all-courses" }, course: null };
+    expect(formOptions({ element: document.createElement("div"), quote: upgrade, language: "en", origin: "https://x.example", onInitiating: vi.fn() }).description).toBe("Becan: Upgrade to All courses");
+  });
+
   it("carries no personal data in the description", () => {
     const options = formOptions({ element: document.createElement("div"), quote: { ...quote, course: null }, language: "en", origin: "https://x.example", onInitiating: vi.fn() });
     expect(options.description).toBe("Becan: Lite");
@@ -82,6 +87,14 @@ describe("initiatePayment", () => {
     const start = vi.fn(async () => started());
     await initiatePayment({ quote: { ...quote, course: null }, language: "ar", origin: "https://x.example", report: () => {}, start });
     expect(start).toHaveBeenCalledWith({ plan: "lite", course: null, language: "ar" });
+  });
+
+  it("starts an Upgrade with the quote's Plan and no Course, which is how the backend knows it is one", async () => {
+    const upgrade = { ...quote, kind: "upgrade" as const, plan: { id: "all-courses", name: { ar: "كل المواد", en: "All courses" }, scope: "all-courses" }, course: null, totalHalalas: 7000 };
+    const start = vi.fn(async () => started({ totalHalalas: 7000 }));
+    const result = await initiatePayment({ quote: upgrade, language: "en", origin: "https://x.example", report: () => {}, start });
+    expect(start).toHaveBeenCalledWith({ plan: "all-courses", course: null, language: "en" });
+    expect(result).not.toBe(false);
   });
 
   it.each(["covered", "unavailable", "signed-out", "busy", "gateway", "network", "failed"] as const)("stops the form and reports a refusal: %s", async (reason) => {

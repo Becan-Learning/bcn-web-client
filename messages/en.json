@@ -190,7 +190,9 @@
       "liveLeft": "{leftLabel} of {capLabel} Live answers left",
       "resetsOn": "Your Live answers come back on {date}",
       "course": "Course",
-      "validUntil": "Valid until the end of finals"
+      "validUntil": "Valid until the end of finals",
+      "upgradeHint": "You can open every course and pay only the difference. The Live answers you’ve used carry over.",
+      "upgrade": "Upgrade to all courses"
     }
   },
   "Error": {
@@ -454,6 +456,16 @@
         "main": "Every chapter of every course",
         "detail": "Including the courses we add later."
       }
+    },
+    "covered": {
+      "main": "You already have every course",
+      "detail": "Your plan opens every chapter of every course, so there’s nothing for you to buy."
+    },
+    "upgrade": {
+      "label": "Upgrade your plan: pay only the difference",
+      "priceOnPaymentPage": "You’ll see the difference on the payment page",
+      "carryOver": "The Live answers you’ve already used carry over, and the course you hold stays open.",
+      "action": "Upgrade to all courses"
     }
   },
   "Landing": {
@@ -585,6 +597,7 @@
     "courseOf": "Course: {course}",
     "payTitle": "Card details",
     "payHint": "You pay {amount} once, and your plan opens as soon as the payment is confirmed.",
+    "payHintUpgrade": "You pay {amount} once, and every course opens as soon as the payment is confirmed.",
     "payMethods": "mada, Visa, Mastercard",
     "secureNote": "Your card details go straight to our payment provider. Becan never sees or stores them.",
     "formLoading": "Getting the payment fields ready…",
@@ -624,7 +637,9 @@
         "title": "We received your payment and your plan is open",
         "body": "We received SAR {amount}. The confirmation is on its way to your email.",
         "openCourse": "Open the course",
-        "openHome": "Open your courses"
+        "openHome": "Open your courses",
+        "upgradeTitle": "We received your payment and your plan is now all courses",
+        "upgradeBody": "We received SAR {amount}. Every course is open, and the Live answers you’ve used carry over. The confirmation is on its way to your email."
       },
       "pending": {
         "title": "Your payment is still being confirmed",
@@ -672,10 +687,11 @@
         "signIn": "Sign in"
       }
     },
-    "upgradeSoon": {
-      "title": "Upgrading isn’t available here yet",
-      "body": "You have a plan for one course, and buying all courses from this page isn’t open yet. We haven’t charged you.",
-      "open": "Open your courses"
+    "upgrade": {
+      "label": "Upgrade your plan",
+      "holds": "You have now: {plan}",
+      "holdsCourse": "You have now: {plan}, course: {course}",
+      "carryOver": "You pay only the difference. The Live answers you’ve already used carry over, and the course you hold stays open."
     }
   },
   "Session": {

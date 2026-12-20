@@ -33,7 +33,8 @@ export const PIECES = Array.from({ length: COUNT }, (_, i) => {
 
 type Piece = (typeof PIECES)[number];
 
-/** What a piece animates and how. Motion takes `times` per value and wants one entry for each keyframe: three for the movement, and four for the fade, which holds until late and goes out at the end. */
+/** What a piece animates and how. Motion takes `times` per value and wants one entry for each keyframe: three for the movement, and four for the fade, which holds until late and goes out at the end.
+    A per-value transition replaces the shared one unless it says `inherit`, so each carries it: without it the values would run at Motion's default duration, not the burst's. */
 export function motionOf(piece: Piece) {
   return {
     animate: {
@@ -47,11 +48,11 @@ export function motionOf(piece: Piece) {
       duration: CONFETTI_MS / 1000,
       delay: piece.delay,
       ease: "easeOut" as const,
-      x: { times: MOVE_TIMES },
-      y: { times: MOVE_TIMES },
-      rotate: { times: MOVE_TIMES },
-      scale: { times: MOVE_TIMES },
-      opacity: { times: FADE_TIMES, ease: "linear" as const },
+      x: { inherit: true, times: MOVE_TIMES },
+      y: { inherit: true, times: MOVE_TIMES },
+      rotate: { inherit: true, times: MOVE_TIMES },
+      scale: { inherit: true, times: MOVE_TIMES },
+      opacity: { inherit: true, times: FADE_TIMES, ease: "linear" as const },
     },
   };
 }

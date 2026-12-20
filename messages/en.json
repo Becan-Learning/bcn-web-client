@@ -591,6 +591,8 @@
     "noCourses": "There are no published courses right now. Try again in a little while.",
     "chooseCourseFirst": "Choose the course first, then the payment fields appear.",
     "payTitle": "Card details",
+    "payTitleApplePay": "Pay with <ltr>Apple Pay</ltr> or a card",
+    "applePayLine": "Pay with one tap using <ltr>Apple Pay</ltr>, or type your card details below.",
     "payHint": "You pay {amount} once, and your plan opens as soon as the payment is confirmed.",
     "payHintUpgrade": "You pay {amount} once, and every course opens as soon as the payment is confirmed.",
     "secureNote": "Your card details go straight to our payment provider. Becan never sees or stores them.",
@@ -748,7 +750,8 @@
     "networks": {
       "mada": "mada",
       "visa": "Visa",
-      "mastercard": "Mastercard"
+      "mastercard": "Mastercard",
+      "applepay": "Apple Pay"
     },
     "summary": {
       "course": "Course",

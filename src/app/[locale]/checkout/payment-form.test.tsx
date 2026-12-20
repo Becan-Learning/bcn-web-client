@@ -16,10 +16,12 @@ const mocks = vi.hoisted(() => ({
   start: vi.fn(),
   document: "ready" as "ready" | "checking",
   reload: vi.fn(),
+  applePay: false,
 }));
 /* The form itself is replaced: this is the page around it. What the real form accepts is checked in `form-options.test.ts`. */
 vi.mock("moyasar-payment-form", () => ({ default: { init: mocks.init } }));
 vi.mock("@/lib/checkout/client", () => ({ startPayment: mocks.start }));
+vi.mock("@/lib/checkout/apple-pay", async (original) => ({ ...(await original<typeof import("@/lib/checkout/apple-pay")>()), applePayOffered: () => mocks.applePay }));
 vi.mock("./checkout-document", () => ({ useCheckoutDocument: () => mocks.document }));
 vi.mock("@/lib/session/reload-page", () => ({ reloadPage: mocks.reload }));
 vi.mock("@/i18n/navigation", () => ({ Link: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => <a href={href} className={className}>{children}</a> }));
@@ -61,6 +63,7 @@ const started = (over: Record<string, unknown> = {}): StartOutcome => ({ kind: "
 
 beforeEach(() => {
   mocks.document = "ready";
+  mocks.applePay = false;
   mocks.init.mockReset();
   mocks.start.mockReset();
 });
@@ -135,6 +138,41 @@ describe("the form's mounting", () => {
     await user.click(screen.getByRole("button", { name: t("en").formRetry }));
     await waitFor(() => expect(mocks.init).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText(t("en").formFailed)).toBeNull());
+  });
+});
+
+describe("Apple Pay", () => {
+  it.each(["ar", "en"] as const)("offered: the heading, the Apple Pay chip first and the line appear, and the form is built with Apple Pay, in %s", async (locale) => {
+    mocks.applePay = true;
+    setup(locale);
+    await waitFor(() => expect(mocks.init).toHaveBeenCalledTimes(1));
+    const text = (key: "payTitleApplePay" | "applePayLine") => t(locale)[key].replace(/<\/?ltr>/g, "");
+    expect(text("payTitleApplePay")).toBe(locale === "ar" ? "ادفع بـ Apple Pay أو بالبطاقة" : "Pay with Apple Pay or a card");
+    expect(screen.getByRole("heading", { name: text("payTitleApplePay") })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: t(locale).payTitle })).toBeNull();
+    const chips = within(screen.getByRole("list", { name: t(locale).networksLabel })).getAllByRole("listitem");
+    expect(chips.map((chip) => chip.textContent)).toEqual(["Apple Pay", t(locale).networks.mada, "Visa", "Mastercard"]);
+    expect(chips[0].getAttribute("dir")).toBe("ltr");
+    expect(screen.getByText((_, node) => node?.tagName === "P" && node.textContent === text("applePayLine"))).toBeTruthy();
+    expect(options().methods).toEqual(["applepay", "creditcard"]);
+    expect(options().apple_pay).toMatchObject({ country: "SA", version: 6 });
+  });
+
+  it("not offered: today's page, with the card heading, three chips, no line and cards only", async () => {
+    setup("en");
+    await waitFor(() => expect(mocks.init).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("heading", { name: t("en").payTitle })).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: t("en").networksLabel })).getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.queryByText(/Apple Pay/)).toBeNull();
+    expect(options().methods).toEqual(["creditcard"]);
+    expect(options()).not.toHaveProperty("apple_pay");
+  });
+
+  it("builds the form once, after working out Apple Pay", async () => {
+    mocks.applePay = true;
+    setup("en");
+    await waitFor(() => expect(mocks.init).toHaveBeenCalled());
+    expect(mocks.init).toHaveBeenCalledTimes(1);
   });
 });
 

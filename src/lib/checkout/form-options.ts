@@ -1,13 +1,15 @@
 import type { CheckoutQuote } from "./schema";
 import type { CouponRequest } from "./coupon";
 import { startPayment, type StartOutcome, type StartRefusal } from "./client";
+import { APPLE_PAY_VERSION } from "./apple-pay";
+import { MOYASAR_API } from "./checkout-policy";
 
 /* The options of Moyasar's Payment Form (`moyasar-payment-form` 2.3.3, bundled), as proven with Moyasar's test environment (workspace issue 98). The package declares its options type in a global namespace
    it does not ship, so the part this page uses is typed here. */
 
-/** What the student can pay with. **Cards only** for now: Apple Pay and STC Pay are not confirmed for Becan's Moyasar account. Apple Pay is added here, and Apple's script allowed in
-    `checkout-policy.ts` (see `docs/STATE.md`, "Paying"). */
-export const PAYMENT_METHODS = ["creditcard"] as const;
+/** What the student can pay with: cards always, and Apple Pay first where the browser has it built in (`apple-pay.ts`). STC Pay is not offered. Apple's script is allowed in `checkout-policy.ts`, and the options'
+    `apple_pay` block is below. */
+export const paymentMethods = (applePay: boolean) => (applePay ? (["applepay", "creditcard"] as const) : (["creditcard"] as const));
 
 /** The card networks of Saudi Arabia that the form accepts; American Express is not offered. */
 export const CARD_NETWORKS = ["mada", "visa", "mastercard"] as const;
@@ -29,6 +31,8 @@ export type MoyasarFormOptions = {
   /** Required by the form's own validation; every intent sets its own (below), and an in-page result goes to the one `on_initiating` returns */
   callback_url: string;
   methods: readonly string[];
+  /** Only with Apple Pay: the form then loads Apple's script and checks the browser itself */
+  apple_pay?: { country: string; label: string; validate_merchant_url: string; version: number };
   supported_networks: readonly string[];
   language: "ar" | "en";
   apply_coupon: false;
@@ -78,8 +82,10 @@ export function formOptions(options: {
   language: "ar" | "en";
   origin: string;
   onInitiating: MoyasarFormOptions["on_initiating"];
+  /** `applePayOffered()`: the form is built with the same answer the page's texts use */
+  applePay: boolean;
 }): MoyasarFormOptions {
-  const { element, quote, language, origin, onInitiating } = options;
+  const { element, quote, language, origin, onInitiating, applePay } = options;
   return {
     element,
     amount: quote.totalHalalas,
@@ -87,7 +93,8 @@ export function formOptions(options: {
     description: `Becan: ${quote.kind === "upgrade" ? "Upgrade to " : ""}${quote.plan.name.en}${quote.course ? ` (${quote.course.code})` : ""}`,
     publishable_api_key: quote.publishableKey,
     callback_url: `${origin}/checkout/result`,
-    methods: PAYMENT_METHODS,
+    methods: paymentMethods(applePay),
+    ...(applePay ? { apple_pay: { country: "SA", label: "Becan", validate_merchant_url: `${MOYASAR_API}/v1/applepay/initiate`, version: APPLE_PAY_VERSION } } : {}),
     supported_networks: CARD_NETWORKS,
     language,
     apply_coupon: false,

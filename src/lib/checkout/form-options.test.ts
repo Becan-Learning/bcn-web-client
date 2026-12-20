@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CARD_NETWORKS, PAYMENT_METHODS, formOptions, initiatePayment, resultPath, type InitiatingReport } from "./form-options";
+import { CARD_NETWORKS, formOptions, paymentMethods, initiatePayment, resultPath, type InitiatingReport } from "./form-options";
+import { APPLE_PAY_VERSION } from "./apple-pay";
 import type { CheckoutQuote } from "./schema";
 import type { StartOutcome } from "./client";
 
@@ -26,7 +27,7 @@ describe("formOptions", () => {
   it("is exactly the set the proof used: the quote's amount and key, cards only, no bank coupon, an intent, and no on_completed", () => {
     const element = document.createElement("div");
     const on = vi.fn();
-    const options = formOptions({ element, quote, language: "ar", origin: "https://becan.example", onInitiating: on });
+    const options = formOptions({ element, quote, language: "ar", origin: "https://becan.example", onInitiating: on, applePay: false });
     expect(options).toEqual({
       element,
       amount: 7900,
@@ -42,27 +43,38 @@ describe("formOptions", () => {
       on_initiating: on,
     });
     expect(options).not.toHaveProperty("on_completed");
-    expect(PAYMENT_METHODS).toEqual(["creditcard"]);
+    expect(options).not.toHaveProperty("apple_pay");
+    expect(paymentMethods(false)).toEqual(["creditcard"]);
     expect(CARD_NETWORKS).toEqual(["mada", "visa", "mastercard"]);
+  });
+
+  it("with Apple Pay offered: Apple Pay first, then cards, and the Apple Pay block for Becan's Saudi account", () => {
+    const options = formOptions({ element: document.createElement("div"), quote, language: "en", origin: "https://becan.example", onInitiating: vi.fn(), applePay: true });
+    expect(options.methods).toEqual(["applepay", "creditcard"]);
+    expect(options.apple_pay).toEqual({ country: "SA", label: "Becan", validate_merchant_url: "https://api.moyasar.com/v1/applepay/initiate", version: 6 });
+    expect(options.apple_pay?.version).toBe(APPLE_PAY_VERSION);
+    expect(options.supported_networks).toEqual(["mada", "visa", "mastercard"]);
+    expect(options.use_payment_intent).toBe(true);
+    expect(options).not.toHaveProperty("on_completed");
   });
 
   it("describes an Upgrade as one, with no Course", () => {
     const upgrade = { ...quote, kind: "upgrade" as const, plan: { id: "all-courses", name: { ar: "كل المواد", en: "All courses" }, scope: "all-courses" }, course: null };
-    expect(formOptions({ element: document.createElement("div"), quote: upgrade, language: "en", origin: "https://x.example", onInitiating: vi.fn() }).description).toBe("Becan: Upgrade to All courses");
+    expect(formOptions({ element: document.createElement("div"), quote: upgrade, language: "en", origin: "https://x.example", onInitiating: vi.fn(), applePay: false }).description).toBe("Becan: Upgrade to All courses");
   });
 
   it("carries no personal data in the description", () => {
-    const options = formOptions({ element: document.createElement("div"), quote: { ...quote, course: null }, language: "en", origin: "https://x.example", onInitiating: vi.fn() });
+    const options = formOptions({ element: document.createElement("div"), quote: { ...quote, course: null }, language: "en", origin: "https://x.example", onInitiating: vi.fn(), applePay: false });
     expect(options.description).toBe("Becan: Lite");
   });
 
   /* The form's own validation throws on a bad option and draws "Form configuration issue!" in its place: loading the real bundle here catches a wrong network name or a missing option. */
-  it.each(["ar", "en"] as const)("passes the form's own validation in %s", async (language) => {
+  it.each([["ar", false], ["en", false], ["ar", true], ["en", true]] as const)("passes the form's own validation in %s (Apple Pay: %s)", async (language, applePay) => {
     const element = document.createElement("div");
     document.body.append(element);
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const { default: Moyasar } = await import("moyasar-payment-form");
-    Moyasar.init(formOptions({ element, quote, language, origin: "http://localhost:3001", onInitiating: async () => false }));
+    Moyasar.init(formOptions({ element, quote, language, origin: "http://localhost:3001", onInitiating: async () => false, applePay }));
     await vi.waitFor(() => expect(element.querySelector("input, button")).not.toBeNull());
     expect(element.textContent).not.toContain("Form configuration issue");
     expect(errors).not.toHaveBeenCalled();

@@ -15,7 +15,7 @@ import { usePaymentWatch } from "./use-payment-watch";
 /* The result page's body: what became of the student's Payment, read from the backend (`usePaymentWatch`) and never from the URL. Every state says what happened and what to do, and none ever asks the student to pay again
    except a failed one, which says why it failed and leads back to the payment page, where a new attempt starts a new Payment.
 
-   - paid: the plan is open; one amber button to the Course (or to the student's courses).
+   - paid: the plan is open; one amber button to the Course (or to the student's courses). An **Upgrade** says what the student holds now (every Course) and that the questions used carry over; it has no Course to open.
    - pending (and "we can't reach our system"): the page keeps checking; **do not pay again**.
    - failed: the reason (Moyasar's own text is shown as it came, as untrusted text) and the way back.
    - needs review: the money arrived and nothing could be opened; the team will contact the student.
@@ -129,13 +129,14 @@ export function ResultView({ paymentId }: { paymentId: string | null }) {
 
 function Paid({ payment }: { payment: CheckoutPayment }): ReactNode {
   const t = useTranslations("Checkout.result");
+  const upgraded = payment.kind === "upgrade";
   return (
     <div className="rounded-xl bg-tint-walnut p-5 md:p-6">
       <h2 className="flex items-center gap-2 text-lg font-bold text-ink">
         <CheckIcon className="h-6 w-6 shrink-0" />
-        {t("paid.title")}
+        {t(upgraded ? "paid.upgradeTitle" : "paid.title")}
       </h2>
-      <p className="mt-2 leading-base text-ink-2">{t("paid.body", { amount: formatPrice(payment.totalHalalas / 100) })}</p>
+      <p className="mt-2 leading-base text-ink-2">{t(upgraded ? "paid.upgradeBody" : "paid.body", { amount: formatPrice(payment.totalHalalas / 100) })}</p>
       <div className="mt-6">
         <PrimaryButton href={payment.courseId ? `/c/${payment.courseId}` : "/home"}>
           {payment.courseId ? t("paid.openCourse") : t("paid.openHome")}

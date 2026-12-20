@@ -43,7 +43,7 @@ export function PaymentForm({ quote, language }: { quote: CheckoutQuote; languag
   const [problem, setProblem] = useState<Problem | null>(null);
 
   /* The form is built once per quote: the effect depends on the quote's values, not on the object, so a refresh of the page (a new object, the same quote) does not rebuild it and clear what the student typed. */
-  const quoteKey = [quote.plan.id, quote.course?.id, quote.totalHalalas, quote.currency, quote.publishableKey].join("|");
+  const quoteKey = [quote.kind, quote.plan.id, quote.course?.id, quote.totalHalalas, quote.currency, quote.publishableKey].join("|");
   useEffect(() => {
     const element = container.current;
     if (documentState !== "ready" || !element) return;
@@ -94,7 +94,7 @@ export function PaymentForm({ quote, language }: { quote: CheckoutQuote; languag
   return (
     <section aria-labelledby="pay-title" className="mt-10">
       <h2 id="pay-title" className="text-lg font-bold text-ink">{t("payTitle")}</h2>
-      <p className="mt-2 leading-base text-ink-2">{t("payHint", { amount: total })}</p>
+      <p className="mt-2 leading-base text-ink-2">{t(quote.kind === "upgrade" ? "payHintUpgrade" : "payHint", { amount: total })}</p>
       <p className="mt-1 text-sm font-semibold text-ink-2">{t("payMethods")}</p>
 
       {/* Hidden, never unmounted: the form keeps its fields while a notice is up, so a transient refusal (a dropped connection) costs the student nothing typed. A terminal one hides it, because pressing Pay again would only be refused. */}

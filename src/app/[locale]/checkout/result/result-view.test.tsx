@@ -48,6 +48,22 @@ describe("paid", () => {
     expect(screen.getAllByRole("link").filter((link) => link.hasAttribute("data-primary"))).toHaveLength(1);
   });
 
+  it.each(["ar", "en"] as const)("says an Upgrade opened every course and that the questions carry over, with one button home, in %s", async (locale) => {
+    mocks.confirm.mockResolvedValue(answer({ state: "paid", kind: "upgrade", planId: "all-courses", courseId: null, fromPlanId: "single-course", fromCourseId: "cs101", totalHalalas: 7000 }));
+    await show(ID, locale);
+    expect(heading(r(locale).paid.upgradeTitle)).toBeTruthy();
+    expect(heading(r(locale).paid.title)).toBeNull();
+    expect(screen.getByText(r(locale).paid.upgradeBody.replace("{amount}", "70"))).toBeTruthy();
+    expect(screen.getByRole("link", { name: r(locale).paid.openHome }).getAttribute("href")).toBe("/home");
+    expect(screen.getAllByRole("link").filter((link) => link.hasAttribute("data-primary"))).toHaveLength(1);
+  });
+
+  it("sends a failed Upgrade back to the Upgrade's payment page", async () => {
+    mocks.confirm.mockResolvedValue(answer({ state: "failed", kind: "upgrade", planId: "all-courses", courseId: null, fromPlanId: "single-course", fromCourseId: "cs101", failureReason: "intent_expired" }));
+    await show();
+    expect(screen.getByRole("link", { name: en.Checkout.result.failed.back }).getAttribute("href")).toBe("/checkout?plan=all-courses");
+  });
+
   it("goes home when the plan is not tied to a Course", async () => {
     mocks.confirm.mockResolvedValue(answer({ state: "paid", courseId: null, planId: "all-courses" }));
     await show();

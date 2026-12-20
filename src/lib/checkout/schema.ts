@@ -8,7 +8,7 @@ const quotedPlanSchema = z.object({ id: z.string().min(1), name: localizedSchema
 const quotedCourseSchema = z.object({ id: z.string().min(1), code: z.string().min(1), name: localizedSchema });
 
 /** `GET /me/checkout/quote?plan=&course=`. `kind` is a purchase (from Free; `from` is null) or an Upgrade from a one-Course Plan (`plan` is All courses, `course` is null and `from` is what the student holds).
-    The page sells purchases only: an Upgrade is parsed so that it is told apart, and shown as not yet supported (`page.tsx`), never as a purchase. */
+    An Upgrade's price is the difference the backend worked out, its `totalHalalas` equals `priceHalalas`, and no Coupon applies to it (`page.tsx` shows it with what the student holds). */
 export const quoteSchema = z.object({
   kind: z.enum(["purchase", "upgrade"]),
   plan: quotedPlanSchema,

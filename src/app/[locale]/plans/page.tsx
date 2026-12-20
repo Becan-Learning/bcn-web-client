@@ -4,6 +4,7 @@ import { routing } from "@/i18n/routing";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { Metadata } from "next";
 import { PageShell, QuietLink, Section, SiteHeader } from "@/components/becan/kit";
+import { getQuote } from "@/lib/checkout/server";
 import { getPlans, getViewer } from "@/lib/plans/server";
 import { PLANS_COURSE_PARAM } from "@/lib/plans/course-param";
 import { isPaid } from "@/lib/plans/view";
@@ -25,6 +26,10 @@ import { RetryButton } from "@/components/becan/retry-button";
    was opened from a locked Chapter (`/plans?course=<course id>`, read with `PLANS_COURSE_PARAM`). A guest signs up first
    and lands on the same payment page. When the backend lists no paid Plan (the Term has ended) the page shows the Free
    card and a line that the next term's offer opens soon.
+
+   **What the student holds changes the paid cards** (`PlanCard`'s `held`, read from their allowance): a Single course student sees All courses as an **Upgrade** for the difference, which is the backend's quote for
+   `plan=all-courses` with no Course (`getQuote`; the page never subtracts two prices), and an All courses student is told on both paid cards that they have everything. A quote that cannot be read leaves the Upgrade card
+   without a price, still leading to the payment page, which asks again. A Course remembered in the URL does not follow an Upgrade: it is the student's own Course that stays.
 
    Nothing here promises a payment method or a renewal that does not exist: the real offer is one payment on the
    payment page by mada, Visa or Mastercard (ADR 0022), valid until the end of finals.
@@ -71,6 +76,10 @@ export default async function PlansPage(props: PageProps<"/[locale]/plans">) {
   }
 
   const plans = result.plans;
+  /* The Upgrade's price: only for a Single course student, and only when All courses is on sale. A refusal or an outage is "no price", never a reason to fail the page. */
+  const allCourses = plans.find((plan) => plan.scope === "all-courses");
+  const quote = viewer.scope === "one-course" && allCourses ? await getQuote(allCourses.id, null) : null;
+  const upgrade = quote?.ok && quote.data.kind === "upgrade" ? { priceHalalas: quote.data.totalHalalas } : null;
   const anyPaid = plans.some(isPaid);
 
   return (
@@ -95,6 +104,8 @@ export default async function PlansPage(props: PageProps<"/[locale]/plans">) {
                 courseId={courseId}
                 current={viewer.planId === plan.id}
                 viewer={viewer.signedIn ? "student" : "guest"}
+                held={viewer.scope}
+                upgrade={upgrade}
               />
             </li>
           ))}

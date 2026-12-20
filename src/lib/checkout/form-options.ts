@@ -80,7 +80,7 @@ export function formOptions(options: {
     element,
     amount: quote.totalHalalas,
     currency: quote.currency,
-    description: `Becan: ${quote.plan.name.en}${quote.course ? ` (${quote.course.code})` : ""}`,
+    description: `Becan: ${quote.kind === "upgrade" ? "Upgrade to " : ""}${quote.plan.name.en}${quote.course ? ` (${quote.course.code})` : ""}`,
     publishable_api_key: quote.publishableKey,
     callback_url: `${origin}/checkout/result`,
     methods: PAYMENT_METHODS,

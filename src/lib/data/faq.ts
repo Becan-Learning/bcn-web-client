@@ -95,7 +95,14 @@ export const FAQ: FaqGroup[] = [
       {
         q: { ar: "كيف أدفع؟", en: "How do I pay?" },
         a: [
-          { ar: "الدفع مرة وحدة بتحويل بنكي. تختار باقتك من صفحة الباقات، وتشوف بيانات الحساب في صفحة الدفع، وتحوّل المبلغ، وترسل الإيصال لخدمة العملاء على واتساب، وفريقنا يفعّل باقتك.", en: "You pay once, by bank transfer. Choose your plan on the Plans page, find the account details on the payment page, transfer the amount, and send the receipt to customer service on WhatsApp. Our team then activates your plan." },
+          { ar: "الدفع مرة وحدة في صفحة الدفع، بمدى أو فيزا أو ماستركارد. تختار باقتك من صفحة الباقات، وتدفع، وتنفتح باقتك والمحتوى فورًا بدون ما تنتظر أحد.", en: "You pay once, on the payment page, by mada, Visa or Mastercard. Choose your plan on the Plans page and pay; your plan and its content open right away, with no waiting for anyone." },
+          { ar: "بيانات بطاقتك يعالجها مزوّد الدفع، وما نحفظها عندنا.", en: "The payment provider handles your card details. Becan never stores them." },
+        ],
+      },
+      {
+        q: { ar: "عندي كود خصم، وين أحطه؟", en: "I have a discount code. Where do I enter it?" },
+        a: [
+          { ar: "تكتبه في صفحة الدفع قبل ما تدفع، وتشوف السعر بعد الخصم قبل ما تأكّد. كل حساب يستخدم الكود مرة وحدة، وبعض الأكواد تكون لباقات معيّنة أو لمدة محدودة.", en: "Enter it on the payment page before you pay, and you’ll see the price after the discount before you confirm. Each account can use a code once, and some codes apply only to certain plans or for a limited time." },
         ],
       },
       {
@@ -120,7 +127,7 @@ export const FAQ: FaqGroup[] = [
       {
         q: { ar: "الأسعار شاملة الضريبة؟", en: "Do prices include VAT?" },
         a: [
-          { ar: "إي، السعر اللي تشوفه هو اللي تحوّله، وما فيه رسوم تنضاف. والسعر المشطوب جنبه هو السعر قبل عرض الفاينل.", en: "Yes. You transfer the price shown, with no added charges. The struck-through price beside it is the price before the finals offer." },
+          { ar: "إي، السعر اللي تشوفه هو اللي تدفعه، وما فيه رسوم تنضاف. والسعر المشطوب جنبه هو السعر قبل عرض الفاينل.", en: "Yes. You pay the price shown, with no added charges. The struck-through price beside it is the price before the finals offer." },
         ],
       },
     ],

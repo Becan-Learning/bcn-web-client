@@ -26,8 +26,8 @@ import { RetryButton } from "@/components/becan/retry-button";
    and lands on the same payment page. When the backend lists no paid Plan (the Term has ended) the page shows the Free
    card and a line that the next term's offer opens soon.
 
-   Nothing here promises a payment method or a renewal that does not exist: the real offer is one payment by bank
-   transfer, arranged with customer service on WhatsApp, valid until the end of finals.
+   Nothing here promises a payment method or a renewal that does not exist: the real offer is one payment on the
+   payment page by mada, Visa or Mastercard (ADR 0022), valid until the end of finals.
 
    **The plans come from the server** (`getPlans`), and the student's current plan from `/me/allowance`. This page reads
    `searchParams` and the session, so it is always dynamic. */

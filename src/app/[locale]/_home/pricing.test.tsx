@@ -35,9 +35,8 @@ describe("landing Pricing section", () => {
     expect(html).toContain('id="pricing"');
     expect(html.match(/data-plan=/g)).toHaveLength(3);
     expect(html).toContain(ar.Landing.Sections.pricingNote);
-    expect(ar.Landing.Sections.pricingNote).toContain("تحويل بنكي");
-    expect(ar.Landing.Sections.pricingNote).toContain("واتساب");
-    expect(en.Landing.Sections.pricingNote).toContain("bank transfer");
+    expect(ar.Landing.Sections.pricingNote).toContain("مدى");
+    expect(en.Landing.Sections.pricingNote).toContain("mada");
     expect(html).not.toContain(ar.Landing.Sections.pricingNoPaid);
   });
 

@@ -1,7 +1,8 @@
 import createMiddleware from "next-intl/middleware";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 import { routing } from "./i18n/routing";
+import { checkoutPolicy, isCheckoutPath } from "./lib/checkout/checkout-policy";
 
 const handleI18nRouting = createMiddleware(routing);
 
@@ -31,6 +32,17 @@ export default function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = `/en${pathname === "/" ? "" : pathname}`;
     return NextResponse.redirect(url);
+  }
+
+  /* The payment pages carry their own Content Security Policy (`lib/checkout/checkout-policy.ts`). Next reads the nonce from the policy in the *request* headers and puts it on its inline scripts,
+     so the policy goes on the request that next-intl forwards as well as on the response. */
+  if (isCheckoutPath(path)) {
+    const policy = checkoutPolicy({ nonce: btoa(crypto.randomUUID()), dev: process.env.NODE_ENV === "development" });
+    const headers = new Headers(request.headers);
+    headers.set("content-security-policy", policy);
+    const response = handleI18nRouting(new NextRequest(request, { headers }));
+    response.headers.set("Content-Security-Policy", policy);
+    return response;
   }
 
   return handleI18nRouting(request);

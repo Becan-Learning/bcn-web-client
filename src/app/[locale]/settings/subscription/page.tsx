@@ -10,6 +10,7 @@ import { getAllowance } from "@/lib/allowance/server";
 import { formatPlanDate, planEndsAt } from "@/lib/allowance/format";
 import { requireAccount } from "@/lib/auth/session";
 import { markHandled } from "@/lib/backend/backend-outage";
+import { ALL_COURSES_PLAN_ID, checkoutHref } from "@/lib/plans/course-param";
 import { accountReturnPath } from "@/lib/auth/next-path";
 import { getCourse } from "@/lib/courses/server";
 import { RetryButton } from "@/components/becan/retry-button";
@@ -86,6 +87,12 @@ export default async function SubscriptionPage(
       {plan.scope === "free-chapter" ? (
         <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
           <PrimaryButton href="/plans">{t("plans")}</PrimaryButton>
+        </div>
+      ) : plan.scope === "one-course" ? (
+        /* A Single course student can open every Course for the difference: the link goes to the payment page, which asks the backend for the price (no price is worked out here). */
+        <div className="mt-6 flex max-w-measure flex-col items-start gap-4">
+          <p className="leading-base text-ink-2">{t("upgradeHint")}</p>
+          <PrimaryButton href={checkoutHref(ALL_COURSES_PLAN_ID)}>{t("upgrade")}</PrimaryButton>
         </div>
       ) : null}
     </SettingsShell>

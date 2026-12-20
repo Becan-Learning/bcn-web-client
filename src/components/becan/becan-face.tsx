@@ -128,9 +128,12 @@ export type LookPoint = { x: number; y: number } | null;
 export function BecanFace({
   className = "w-24",
   lookAt = null,
+  capped = false,
 }: {
   className?: string;
   lookAt?: LookPoint;
+  /** Puts the graduation cap on the face (the payment result's celebration only). */
+  capped?: boolean;
 }) {
   const t = useTranslations("Brand");
   const reduce = useReducedMotion();
@@ -199,12 +202,18 @@ export function BecanFace({
       ref={svgRef}
       role="img"
       aria-label={t("name")}
-      viewBox="0 0 100 58"
+      viewBox={capped ? "0 0 100 82" : "0 0 100 58"}
       className={className}
       animate={tilt}
       style={{ transformBox: "fill-box", transformOrigin: "center bottom" }}
     >
-      <g className="text-warmth">
+      {/* The cap's own frame is 100 wide and about 30 tall, so the face moves down to make room under it. */}
+      {capped ? (
+        <g className="text-warmth">
+          <Cap />
+        </g>
+      ) : null}
+      <g className="text-warmth" transform={capped ? "translate(0 24)" : undefined}>
         <motion.g style={{ x: dx, y: dy }}>
           <motion.rect
             x="30"

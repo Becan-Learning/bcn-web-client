@@ -157,7 +157,7 @@
       "deletedSessions": "All your sessions: what Becan explained, your questions and answers, and where you struggled.",
       "deletedEnrollments": "Your enrollments in your courses.",
       "deletedAudio": "Any voice recordings we still have for you.",
-      "keptInvoices": "Your invoices and payment amounts — tax regulations require us to keep them. They contain no study content.",
+      "keptPayments": "Your payment records: the amount, plan, course and date of each payment, with no name, email or phone number. They contain no study content.",
       "keptStats": "Aggregated statistics that can’t be traced back to you or identify you, such as how many students studied a particular chapter.",
       "deletedTitle": "What’s deleted",
       "keptTitle": "What’s kept",
@@ -190,7 +190,9 @@
       "liveLeft": "{leftLabel} of {capLabel} Live answers left",
       "resetsOn": "Your Live answers come back on {date}",
       "course": "Course",
-      "validUntil": "Valid until the end of finals"
+      "validUntil": "Valid until the end of finals",
+      "upgradeHint": "You can open every course and pay only the difference. The Live answers you’ve used carry over.",
+      "upgrade": "Upgrade to all courses"
     }
   },
   "Error": {
@@ -421,7 +423,7 @@
     "intro": "On every plan you get the same explanations, board and questions. The difference is what the plan <strong>opens</strong>: the first chapter of every course, one whole course, or every course.",
     "beforePaying": "Before you pay",
     "tryFree": "Start with the free plan: the first chapter of every course, no payment.",
-    "howToPay": "You pay once, by bank transfer, arranged with customer service on WhatsApp.",
+    "howToPay": "You pay once on the payment page, by mada, Visa or Mastercard, and your plan opens right away.",
     "validUntil": "Your paid plan is valid until the end of finals.",
     "pricingFaq": "Pricing questions",
     "noPaidPlans": "The finals offer has ended. Next term’s offer opens soon.",
@@ -454,6 +456,16 @@
         "main": "Every chapter of every course",
         "detail": "Including the courses we add later."
       }
+    },
+    "covered": {
+      "main": "You already have every course",
+      "detail": "Your plan opens every chapter of every course, so there’s nothing for you to buy."
+    },
+    "upgrade": {
+      "label": "Upgrade your plan: pay only the difference",
+      "priceOnPaymentPage": "You’ll see the difference on the payment page",
+      "carryOver": "The Live answers you’ve already used carry over, and the course you hold stays open.",
+      "action": "Upgrade to all courses"
     }
   },
   "Landing": {
@@ -504,7 +516,7 @@
       "ratingLabel": "{rating} out of 5",
       "rating": "<strong>{rating}</strong> out of 5 · Session rating",
       "pricingBody": "Pay once and study <strong>until the end of finals</strong>.",
-      "pricingNote": "Prices include VAT · You pay by bank transfer, arranged with customer service on WhatsApp.",
+      "pricingNote": "Prices include VAT · You pay on the payment page, by mada, Visa or Mastercard.",
       "comparePlans": "Compare plans",
       "voice": "<hears>You can ask by voice</hears> <speaks>and hear the answer</speaks>",
       "pricingNoPaid": "The finals offer has ended. Next term’s offer opens soon."
@@ -573,35 +585,197 @@
     "loadError": "We couldn’t load your courses. Reload the page to try again."
   },
   "Checkout": {
-    "metadataTitle": "Pay by bank transfer — Becan",
-    "title": "Pay by bank transfer",
-    "planLabel": "Your plan",
+    "metadataTitle": "Pay by card — Becan",
+    "title": "Pay by <word>card</word>",
     "amount": "SAR {amount}",
-    "courseLabel": "Course",
-    "courseHint": "Pick the course you want to open in full.",
-    "coursePlaceholder": "Choose a course",
     "noCourses": "There are no published courses right now. Try again in a little while.",
-    "stepsTitle": "How to finish",
-    "step1": "Transfer {amount} to the bank account below.",
-    "step2": "Send the transfer receipt to customer service on WhatsApp.",
-    "step3": "We activate your plan.",
-    "bankTitle": "Account details",
-    "bankName": "Bank name",
-    "accountHolder": "Account holder",
-    "iban": "IBAN",
-    "accountNumber": "Account number",
-    "copy": "Copy",
-    "copyValue": "Copy {label}",
-    "copied": "Copied",
-    "copyFailed": "Couldn’t copy. Select it and copy by hand.",
-    "chooseCourseFirst": "Choose the course to see the account details and the WhatsApp button.",
-    "whatsapp": "Send the receipt on WhatsApp",
-    "whatsappHint": "This opens a chat with a ready message that has your plan{withCourse, select, yes {, the course} other {}} and your account email <email>{address}</email>.",
-    "whatsappMessageSingle": "Hi, I transferred the payment for the {plan} plan and would like it activated.\nCourse: {course}\nMy account email: {email}\nI’m sending the transfer receipt here.",
-    "whatsappMessageAll": "Hi, I transferred the payment for the {plan} plan and would like it activated.\nMy account email: {email}\nI’m sending the transfer receipt here.",
-    "errorTitle": "We couldn’t load the plan",
-    "errorBody": "We couldn’t get the plans and their prices right now. Try again.",
-    "retry": "Try again"
+    "chooseCourseFirst": "Choose the course first, then the payment fields appear.",
+    "payTitle": "Card details",
+    "payHint": "You pay {amount} once, and your plan opens as soon as the payment is confirmed.",
+    "payHintUpgrade": "You pay {amount} once, and every course opens as soon as the payment is confirmed.",
+    "secureNote": "Your card details go straight to our payment provider. Becan never sees or stores them.",
+    "formLoading": "Getting the payment fields ready…",
+    "formFailed": "The payment fields didn’t load. Check your connection and try again.",
+    "formRetry": "Try again",
+    "covered": {
+      "title": "You already have a paid plan",
+      "body": "There’s nothing for you to buy right now, and we haven’t charged you. Your plan stays as it is.",
+      "open": "Open your courses"
+    },
+    "start": {
+      "unavailable": "This plan is no longer on sale, and we haven’t charged you.",
+      "signedOut": "You were signed out, and we haven’t charged you. Sign in and come back to this page.",
+      "signIn": "Sign in",
+      "busy": "Too many tries in a row, and we haven’t charged you. Wait a minute and try again.",
+      "gateway": "We couldn’t reach the payment provider, and we haven’t charged you. Try again in a moment.",
+      "network": "There’s no connection, so the payment didn’t start and we haven’t charged you. Check your connection and try again.",
+      "failed": "Something went wrong and the payment didn’t start. We haven’t charged you. Try again.",
+      "priceChanged": "The price changed while this page was open, and we haven’t charged you. Reload to see the new price.",
+      "reload": "Reload the page",
+      "coupon": "The discount code no longer works, and we haven’t charged you. Reload the page to see the price."
+    },
+    "errorTitle": "We couldn’t open the payment page",
+    "errorBody": "We couldn’t get the plan and its price right now, and we haven’t charged you. Try again.",
+    "retry": "Try again",
+    "result": {
+      "metadataTitle": "Payment result — Becan",
+      "referenceLabel": "Payment reference",
+      "support": "Message support on WhatsApp",
+      "supportMessage": "Hi, I have a question about my payment. Payment reference: {reference}",
+      "checkAgain": "Check now",
+      "checking": {
+        "title": "Checking your payment…",
+        "body": "Don’t close this page and don’t pay again. It takes a few seconds."
+      },
+      "paid": {
+        "greeting": "We received your payment, {name}",
+        "greetingPlain": "We received your payment",
+        "single": {
+          "title": "Congratulations! The whole course is <word>yours</word>",
+          "body": "Every chapter of {course} is open to you from now until the end of finals. Pick up where you left off.",
+          "bodyPlain": "Every chapter of the course is open to you from now until the end of finals. Pick up where you left off.",
+          "action": "Start studying"
+        },
+        "all": {
+          "title": "Congratulations! Every course is <word>yours</word>",
+          "body": "Every chapter of every course is open to you from now until the end of finals. Pick a course and start.",
+          "action": "Pick your course"
+        },
+        "upgrade": {
+          "title": "Congratulations on the upgrade! Every course is <word>yours</word>",
+          "body": "Every course is open now, and the Live answers you’ve used carry over.",
+          "action": "Pick your course"
+        },
+        "receipt": {
+          "title": "Your receipt",
+          "plan": "Plan",
+          "course": "Course",
+          "amount": "Amount received",
+          "until": "Open",
+          "untilValue": "until the end of finals",
+          "confirmation": "Confirmation",
+          "confirmationValue": "on its way to your email",
+          "plans": {
+            "oneCourse": "One course",
+            "allCourses": "All courses",
+            "upgrade": "Upgrade to all courses"
+          },
+          "money": "SAR {amount}"
+        },
+        "planPage": "See your plan"
+      },
+      "pending": {
+        "title": "Your payment is still being confirmed",
+        "body": "Don’t pay again. If the payment went through, your plan opens by itself, even if you close this page, and we keep checking.",
+        "stopped": "We’ve stopped checking from this page. Don’t pay again: if the payment went through, your plan opens by itself. You can check now or message support."
+      },
+      "unreachable": {
+        "title": "We can’t reach our system right now",
+        "body": "Your payment isn’t lost. If it went through, your plan opens by itself. We’ll keep trying, and please don’t pay again."
+      },
+      "failed": {
+        "title": "The payment didn’t go through",
+        "body": "We didn’t open your plan. You can try again with the same card or another one.",
+        "reason": "The reason: <reason>{reason}</reason>",
+        "back": "Back to payment",
+        "reasons": {
+          "intent_expired": "the payment window ran out before it was completed",
+          "intent_not_created": "we couldn’t start the payment",
+          "refunded": "the amount was refunded",
+          "voided": "the payment was cancelled"
+        }
+      },
+      "review": {
+        "title": "We received your payment, but we couldn’t open your plan",
+        "body": "Our team will review it and contact you, and if there’s nothing to open we’ll refund the amount.",
+        "reasons": {
+          "already_covered": "You already have a paid plan, so this payment opened nothing.",
+          "plan_not_available": "The plan stopped being on sale before the payment was confirmed.",
+          "account_removed": "The account was removed before the payment was confirmed.",
+          "plan_changed": "Your plan changed before the payment was confirmed."
+        }
+      },
+      "refunded": {
+        "title": "This payment was refunded",
+        "body": "The full amount of this payment was given back. It doesn’t open a plan and needs nothing from you. If you have a question, message support."
+      },
+      "notFound": {
+        "title": "We can’t find this payment",
+        "body": "The link may be wrong, or the payment belongs to another account. Sign in with the account you paid from.",
+        "plans": "See the plans"
+      },
+      "signedOut": {
+        "title": "Sign in to see your payment",
+        "body": "Your payment isn’t lost. Sign in with the account you paid from and we’ll show you where it stands.",
+        "signIn": "Sign in"
+      }
+    },
+    "coupon": {
+      "hint": "English letters and digits only.",
+      "apply": "Apply",
+      "remove": "Remove",
+      "removeLabel": "Remove discount code {code}",
+      "appliedAuto": "We applied the discount code {code} for you",
+      "discount": "Discount",
+      "discountPercent": "Discount ({percent}%)",
+      "reasons": {
+        "notFound": "This discount code doesn’t exist or no longer works. Check how you typed it, or pay without it.",
+        "notStarted": "This discount code hasn’t started yet. Try it once it starts, or pay without it now.",
+        "ended": "This discount code has ended. You can pay without it or try another code.",
+        "notForPlan": "This discount code doesn’t apply to your plan. You can pay without it or try another code.",
+        "alreadyUsed": "You’ve already used this discount code, and each account can use it once. You can pay without it or try another code.",
+        "usedUp": "This discount code has been used up. You can pay without it or try another code.",
+        "notForAccount": "This discount code isn’t for your account. You can pay without it or try another code.",
+        "invalid": "A discount code is English letters and digits only, 3 to 32 characters. Check how you typed it.",
+        "busy": "You’ve tried too many codes that didn’t work. Try again in an hour, or pay without a code now.",
+        "unavailable": "We couldn’t check the discount code right now. Try again, or pay without it."
+      },
+      "fieldLabel": "Discount code",
+      "codeLine": "Code: <ltr>{code}</ltr>",
+      "toggle": "Have a discount code?"
+    },
+    "upgrade": {
+      "label": "Upgrade your plan",
+      "holds": "You have now: {plan}",
+      "holdsCourse": "You have now: {plan}, course: {course}",
+      "carryOver": "You pay only the difference. The Live answers you’ve already used carry over, and the course you hold stays open."
+    },
+    "back": "Back to plans",
+    "orderLabel": "Your order",
+    "step": "Step {n}",
+    "courseTitle": "Your course",
+    "networksLabel": "We accept",
+    "networks": {
+      "mada": "mada",
+      "visa": "Visa",
+      "mastercard": "Mastercard"
+    },
+    "summary": {
+      "course": "Course",
+      "price": "Plan price",
+      "total": "Total",
+      "difference": "The difference you pay"
+    },
+    "picker": {
+      "searchLabel": "Find your course",
+      "searchPlaceholder": "Course name or code, like CS 101",
+      "university": "University",
+      "allUniversities": "All universities",
+      "yourCourses": "Your courses",
+      "otherCourses": "Other courses",
+      "matching": "{count, plural, =0 {No courses match your search} one {1 course matches your search} other {{countLabel} courses match your search}}",
+      "narrow": "Showing {shownLabel} of them. Type a course name or code to narrow the list.",
+      "showMore": "Show more",
+      "noMatch": "We couldn’t find a course called “<q>{query}</q>”.",
+      "noMatchBody": "We prepare courses on demand. Each request raises your course’s priority in the production queue.",
+      "request": "Request your course",
+      "change": "Change course",
+      "keep": "Keep {course}",
+      "changeLabel": "Change course, currently: {course}",
+      "chosen": "Chosen course",
+      "current": "Chosen",
+      "opening": "Opening the course…"
+    }
   },
   "Session": {
     "supportLabel": "Contact support on WhatsApp",
@@ -884,8 +1058,9 @@
           "points1": {
             "item1": "Account data: your name, email or mobile number, university, and major.",
             "item2": "Study data: the courses you chose, chapters you completed, your questions and answers, where you struggled, and how many minutes you used.",
-            "item3": "Payment data: your plan and the date it ends. You send the bank transfer receipt to customer service on WhatsApp yourself, and we store no amount in your account.",
-            "item4": "Technical data: your device and browser type, and error logs, so we can understand why your session stopped."
+            "item3": "Payment data: your plan and the date it ends, and for each payment its amount, the plan, the course, the discount code used, if any, and the date. Card data is handled by the payment provider and is never stored by Becan.",
+            "item4": "Technical data: your device and browser type, and error logs, so we can understand why your session stopped.",
+            "item5": "Discount code emails: Becan keeps the email addresses that staff attach to a discount code, including those of people who have no account, until staff remove them."
           }
         },
         "why": {
@@ -901,7 +1076,7 @@
           "paragraph1": "We do not sell your data. We only share it with service providers we need to run Becan, and only as much as they need:",
           "points1": {
             "item1": "The provider of audio processing and explanation models.",
-            "item2": "WhatsApp, when you send customer service your bank transfer receipt.",
+            "item2": "The payment provider, which takes your payment and handles your card data.",
             "item3": "The hosting and operational analytics provider.",
             "item4": "Authorities that request it under the law."
           },
@@ -924,7 +1099,7 @@
           "points1": {
             "item1": "Audio recordings: 24 hours, then they are automatically deleted.",
             "item2": "Study data: for as long as your account exists.",
-            "item3": "Invoice records: kept after account deletion for as long as tax regulations require.",
+            "item3": "Payment records (amount, plan, course and date, with no name, email or phone number): kept after account deletion, so Becan’s accounts stay complete.",
             "item4": "After you delete your account: we delete the remaining data within 30 days."
           }
         },
@@ -979,7 +1154,7 @@
         "money": {
           "title": "Prices and payment",
           "paragraph1": "Prices shown on the <plans>Plans page</plans> include VAT. A paid plan opens what it describes until the end of finals and does not continue past it.",
-          "paragraph2": "You pay once, by bank transfer: you transfer the amount, send the receipt to customer service on WhatsApp, and our team activates your plan. There is no payment on the site at the moment.",
+          "paragraph2": "You pay once, on the payment page, by mada, Visa or Mastercard, and your plan opens as soon as the payment is confirmed. Card data is handled by the payment provider and is never stored by Becan. If you have a discount code, you enter it on the payment page and see the price after the discount before you pay.",
           "paragraph3": "We may change prices when we open an offer for a new term. That does not change what you paid for your current plan."
         },
         "fairUse": {

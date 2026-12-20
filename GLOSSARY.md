@@ -112,9 +112,8 @@ _Avoid_: tier, subscription, package, خطة
 
 **Price** (السعر):
 What a Plan costs for the whole term, VAT included, with the struck-through price beside it on the cards;
-the Free Plan's is 0. The site collects no payment: the student pays once by bank transfer, arranged with
-customer service on WhatsApp, and staff activate the Plan. So a Price is shown, never collected, and no
-page promises a card, a gateway or a renewal.
+the Free Plan's is 0. The student pays once, by card, on the payment page (`/checkout`), in Moyasar's Payment Form;
+the backend's quote fixes the amount and the confirmed payment opens the Plan. No page promises a renewal.
 _Avoid_: fee, subscription cost, monthly price, per Period (a Period is the Free cap's 30 days)
 
 **Listed** (معروضة):

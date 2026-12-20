@@ -30,7 +30,7 @@ const DELETED = [
 ] as const;
 
 const KEPT = [
-  "keptInvoices",
+  "keptPayments",
   "keptStats",
 ] as const;
 

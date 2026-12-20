@@ -20,3 +20,12 @@ it("builds the payment page's URL from the Plan and, when remembered, the Course
   expect(url.searchParams.get(PLANS_COURSE_PARAM)).toBe("a&b=c");
   expect(signUpThenCheckoutHref("single-course", "cs101")).toBe(`/join?next=${encodeURIComponent("/checkout?plan=single-course&course=cs101")}`);
 });
+
+it("carries a discount code, or the refusal of every code, in the payment page's URL and through sign-up", async () => {
+  const { checkoutHref, signUpThenCheckoutHref } = await import("./course-param");
+  expect(checkoutHref("lite", "cs101", { code: "sara10" })).toBe("/checkout?plan=lite&course=cs101&code=sara10");
+  expect(checkoutHref("all-courses", null, { code: "sara10" })).toBe("/checkout?plan=all-courses&code=sara10");
+  expect(checkoutHref("lite", "cs101", { withoutCoupon: true })).toBe("/checkout?plan=lite&course=cs101&withoutCoupon=true");
+  expect(checkoutHref("lite", "cs101", {})).toBe("/checkout?plan=lite&course=cs101");
+  expect(signUpThenCheckoutHref("lite", null, { code: "sara10" })).toBe(`/join?next=${encodeURIComponent("/checkout?plan=lite&code=sara10")}`);
+});

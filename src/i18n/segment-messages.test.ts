@@ -132,12 +132,12 @@ describe("what each route ships to the browser", () => {
     expect(text).toMatch(/<NextIntlClientProvider locale=\{locale\} messages=\{messages\}>/);
   });
 
-  it("nothing but Analytics and SpeedInsights is rendered in the root layout outside its provider", () => {
+  it("nothing but SiteAnalytics (Analytics and SpeedInsights, left out of the payment pages) is rendered in the root layout outside its provider", () => {
     const text = readFileSync(`${appRoot}/[locale]/layout.tsx`, "utf8");
     const jsx = text.slice(text.indexOf("<html"), text.lastIndexOf("</html>"));
     const outside = jsx.slice(0, jsx.indexOf("<NextIntlClientProvider")) + jsx.slice(jsx.indexOf("</NextIntlClientProvider>") + "</NextIntlClientProvider>".length);
     const tags = new Set([...outside.matchAll(/<([A-Z]\w*)/g)].map((m) => m[1]));
-    expect([...tags].sort()).toEqual(["Analytics", "SpeedInsights"]);
+    expect([...tags].sort()).toEqual(["SiteAnalytics"]);
   });
 });
 

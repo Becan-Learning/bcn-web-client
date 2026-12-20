@@ -22,6 +22,7 @@ import { ArrowForward, Chevron, SearchIcon } from "@/components/becan/icons";
 import { BecanFace, type LookPoint } from "@/components/becan/becan-face";
 import { TypedHeadline } from "@/components/becan/typed-headline";
 import { TONES } from "@/lib/courses/presentation";
+import { matchesCourse } from "@/lib/courses/search";
 import type { CourseSummary } from "@/lib/courses/schema";
 import type { Institution } from "@/lib/courses/catalog";
 
@@ -243,18 +244,10 @@ export function Finder({ institutions, courses, institutionId }: {
     if (el) setLook(caretPoint(el));
   };
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return courses.filter((c) => {
-      const byUniversity = university === "all" || c.institution.id === university;
-      const byQuery =
-        !q ||
-        localize(c.name, locale).toLowerCase().includes(q) ||
-        c.code.toLowerCase().includes(q) ||
-        c.code.replace(" ", "").toLowerCase().includes(q.replace(" ", ""));
-      return byUniversity && byQuery;
-    });
-  }, [query, courses, university, locale]);
+  const results = useMemo(
+    () => courses.filter((c) => (university === "all" || c.institution.id === university) && matchesCourse(c, query)),
+    [query, courses, university],
+  );
 
   const empty = results.length === 0;
   const [headlinePrefix, headlineWord, headlineSuffix] = t.markup("title", {

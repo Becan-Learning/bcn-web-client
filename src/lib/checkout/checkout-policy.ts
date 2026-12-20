@@ -12,16 +12,20 @@ export const isCheckoutPath = (pathname: string) => CHECKOUT_PATH.test(pathname)
 /** The one third party the pages may talk to: the Payment Form fulfils the intent against it. */
 export const MOYASAR_API = "https://api.moyasar.com";
 
+/** Apple's script host: the Payment Form loads `apple-pay-sdk.js` from it when Apple Pay is offered (`apple-pay.ts`). */
+export const APPLE_PAY_SCRIPT_HOST = "https://applepay.cdn-apple.com";
+
 /** The policy for one response. `nonce` is fresh per request: Next puts it on its own inline scripts, and nothing else inline may run.
-    - `script-src` names no host: the form is bundled with our build, and its AppSignal error reporter (it posts to `appsignal-endpoint.net`) stays blocked by `connect-src`.
-      **Adding Apple Pay means adding `https://applepay.cdn-apple.com` here**, because the form then injects Apple's script (`docs/STATE.md`, "Paying").
+    - `script-src` names one host, Apple's (`apple-pay-sdk.js`): the form injects it only when Apple Pay is offered, and it is requested only then. The form itself is bundled with our build, and its AppSignal
+      error reporter (it posts to `appsignal-endpoint.net`) stays blocked by `connect-src`.
+    - No frames: Apple's script would open a window in an Apple `iframe` in browsers with no Apple Pay, which is why Apple Pay is offered only where it is built in (`docs/STATE.md`, "Paying").
     - `style-src` allows inline styles: the form and React set them, and a style cannot run a script.
     - `frame-ancestors 'none'`: nobody frames a payment page. */
 export function checkoutPolicy(options: { nonce: string; dev?: boolean }): string {
   const { nonce, dev = false } = options;
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}'${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' ${APPLE_PAY_SCRIPT_HOST}${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",

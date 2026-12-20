@@ -5,3 +5,10 @@
 body {
   line-height: var(--bcn-leading-base);
 }
+
+/* The Apple Pay button (`<apple-pay-button>`, drawn by Apple's script) is `inline-block` with `width: var(--apple-pay-button-width, auto)`. The form's own stylesheet sets its height (2.75rem) and radius
+   (.375rem) but not its width, so it is set here: as wide as the card fields and the Pay button under it. Nothing else of ours reaches inside the form: the site's styles have no bare `button`, `hr` or
+   `span` rule, and the "or pay with card" divider is the form's. */
+apple-pay-button {
+  --apple-pay-button-width: 100%;
+}

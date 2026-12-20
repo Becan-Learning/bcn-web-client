@@ -591,6 +591,8 @@
     "noCourses": "ما في مواد منشورة الحين. حاول مرة ثانية بعد قليل.",
     "chooseCourseFirst": "اختر المادة أول، وبعدها تظهر خانات الدفع.",
     "payTitle": "بيانات البطاقة",
+    "payTitleApplePay": "ادفع بـ <ltr>Apple Pay</ltr> أو بالبطاقة",
+    "applePayLine": "ادفع بلمسة وحدة عبر <ltr>Apple Pay</ltr>، أو اكتب بيانات البطاقة تحت.",
     "payHint": "تدفع {amount} مرة وحدة، وتنفتح باقتك فور تأكيد الدفع.",
     "payHintUpgrade": "تدفع {amount} مرة وحدة، وتنفتح لك كل المواد فور تأكيد الدفع.",
     "secureNote": "بيانات بطاقتك تروح مباشرة لمزوّد الدفع، وبيكان ما تشوفها ولا تحفظها.",
@@ -748,7 +750,8 @@
     "networks": {
       "mada": "مدى",
       "visa": "Visa",
-      "mastercard": "Mastercard"
+      "mastercard": "Mastercard",
+      "applepay": "Apple Pay"
     },
     "summary": {
       "course": "المادة",

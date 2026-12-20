@@ -884,9 +884,9 @@
           "points1": {
             "item1": "Account data: your name, email or mobile number, university, and major.",
             "item2": "Study data: the courses you chose, chapters you completed, your questions and answers, where you struggled, and how many minutes you used.",
-            "item3": "Payment data: your plan and the date it ends, and for each payment its amount, the plan, the course, the Coupon used if any, and the date. Card data is handled by the payment provider and is never stored by Becan.",
+            "item3": "Payment data: your plan and the date it ends, and for each payment its amount, the plan, the course, the discount code used, if any, and the date. Card data is handled by the payment provider and is never stored by Becan.",
             "item4": "Technical data: your device and browser type, and error logs, so we can understand why your session stopped.",
-            "item5": "Coupon emails: Becan keeps the email addresses that staff attach to a Coupon, including those of people who have no account, until staff remove them."
+            "item5": "Discount code emails: Becan keeps the email addresses that staff attach to a discount code, including those of people who have no account, until staff remove them."
           }
         },
         "why": {
@@ -980,7 +980,7 @@
         "money": {
           "title": "Prices and payment",
           "paragraph1": "Prices shown on the <plans>Plans page</plans> include VAT. A paid plan opens what it describes until the end of finals and does not continue past it.",
-          "paragraph2": "You pay once, on the payment page, by mada, Visa or Mastercard, and your plan opens as soon as the payment is confirmed. Card data is handled by the payment provider and is never stored by Becan. If you have a discount code (a Coupon), you enter it on the payment page and see the price after the discount before you pay.",
+          "paragraph2": "You pay once, on the payment page, by mada, Visa or Mastercard, and your plan opens as soon as the payment is confirmed. Card data is handled by the payment provider and is never stored by Becan. If you have a discount code, you enter it on the payment page and see the price after the discount before you pay.",
           "paragraph3": "We may change prices when we open an offer for a new term. That does not change what you paid for your current plan."
         },
         "fairUse": {

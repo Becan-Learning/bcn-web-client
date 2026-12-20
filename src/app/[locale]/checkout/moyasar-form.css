@@ -5,3 +5,6 @@
 body {
   line-height: var(--bcn-leading-base);
 }
+
+/* Nothing here styles the Apple Pay button (`<apple-pay-button>`) or the form's "or pay with card" divider (`hr` + `span`): the form's own stylesheet sets the button's height (2.75rem) and radius (.375rem) through
+   Apple's custom properties, and the site's styles have no bare `button`, `hr` or `span` rule that could reach inside the form. Keep it so: a rule on those elements would break what only Safari can draw. */

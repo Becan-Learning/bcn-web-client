@@ -8,6 +8,7 @@ import ar from "../../../../messages/ar.json";
 import en from "../../../../messages/en.json";
 import type { StartOutcome } from "@/lib/checkout/client";
 import type { MoyasarFormOptions } from "@/lib/checkout/form-options";
+import type { CouponRequest } from "@/lib/checkout/coupon";
 import type { CheckoutQuote } from "@/lib/checkout/schema";
 
 const mocks = vi.hoisted(() => ({
@@ -33,16 +34,18 @@ const quote: CheckoutQuote = {
   course: { id: "cs101", code: "CS101", name: { ar: "مادة", en: "Intro" } },
   priceHalalas: 7900,
   comparePriceHalalas: null,
+  discountHalalas: 0,
+  coupon: null,
   totalHalalas: 7900,
   currency: "SAR",
   publishableKey: "pk_test_abc",
 };
 const t = (locale: "ar" | "en") => (locale === "ar" ? ar : en).Checkout;
 
-function setup(locale: "ar" | "en" = "en", q: CheckoutQuote = quote) {
+function setup(locale: "ar" | "en" = "en", q: CheckoutQuote = quote, coupon?: CouponRequest) {
   const view = render(
     <NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="UTC">
-      <PaymentForm quote={q} language={locale} />
+      <PaymentForm quote={q} coupon={coupon} language={locale} />
     </NextIntlClientProvider>,
   );
   return view;
@@ -185,6 +188,59 @@ describe("pressing Pay", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(t("en").start.priceChanged);
     await user.click(screen.getByRole("button", { name: t("en").start.reload }));
     expect(mocks.reload).toHaveBeenCalled();
+  });
+});
+
+describe("a discount code", () => {
+  const discounted: CheckoutQuote = { ...quote, discountHalalas: 800, totalHalalas: 7100, coupon: { code: "sara10", percentOff: 10, amountOffHalalas: null, auto: false } };
+
+  it("builds the form from the discounted total and starts with the same code", async () => {
+    setup("en", discounted, { code: "sara10" });
+    await waitFor(() => expect(mocks.init).toHaveBeenCalledTimes(1));
+    expect(options().amount).toBe(7100);
+    mocks.start.mockResolvedValue(started({ totalHalalas: 7100 }));
+    await press();
+    expect(mocks.start).toHaveBeenCalledWith({ plan: "lite", course: "cs101", language: "en", code: "sara10" });
+  });
+
+  it("starts with withoutCoupon after Remove", async () => {
+    setup("en", quote, { withoutCoupon: true });
+    await waitFor(() => expect(mocks.init).toHaveBeenCalledTimes(1));
+    mocks.start.mockResolvedValue(started());
+    await press();
+    expect(mocks.start).toHaveBeenCalledWith({ plan: "lite", course: "cs101", language: "en", withoutCoupon: true });
+  });
+
+  it("rebuilds the form when the Coupon changes and the total with it", async () => {
+    const view = setup("en", quote, {});
+    await waitFor(() => expect(mocks.init).toHaveBeenCalledTimes(1));
+    view.rerender(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <PaymentForm quote={discounted} coupon={{ code: "sara10" }} language="en" />
+      </NextIntlClientProvider>,
+    );
+    await waitFor(() => expect(mocks.init).toHaveBeenCalledTimes(2));
+    expect(options().amount).toBe(7100);
+  });
+
+  it.each(["ar", "en"] as const)("says the code no longer holds, with nothing charged and a reload, and hides the form, in %s", async (locale) => {
+    setup(locale, discounted, { code: "sara10" });
+    await waitFor(() => expect(mocks.init).toHaveBeenCalled());
+    mocks.start.mockResolvedValue({ kind: "refused", reason: "coupon" });
+    expect(await press()).toBe(false);
+    expect((await screen.findByRole("alert")).textContent).toContain(t(locale).start.coupon);
+    expect(screen.getByTestId("payment-form").closest(".hidden")).not.toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: t(locale).start.reload }));
+    expect(mocks.reload).toHaveBeenCalled();
+  });
+
+  it("returns to this page with the code after a sign-in", async () => {
+    setup("en", discounted, { code: "sara10" });
+    await waitFor(() => expect(mocks.init).toHaveBeenCalled());
+    mocks.start.mockResolvedValue({ kind: "refused", reason: "signed-out" });
+    await press();
+    const link = await screen.findByRole("link", { name: t("en").start.signIn });
+    expect(link.getAttribute("href")).toBe(`/sign-in?next=${encodeURIComponent("/checkout?plan=lite&course=cs101&code=sara10")}`);
   });
 });
 

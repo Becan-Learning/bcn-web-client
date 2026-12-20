@@ -8,13 +8,25 @@ const quotedPlanSchema = z.object({ id: z.string().min(1), name: localizedSchema
 const quotedCourseSchema = z.object({ id: z.string().min(1), code: z.string().min(1), name: localizedSchema });
 
 /** `GET /me/checkout/quote?plan=&course=`. `kind` is a purchase (from Free; `from` is null) or an Upgrade from a one-Course Plan (`plan` is All courses, `course` is null and `from` is what the student holds).
-    An Upgrade's price is the difference the backend worked out, its `totalHalalas` equals `priceHalalas`, and no Coupon applies to it (`page.tsx` shows it with what the student holds). */
+    An Upgrade's price is the difference the backend worked out, its `totalHalalas` equals `priceHalalas`, `coupon` is null, and no Coupon applies to it (`page.tsx` shows it with what the student holds). */
 export const quoteSchema = z.object({
   kind: z.enum(["purchase", "upgrade"]),
   plan: quotedPlanSchema,
   course: quotedCourseSchema.nullable(),
   from: z.object({ plan: quotedPlanSchema, course: quotedCourseSchema.nullable() }).nullable(),
+  /** The Plan's price before any discount (an Upgrade's difference) */
   priceHalalas: z.number().int().positive(),
+  /** What the Coupon takes off, 0 without one */
+  discountHalalas: z.number().int().min(0),
+  /** The Coupon applied, if any: one of `percentOff` and `amountOffHalalas` is set. `auto` is true when the backend applied it by itself (the Account's own email-tied Coupon) and false when it is the code the student sent; a quote without it is read as false. */
+  coupon: z
+    .object({
+      code: z.string().min(1),
+      percentOff: z.number().int().positive().nullish(),
+      amountOffHalalas: z.number().int().positive().nullish(),
+      auto: z.boolean().default(false),
+    })
+    .nullable(),
   /** The struck-through price, null when there is none */
   comparePriceHalalas: z.number().int().positive().nullable(),
   /** What the student pays, in halalas, VAT included. The form shows exactly this. */

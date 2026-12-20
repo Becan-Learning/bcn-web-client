@@ -56,6 +56,14 @@ describe("PlanCard paid action", () => {
     expect(render({ plan: viewSingle, viewer: "student" })).toContain('href="/checkout?plan=single-course"');
   });
 
+  it("carries the link's discount code to the payment page, through sign-up for a guest, and never on an Upgrade", () => {
+    expect(render({ plan: viewSingle, viewer: "student", courseId: "cs101", code: "sara10" })).toContain('href="/checkout?plan=single-course&amp;course=cs101&amp;code=sara10"');
+    expect(render({ plan: viewAll, viewer: "guest", code: "sara10" })).toContain(`href="/join?next=${encodeURIComponent("/checkout?plan=all-courses&code=sara10")}"`);
+    const upgrade = render({ plan: viewAll, viewer: "student", held: "one-course", code: "sara10" });
+    expect(upgrade).toContain('href="/checkout?plan=all-courses"');
+    expect(upgrade).not.toContain("sara10");
+  });
+
   it("sends a guest to sign up first, then to the same payment page", () => {
     const html = render({ plan: viewAll, viewer: "guest", courseId: "cs101" });
     expect(html).toContain(`href="/join?next=${encodeURIComponent("/checkout?plan=all-courses&course=cs101")}"`);

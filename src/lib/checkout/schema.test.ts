@@ -3,13 +3,21 @@ import { paymentSchema, quoteSchema } from "./schema";
 
 const plan = (id: string, scope: string) => ({ id, name: { ar: "أ", en: "A" }, scope });
 const course = { id: "cs101", code: "CS101", name: { ar: "م", en: "C" } };
-const base = { priceHalalas: 7900, comparePriceHalalas: null, totalHalalas: 7900, currency: "SAR", publishableKey: "pk_test_abc" };
+const base = { priceHalalas: 7900, comparePriceHalalas: null, discountHalalas: 0, coupon: null, totalHalalas: 7900, currency: "SAR", publishableKey: "pk_test_abc" };
 
 describe("quoteSchema", () => {
   it("reads a purchase, whose `from` is null", () => {
     const parsed = quoteSchema.parse({ kind: "purchase", plan: plan("single-course", "one-course"), course, from: null, ...base });
     expect(parsed.kind).toBe("purchase");
     expect(parsed.from).toBeNull();
+  });
+
+  it("reads the Coupon applied, and a missing `auto` as false (the student's own code)", () => {
+    const discounted = { ...base, discountHalalas: 800, totalHalalas: 7100 };
+    const typed = quoteSchema.parse({ kind: "purchase", plan: plan("p", "one-course"), course, from: null, ...discounted, coupon: { code: "sara10", percentOff: 10, amountOffHalalas: null } });
+    expect(typed.coupon).toMatchObject({ code: "sara10", percentOff: 10, auto: false });
+    const automatic = quoteSchema.parse({ kind: "purchase", plan: plan("p", "one-course"), course, from: null, ...discounted, coupon: { code: "mine", percentOff: null, amountOffHalalas: 800, auto: true } });
+    expect(automatic.coupon).toMatchObject({ code: "mine", amountOffHalalas: 800, auto: true });
   });
 
   it("reads an Upgrade with what the student holds, so the page can tell it from a purchase", () => {

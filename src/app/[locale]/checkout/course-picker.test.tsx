@@ -37,6 +37,17 @@ describe("CoursePicker", () => {
     expect(replace).toHaveBeenCalledWith("/checkout?plan=lite&course=cs101", { scroll: false });
   });
 
+  it("carries the discount code, or the removal of it, to the new Course", async () => {
+    const user = userEvent.setup();
+    const view = setup({ coupon: { code: "sara10" } });
+    await user.selectOptions(screen.getByRole("combobox"), "cs101");
+    expect(replace).toHaveBeenCalledWith("/checkout?plan=lite&course=cs101&code=sara10", { scroll: false });
+    view.unmount();
+    setup({ coupon: { withoutCoupon: true } });
+    await user.selectOptions(screen.getByRole("combobox"), "cs101");
+    expect(replace).toHaveBeenLastCalledWith("/checkout?plan=lite&course=cs101&withoutCoupon=true", { scroll: false });
+  });
+
   it("does nothing for the empty choice", async () => {
     const user = userEvent.setup();
     setup({ courseId: "cs101" });

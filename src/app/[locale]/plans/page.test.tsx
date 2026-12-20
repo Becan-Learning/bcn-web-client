@@ -27,8 +27,8 @@ vi.mock("@/components/becan/kit", () => ({
   QuietLink: ({ href, children }: { href: string; children: ReactNode }) => <a data-quiet={href}>{children}</a>,
 }));
 vi.mock("@/components/becan/plan-card", () => ({
-  PlanCard: ({ plan, courseId, viewer, current, held, upgrade }: { plan: PlanView; courseId: string | null; viewer: string; current: boolean; held: string | null; upgrade: { priceHalalas: number } | null }) => (
-    <article data-plan={plan.id} data-course={courseId ?? ""} data-viewer={viewer} data-current={String(current)} data-held={held ?? ""} data-upgrade={upgrade ? String(upgrade.priceHalalas) : ""} />
+  PlanCard: ({ plan, courseId, code, viewer, current, held, upgrade }: { plan: PlanView; courseId: string | null; code: string | null; viewer: string; current: boolean; held: string | null; upgrade: { priceHalalas: number } | null }) => (
+    <article data-plan={plan.id} data-course={courseId ?? ""} data-code={code ?? ""} data-viewer={viewer} data-current={String(current)} data-held={held ?? ""} data-upgrade={upgrade ? String(upgrade.priceHalalas) : ""} />
   ),
 }));
 vi.mock("@/components/becan/retry-button", () => ({ RetryButton: ({ label }: { label: string }) => <button>{label}</button> }));
@@ -61,12 +61,20 @@ describe("plans page", () => {
     expect(renderToStaticMarkup(await PlansPage(props("ar", { course: ["a", "b"] })))).toContain('data-course="a"');
   });
 
+  it("hands every card the discount code of the link, lowercased and cleaned, and nothing when it could not be one", async () => {
+    const withCode = renderToStaticMarkup(await PlansPage(props("ar", { code: "SARA10" })));
+    expect(withCode.match(/data-code="sara10"/g)).toHaveLength(3);
+    expect(renderToStaticMarkup(await PlansPage(props("ar", { code: "ab" })))).not.toContain('data-code="a');
+    expect(renderToStaticMarkup(await PlansPage(props("ar", { code: "Sara-10" })))).toContain('data-code="sara10"');
+    expect(renderToStaticMarkup(await PlansPage(props("ar")))).toContain('data-code=""');
+  });
+
   it("draws the cards for the reader and marks the student's current Plan", async () => {
     mocks.viewer.mockResolvedValue({ signedIn: true, planId: "single-course", scope: "one-course" });
     mocks.quote.mockResolvedValue({ ok: false, kind: "network" });
     const html = renderToStaticMarkup(await PlansPage(props("ar")));
-    expect(html).toContain('data-plan="single-course" data-course="" data-viewer="student" data-current="true"');
-    expect(html).toContain('data-plan="free" data-course="" data-viewer="student" data-current="false"');
+    expect(html).toContain('data-plan="single-course" data-course="" data-code="" data-viewer="student" data-current="true"');
+    expect(html).toContain('data-plan="free" data-course="" data-code="" data-viewer="student" data-current="false"');
     expect(renderToStaticMarkup(await PlansPage(props("ar")))).toContain('data-viewer="student"');
   });
 

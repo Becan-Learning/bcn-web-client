@@ -11,10 +11,15 @@ import { RetryButton } from "@/components/becan/retry-button";
 import { getAccount } from "@/lib/auth/session";
 import { readOrThrow } from "@/lib/backend/backend-outage";
 import { getCourses } from "@/lib/courses/server";
-import { CHECKOUT_PLAN_PARAM, PLANS_COURSE_PARAM, signUpThenCheckoutHref } from "@/lib/plans/course-param";
+import { getQuote } from "@/lib/checkout/server";
+import { CHECKOUT_PLAN_PARAM, PLANS_COURSE_PARAM, checkoutHref, signUpThenCheckoutHref } from "@/lib/plans/course-param";
 import { getPlans } from "@/lib/plans/server";
 import { formatPrice, isPaid, planById } from "@/lib/plans/view";
-import { PaymentPanel, type CourseOption } from "./payment-panel";
+import { CoursePicker, type CourseOption } from "./course-picker";
+import { CoveredNotice } from "./covered-notice";
+import { Notice } from "./notice";
+import { PaymentForm } from "./payment-form";
+import { UpgradeNotice } from "./upgrade-notice";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/checkout">): Promise<Metadata> {
   const { locale } = await params;
@@ -23,21 +28,22 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/checkout
   return { title: t("metadataTitle") };
 }
 
-/* P2: the payment page (ADR 0021, web ticket 130).
+/* P2: the payment page (ADR 0022, web ticket 155). The student pays by card in Moyasar's Payment Form, inside this page, and the content opens at once.
 
-   There is no payment gateway. The student transfers the price to Becan's bank account, sends the receipt to customer service on
-   WhatsApp, and staff activate the Plan. So the page is a reading path with one action: the Plan and the amount, the Course
-   (Single course only), three steps, the bank details to copy, and the one amber button that opens WhatsApp with a ready message.
+   What the page does, in order:
+   - **A guest** is sent to sign up and returns to this same URL (`signUpThenCheckoutHref`). An unknown Plan, the Free Plan or a Plan the backend no longer sells is a 404: asking a student to pay for a Plan that cannot be
+     opened is worse than a page that does not exist.
+   - **Single course** asks for a Course first (`CoursePicker`, preselected from the `course` parameter). The quote is read for that Course only.
+   - **The quote** (`GET /me/checkout/quote`) is what the page shows (the Plan, the Course, the price and the total, VAT included) and what the form is built from, down to the publishable key. The page never sends an amount.
+     Starting a Payment recomputes it on the server, and the form refuses to go on if the total differs from the one shown (`lib/checkout/form-options.ts`).
+   - **A student who already has what the page sells** is told so, with nothing to pay.
+   Room is left under the summary for a code field (web ticket 157). The backend also quotes an Upgrade; until web ticket 156 the page says it is not available here and sells nothing.
 
-   The URL is `/checkout?plan=<plan id>&course=<course id>` (`checkoutHref`); `course` is optional and only preselects the Course.
-   **The page needs a signed-in student**: a guest is sent to sign up and returns to this same URL (`signUpThenCheckoutHref`). An unknown Plan, the
-   Free Plan or a paid Plan the backend no longer lists (its Term has ended) is a 404: asking a student to pay for a Plan that cannot be
-   activated is worse than a page that does not exist. A student already on Single course who opens All courses sees the normal page: the
-   difference is settled on WhatsApp.
+   The URL is `/checkout?plan=<plan id>&course=<course id>` (`checkoutHref`).
 
-   ⚠️ **`searchParams` is read first, before any `return`, on purpose.** It makes the route always dynamic (ƒ). Read after an early exit
-   when `getPlans` fails, a build with the backend down would see a page with no request read and prerender its error card, and every
-   visitor would be served that card (and its retry would return the same cached copy) until the next deploy. */
+   ⚠️ **`searchParams` is read first, before any `return`, on purpose.** It makes the route always dynamic (ƒ). Read after an early exit when `getPlans` fails, a build with the backend down would see a page with no request
+   read and prerender its error card, and every visitor would be served that card (and its retry would return the same cached copy) until the next deploy. The page must be dynamic for another reason too: its Content
+   Security Policy carries a nonce that exists only per request (`proxy.ts`). */
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 
@@ -66,9 +72,9 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
     </PageShell>
   );
 
-  /* Failing to read the plans is not "plan not found": show an error with a retry. */
-  if (!result.ok) {
-    return shell(
+  /* Failing to read what the page needs is not "plan not found": show an error with a retry. */
+  const failure = () =>
+    shell(
       <>
         <h1 className="font-display text-4xl leading-tight font-bold text-ink md:text-5xl">{t("title")}</h1>
         <div className="mt-8 rounded-xl bg-tint-amber p-5 md:p-6">
@@ -78,7 +84,7 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
         </div>
       </>,
     );
-  }
+  if (!result.ok) return failure();
 
   const plan = planById(result.plans, planId);
   /* An unknown, unlisted or free plan is not replaced with a default plan: paying an amount the student did not choose is worse than a page that does not exist. */
@@ -98,7 +104,42 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
           institution: localize(course.institution.name, locale),
         }))
     : [];
-  const initialCourseId = courses.some((course) => course.id === rememberedCourseId) ? rememberedCourseId : null;
+  const courseId = courses.some((course) => course.id === rememberedCourseId) ? rememberedCourseId : null;
+
+  /* The quote, once there is a Course where one is needed. */
+  const quoteResult = !needsCourse || courseId ? await getQuote(plan.id, courseId) : null;
+  if (quoteResult && !quoteResult.ok) {
+    const { status, code } = quoteResult;
+    if (status === 401) return redirect({ locale, href: `/sign-in?${new URLSearchParams({ next: checkoutHref(plan.id, courseId) })}` });
+    /* The student already has what the page sells: said plainly, with nothing to pay and no price to read. */
+    if (status === 409 && (code === "ALREADY_COVERED" || code === "NOTHING_TO_BUY")) {
+      return shell(
+        <>
+          <h1 className="font-display text-4xl leading-tight font-bold text-ink md:text-5xl">{t("title")}</h1>
+          <div className="mt-8"><CoveredNotice /></div>
+        </>,
+      );
+    }
+    if (code === "PLAN_NOT_AVAILABLE" || code === "PLAN_NOT_FOUND" || code === "PLAN_NOT_PAID") notFound();
+    /* An outage, or any answer this page has no words for: the error card. The student has been charged nothing. */
+    return failure();
+  }
+  const quote = quoteResult?.data ?? null;
+  /* An Upgrade is never shown as a purchase: its price is a difference and its Plan is not the one the student asked for. The form is not built for it. */
+  if (quote?.kind === "upgrade") {
+    return shell(
+      <>
+        <h1 className="font-display text-4xl leading-tight font-bold text-ink md:text-5xl">{t("title")}</h1>
+        <div className="mt-8"><UpgradeNotice /></div>
+      </>,
+    );
+  }
+
+  /* The summary comes from the quote when there is one (what the student will pay), otherwise from the Plan list. */
+  const priceHalalas = quote?.totalHalalas ?? Math.round(plan.price * 100);
+  const comparePrice = quote ? (quote.comparePriceHalalas === null ? null : quote.comparePriceHalalas / 100) : plan.comparePrice;
+  const planName = quote ? localize(quote.plan.name, locale) : localize(plan.name, locale);
+  const courseName = quote?.course ? localize(quote.course.name, locale) : null;
 
   return shell(
     <>
@@ -107,34 +148,40 @@ export default async function CheckoutPage(props: PageProps<"/[locale]/checkout"
       {/* The Plan and the amount: the page's one prominent number. Prices include VAT. */}
       <section aria-labelledby="plan-name" className="mt-8 rounded-xl bg-tint-walnut p-5 md:p-6">
         <p className="text-sm font-semibold text-ink-2">{t("planLabel")}</p>
-        <h2 id="plan-name" className="mt-1 text-lg font-bold text-ink">{localize(plan.name, locale)}</h2>
+        <h2 id="plan-name" className="mt-1 text-lg font-bold text-ink">{planName}</h2>
         <p className="mt-1 text-ink-2">{card(`scope.${plan.scope}.main`)}</p>
+        {courseName ? <p className="mt-1 font-semibold text-ink">{t("courseOf", { course: courseName })}</p> : null}
 
         <p className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           {card.rich("price", {
-            priceLabel: formatPrice(plan.price),
+            priceLabel: formatPrice(priceHalalas / 100),
             price: (chunks) => <span className="font-display text-6xl leading-none font-bold text-ink">{chunks}</span>,
             unit: (chunks) => <span className="text-ink-2">{chunks}</span>,
           })}
-          {plan.comparePrice !== null ? (
+          {comparePrice !== null ? (
             <del className="text-lg text-ink-2">
               <span className="sr-only">{card("comparePriceLabel")} </span>
-              {card("comparePrice", { priceLabel: formatPrice(plan.comparePrice) })}
+              {card("comparePrice", { priceLabel: formatPrice(comparePrice) })}
             </del>
           ) : null}
         </p>
         <p className="mt-2 font-semibold text-ink">{card("untilFinals")}</p>
         <p className="mt-1 text-sm text-ink-2">{card("vatIncluded")}</p>
+        {/* The code field goes here (web ticket 157). */}
       </section>
 
-      <PaymentPanel
-        planName={localize(plan.name, locale)}
-        amount={t("amount", { amount: formatPrice(plan.price) })}
-        needsCourse={needsCourse}
-        courses={courses}
-        initialCourseId={initialCourseId}
-        email={account.user.email}
-      />
+      {needsCourse ? (
+        <div className="mt-8">
+          <CoursePicker planId={plan.id} courses={courses} courseId={courseId} />
+        </div>
+      ) : null}
+
+      {quote ? (
+        /* A new quote is a new form: the Course, the price or the key changed. */
+        <PaymentForm key={`${quote.plan.id}:${quote.course?.id}:${quote.totalHalalas}:${quote.publishableKey}`} quote={quote} language={locale} />
+      ) : courses.length > 0 ? (
+        <div className="mt-10"><Notice><p>{t("chooseCourseFirst")}</p></Notice></div>
+      ) : null}
     </>,
   );
 }

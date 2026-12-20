@@ -1,0 +1,189 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { NextIntlClientProvider } from "next-intl";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import ar from "../../../../messages/ar.json";
+import en from "../../../../messages/en.json";
+import type { StartOutcome } from "@/lib/checkout/client";
+import type { MoyasarFormOptions } from "@/lib/checkout/form-options";
+import type { CheckoutQuote } from "@/lib/checkout/schema";
+
+const mocks = vi.hoisted(() => ({
+  init: vi.fn(),
+  start: vi.fn(),
+  document: "ready" as "ready" | "checking",
+  reload: vi.fn(),
+}));
+/* The form itself is replaced: this is the page around it. What the real form accepts is checked in `form-options.test.ts`. */
+vi.mock("moyasar-payment-form", () => ({ default: { init: mocks.init } }));
+vi.mock("@/lib/checkout/client", () => ({ startPayment: mocks.start }));
+vi.mock("./checkout-document", () => ({ useCheckoutDocument: () => mocks.document }));
+vi.mock("@/lib/session/reload-page", () => ({ reloadPage: mocks.reload }));
+vi.mock("@/i18n/navigation", () => ({ Link: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => <a href={href} className={className}>{children}</a> }));
+vi.mock("./moyasar-form.css", () => ({}));
+import { PaymentForm } from "./payment-form";
+
+const ID = "6f1c2b0e-3a4d-4c55-9a8e-0b1c2d3e4f50";
+const quote: CheckoutQuote = {
+  kind: "purchase",
+  from: null,
+  plan: { id: "lite", name: { ar: "باقة", en: "Lite" }, scope: "one-course" },
+  course: { id: "cs101", code: "CS101", name: { ar: "مادة", en: "Intro" } },
+  priceHalalas: 7900,
+  comparePriceHalalas: null,
+  totalHalalas: 7900,
+  currency: "SAR",
+  publishableKey: "pk_test_abc",
+};
+const t = (locale: "ar" | "en") => (locale === "ar" ? ar : en).Checkout;
+
+function setup(locale: "ar" | "en" = "en", q: CheckoutQuote = quote) {
+  const view = render(
+    <NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="UTC">
+      <PaymentForm quote={q} language={locale} />
+    </NextIntlClientProvider>,
+  );
+  return view;
+}
+const options = () => mocks.init.mock.calls.at(-1)![0] as MoyasarFormOptions;
+/** The student presses Pay: the form calls `on_initiating`. */
+const press = async () => {
+  let result: unknown;
+  await act(async () => { result = await options().on_initiating({ type: "creditcard", bin: "41111111" }); });
+  return result;
+};
+const started = (over: Record<string, unknown> = {}): StartOutcome => ({ kind: "started", payment: { paymentId: ID, intentId: "intent-1", clientSecret: "secret-1", totalHalalas: 7900, currency: "SAR", ...over } as never });
+
+beforeEach(() => {
+  mocks.document = "ready";
+  mocks.init.mockReset();
+  mocks.start.mockReset();
+});
+afterEach(cleanup);
+
+describe("the form's mounting", () => {
+  it("builds the form from the quote, in the page's language, into the card", async () => {
+    setup("ar");
+    await waitFor(() => expect(mocks.init).toHaveBeenCalledTimes(1));
+    expect(options()).toMatchObject({ amount: 7900, currency: "SAR", publishable_api_key: "pk_test_abc", language: "ar", methods: ["creditcard"], apply_coupon: false, use_payment_intent: true });
+    expect(options().element).toBe(screen.getByTestId("payment-form"));
+  });
+
+  it("shows the amount and the methods, the one-payment line and where the card goes", async () => {
+    setup("en");
+    await waitFor(() => expect(mocks.init).toHaveBeenCalled());
+    expect(screen.getByText(t("en").payHint.replace("{amount}", "SAR 79"))).toBeTruthy();
+    expect(screen.getByText(t("en").payMethods)).toBeTruthy();
+    expect(screen.getByText(t("en").secureNote)).toBeTruthy();
+  });
+
+  it("does not build the form until the document is known to be a payment page", () => {
+    mocks.document = "checking";
+    setup();
+    expect(mocks.init).not.toHaveBeenCalled();
+  });
+
+  it("is built once: a re-render with the same quote does not rebuild it and clear the card", async () => {
+    const view = setup();
+    await waitFor(() => expect(mocks.init).toHaveBeenCalledTimes(1));
+    view.rerender(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+        <PaymentForm quote={{ ...quote }} language="en" />
+      </NextIntlClientProvider>,
+    );
+    expect(mocks.init).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so, with a retry, when the form's code fails to load", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.init.mockImplementationOnce(() => { throw new Error("boom"); });
+    const user = userEvent.setup();
+    setup("en");
+    expect(await screen.findByText(t("en").formFailed)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: t("en").formRetry }));
+    await waitFor(() => expect(mocks.init).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText(t("en").formFailed)).toBeNull());
+  });
+});
+
+describe("pressing Pay", () => {
+  beforeEach(async () => {
+    setup("en");
+    await waitFor(() => expect(mocks.init).toHaveBeenCalled());
+  });
+
+  it("starts a Payment and gives the form its intent and the result page's address", async () => {
+    mocks.start.mockResolvedValue(started());
+    const result = await press();
+    expect(mocks.start).toHaveBeenCalledWith({ plan: "lite", course: "cs101", language: "en" });
+    expect(result).toEqual({ payment_intent: { id: "intent-1", client_secret: "secret-1" }, callback_url: `${window.location.origin}/checkout/result?payment=${ID}` });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    ["unavailable", "unavailable"],
+    ["busy", "busy"],
+    ["gateway", "gateway"],
+    ["network", "network"],
+    ["failed", "failed"],
+  ] as const)("stops and says why when starting is refused: %s", async (reason, key) => {
+    mocks.start.mockResolvedValue({ kind: "refused", reason });
+    expect(await press()).toBe(false);
+    expect((await screen.findByRole("alert")).textContent).toContain(t("en").start[key]);
+  });
+
+  it("keeps the form in place after a refusal that another try can fix", async () => {
+    mocks.start.mockResolvedValue({ kind: "refused", reason: "network" });
+    await press();
+    expect(screen.getByTestId("payment-form").closest(".hidden")).toBeNull();
+  });
+
+  it("hides the form after a refusal that only a reload or a new page can fix", async () => {
+    mocks.start.mockResolvedValue({ kind: "refused", reason: "unavailable" });
+    await press();
+    expect(screen.getByTestId("payment-form").closest(".hidden")).not.toBeNull();
+  });
+
+  it("clears the last problem when Pay is pressed again", async () => {
+    mocks.start.mockResolvedValueOnce({ kind: "refused", reason: "network" }).mockResolvedValueOnce(started());
+    await press();
+    expect(screen.getByRole("alert")).toBeTruthy();
+    await press();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("tells a student who already has the plan, with no form and nothing to pay", async () => {
+    mocks.start.mockResolvedValue({ kind: "refused", reason: "covered" });
+    await press();
+    expect(await screen.findByText(t("en").covered.title)).toBeTruthy();
+    expect(screen.queryByTestId("payment-form")).toBeNull();
+  });
+
+  it("offers sign-in, back to this page, when the session ended", async () => {
+    mocks.start.mockResolvedValue({ kind: "refused", reason: "signed-out" });
+    await press();
+    const link = await screen.findByRole("link", { name: t("en").start.signIn });
+    expect(link.getAttribute("href")).toBe(`/sign-in?next=${encodeURIComponent("/checkout?plan=lite&course=cs101")}`);
+  });
+
+  it("refuses to go on when the Payment's total is not the one shown, and offers a reload", async () => {
+    mocks.start.mockResolvedValue(started({ totalHalalas: 9900 }));
+    const user = userEvent.setup();
+    expect(await press()).toBe(false);
+    expect((await screen.findByRole("alert")).textContent).toContain(t("en").start.priceChanged);
+    await user.click(screen.getByRole("button", { name: t("en").start.reload }));
+    expect(mocks.reload).toHaveBeenCalled();
+  });
+});
+
+describe("in Arabic", () => {
+  it("says the same things in Arabic", async () => {
+    setup("ar");
+    await waitFor(() => expect(mocks.init).toHaveBeenCalled());
+    mocks.start.mockResolvedValue({ kind: "refused", reason: "gateway" });
+    await press();
+    expect((await screen.findByRole("alert")).textContent).toContain(ar.Checkout.start.gateway);
+  });
+});

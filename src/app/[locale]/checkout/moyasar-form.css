@@ -1,0 +1,7 @@
+/* The Payment Form's own stylesheet. It is scoped to its container (`div#mysr`) except for two rules of its reset, `html` and `body{line-height:inherit}`. The second would replace the site's
+   line height on this page (our `body` rule sits in a lower cascade layer), so the site's value is put back below; the `html` rule only sets a font the site's `body` overrides. */
+@import "moyasar-payment-form/dist/moyasar.css";
+
+body {
+  line-height: var(--bcn-leading-base);
+}

@@ -7,8 +7,7 @@ import { pickMessages } from "@/i18n/segments";
 import { elMessiri, ibmPlexSansArabic } from "@/app/fonts";
 import { DirectionProvider } from "@/components/direction-provider";
 import { directionOf } from "@/i18n/direction";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import { SiteAnalytics } from "@/components/site-analytics";
 import "@/styles/globals.css";
 
 export function generateStaticParams() {
@@ -54,8 +53,7 @@ export default async function LocaleLayout({
         <NextIntlClientProvider locale={locale} messages={messages}>
           <DirectionProvider>{children}</DirectionProvider>
         </NextIntlClientProvider>
-        <Analytics />
-        <SpeedInsights />
+        <SiteAnalytics />
       </body>
     </html>
   );

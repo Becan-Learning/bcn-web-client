@@ -28,8 +28,7 @@ function offenders(entries: [string, string][]) {
 describe.each([["ar", ar], ["en", en]] as const)("%s copy", (locale, messages) => {
   it("describes no bank transfer, WhatsApp activation, tax invoice, renewal or cancel-anytime in any namespace", () => {
     const entries: [string, string][] = [];
-    /* `Checkout` is the bank-transfer payment page's own text; the card payment page replaces it (bcn-web-client#155, merged together with this change). Drop this exclusion there. */
-    for (const [namespace, value] of Object.entries(messages)) if (namespace !== "Checkout") strings(value, [namespace], entries);
+    for (const [namespace, value] of Object.entries(messages)) strings(value, [namespace], entries);
     expect(offenders(entries)).toEqual([]);
   });
 

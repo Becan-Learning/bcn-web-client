@@ -27,6 +27,11 @@ export const TIMEOUTS_MS = {
   tutorDispatch: 15_000,
   /* Removing a Course from the student's courses (`DELETE /me/enrollments/:course`): a one-row write with no body. A request that hangs ends in the error state, not in a button pending for ever */
   enrollmentWrite: 10_000,
+  /* Starting a Payment (`POST /me/payments`): the server first asks Moyasar about the student's unfinished Payments, then creates the intent, so it can take several round trips. A request cut after the server carried it out
+     leaves one more unfinished Payment that the next start confirms and ignores, so nothing is charged and nothing is activated twice */
+  paymentStart: 30_000,
+  /* Confirming a Payment (`POST /me/payments/:id/confirm`): the server asks Moyasar for the payment. Cutting it does no harm: the result page asks again */
+  paymentConfirm: 25_000,
 } as const;
 
 export type TimeoutStep = keyof typeof TIMEOUTS_MS;

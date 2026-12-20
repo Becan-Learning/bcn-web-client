@@ -573,35 +573,110 @@
     "loadError": "We couldn’t load your courses. Reload the page to try again."
   },
   "Checkout": {
-    "metadataTitle": "Pay by bank transfer — Becan",
-    "title": "Pay by bank transfer",
+    "metadataTitle": "Pay by card — Becan",
+    "title": "Pay by card",
     "planLabel": "Your plan",
     "amount": "SAR {amount}",
     "courseLabel": "Course",
     "courseHint": "Pick the course you want to open in full.",
     "coursePlaceholder": "Choose a course",
     "noCourses": "There are no published courses right now. Try again in a little while.",
-    "stepsTitle": "How to finish",
-    "step1": "Transfer {amount} to the bank account below.",
-    "step2": "Send the transfer receipt to customer service on WhatsApp.",
-    "step3": "We activate your plan.",
-    "bankTitle": "Account details",
-    "bankName": "Bank name",
-    "accountHolder": "Account holder",
-    "iban": "IBAN",
-    "accountNumber": "Account number",
-    "copy": "Copy",
-    "copyValue": "Copy {label}",
-    "copied": "Copied",
-    "copyFailed": "Couldn’t copy. Select it and copy by hand.",
-    "chooseCourseFirst": "Choose the course to see the account details and the WhatsApp button.",
-    "whatsapp": "Send the receipt on WhatsApp",
-    "whatsappHint": "This opens a chat with a ready message that has your plan{withCourse, select, yes {, the course} other {}} and your account email <email>{address}</email>.",
-    "whatsappMessageSingle": "Hi, I transferred the payment for the {plan} plan and would like it activated.\nCourse: {course}\nMy account email: {email}\nI’m sending the transfer receipt here.",
-    "whatsappMessageAll": "Hi, I transferred the payment for the {plan} plan and would like it activated.\nMy account email: {email}\nI’m sending the transfer receipt here.",
-    "errorTitle": "We couldn’t load the plan",
-    "errorBody": "We couldn’t get the plans and their prices right now. Try again.",
-    "retry": "Try again"
+    "chooseCourseFirst": "Choose the course to see the payment fields.",
+    "courseOf": "Course: {course}",
+    "payTitle": "Card details",
+    "payHint": "You pay {amount} once, and your plan opens as soon as the payment is confirmed.",
+    "payMethods": "mada, Visa, Mastercard",
+    "secureNote": "Your card details go straight to our payment provider. Becan never sees or stores them.",
+    "formLoading": "Getting the payment fields ready…",
+    "formFailed": "The payment fields didn’t load. Check your connection and try again.",
+    "formRetry": "Try again",
+    "covered": {
+      "title": "You already have a paid plan",
+      "body": "There’s nothing for you to buy right now, and we haven’t charged you. Your plan stays as it is.",
+      "open": "Open your courses"
+    },
+    "start": {
+      "unavailable": "This plan is no longer on sale, and we haven’t charged you.",
+      "signedOut": "You were signed out, and we haven’t charged you. Sign in and come back to this page.",
+      "signIn": "Sign in",
+      "busy": "Too many tries in a row, and we haven’t charged you. Wait a minute and try again.",
+      "gateway": "We couldn’t reach the payment provider, and we haven’t charged you. Try again in a moment.",
+      "network": "There’s no connection, so the payment didn’t start and we haven’t charged you. Check your connection and try again.",
+      "failed": "Something went wrong and the payment didn’t start. We haven’t charged you. Try again.",
+      "priceChanged": "The price changed while this page was open, and we haven’t charged you. Reload to see the new price.",
+      "reload": "Reload the page"
+    },
+    "errorTitle": "We couldn’t open the payment page",
+    "errorBody": "We couldn’t get the plan and its price right now, and we haven’t charged you. Try again.",
+    "retry": "Try again",
+    "result": {
+      "metadataTitle": "Payment result — Becan",
+      "title": "Your payment",
+      "referenceLabel": "Payment reference",
+      "support": "Message support on WhatsApp",
+      "supportMessage": "Hi, I have a question about my payment. Payment reference: {reference}",
+      "checkAgain": "Check now",
+      "checking": {
+        "title": "Checking your payment…",
+        "body": "Don’t close this page and don’t pay again. It takes a few seconds."
+      },
+      "paid": {
+        "title": "We received your payment and your plan is open",
+        "body": "We received SAR {amount}. The confirmation is on its way to your email.",
+        "openCourse": "Open the course",
+        "openHome": "Open your courses"
+      },
+      "pending": {
+        "title": "Your payment is still being confirmed",
+        "body": "Don’t pay again. If the payment went through, your plan opens by itself, even if you close this page, and we keep checking.",
+        "stopped": "We’ve stopped checking from this page. Don’t pay again: if the payment went through, your plan opens by itself. You can check now or message support."
+      },
+      "unreachable": {
+        "title": "We can’t reach our system right now",
+        "body": "Your payment isn’t lost. If it went through, your plan opens by itself. We’ll keep trying, and please don’t pay again."
+      },
+      "failed": {
+        "title": "The payment didn’t go through",
+        "body": "We didn’t open your plan. You can try again with the same card or another one.",
+        "reason": "The reason: <reason>{reason}</reason>",
+        "back": "Back to payment",
+        "reasons": {
+          "intent_expired": "the payment window ran out before it was completed",
+          "intent_not_created": "we couldn’t start the payment",
+          "refunded": "the amount was refunded",
+          "voided": "the payment was cancelled"
+        }
+      },
+      "review": {
+        "title": "We received your payment, but we couldn’t open your plan",
+        "body": "Our team will review it and contact you, and if there’s nothing to open we’ll refund the amount.",
+        "reasons": {
+          "already_covered": "You already have a paid plan, so this payment opened nothing.",
+          "plan_not_available": "The plan stopped being on sale before the payment was confirmed.",
+          "account_removed": "The account was removed before the payment was confirmed.",
+          "plan_changed": "Your plan changed before the payment was confirmed."
+        }
+      },
+      "refunded": {
+        "title": "This payment was refunded",
+        "body": "The full amount of this payment was given back. It doesn’t open a plan and needs nothing from you. If you have a question, message support."
+      },
+      "notFound": {
+        "title": "We can’t find this payment",
+        "body": "The link may be wrong, or the payment belongs to another account. Sign in with the account you paid from.",
+        "plans": "See the plans"
+      },
+      "signedOut": {
+        "title": "Sign in to see your payment",
+        "body": "Your payment isn’t lost. Sign in with the account you paid from and we’ll show you where it stands.",
+        "signIn": "Sign in"
+      }
+    },
+    "upgradeSoon": {
+      "title": "Upgrading isn’t available here yet",
+      "body": "You have a plan for one course, and buying all courses from this page isn’t open yet. We haven’t charged you.",
+      "open": "Open your courses"
+    }
   },
   "Session": {
     "supportLabel": "Contact support on WhatsApp",

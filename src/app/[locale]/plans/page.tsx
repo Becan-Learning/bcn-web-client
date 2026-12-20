@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { PageShell, QuietLink, Section, SiteHeader } from "@/components/becan/kit";
 import { getQuote } from "@/lib/checkout/server";
 import { getPlans, getViewer } from "@/lib/plans/server";
+import { COUPON_CODE_PARAM, codeFromParam } from "@/lib/checkout/coupon";
 import { PLANS_COURSE_PARAM } from "@/lib/plans/course-param";
 import { isPaid } from "@/lib/plans/view";
 import { PlanCard } from "@/components/becan/plan-card";
@@ -23,7 +24,7 @@ import { RetryButton } from "@/components/becan/retry-button";
    labeled and its button is disabled.
 
    **A paid card leads to the payment page** (`/checkout?plan=…`), carrying the Course the student came from when the page
-   was opened from a locked Chapter (`/plans?course=<course id>`, read with `PLANS_COURSE_PARAM`). A guest signs up first
+   was opened from a locked Chapter (`/plans?course=<course id>`, read with `PLANS_COURSE_PARAM`), and a discount code from a link (`/plans?code=<code>`, web ticket 157) the same way. A guest signs up first
    and lands on the same payment page. When the backend lists no paid Plan (the Term has ended) the page shows the Free
    card and a line that the next term's offer opens soon.
 
@@ -51,6 +52,8 @@ export default async function PlansPage(props: PageProps<"/[locale]/plans">) {
   const search = await props.searchParams;
   const rawCourse = search[PLANS_COURSE_PARAM];
   const courseId = (Array.isArray(rawCourse) ? rawCourse[0] : rawCourse) || null;
+  /* A discount code from a shared or emailed link (`/plans?code=SARA10`): lowercased, anything but English letters and digits dropped, and carried to the payment page (through sign-up too) by the paid buttons. */
+  const code = codeFromParam(search[COUPON_CODE_PARAM]);
   const [t, result, viewer] = await Promise.all([
     getTranslations("Plans"),
     getPlans(),
@@ -102,6 +105,7 @@ export default async function PlansPage(props: PageProps<"/[locale]/plans">) {
               <PlanCard
                 plan={plan}
                 courseId={courseId}
+                code={code}
                 current={viewer.planId === plan.id}
                 viewer={viewer.signedIn ? "student" : "guest"}
                 held={viewer.scope}

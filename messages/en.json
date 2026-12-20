@@ -617,7 +617,8 @@
       "network": "There’s no connection, so the payment didn’t start and we haven’t charged you. Check your connection and try again.",
       "failed": "Something went wrong and the payment didn’t start. We haven’t charged you. Try again.",
       "priceChanged": "The price changed while this page was open, and we haven’t charged you. Reload to see the new price.",
-      "reload": "Reload the page"
+      "reload": "Reload the page",
+      "coupon": "The discount code no longer works, and we haven’t charged you. Reload the page to see the price."
     },
     "errorTitle": "We couldn’t open the payment page",
     "errorBody": "We couldn’t get the plan and its price right now, and we haven’t charged you. Try again.",
@@ -685,6 +686,31 @@
         "title": "Sign in to see your payment",
         "body": "Your payment isn’t lost. Sign in with the account you paid from and we’ll show you where it stands.",
         "signIn": "Sign in"
+      }
+    },
+    "coupon": {
+      "label": "Have a discount code?",
+      "hint": "English letters and digits only.",
+      "apply": "Apply",
+      "remove": "Remove",
+      "removeLabel": "Remove discount code {code}",
+      "applied": "Discount code {code} applied",
+      "appliedAuto": "We applied the discount code {code} for you",
+      "price": "Your plan’s price",
+      "discount": "Discount",
+      "discountPercent": "Discount ({percent}%)",
+      "total": "Total",
+      "reasons": {
+        "notFound": "This discount code doesn’t exist or no longer works. Check how you typed it, or pay without it.",
+        "notStarted": "This discount code hasn’t started yet. Try it once it starts, or pay without it now.",
+        "ended": "This discount code has ended. You can pay without it or try another code.",
+        "notForPlan": "This discount code doesn’t apply to your plan. You can pay without it or try another code.",
+        "alreadyUsed": "You’ve already used this discount code, and each account can use it once. You can pay without it or try another code.",
+        "usedUp": "This discount code has been used up. You can pay without it or try another code.",
+        "notForAccount": "This discount code isn’t for your account. You can pay without it or try another code.",
+        "invalid": "A discount code is English letters and digits only, 3 to 32 characters. Check how you typed it.",
+        "busy": "You’ve tried too many codes that didn’t work. Try again in an hour, or pay without a code now.",
+        "unavailable": "We couldn’t check the discount code right now. Try again, or pay without it."
       }
     },
     "upgrade": {

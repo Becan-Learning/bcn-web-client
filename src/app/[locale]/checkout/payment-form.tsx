@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { checkoutHref } from "@/lib/plans/course-param";
 import { formatPrice } from "@/lib/plans/view";
+import type { CouponRequest } from "@/lib/checkout/coupon";
 import type { StartRefusal } from "@/lib/checkout/client";
 import { formOptions, initiatePayment, type MoyasarFormOptions } from "@/lib/checkout/form-options";
 import type { CheckoutQuote } from "@/lib/checkout/schema";
@@ -29,12 +30,12 @@ type Moyasar = { init: (options: MoyasarFormOptions) => void };
 
 /** What the page tells the student after starting was refused, and the words (`Checkout.start.*`). `covered` has its own card. */
 type Problem = StartRefusal | "price-changed";
-const WORDS = { unavailable: "unavailable", "signed-out": "signedOut", busy: "busy", gateway: "gateway", network: "network", failed: "failed", "price-changed": "priceChanged" } as const;
+const WORDS = { unavailable: "unavailable", "signed-out": "signedOut", busy: "busy", gateway: "gateway", network: "network", failed: "failed", coupon: "coupon", "price-changed": "priceChanged" } as const;
 
 /** The refusals after which the form is of no use until the page is reloaded or the student leaves. The others leave the form in place for another try. */
-const TERMINAL = new Set<Problem>(["covered", "unavailable", "signed-out", "price-changed"]);
+const TERMINAL = new Set<Problem>(["covered", "unavailable", "signed-out", "price-changed", "coupon"]);
 
-export function PaymentForm({ quote, language }: { quote: CheckoutQuote; language: "ar" | "en" }) {
+export function PaymentForm({ quote, coupon = {}, language }: { quote: CheckoutQuote; coupon?: CouponRequest; language: "ar" | "en" }) {
   const t = useTranslations("Checkout");
   const documentState = useCheckoutDocument();
   const container = useRef<HTMLDivElement>(null);
@@ -43,7 +44,7 @@ export function PaymentForm({ quote, language }: { quote: CheckoutQuote; languag
   const [problem, setProblem] = useState<Problem | null>(null);
 
   /* The form is built once per quote: the effect depends on the quote's values, not on the object, so a refresh of the page (a new object, the same quote) does not rebuild it and clear what the student typed. */
-  const quoteKey = [quote.kind, quote.plan.id, quote.course?.id, quote.totalHalalas, quote.currency, quote.publishableKey].join("|");
+  const quoteKey = [quote.kind, quote.plan.id, quote.course?.id, quote.totalHalalas, quote.currency, quote.publishableKey, quote.coupon?.code, coupon.code, coupon.withoutCoupon].join("|");
   useEffect(() => {
     const element = container.current;
     if (documentState !== "ready" || !element) return;
@@ -64,6 +65,7 @@ export function PaymentForm({ quote, language }: { quote: CheckoutQuote; languag
               return initiatePayment({
                 quote,
                 language,
+                coupon,
                 origin: window.location.origin,
                 report: (report) => {
                   if (report.kind === "refused") setProblem(report.reason);
@@ -88,7 +90,7 @@ export function PaymentForm({ quote, language }: { quote: CheckoutQuote; languag
   if (problem === "covered") return <CoveredNotice />;
 
   const total = t("amount", { amount: formatPrice(quote.totalHalalas / 100) });
-  const signInHref = `/sign-in?${new URLSearchParams({ next: checkoutHref(quote.plan.id, quote.course?.id) })}`;
+  const signInHref = `/sign-in?${new URLSearchParams({ next: checkoutHref(quote.plan.id, quote.course?.id, coupon) })}`;
   const terminal = problem !== null && TERMINAL.has(problem);
 
   return (
@@ -113,7 +115,7 @@ export function PaymentForm({ quote, language }: { quote: CheckoutQuote; languag
         <div className="mt-4">
           <Notice alert>
             <p>{t(`start.${WORDS[problem as keyof typeof WORDS]}`)}</p>
-            {problem === "price-changed" ? <button type="button" className={noticeActionClass} onClick={reloadPage}>{t("start.reload")}</button> : null}
+            {problem === "price-changed" || problem === "coupon" ? <button type="button" className={noticeActionClass} onClick={reloadPage}>{t("start.reload")}</button> : null}
             {problem === "signed-out" ? <Link href={signInHref} className={noticeActionClass}>{t("start.signIn")}</Link> : null}
           </Notice>
         </div>

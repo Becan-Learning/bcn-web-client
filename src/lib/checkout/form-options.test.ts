@@ -12,6 +12,8 @@ export const quote: CheckoutQuote = {
   course: { id: "cs101", code: "CS101", name: { ar: "مادة", en: "Intro" } },
   priceHalalas: 7900,
   comparePriceHalalas: 14900,
+  discountHalalas: 0,
+  coupon: null,
   totalHalalas: 7900,
   currency: "SAR",
   publishableKey: "pk_test_abc123",
@@ -81,6 +83,22 @@ describe("initiatePayment", () => {
     expect(start).toHaveBeenCalledWith({ plan: "lite", course: "cs101", language: "en" });
     expect(result).toEqual({ payment_intent: { id: "intent-1", client_secret: "secret-1" }, callback_url: `https://becan.example/checkout/result?payment=${ID}` });
     expect(reports).toEqual([{ kind: "started", paymentId: ID }]);
+  });
+
+  it("starts with the code, or withoutCoupon, the quote was made with, and with neither when the backend chose the Coupon", async () => {
+    for (const [coupon, sent] of [[{ code: "sara10" }, { code: "sara10" }], [{ withoutCoupon: true as const }, { withoutCoupon: true }], [{}, {}], [undefined, {}]] as const) {
+      const start = vi.fn(async () => started());
+      await initiatePayment({ quote, language: "en", origin: "https://x.example", report: () => {}, coupon, start });
+      expect(start).toHaveBeenCalledWith({ plan: "lite", course: "cs101", language: "en", ...sent });
+    }
+  });
+
+  it("still refuses to go on when a discounted start's total is not the quote's", async () => {
+    const reports: InitiatingReport[] = [];
+    const discounted = { ...quote, discountHalalas: 800, coupon: { code: "sara10", percentOff: 10, amountOffHalalas: null, auto: false }, totalHalalas: 7100 };
+    const result = await initiatePayment({ quote: discounted, language: "en", origin: "https://x.example", report: (r) => reports.push(r), coupon: { code: "sara10" }, start: async () => started({ totalHalalas: 7900 }) });
+    expect(result).toBe(false);
+    expect(reports).toEqual([{ kind: "price-changed" }]);
   });
 
   it("sends a null Course for a Plan with none", async () => {

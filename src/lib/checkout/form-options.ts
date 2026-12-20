@@ -1,4 +1,5 @@
 import type { CheckoutQuote } from "./schema";
+import type { CouponRequest } from "./coupon";
 import { startPayment, type StartOutcome, type StartRefusal } from "./client";
 
 /* The options of Moyasar's Payment Form (`moyasar-payment-form` 2.3.3, bundled), as proven with Moyasar's test environment (workspace issue 98). The package declares its options type in a global namespace
@@ -41,16 +42,19 @@ export type InitiatingReport = { kind: "started"; paymentId: string } | { kind: 
 /** The form's `on_initiating`: asks the backend to start a Payment when the student presses Pay.
     - Refused: nothing proceeds and the page says why (`report`).
     - The Payment's total differs from the quote the page showed (a price edited in between): nothing proceeds either, because the student would pay a number they did not see.
+    - The start carries the same `code` (or `withoutCoupon`) the quote was made with; with neither, the backend picks the Account's own Coupon again, as it did for the quote.
     - The source the form hands over (the card's first digits) is never read or sent. */
 export async function initiatePayment(options: {
   quote: CheckoutQuote;
   language: "ar" | "en";
   origin: string;
   report: (report: InitiatingReport) => void;
-  start?: (input: { plan: string; course: string | null; language: "ar" | "en" }) => Promise<StartOutcome>;
+  /** What the quote was asked about a Coupon (`page.tsx`): the start sends the same, so it recomputes the quote the student read */
+  coupon?: CouponRequest;
+  start?: (input: { plan: string; course: string | null; language: "ar" | "en" } & CouponRequest) => Promise<StartOutcome>;
 }): Promise<InitiatingResult> {
-  const { quote, language, origin, report, start = startPayment } = options;
-  const outcome = await start({ plan: quote.plan.id, course: quote.course?.id ?? null, language });
+  const { quote, language, origin, report, coupon = {}, start = startPayment } = options;
+  const outcome = await start({ plan: quote.plan.id, course: quote.course?.id ?? null, language, ...coupon });
   if (outcome.kind === "refused") {
     report({ kind: "refused", reason: outcome.reason });
     return false;

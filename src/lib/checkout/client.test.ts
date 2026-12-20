@@ -18,6 +18,19 @@ describe("startPayment", () => {
     expect(JSON.parse(init?.body as string)).toEqual(input);
   });
 
+  it("sends the code, or withoutCoupon, with the same names the quote takes, and nothing else about a Coupon", async () => {
+    const withCode = reply(201, started);
+    await startPayment({ ...input, code: "sara10" }, withCode);
+    expect(JSON.parse(vi.mocked(withCode).mock.calls[0][1]?.body as string)).toEqual({ ...input, code: "sara10" });
+    const without = reply(201, started);
+    await startPayment({ ...input, withoutCoupon: true }, without);
+    expect(JSON.parse(vi.mocked(without).mock.calls[0][1]?.body as string)).toEqual({ ...input, withoutCoupon: true });
+  });
+
+  it.each([["not found", 404, "COUPON_NOT_FOUND"], ["used up", 409, "COUPON_USED_UP"], ["not for the Account", 409, "COUPON_NOT_FOR_ACCOUNT"], ["ended", 409, "COUPON_ENDED"]])("maps a code that no longer holds (%s) to coupon", async (_name, status, code) => {
+    expect(await startPayment({ ...input, code: "sara10" }, refusal(status, code))).toEqual({ kind: "refused", reason: "coupon" });
+  });
+
   it.each([
     ["covered (already on a paid Plan)", 409, "ALREADY_COVERED", "covered"],
     ["covered (nothing to buy)", 409, "NOTHING_TO_BUY", "covered"],

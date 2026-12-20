@@ -45,6 +45,8 @@ export function PlanCard({
   current = false,
   /** The Course the student came from (a locked Chapter), carried to the payment page */
   courseId = null,
+  /** The discount code of the link the student came by (`/plans?code=`), already cleaned: carried to the payment page, never on an Upgrade */
+  code = null,
   /** Whom the buttons are drawn for: a visitor starts (`/join`, or sign-up and then the payment page for a paid plan),
       a student returns to their courses (`/home`) or goes to the payment page.
       `"guest"`/`"student"` for a page that knows its reader (`/plans`); and `"client"`
@@ -60,6 +62,7 @@ export function PlanCard({
   showBadge?: boolean;
   current?: boolean;
   courseId?: string | null;
+  code?: string | null;
   viewer?: "guest" | "student" | "client";
   held?: PlanScope | null;
   upgrade?: { priceHalalas: number } | null;
@@ -182,8 +185,8 @@ export function PlanCard({
           actionButton(checkoutHref(plan.id, null), t("upgrade.action"))
         ) : paid ? (
           button(
-            signUpThenCheckoutHref(plan.id, courseId),
-            checkoutHref(plan.id, courseId),
+            signUpThenCheckoutHref(plan.id, courseId, code ? { code } : {}),
+            checkoutHref(plan.id, courseId, code ? { code } : {}),
             t("choose", { plan: name }),
             t("choose", { plan: name }),
           )

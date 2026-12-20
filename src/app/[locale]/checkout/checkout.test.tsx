@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createTranslator } from "next-intl";
+import { NextIntlClientProvider, createTranslator } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../messages/ar.json";
 import en from "../../../../messages/en.json";
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   plans: vi.fn(),
   viewer: vi.fn(),
   courses: vi.fn(),
+  enrollments: vi.fn(),
   quote: vi.fn(),
   account: vi.fn(),
   locale: "ar" as "ar" | "en",
@@ -19,11 +20,14 @@ const mocks = vi.hoisted(() => ({
   redirect: vi.fn((target: unknown) => { throw new Error(`NEXT_REDIRECT ${JSON.stringify(target)}`); }),
 }));
 vi.mock("@/lib/plans/server", () => ({ getPlans: mocks.plans, getViewer: mocks.viewer }));
-vi.mock("@/lib/courses/server", () => ({ getCourses: mocks.courses }));
+vi.mock("@/lib/courses/server", () => ({ getCourses: mocks.courses, getEnrollments: mocks.enrollments }));
 vi.mock("@/lib/checkout/server", () => ({ getQuote: mocks.quote }));
 vi.mock("@/lib/auth/session", () => ({ getAccount: mocks.account }));
 vi.mock("next/navigation", () => ({ notFound: mocks.notFound }));
-vi.mock("@/i18n/navigation", () => ({ redirect: mocks.redirect }));
+vi.mock("@/i18n/navigation", () => ({
+  redirect: mocks.redirect,
+  Link: ({ href, children, className }: { href: string; children: ReactNode; className?: string }) => <a href={href} className={className}>{children}</a>,
+}));
 vi.mock("next-intl/server", () => ({
   setRequestLocale: (locale: "ar" | "en") => { mocks.locale = locale; },
   getTranslations: async (options: string | { locale: "ar" | "en"; namespace: string }) => {
@@ -32,7 +36,8 @@ vi.mock("next-intl/server", () => ({
     return createTranslator({ locale, messages: locale === "ar" ? ar : en, namespace } as never);
   },
 }));
-vi.mock("@/components/becan/kit", () => ({
+vi.mock("@/components/becan/kit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/becan/kit")>()),
   PageShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Section: ({ children }: { children: ReactNode }) => <section>{children}</section>,
   SiteHeader: () => null,
@@ -46,6 +51,7 @@ vi.mock("./course-picker", () => ({
 }));
 vi.mock("./coupon-panel", () => ({
   CouponPanel: (props: Record<string, unknown>) => <div data-panel={JSON.stringify(props)} />,
+  CouponRemove: (props: Record<string, unknown>) => <button data-remove={JSON.stringify(props)}>REMOVE</button>,
 }));
 vi.mock("./covered-notice", () => ({ CoveredNotice: () => <p>COVERED</p> }));
 vi.mock("@/components/becan/retry-button", () => ({ RetryButton: ({ label }: { label: string }) => <button>{label}</button> }));
@@ -59,6 +65,7 @@ const course = (id: string, publishedChapterCount: number) => ({
   id, code: id.toUpperCase(), name: { ar: `مادة ${id}`, en: `Course ${id}` }, institution: { id: "ksu", name: { ar: "جامعة الملك سعود", en: "King Saud University" } },
   icon: "blocks", tone: "lilac", chapterCount: 3, publishedChapterCount,
 });
+const enrolled = (id: string) => ({ enrolledAt: "2026-12-01T10:00:00.000Z", course: course(id, 2) });
 const props = (locale: "ar" | "en", search: Record<string, string> = {}) => ({ params: Promise.resolve({ locale }), searchParams: Promise.resolve(search) });
 const textOf = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 const attr = (html: string, name: string) => JSON.parse(html.match(new RegExp(`data-${name}="([^"]*)"`))![1].replace(/&quot;/g, '"').replace(/&amp;/g, "&")) as Record<string, unknown>;
@@ -83,13 +90,20 @@ const quoteFor = (over: Record<string, unknown> = {}) => ({
   },
 });
 const refused = (status: number, code: string) => ({ ok: false, kind: "http", status, code });
-const render = async (locale: "ar" | "en", search: Record<string, string>) => renderToStaticMarkup(await CheckoutPage(props(locale, search)));
+/* The page's server components read their words through the provider, as they do in the app. */
+const render = async (locale: "ar" | "en", search: Record<string, string>) =>
+  renderToStaticMarkup(
+    <NextIntlClientProvider locale={locale} messages={locale === "ar" ? ar : en} timeZone="UTC">
+      {await CheckoutPage(props(locale, search))}
+    </NextIntlClientProvider>,
+  );
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.plans.mockResolvedValue({ ok: true, plans });
   mocks.courses.mockResolvedValue({ ok: true, data: [course("cs101", 3), course("math101", 2), course("draft", 0)] });
-  mocks.account.mockResolvedValue({ user: { email: "sara@example.com" } });
+  mocks.enrollments.mockResolvedValue({ ok: true, data: [enrolled("math101")] });
+  mocks.account.mockResolvedValue({ user: { email: "sara@example.com", institutionId: "ksu" } });
   mocks.viewer.mockResolvedValue({ signedIn: true, planId: "free", scope: null });
 });
 
@@ -100,7 +114,8 @@ describe("checkout page", () => {
     const html = await render(locale, { plan: "lite", course: "math101" });
     const text = textOf(html);
     expect(text).toContain(locale === "ar" ? "باقة لايت" : "Lite plan");
-    expect(text).toContain(locale === "ar" ? "المادة: حساب" : "Course: Calculus");
+    expect(text).toContain(`${messages.Checkout.summary.course} ${locale === "ar" ? "حساب" : "Calculus"} MATH101`);
+    expect(text).toContain(messages.Checkout.orderLabel);
     expect(text).toContain(messages.PlanCard.untilFinals);
     expect(text).toContain(messages.PlanCard.vatIncluded);
     expect(html).toContain("<del");
@@ -117,10 +132,11 @@ describe("checkout page", () => {
     expect(form.quote).toMatchObject({ totalHalalas: 7900, publishableKey: "pk_test_abc" });
   });
 
-  it("shows the quote's total, not the Plan list's price", async () => {
-    mocks.quote.mockResolvedValue(quoteFor({ totalHalalas: 6900, priceHalalas: 7900 }));
+  it("shows the quote's own price and total, not the Plan list's price", async () => {
+    mocks.quote.mockResolvedValue(quoteFor({ totalHalalas: 6900, priceHalalas: 8500, comparePriceHalalas: null }));
     const text = textOf(await render("en", { plan: "lite", course: "math101" }));
-    expect(text).toContain("69");
+    expect(text).toContain(`${en.Checkout.summary.price} SAR 85`);
+    expect(text).toContain(`${en.Checkout.summary.total} SAR 69`);
     expect(text).not.toMatch(/\b79\b/);
   });
 
@@ -129,7 +145,33 @@ describe("checkout page", () => {
     const picker = pickerOf(await render("ar", { plan: "lite", course: "math101" }));
     expect((picker.courses as { id: string }[]).map((option) => option.id)).toEqual(["cs101", "math101"]);
     expect(picker).toMatchObject({ courseId: "math101", planId: "lite" });
-    expect((picker.courses as { name: string }[])[0].name).toBe("مادة cs101");
+    expect((picker.courses as { name: { ar: string } }[])[0].name.ar).toBe("مادة cs101");
+    expect(picker.courses).toEqual(expect.arrayContaining([expect.objectContaining({ id: "cs101", code: "CS101", icon: "blocks", tone: "lilac", institution: { id: "ksu", name: { ar: "جامعة الملك سعود", en: "King Saud University" } } })]));
+  });
+
+  it("hands the picker the student's university and the Courses they already have, and leaves the group out if that read fails", async () => {
+    mocks.quote.mockResolvedValue(quoteFor());
+    const picker = pickerOf(await render("ar", { plan: "lite", course: "math101" }));
+    expect(picker).toMatchObject({ institutionId: "ksu", ownCourseIds: ["math101"] });
+    mocks.enrollments.mockResolvedValue({ ok: false, kind: "network" });
+    expect(pickerOf(await render("ar", { plan: "lite", course: "math101" })).ownCourseIds).toEqual([]);
+  });
+
+  it("numbers the steps of Single course (the card is step 2) and none for All courses", async () => {
+    mocks.quote.mockResolvedValue(quoteFor());
+    const html = await render("en", { plan: "lite", course: "math101" });
+    expect(formOf(html).step).toBe(2);
+    expect(textOf(html)).toContain(en.Checkout.courseTitle);
+    mocks.quote.mockResolvedValue(quoteFor({ plan: { id: "all-courses", name: { ar: "كل المواد", en: "All courses" }, scope: "all-courses" }, course: null }));
+    const all = await render("en", { plan: "all-courses" });
+    expect(formOf(all).step).toBeNull();
+    expect(textOf(all)).not.toContain(en.Checkout.courseTitle);
+  });
+
+  it("links back to the plans page, with the Course so that page remembers it", async () => {
+    mocks.quote.mockResolvedValue(quoteFor());
+    expect(await render("en", { plan: "lite", course: "math101" })).toContain('href="/plans?course=math101"');
+    expect(await render("en", { plan: "lite" })).toContain('href="/plans"');
   });
 
   it.each([["an unknown Course", "gold"], ["an unpublished Course", "draft"], ["no Course", ""]])("asks for the Course and reads no quote for %s", async (_name, remembered) => {
@@ -296,8 +338,13 @@ describe("discount codes", () => {
   it("shows the code panel with the quote's own numbers: it never works out a discount", async () => {
     mocks.quote.mockResolvedValue(discounted());
     const html = await render("en", { plan: "lite", course: "math101", code: "sara10" });
-    expect(panelOf(html)).toMatchObject({ planId: "lite", courseId: "math101", typed: "sara10", reason: null, quote: { priceHalalas: 7900, discountHalalas: 800, totalHalalas: 7100 } });
-    expect(textOf(html)).toContain("SAR 71");
+    expect(panelOf(html)).toMatchObject({ planId: "lite", courseId: "math101", typed: "sara10", reason: null, applied: true });
+    const text = textOf(html);
+    expect(text).toContain("SAR 79");
+    expect(text).toContain(`${en.Checkout.coupon.discountPercent.replace("{percent}", "10")} ${en.Checkout.coupon.codeLine.replace("<ltr>{code}</ltr>", "sara10")}`);
+    expect(text).toContain("− SAR 8");
+    expect(text).toContain(`${en.Checkout.summary.total} SAR 71`);
+    expect(attr(html, "remove")).toEqual({ planId: "lite", courseId: "math101", code: "sara10" });
     expect(formOf(html).quote).toMatchObject({ totalHalalas: 7100 });
   });
 
@@ -305,7 +352,8 @@ describe("discount codes", () => {
     mocks.quote.mockResolvedValue(discounted({ ...sara, auto: true }));
     const html = await render("en", { plan: "lite", course: "math101" });
     expect(mocks.quote).toHaveBeenCalledWith("lite", "math101", {});
-    expect(panelOf(html).quote).toMatchObject({ coupon: { code: "sara10", auto: true } });
+    expect(panelOf(html)).toMatchObject({ applied: true, typed: "" });
+    expect(textOf(html)).toContain(en.Checkout.coupon.appliedAuto.replace("{code}", "sara10"));
     expect(formOf(html).coupon).toEqual({});
   });
 
@@ -339,7 +387,8 @@ describe("discount codes", () => {
       const html = await render("ar", { plan: "lite", course: "math101", code: "sara10" });
       expect(mocks.quote).toHaveBeenNthCalledWith(1, "lite", "math101", { code: "sara10" });
       expect(mocks.quote).toHaveBeenNthCalledWith(2, "lite", "math101", {});
-      expect(panelOf(html)).toMatchObject({ typed: "sara10", reason, quote: { discountHalalas: 0, coupon: null, totalHalalas: 7900 } });
+      expect(panelOf(html)).toMatchObject({ typed: "sara10", reason, applied: false });
+    expect(html).not.toContain("data-remove");
       expect(formOf(html).coupon).toEqual({});
       expect(textOf(html)).toContain("79");
     });
@@ -347,7 +396,7 @@ describe("discount codes", () => {
     it("still shows the page when the second quote carries the Account's own Coupon, with the reason kept", async () => {
       mocks.quote.mockResolvedValueOnce(refused(409, "COUPON_ENDED")).mockResolvedValueOnce(discounted({ ...sara, code: "mine", auto: true }));
       const html = await render("en", { plan: "lite", course: "math101", code: "old" });
-      expect(panelOf(html)).toMatchObject({ typed: "old", reason: "ended", quote: { coupon: { code: "mine", auto: true } } });
+      expect(panelOf(html)).toMatchObject({ typed: "old", reason: "ended", applied: true });
     });
 
     it("is the error card, not a code message, when the second quote fails too", async () => {

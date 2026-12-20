@@ -27,6 +27,8 @@ import { HighlightSvg, highlightBox } from "./kit";
 const HEADLINE_SIZE = {
   page: "text-5xl md:text-6xl xl:text-7xl",
   card: "text-3xl md:text-4xl",
+  /* A long celebratory line beside the face (the paid result): the page size wraps its last word alone onto a second line at 1280px in Arabic, and `text-balance` keeps a wrap at 390 and 768px from leaving one word alone. */
+  result: "text-4xl text-balance md:text-5xl xl:text-6xl",
 } as const;
 
 export function TypedHeadline({

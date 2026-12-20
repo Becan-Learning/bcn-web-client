@@ -139,11 +139,14 @@ export function CoursePicker({
   const shown = [...own, ...rest].slice(0, limit);
   const shownOwn = shown.filter((course) => ownIds.has(course.id));
   const shownRest = shown.filter((course) => !ownIds.has(course.id));
+  /* Close the picker and keep the Course that is chosen: nothing to reload, and the focus goes back to Change. */
+  const keep = () => {
+    setChangingFor(undefined);
+    requestAnimationFrame(() => change.current?.focus());
+  };
   const choose = (course: CourseOption) => {
     if (course.id === courseId) {
-      /* The Course already chosen: close the picker, nothing to reload. */
-      setChangingFor(undefined);
-      requestAnimationFrame(() => change.current?.focus());
+      keep();
       return;
     }
     chose.current = true;
@@ -185,24 +188,37 @@ export function CoursePicker({
 
   return (
     <div aria-busy={pending} className="flex flex-col gap-4">
-      <div className="relative">
-        <label htmlFor={`${uid}-search`} className="sr-only">{t("picker.searchLabel")}</label>
-        <span className="pointer-events-none absolute inset-y-0 start-4 flex items-center text-ink-2"><SearchIcon className="h-5 w-5" /></span>
-        <input
-          ref={search}
-          id={`${uid}-search`}
-          type="search"
-          dir="auto"
-          autoComplete="off"
-          enterKeyHint="search"
-          value={query}
-          placeholder={t("picker.searchPlaceholder")}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setLimit(FIRST_ROWS);
-          }}
-          className="h-14 w-full rounded-xl border border-aubergine-deep bg-surface ps-12 pe-4 text-ink shadow-soft placeholder:text-ink-2"
-        />
+      {/* After Change the student can always go back to the Course they had, whatever the search, the filter or the row limit hide. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-0 flex-1 basis-60">
+          <label htmlFor={`${uid}-search`} className="sr-only">{t("picker.searchLabel")}</label>
+          <span className="pointer-events-none absolute inset-y-0 start-4 flex items-center text-ink-2"><SearchIcon className="h-5 w-5" /></span>
+          <input
+            ref={search}
+            id={`${uid}-search`}
+            type="search"
+            dir="auto"
+            autoComplete="off"
+            enterKeyHint="search"
+            value={query}
+            placeholder={t("picker.searchPlaceholder")}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setLimit(FIRST_ROWS);
+            }}
+            className="h-14 w-full rounded-xl border border-aubergine-deep bg-surface ps-12 pe-4 text-ink shadow-soft placeholder:text-ink-2"
+          />
+        </div>
+        {changing && chosen ? (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={keep}
+            className="inline-flex h-14 max-w-full items-center rounded-pill border border-aubergine-deep px-5 font-semibold text-ink hover:bg-surface-2 disabled:cursor-wait disabled:opacity-60"
+          >
+            <span className="truncate">{t("picker.keep", { course: localize(chosen.name, locale) })}</span>
+          </button>
+        ) : null}
       </div>
 
       {universities.length > 1 ? (

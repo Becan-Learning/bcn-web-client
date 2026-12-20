@@ -46,7 +46,7 @@ export function PaidCelebration({ payment }: { payment: CheckoutPayment }) {
 
       <div className="mt-3 flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-7">
         <BecanFace capped className="w-28 shrink-0 md:w-36" />
-        <TypedHeadline prefix={prefix.trimEnd()} word={word} suffix={suffix} className="mt-0" />
+        <TypedHeadline size="result" prefix={prefix.trimEnd()} word={word} suffix={suffix} className="mt-0" />
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-12">

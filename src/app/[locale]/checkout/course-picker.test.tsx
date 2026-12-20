@@ -62,10 +62,39 @@ describe("a chosen Course", () => {
     const user = userEvent.setup();
     setup({ courseId: "math101" });
     await user.click(screen.getByRole("button", { name: /Change course/ }));
-    await user.click(screen.getByRole("button", { name: /Calculus/ }));
+    await user.click(screen.getByRole("button", { name: /^Calculus/ }));
     expect(replace).not.toHaveBeenCalled();
     expect(screen.queryByRole("searchbox")).toBeNull();
     await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Change course/ })));
+  });
+
+  it("offers a Keep button beside the search after Change, which closes the picker without navigating and returns the focus to Change", async () => {
+    const user = userEvent.setup();
+    setup({ courseId: "math101" });
+    expect(screen.queryByRole("button", { name: /^Keep/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Change course/ }));
+    const keep = screen.getByRole("button", { name: t.keep.replace("{course}", "Calculus") });
+    expect(keep.parentElement).toBe(screen.getByRole("searchbox").closest("div")!.parentElement);
+    await user.click(keep);
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: /Change course/ })));
+  });
+
+  it("keeps the Keep button when the search, the university filter or the row limit hide the Course's row", async () => {
+    const user = userEvent.setup();
+    setup({ courseId: "math101", institutionId: "kau" });
+    await user.click(screen.getByRole("button", { name: /Change course/ }));
+    await user.type(screen.getByRole("searchbox"), "zzz");
+    expect(screen.queryByRole("button", { name: /^Calculus/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: t.keep.replace("{course}", "Calculus") }));
+    expect(screen.getByRole("button", { name: /Change course/ })).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("has no Keep button when no Course was chosen", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: /^Keep|^ابقِ/ })).toBeNull();
   });
 
   it("navigates to another Course picked after Change", async () => {
@@ -165,6 +194,9 @@ describe("searching", () => {
     expect(rows()).toHaveLength(0);
     expect(screen.getByText(/We couldn’t find a course called/).textContent).toContain("zzz");
     expect(screen.getByRole("link", { name: t.request }).getAttribute("href")).toBe("/request");
+    expect(screen.getByText(t.noMatchBody)).toBeTruthy();
+    expect(t.noMatchBody).not.toMatch(/we.ll add|tell us and/i);
+    expect(ar.Checkout.picker.noMatchBody).not.toContain("بنضيفها");
   });
 });
 

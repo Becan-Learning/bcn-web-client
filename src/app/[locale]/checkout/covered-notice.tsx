@@ -6,9 +6,8 @@ import { Notice, noticeActionClass } from "./notice";
 export function CoveredNotice() {
   const t = useTranslations("Checkout");
   return (
-    <Notice title={t("covered.title")}>
+    <Notice title={t("covered.title")} actions={<Link href="/home" className={noticeActionClass}>{t("covered.open")}</Link>}>
       <p>{t("covered.body")}</p>
-      <Link href="/home" className={noticeActionClass}>{t("covered.open")}</Link>
     </Notice>
   );
 }

@@ -23,7 +23,6 @@ export default async function CheckoutResultPage(props: PageProps<"/[locale]/che
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   const search = await props.searchParams;
-  const t = await getTranslations("Checkout.result");
   const raw = Array.isArray(search.payment) ? search.payment[0] : search.payment;
   /* Anything that is not a Payment id is a link to nothing: the page says so without asking the backend. */
   const paymentId = z.uuid().safeParse(raw).success ? (raw as string) : null;
@@ -32,12 +31,9 @@ export default async function CheckoutResultPage(props: PageProps<"/[locale]/che
     <PageShell withFooter>
       <SiteHeader minimal />
       <Section className="pt-10 pb-16 md:pt-14">
-        <div className="mx-auto w-full max-w-[34rem]">
-          <h1 className="font-display text-4xl leading-tight font-bold text-ink md:text-5xl">{t("title")}</h1>
-          {/* Announces each new state to a screen reader. */}
-          <div className="mt-8" aria-live="polite">
-            <ResultView paymentId={paymentId} />
-          </div>
+        {/* The view renders the page's `h1` (the state's own title) and announces each new state to a screen reader. */}
+        <div className="mx-auto w-full max-w-[64rem]">
+          <ResultView paymentId={paymentId} />
         </div>
       </Section>
     </PageShell>

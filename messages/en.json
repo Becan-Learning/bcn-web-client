@@ -586,19 +586,13 @@
   },
   "Checkout": {
     "metadataTitle": "Pay by card — Becan",
-    "title": "Pay by card",
-    "planLabel": "Your plan",
+    "title": "Pay by <word>card</word>",
     "amount": "SAR {amount}",
-    "courseLabel": "Course",
-    "courseHint": "Pick the course you want to open in full.",
-    "coursePlaceholder": "Choose a course",
     "noCourses": "There are no published courses right now. Try again in a little while.",
-    "chooseCourseFirst": "Choose the course to see the payment fields.",
-    "courseOf": "Course: {course}",
+    "chooseCourseFirst": "Choose the course first, then the payment fields appear.",
     "payTitle": "Card details",
     "payHint": "You pay {amount} once, and your plan opens as soon as the payment is confirmed.",
     "payHintUpgrade": "You pay {amount} once, and every course opens as soon as the payment is confirmed.",
-    "payMethods": "mada, Visa, Mastercard",
     "secureNote": "Your card details go straight to our payment provider. Becan never sees or stores them.",
     "formLoading": "Getting the payment fields ready…",
     "formFailed": "The payment fields didn’t load. Check your connection and try again.",
@@ -625,7 +619,6 @@
     "retry": "Try again",
     "result": {
       "metadataTitle": "Payment result — Becan",
-      "title": "Your payment",
       "referenceLabel": "Payment reference",
       "support": "Message support on WhatsApp",
       "supportMessage": "Hi, I have a question about my payment. Payment reference: {reference}",
@@ -635,12 +628,41 @@
         "body": "Don’t close this page and don’t pay again. It takes a few seconds."
       },
       "paid": {
-        "title": "We received your payment and your plan is open",
-        "body": "We received SAR {amount}. The confirmation is on its way to your email.",
-        "openCourse": "Open the course",
-        "openHome": "Open your courses",
-        "upgradeTitle": "We received your payment and your plan is now all courses",
-        "upgradeBody": "We received SAR {amount}. Every course is open, and the Live answers you’ve used carry over. The confirmation is on its way to your email."
+        "greeting": "We received your payment, {name}",
+        "greetingPlain": "We received your payment",
+        "single": {
+          "title": "Congratulations! The whole course is <word>yours</word>",
+          "body": "Every chapter of {course} is open to you from now until the end of finals. Pick up where you left off.",
+          "bodyPlain": "Every chapter of the course is open to you from now until the end of finals. Pick up where you left off.",
+          "action": "Start studying"
+        },
+        "all": {
+          "title": "Congratulations! Every course is <word>yours</word>",
+          "body": "Every chapter of every course is open to you from now until the end of finals. Pick a course and start.",
+          "action": "Pick your course"
+        },
+        "upgrade": {
+          "title": "Congratulations on the upgrade! Every course is <word>yours</word>",
+          "body": "Every course is open now, and the Live answers you’ve used carry over.",
+          "action": "Pick your course"
+        },
+        "receipt": {
+          "title": "Your receipt",
+          "plan": "Plan",
+          "course": "Course",
+          "amount": "Amount received",
+          "until": "Open",
+          "untilValue": "until the end of finals",
+          "confirmation": "Confirmation",
+          "confirmationValue": "on its way to your email",
+          "plans": {
+            "oneCourse": "One course",
+            "allCourses": "All courses",
+            "upgrade": "Upgrade to all courses"
+          },
+          "money": "SAR {amount}"
+        },
+        "planPage": "See your plan"
       },
       "pending": {
         "title": "Your payment is still being confirmed",
@@ -689,17 +711,13 @@
       }
     },
     "coupon": {
-      "label": "Have a discount code?",
       "hint": "English letters and digits only.",
       "apply": "Apply",
       "remove": "Remove",
       "removeLabel": "Remove discount code {code}",
-      "applied": "Discount code {code} applied",
       "appliedAuto": "We applied the discount code {code} for you",
-      "price": "Your plan’s price",
       "discount": "Discount",
       "discountPercent": "Discount ({percent}%)",
-      "total": "Total",
       "reasons": {
         "notFound": "This discount code doesn’t exist or no longer works. Check how you typed it, or pay without it.",
         "notStarted": "This discount code hasn’t started yet. Try it once it starts, or pay without it now.",
@@ -711,13 +729,51 @@
         "invalid": "A discount code is English letters and digits only, 3 to 32 characters. Check how you typed it.",
         "busy": "You’ve tried too many codes that didn’t work. Try again in an hour, or pay without a code now.",
         "unavailable": "We couldn’t check the discount code right now. Try again, or pay without it."
-      }
+      },
+      "fieldLabel": "Discount code",
+      "codeLine": "Code: <ltr>{code}</ltr>",
+      "toggle": "Have a discount code?"
     },
     "upgrade": {
       "label": "Upgrade your plan",
       "holds": "You have now: {plan}",
       "holdsCourse": "You have now: {plan}, course: {course}",
       "carryOver": "You pay only the difference. The Live answers you’ve already used carry over, and the course you hold stays open."
+    },
+    "back": "Back to plans",
+    "orderLabel": "Your order",
+    "step": "Step {n}",
+    "courseTitle": "Your course",
+    "networksLabel": "We accept",
+    "networks": {
+      "mada": "mada",
+      "visa": "Visa",
+      "mastercard": "Mastercard"
+    },
+    "summary": {
+      "course": "Course",
+      "price": "Plan price",
+      "total": "Total",
+      "difference": "The difference you pay"
+    },
+    "picker": {
+      "searchLabel": "Find your course",
+      "searchPlaceholder": "Course name or code, like CS 101",
+      "university": "University",
+      "allUniversities": "All universities",
+      "yourCourses": "Your courses",
+      "otherCourses": "Other courses",
+      "matching": "{count, plural, =0 {No courses match your search} one {1 course matches your search} other {{countLabel} courses match your search}}",
+      "narrow": "Showing {shownLabel} of them. Type a course name or code to narrow the list.",
+      "showMore": "Show more",
+      "noMatch": "We couldn’t find a course called “<q>{query}</q>”.",
+      "noMatchBody": "If your course isn’t here, tell us and we’ll add it.",
+      "request": "Request your course",
+      "change": "Change course",
+      "changeLabel": "Change course, currently: {course}",
+      "chosen": "Chosen course",
+      "current": "Chosen",
+      "opening": "Opening the course…"
     }
   },
   "Session": {

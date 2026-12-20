@@ -187,6 +187,16 @@ export function LockIcon({ className = "h-5 w-5" }: P) {
   );
 }
 
+/** A circled "i" — a notice that tells the student something (calm, never an alarm). */
+export function InfoIcon({ className = "h-5 w-5" }: P) {
+  return (
+    <svg {...base} viewBox="0 0 24 24" className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.5M12 7.5h.01" />
+    </svg>
+  );
+}
+
 /** A globe — for the Explanation language. */
 export function GlobeIcon({ className = "h-5 w-5" }: P) {
   return (

@@ -1,88 +1,90 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { ErrorText, FieldLabel, TextField } from "@/components/becan/kit";
-import { useRouter } from "@/i18n/navigation";
 import { COUPON_CODE_MAX, isSendableCode, typedCode, type CouponReason } from "@/lib/checkout/coupon";
-import type { CheckoutQuote } from "@/lib/checkout/schema";
+import { useRouter } from "@/i18n/navigation";
 import { checkoutHref } from "@/lib/plans/course-param";
-import { formatPrice } from "@/lib/plans/view";
-import { noticeActionClass } from "./notice";
 
-/* The discount code of a purchase (web ticket 157; never rendered for an Upgrade, which takes none).
+/* The discount code of a purchase (web ticket 157; never rendered for an Upgrade, which takes none). Both pieces live in the order summary, which is a dark surface.
 
-   - **No Coupon applied**: a field that lowercases what is typed and keeps only English letters and digits. Apply reloads the page's own URL with `code=<code>`: the quote is read on the server with that code, so the price, the
-     discount and the total below are the backend's, and a refused code comes back here as `reason` with the price unchanged. A refused code never blocks paying.
-   - **A Coupon applied** (typed, or applied by the backend for the Account's own email): what it took off, the total, and Remove, which reloads the URL with `withoutCoupon=true` so no Coupon is applied at all.
-   The browser never works out a discount: every number here is the quote's. */
+   - `CouponPanel`, under the total. **No Coupon applied**: a quiet "Have a discount code?" that opens a field (it lowercases what is typed and keeps only English letters and digits) in place. It starts open when the page was
+     opened with a code the backend refused, so the reason is already on screen. Apply reloads the page's own URL with `code=<code>`: the quote is read on the server with that code, so the rows above are the backend's, and a
+     refused code comes back as `reason` with the price unchanged. A refused code never blocks paying. **A Coupon applied**: the summary's rows show it, so there is nothing to type and the panel only says why a *typed* code
+     was refused beside the applied one (a bad link code while the Account's own Coupon applies).
+   - `CouponRemove`, in the discount row. It reloads the URL with `withoutCoupon=true`, so no Coupon is applied at all (the Account's own does not come back).
+   The browser never works out a discount: every number in the summary is the quote's. */
 
 export type CouponPanelProps = {
   planId: string;
   courseId: string | null;
-  quote: Pick<CheckoutQuote, "priceHalalas" | "discountHalalas" | "totalHalalas" | "coupon">;
+  /** A Coupon is applied: the summary's rows show it */
+  applied: boolean;
   /** The code the page was opened with (the field's starting value, and the one `reason` is about) */
   typed: string;
   /** Why `typed` was not applied */
   reason: CouponReason | null;
 };
 
-export function CouponPanel({ planId, courseId, quote, typed, reason }: CouponPanelProps) {
+/** The quiet buttons of the dark summary: no amber, and the outline is the surface's own line. */
+const fieldClass = "mt-2 h-12 w-full rounded-xl border bg-surface px-4 text-ink placeholder:text-ink-2";
+const outlineButtonClass = "inline-flex h-12 shrink-0 items-center justify-center rounded-pill border border-ink-2 px-5 font-semibold text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50";
+
+export function CouponPanel({ planId, courseId, applied, typed, reason }: CouponPanelProps) {
   const t = useTranslations("Checkout");
   const uid = useId();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [value, setValue] = useState(typed);
-  const { coupon } = quote;
-  const go = (href: string) => startTransition(() => router.replace(href, { scroll: false }));
-  const money = (halalas: number) => t("amount", { amount: formatPrice(halalas / 100) });
+  const refusedAtStart = reason !== null && typed !== "";
+  const [open, setOpen] = useState(refusedAtStart);
+  const field = useRef<HTMLInputElement>(null);
+  /* Focus goes to the field only when the student opened it, never when it starts open (that would scroll the page to it). */
+  const opened = useRef(false);
+  useEffect(() => {
+    if (open && opened.current) field.current?.focus();
+  }, [open]);
 
-  if (coupon) {
+  if (applied) {
+    /* A code that was refused while the Account's own Coupon was applied: both are said. */
+    return reason && typed ? <p role="alert" className="mt-4 text-sm font-semibold text-error">{t(`coupon.reasons.${reason}`)}</p> : null;
+  }
+
+  if (!open) {
     return (
-      <div aria-busy={pending} className="mt-5 border-t border-line pt-5" data-testid="coupon-applied">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <p className="font-semibold text-ink">
-            {t(coupon.auto ? "coupon.appliedAuto" : "coupon.applied", { code: coupon.code })}
-          </p>
-          <button
-            type="button"
-            className={noticeActionClass}
-            disabled={pending}
-            aria-label={t("coupon.removeLabel", { code: coupon.code })}
-            onClick={() => go(checkoutHref(planId, courseId, { withoutCoupon: true }))}
-          >
-            {t("coupon.remove")}
-          </button>
-        </div>
-        <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-ink-2">
-          <dt>{t("coupon.price")}</dt>
-          <dd>{money(quote.priceHalalas)}</dd>
-          <dt>{coupon.percentOff ? t("coupon.discountPercent", { percent: coupon.percentOff }) : t("coupon.discount")}</dt>
-          <dd>{money(quote.discountHalalas)}</dd>
-          <dt className="font-semibold text-ink">{t("coupon.total")}</dt>
-          <dd className="font-semibold text-ink">{money(quote.totalHalalas)}</dd>
-        </dl>
-        {/* A code that was refused while the Account's own Coupon was applied: both are said. */}
-        {reason && typed ? <p role="alert" className="mt-3 text-sm font-semibold text-error">{t(`coupon.reasons.${reason}`)}</p> : null}
-      </div>
+      <button
+        type="button"
+        onClick={() => {
+          opened.current = true;
+          setOpen(true);
+        }}
+        className="mt-3 inline-flex min-h-11 items-center text-ink-2 underline underline-offset-4 hover:text-ink"
+      >
+        {t("coupon.toggle")}
+      </button>
     );
   }
 
   const refused = reason !== null && value === typed;
   const sendable = isSendableCode(value);
+  const go = (href: string) => startTransition(() => router.replace(href, { scroll: false }));
   return (
     <form
       aria-busy={pending}
-      className="mt-5 border-t border-line pt-5"
+      className="mt-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (sendable && !pending) go(checkoutHref(planId, courseId, { code: value }));
       }}
     >
-      <FieldLabel htmlFor={`${uid}-code`} hint={t("coupon.hint")}>{t("coupon.label")}</FieldLabel>
+      <label htmlFor={`${uid}-code`} className="block">
+        <span className="text-sm font-semibold text-ink">{t("coupon.fieldLabel")}</span>
+        <span className="mt-1 block text-xs text-ink-2">{t("coupon.hint")}</span>
+      </label>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <TextField
+          <input
+            ref={field}
             id={`${uid}-code`}
             name="code"
             dir="ltr"
@@ -93,20 +95,38 @@ export function CouponPanel({ planId, courseId, quote, typed, reason }: CouponPa
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
-            invalid={refused}
+            aria-invalid={refused || undefined}
             aria-describedby={refused ? `${uid}-reason` : undefined}
+            className={`${fieldClass} ${refused ? "border-error" : "border-line"}`}
             onChange={(event) => setValue(typedCode(event.target.value))}
           />
         </div>
-        <button
-          type="submit"
-          disabled={!sendable || pending}
-          className="mt-2 inline-flex h-14 items-center rounded-pill border border-line bg-surface px-6 font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <button type="submit" disabled={!sendable || pending} className={`mt-2 ${outlineButtonClass}`}>
           {t("coupon.apply")}
         </button>
       </div>
-      {refused ? <div role="alert"><ErrorText id={`${uid}-reason`}>{t(`coupon.reasons.${reason}`)}</ErrorText></div> : null}
+      {refused ? (
+        <p id={`${uid}-reason`} role="alert" className="mt-2 text-sm font-semibold text-error">{t(`coupon.reasons.${reason}`)}</p>
+      ) : null}
     </form>
+  );
+}
+
+/** Remove, in the discount row: asks for no Coupon at all. */
+export function CouponRemove({ planId, courseId, code }: { planId: string; courseId: string | null; code: string }) {
+  const t = useTranslations("Checkout");
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      aria-busy={pending}
+      aria-label={t("coupon.removeLabel", { code })}
+      onClick={() => startTransition(() => router.replace(checkoutHref(planId, courseId, { withoutCoupon: true }), { scroll: false }))}
+      className="inline-flex min-h-11 items-center text-sm font-semibold text-ink underline underline-offset-4 hover:text-ink-2 disabled:opacity-50"
+    >
+      {t("coupon.remove")}
+    </button>
   );
 }

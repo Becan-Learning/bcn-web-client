@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { LockIcon } from "@/components/becan/icons";
 import { Link } from "@/i18n/navigation";
 import { checkoutHref } from "@/lib/plans/course-param";
 import { formatPrice } from "@/lib/plans/view";
@@ -14,6 +15,7 @@ import { reloadPage } from "@/lib/session/reload-page";
 import { useCheckoutDocument } from "./checkout-document";
 import { CoveredNotice } from "./covered-notice";
 import { Notice, noticeActionClass } from "./notice";
+import { StepHeading } from "./step-heading";
 import "./moyasar-form.css";
 
 /* The payment fields: Moyasar's Payment Form (`moyasar-payment-form` 2.3.3, bundled with our build, never from a CDN), mounted into the card below once the document is known to be a payment page.
@@ -32,10 +34,18 @@ type Moyasar = { init: (options: MoyasarFormOptions) => void };
 type Problem = StartRefusal | "price-changed";
 const WORDS = { unavailable: "unavailable", "signed-out": "signedOut", busy: "busy", gateway: "gateway", network: "network", failed: "failed", coupon: "coupon", "price-changed": "priceChanged" } as const;
 
+/** A block where the form will arrive: not the shared `Skeleton`, whose file reads the server's translations and cannot enter a client bundle. */
+function Block({ className }: { className: string }) {
+  return <div aria-hidden="true" className={`rounded-md bg-tint-aubergine motion-safe:animate-pulse ${className}`} />;
+}
+
+/** The card networks the form takes, as the chips above it say (text only: no logos). */
+const NETWORKS = ["mada", "visa", "mastercard"] as const;
+
 /** The refusals after which the form is of no use until the page is reloaded or the student leaves. The others leave the form in place for another try. */
 const TERMINAL = new Set<Problem>(["covered", "unavailable", "signed-out", "price-changed", "coupon"]);
 
-export function PaymentForm({ quote, coupon = {}, language }: { quote: CheckoutQuote; coupon?: CouponRequest; language: "ar" | "en" }) {
+export function PaymentForm({ quote, coupon = {}, language, step = null }: { quote: CheckoutQuote; coupon?: CouponRequest; language: "ar" | "en"; step?: number | null }) {
   const t = useTranslations("Checkout");
   const documentState = useCheckoutDocument();
   const container = useRef<HTMLDivElement>(null);
@@ -94,17 +104,29 @@ export function PaymentForm({ quote, coupon = {}, language }: { quote: CheckoutQ
   const terminal = problem !== null && TERMINAL.has(problem);
 
   return (
-    <section aria-labelledby="pay-title" className="mt-10">
-      <h2 id="pay-title" className="text-lg font-bold text-ink">{t("payTitle")}</h2>
-      <p className="mt-2 leading-base text-ink-2">{t(quote.kind === "upgrade" ? "payHintUpgrade" : "payHint", { amount: total })}</p>
-      <p className="mt-1 text-sm font-semibold text-ink-2">{t("payMethods")}</p>
+    <section aria-labelledby="pay-title">
+      <StepHeading id="pay-title" step={step}>{t("payTitle")}</StepHeading>
+      <p className="mt-3 leading-base text-ink-2">{t(quote.kind === "upgrade" ? "payHintUpgrade" : "payHint", { amount: total })}</p>
 
       {/* Hidden, never unmounted: the form keeps its fields while a notice is up, so a transient refusal (a dropped connection) costs the student nothing typed. A terminal one hides it, because pressing Pay again would only be refused. */}
-      <div className={`mt-4 rounded-xl border border-line bg-surface p-4 ${terminal ? "hidden" : ""}`}>
+      <div className={`mt-5 rounded-xl border border-line bg-surface p-5 shadow-soft md:p-6 ${terminal ? "hidden" : ""}`}>
+        <ul aria-label={t("networksLabel")} className="mb-5 flex flex-wrap items-center gap-2">
+          {NETWORKS.map((network) => (
+            <li key={network} dir="ltr" className="rounded-pill border border-line px-3 py-1 text-xs font-semibold text-ink-2">{t(`networks.${network}`)}</li>
+          ))}
+        </ul>
         <div ref={container} data-testid="payment-form" />
-        {load === "loading" ? <p role="status" className="leading-base text-ink-2">{t("formLoading")}</p> : null}
+        {load === "loading" ? (
+          <div role="status" className="flex flex-col gap-4">
+            <span className="sr-only">{t("formLoading")}</span>
+            <Block className="h-12" />
+            <div className="grid grid-cols-2 gap-4"><Block className="h-12" /><Block className="h-12" /></div>
+            <Block className="h-14 rounded-pill" />
+            <p aria-hidden="true" className="text-sm text-ink-2">{t("formLoading")}</p>
+          </div>
+        ) : null}
         {load === "failed" ? (
-          <div role="alert" className="flex flex-col items-start gap-3 leading-base text-ink-2">
+          <div role="alert" className="flex flex-col items-start gap-4 leading-base text-ink-2">
             <p>{t("formFailed")}</p>
             <button type="button" className={noticeActionClass} onClick={() => setAttempt((n) => n + 1)}>{t("formRetry")}</button>
           </div>
@@ -112,16 +134,26 @@ export function PaymentForm({ quote, coupon = {}, language }: { quote: CheckoutQ
       </div>
 
       {problem ? (
-        <div className="mt-4">
-          <Notice alert>
+        <div className="mt-5">
+          <Notice
+            alert
+            actions={
+              problem === "price-changed" || problem === "coupon" ? (
+                <button type="button" className={noticeActionClass} onClick={reloadPage}>{t("start.reload")}</button>
+              ) : problem === "signed-out" ? (
+                <Link href={signInHref} className={noticeActionClass}>{t("start.signIn")}</Link>
+              ) : undefined
+            }
+          >
             <p>{t(`start.${WORDS[problem as keyof typeof WORDS]}`)}</p>
-            {problem === "price-changed" || problem === "coupon" ? <button type="button" className={noticeActionClass} onClick={reloadPage}>{t("start.reload")}</button> : null}
-            {problem === "signed-out" ? <Link href={signInHref} className={noticeActionClass}>{t("start.signIn")}</Link> : null}
           </Notice>
         </div>
       ) : null}
 
-      <p className="mt-4 text-sm leading-base text-ink-2">{t("secureNote")}</p>
+      <p className="mt-5 flex items-start gap-2 text-sm leading-base text-ink-2">
+        <LockIcon className="mt-1 h-4 w-4 shrink-0" />
+        {t("secureNote")}
+      </p>
     </section>
   );
 }

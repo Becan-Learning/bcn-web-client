@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import type { ReactNode } from "react";
@@ -78,8 +78,25 @@ describe("the form's mounting", () => {
     setup("en");
     await waitFor(() => expect(mocks.init).toHaveBeenCalled());
     expect(screen.getByText(t("en").payHint.replace("{amount}", "SAR 79"))).toBeTruthy();
-    expect(screen.getByText(t("en").payMethods)).toBeTruthy();
+    const networks = within(screen.getByRole("list", { name: t("en").networksLabel }));
+    expect(networks.getAllByRole("listitem").map((chip) => chip.textContent)).toEqual(["mada", "Visa", "Mastercard"]);
     expect(screen.getByText(t("en").secureNote)).toBeTruthy();
+  });
+
+  it("numbers the card step only when it has a step before it (Single course)", async () => {
+    const view = setup("en");
+    expect(screen.getByRole("heading", { name: t("en").payTitle })).toBeTruthy();
+    view.unmount();
+    render(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="UTC"><PaymentForm quote={quote} language="en" step={2} /></NextIntlClientProvider>,
+    );
+    expect(screen.getByRole("heading", { name: new RegExp(`${t("en").step.replace("{n}", "2")}:\\s*${t("en").payTitle}`) })).toBeTruthy();
+  });
+
+  it("lays out the loading state inside the card, and replaces it once the form is built", async () => {
+    setup("en");
+    expect(screen.getByRole("status").textContent).toContain(t("en").formLoading);
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
   });
 
   it.each(["ar", "en"] as const)("says an Upgrade opens every course on payment, and builds the form from its quote, in %s", async (locale) => {
